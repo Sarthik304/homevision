@@ -1,0 +1,147 @@
+import { useRef, useState } from 'react'
+import { radius } from '../../theme'
+
+// the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
+// the controls, offers an Exit button, and — on touch screens — a small pad for walking. Sitting
+// above the canvas also means no click or drag reaches the 3D scene's own handlers (furniture
+// dragging, wall popups…) while you walk.
+const PAD_BUTTONS = [
+  { label: '▲', ariaLabel: 'Walk forward', key: 'forward', value: 1, col: 2, row: 1 },
+  { label: '◀', ariaLabel: 'Step left', key: 'strafe', value: -1, col: 1, row: 2 },
+  { label: '▶', ariaLabel: 'Step right', key: 'strafe', value: 1, col: 3, row: 2 },
+  { label: '▼', ariaLabel: 'Walk backward', key: 'forward', value: -1, col: 2, row: 3 },
+]
+
+function hasTouchScreen() {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches
+  } catch {
+    return false
+  }
+}
+
+export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color }) {
+  const lookPointer = useRef(null) // { id, x, y } of the pointer currently dragging to look
+  const [showPad] = useState(hasTouchScreen)
+
+  const handleLookStart = (e) => {
+    if (lookPointer.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    lookPointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  }
+
+  const handleLookMove = (e) => {
+    const p = lookPointer.current
+    if (!p || p.id !== e.pointerId) return
+    lookInputRef.current.dx += e.clientX - p.x
+    lookInputRef.current.dy += e.clientY - p.y
+    p.x = e.clientX
+    p.y = e.clientY
+  }
+
+  const handleLookEnd = (e) => {
+    if (lookPointer.current?.id === e.pointerId) lookPointer.current = null
+  }
+
+  const press = (button) => (e) => {
+    e.stopPropagation() // a held pad button must not also start a look-drag underneath it
+    e.currentTarget.setPointerCapture(e.pointerId)
+    moveInputRef.current[button.key] = button.value
+  }
+  const release = (button) => (e) => {
+    e.stopPropagation()
+    if (moveInputRef.current[button.key] === button.value) moveInputRef.current[button.key] = 0
+  }
+
+  return (
+    <div
+      onPointerDown={handleLookStart}
+      onPointerMove={handleLookMove}
+      onPointerUp={handleLookEnd}
+      onPointerCancel={handleLookEnd}
+      style={{ position: 'absolute', inset: 0, zIndex: 20, cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          top: 12,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          maxWidth: 'calc(100% - 120px)',
+          textAlign: 'center',
+          background: color.bg,
+          border: `1px solid ${color.border}`,
+          borderRadius: radius.pill,
+          padding: '6px 14px',
+          fontSize: 12,
+          color: color.text,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+          pointerEvents: 'none',
+        }}
+      >
+        {showPad
+          ? 'Drag to look · Use the pad to walk'
+          : 'Drag to look · W A S D or arrow keys to walk · Shift to run · Esc to exit'}
+      </div>
+
+      <button
+        className="pixel-btn"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={onExit}
+        style={{
+          position: 'absolute',
+          top: 12,
+          right: 12,
+          padding: '7px 16px',
+          background: color.accent,
+          border: `1px solid ${color.onAccent}`,
+          borderRadius: radius.pill,
+          color: color.onAccent,
+          cursor: 'pointer',
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        Exit
+      </button>
+
+      {showPad && (
+        <div
+          style={{
+            position: 'absolute',
+            left: 16,
+            bottom: 16,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 52px)',
+            gridTemplateRows: 'repeat(3, 52px)',
+            gap: 4,
+          }}
+        >
+          {PAD_BUTTONS.map((button) => (
+            <button
+              key={button.ariaLabel}
+              className="pixel-btn"
+              aria-label={button.ariaLabel}
+              onPointerDown={press(button)}
+              onPointerUp={release(button)}
+              onPointerCancel={release(button)}
+              style={{
+                gridColumn: button.col,
+                gridRow: button.row,
+                background: color.bg,
+                border: `1.5px solid ${color.text}`,
+                borderRadius: radius.md,
+                color: color.text,
+                fontSize: 18,
+                cursor: 'pointer',
+                touchAction: 'none',
+              }}
+            >
+              {button.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

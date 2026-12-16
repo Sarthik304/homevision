@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest'
+import { PLAYER_RADIUS, buildWalkSegments, getSpawnPoint, resolveCollisions } from './walkGeometry'
+
+function makeRoom(overrides = {}) {
+  return {
+    id: 1,
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 8,
+    rotation: 0,
+    walls: { top: true, bottom: true, left: true, right: true },
+    doors: [],
+    windows: [],
+    interiorWalls: [],
+    furniture: [],
+    ...overrides,
+  }
+}
+
+// walks a player from `start` toward `dir` in small steps, the way the per-frame controller does
+function walk(rooms, start, dir, steps = 200, stepSize = 0.05) {
+  const segments = buildWalkSegments(rooms)
+  let pos = { ...start }
+  for (let i = 0; i < steps; i++) {
+    pos = resolveCollisions({ x: pos.x + dir.x * stepSize, z: pos.z + dir.z * stepSize }, segments)
+  }
+  return pos
+}
+
+describe('buildWalkSegments', () => {
+  it('makes one segment per wall of a plain room with no doors', () => {
+    expect(buildWalkSegments([makeRoom()])).toHaveLength(4)
+  })
+
+  it('skips walls that are switched off', () => {
+    const room = makeRoom({ walls: { top: true, bottom: false, left: false, right: false } })
+    expect(buildWalkSegments([room])).toHaveLength(1)
+  })
+
+  it('splits a wall into two stretches around a door', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    expect(buildWalkSegments([room])).toHaveLength(5)
+  })
+
+  it('adds 4 edges per furniture item and 1+ per interior wall', () => {
+    const room = makeRoom({
+      furniture: [{ id: 'f', x: 1, y: 1, width: 1, depth: 1, rotation: 0 }],
+      interiorWalls: [{ id: 'w', x1: 2, y1: 4, x2: 8, y2: 4, thickness: 0.115, doors: [] }],
+    })
+    expect(buildWalkSegments([room])).toHaveLength(4 + 4 + 1)
+  })
+})
+
+describe('resolveCollisions', () => {
+  it('leaves a point in open space alone', () => {
+    const segments = [{ ax: 0, az: 0, bx: 10, bz: 0, r: 0.1 }]
+    expect(resolveCollisions({ x: 5, z: 5 }, segments)).toEqual({ x: 5, z: 5 })
+  })
+
+  it('pushes a point that overlaps a wall back out to radius + half thickness', () => {
+    const segments = [{ ax: 0, az: 0, bx: 10, bz: 0, r: 0.1 }]
+    const out = resolveCollisions({ x: 5, z: 0.1 }, segments)
+    expect(out.x).toBeCloseTo(5)
+    expect(out.z).toBeCloseTo(PLAYER_RADIUS + 0.1)
+  })
+
+  it('handles a point exactly on the segment without producing NaN', () => {
+    const segments = [{ ax: 0, az: 0, bx: 10, bz: 0, r: 0.1 }]
+    const out = resolveCollisions({ x: 5, z: 0 }, segments)
+    expect(Number.isFinite(out.x) && Number.isFinite(out.z)).toBe(true)
+    expect(Math.abs(out.z)).toBeCloseTo(PLAYER_RADIUS + 0.1)
+  })
+
+  it('slides along a wall instead of sticking when moving diagonally into it', () => {
+    const segments = [{ ax: 0, az: 0, bx: 10, bz: 0, r: 0.1 }]
+    const out = resolveCollisions({ x: 6, z: 0.1 }, segments)
+    expect(out.x).toBeCloseTo(6) // kept its sideways progress
+  })
+})
+
+describe('walking through rooms', () => {
+  it('cannot leave a closed room in any direction', () => {
+    const rooms = [makeRoom()]
+    const start = { x: 5, z: 4 }
+    const directions = [
+      { x: 1, z: 0 },
+      { x: -1, z: 0 },
+      { x: 0, z: 1 },
+      { x: 0, z: -1 },
+      { x: 1, z: 1 },
+    ]
+    directions.forEach((dir) => {
+      const end = walk(rooms, start, dir)
+      expect(end.x).toBeGreaterThan(0)
+      expect(end.x).toBeLessThan(10)
+      expect(end.z).toBeGreaterThan(0)
+      expect(end.z).toBeLessThan(8)
+    })
+  })
+
+  it('can walk out through a door', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const end = walk([room], { x: 5, z: 4 }, { x: 1, z: 0 })
+    expect(end.x).toBeGreaterThan(10.5)
+  })
+
+  it('cannot walk through a window', () => {
+    const room = makeRoom({ windows: [{ id: 'w', wall: 'right', offset: 0.5, width: 1.2, height: 1.2 }] })
+    const end = walk([room], { x: 5, z: 4 }, { x: 1, z: 0 })
+    expect(end.x).toBeLessThan(10)
+  })
+
+  it('can walk between two rooms through a shared doorway', () => {
+    const living = makeRoom({ id: 1, doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const bedroom = makeRoom({ id: 2, x: 10, doors: [{ id: 'd', wall: 'left', offset: 0.5, width: 0.9 }] })
+    const end = walk([living, bedroom], { x: 5, z: 4 }, { x: 1, z: 0 })
+    expect(end.x).toBeGreaterThan(10.5)
+    expect(end.x).toBeLessThan(20)
+  })
+
+  it('is stopped by furniture', () => {
+    const room = makeRoom({ furniture: [{ id: 'f', x: 6, y: 3, width: 1, depth: 2, rotation: 0 }] })
+    const end = walk([room], { x: 2, z: 4 }, { x: 1, z: 0 })
+    expect(end.x).toBeLessThan(6) // the furniture's left edge
+  })
+
+  it('is stopped by an interior wall', () => {
+    const room = makeRoom({ interiorWalls: [{ id: 'w', x1: 5, y1: 0, x2: 5, y2: 8, thickness: 0.115, doors: [] }] })
+    const end = walk([room], { x: 2, z: 4 }, { x: 1, z: 0 })
+    expect(end.x).toBeLessThan(5)
+  })
+
+  it('still contains the player in a rotated room', () => {
+    const room = makeRoom({ rotation: 90 })
+    const start = { x: 5, z: 4 }
+    ;[
+      { x: 1, z: 0 },
+      { x: -1, z: 0 },
+      { x: 0, z: 1 },
+      { x: 0, z: -1 },
+    ].forEach((dir) => {
+      const end = walk([room], start, dir)
+      // a 90° turn swaps the 10x8 footprint around the room's center (5, 4): x now spans 1..9, z spans -1..9
+      expect(end.x).toBeGreaterThan(1)
+      expect(end.x).toBeLessThan(9)
+      expect(end.z).toBeGreaterThan(-1)
+      expect(end.z).toBeLessThan(9)
+    })
+  })
+})
+
+describe('getSpawnPoint', () => {
+  it("starts in the middle of the selected room", () => {
+    const rooms = [makeRoom({ id: 1 }), makeRoom({ id: 2, x: 12 })]
+    const spawn = getSpawnPoint(rooms, 2, buildWalkSegments(rooms))
+    expect(spawn.x).toBeCloseTo(17)
+    expect(spawn.z).toBeCloseTo(4)
+  })
+
+  it('falls back to the first room when nothing is selected', () => {
+    const rooms = [makeRoom({ id: 1 }), makeRoom({ id: 2, x: 12 })]
+    const spawn = getSpawnPoint(rooms, null, buildWalkSegments(rooms))
+    expect(spawn.x).toBeCloseTo(5)
+  })
+
+  it('is nudged clear of furniture standing at the room center', () => {
+    const rooms = [makeRoom({ furniture: [{ id: 'f', x: 4.5, y: 3.5, width: 1, depth: 1, rotation: 0 }] })]
+    const segments = buildWalkSegments(rooms)
+    const spawn = getSpawnPoint(rooms, 1, segments)
+    expect(resolveCollisions(spawn, segments)).toEqual(spawn)
+  })
+
+  it('returns the origin when there are no rooms', () => {
+    expect(getSpawnPoint([], null, [])).toEqual({ x: 0, z: 0 })
+  })
+})

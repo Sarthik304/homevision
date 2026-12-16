@@ -1,0 +1,178 @@
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Euler, Quaternion } from 'three'
+import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
+
+// Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
+// cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
+// mouse-look instead.
+const LOOK_SENSITIVITY = 0.004 // radians per dragged pixel
+const LOOK_SMOOTHING = 22 // how fast the view catches up to where you dragged (higher = snappier)
+const MOVE_SMOOTHING = 9 // how fast walking speeds up / slows down (higher = snappier)
+const TURN_SPEED = 1.8 // radians/second for the left/right arrow keys
+const MAX_PITCH = 1.2 // radians, how far up/down you can look
+const WALK_FOV = 70
+const ENTER_SECONDS = 0.8 // glide from the orbit view down to eye height
+const EXIT_SECONDS = 0.6 // and back out again
+const MAX_FRAME_DT = 0.05 // seconds — caps a long frame so one lag spike can't step through a wall
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+const smoothstep = (t) => t * t * (3 - 2 * t)
+// frame-rate independent "move a fraction of the remaining distance" factor
+const catchUp = (rate, dt) => 1 - Math.exp(-rate * dt)
+const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
+
+// Mounted only while walking (HouseViewer keeps it mounted through the exit glide), so
+// mounting/unmounting is the whole enter/exit: it takes the camera over (eye height, wider FOV)
+// and hands it back exactly where the orbit view left it. Looking (drag) and touch movement arrive
+// through the two refs HouseViewer's overlay writes into; keyboard movement is read here directly.
+export default function FirstPersonControls({ start, segments, offset, leaving, onLeft, moveInputRef, lookInputRef }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls)
+  // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
+  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0 })
+  const keys = useRef(new Set())
+  const saved = useRef(null)
+  const enterT = useRef(0)
+  const exit = useRef(null)
+  const scratch = useRef({ euler: new Euler(0, 0, 0, 'YXZ'), quat: new Quaternion() })
+  const latest = useRef({ segments, offset, leaving, onLeft })
+  latest.current = { segments, offset, leaving, onLeft }
+
+  useEffect(() => {
+    saved.current = {
+      position: camera.position.clone(),
+      quaternion: camera.quaternion.clone(),
+      target: controls?.target?.clone(),
+      fov: camera.fov,
+    }
+    const restore = saved.current
+
+    const isTyping = (target) => target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+    const onKeyDown = (e) => {
+      if (isTyping(e.target) || !HANDLED_KEYS.has(e.code)) return
+      e.preventDefault()
+      keys.current.add(e.code)
+    }
+    const onKeyUp = (e) => keys.current.delete(e.code)
+    const clearKeys = () => keys.current.clear() // a key released while the tab is hidden never sends keyup
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', clearKeys)
+
+    const heldKeys = keys.current
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearKeys)
+      heldKeys.clear()
+      camera.fov = restore.fov
+      camera.position.copy(restore.position)
+      camera.quaternion.copy(restore.quaternion)
+      camera.updateProjectionMatrix()
+      if (controls && restore.target) {
+        controls.target.copy(restore.target)
+        controls.update() // re-aims the camera at the orbit target
+      }
+    }
+  }, [camera, controls])
+
+  useFrame((_, delta) => {
+    const origin = saved.current
+    if (!origin) return
+    const dt = Math.min(delta, MAX_FRAME_DT)
+    const p = player.current
+    const { euler, quat } = scratch.current
+
+    // leaving: glide from wherever the walk ended back to the orbit pose, then hand over
+    if (latest.current.leaving) {
+      if (!exit.current) {
+        exit.current = { t: 0, position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, done: false }
+      }
+      const out = exit.current
+      out.t = Math.min(1, out.t + dt / EXIT_SECONDS)
+      const e = smoothstep(out.t)
+      camera.position.lerpVectors(out.position, origin.position, e)
+      camera.quaternion.slerpQuaternions(out.quaternion, origin.quaternion, e)
+      camera.fov = out.fov + (origin.fov - out.fov) * e
+      camera.updateProjectionMatrix()
+      if (out.t >= 1 && !out.done) {
+        out.done = true
+        latest.current.onLeft()
+      }
+      return
+    }
+
+    const entering = enterT.current < 1
+    if (entering) enterT.current = Math.min(1, enterT.current + dt / ENTER_SECONDS)
+
+    const held = keys.current
+    const look = lookInputRef.current
+    const move = moveInputRef.current
+
+    const turn = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)
+    p.yaw += turn * TURN_SPEED * dt + look.dx * LOOK_SENSITIVITY
+    p.pitch = clamp(p.pitch + look.dy * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+    look.dx = 0
+    look.dy = 0
+    // the view eases toward the drag instead of jumping, which hides the uneven rate pointer events arrive at
+    const lookStep = catchUp(LOOK_SMOOTHING, dt)
+    p.viewYaw += (p.yaw - p.viewYaw) * lookStep
+    p.viewPitch += (p.pitch - p.viewPitch) * lookStep
+
+    // walking speed eases in and out the same way; frozen while the camera is still gliding in
+    let wantForward = 0
+    let wantStrafe = 0
+    if (!entering) {
+      wantForward = (held.has('KeyW') || held.has('ArrowUp') ? 1 : 0) - (held.has('KeyS') || held.has('ArrowDown') ? 1 : 0) + move.forward
+      wantStrafe = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0) + move.strafe
+      const magnitude = Math.hypot(wantForward, wantStrafe)
+      if (magnitude > 1) {
+        // diagonals (and keyboard + touch together) shouldn't be faster than straight ahead
+        wantForward /= magnitude
+        wantStrafe /= magnitude
+      }
+    }
+    const topSpeed = held.has('ShiftLeft') || held.has('ShiftRight') ? RUN_SPEED : WALK_SPEED
+    const moveStep = catchUp(MOVE_SMOOTHING, dt)
+    p.vForward += (wantForward * topSpeed - p.vForward) * moveStep
+    p.vStrafe += (wantStrafe * topSpeed - p.vStrafe) * moveStep
+    if (Math.abs(p.vForward) < 0.001) p.vForward = 0
+    if (Math.abs(p.vStrafe) < 0.001) p.vStrafe = 0
+
+    if (p.vForward !== 0 || p.vStrafe !== 0) {
+      const sin = Math.sin(p.viewYaw)
+      const cos = Math.cos(p.viewYaw)
+      // yaw 0 faces -Z; strafe is the camera's own +X, both turned by yaw
+      const next = resolveCollisions(
+        { x: p.x + (-sin * p.vForward + cos * p.vStrafe) * dt, z: p.z + (-cos * p.vForward - sin * p.vStrafe) * dt },
+        latest.current.segments
+      )
+      p.x = next.x
+      p.z = next.z
+    }
+
+    const [offsetX, offsetZ] = latest.current.offset
+    euler.set(p.viewPitch, p.viewYaw, 0)
+    quat.setFromEuler(euler)
+    const x = p.x + offsetX
+    const z = p.z + offsetZ
+
+    if (entering) {
+      const e = smoothstep(enterT.current)
+      camera.position.set(
+        origin.position.x + (x - origin.position.x) * e,
+        origin.position.y + (EYE_HEIGHT - origin.position.y) * e,
+        origin.position.z + (z - origin.position.z) * e
+      )
+      camera.quaternion.slerpQuaternions(origin.quaternion, quat, e)
+      camera.fov = origin.fov + (WALK_FOV - origin.fov) * e
+      camera.updateProjectionMatrix()
+    } else {
+      camera.position.set(x, EYE_HEIGHT, z)
+      camera.quaternion.copy(quat)
+    }
+  })
+
+  return null
+}

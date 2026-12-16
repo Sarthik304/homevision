@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
+import FirstPersonControls from './FirstPersonControls'
+import WalkOverlay from './WalkOverlay'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
 import { eventClientXY } from '../../utils/pointerPosition'
@@ -11,6 +13,7 @@ import DimensionInput from '../ui/DimensionInput'
 import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
+import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const POPUP_WIDTH = 200
@@ -317,6 +320,13 @@ export default function HouseViewer() {
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
   const [draggingFurniture, setDraggingFurniture] = useState(false) // disables orbit while dragging
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
+  const [walkStart, setWalkStart] = useState(null) // { x, z } while walking through the house in first person, else null
+  const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
+  const moveInputRef = useRef({ forward: 0, strafe: 0 }) // walk-pad (touch) input, read every frame by FirstPersonControls
+  const lookInputRef = useRef({ dx: 0, dy: 0 }) // look-drag pixels since the last frame
+  const walking = walkStart !== null
+  // solid walls/furniture to bump into — only worth building while someone is actually walking
+  const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms) : []), [walking, rooms])
 
   const handleSelectWall = (kind, key) => {
     if (kind === 'boundary') selectBoundaryWall(key)
@@ -397,6 +407,35 @@ export default function HouseViewer() {
     addFurniture(furniturePicker.roomId, preset, { x: furniturePicker.atX, y: furniturePicker.atY })
     closeFurniturePicker()
   }
+
+  // drops the camera to eye height in the selected room (else the first one) and hands it to the
+  // first-person controls; anything half-open (wall popup, eyedropper, selection) is cleared first
+  const startWalking = () => {
+    if (rooms.length === 0) return
+    moveInputRef.current = { forward: 0, strafe: 0 }
+    lookInputRef.current = { dx: 0, dy: 0 }
+    setLeaving(false)
+    setWalkStart(getSpawnPoint(rooms, selectedRoomId, buildWalkSegments(rooms)))
+    selectRoom(null)
+    closeColorPicker()
+    closeFurniturePicker()
+  }
+
+  // starts the glide back out; FirstPersonControls calls finishWalking once the camera is home
+  const stopWalking = () => setLeaving(true)
+  const finishWalking = () => {
+    setWalkStart(null)
+    setLeaving(false)
+  }
+
+  useEffect(() => {
+    if (!walking) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setLeaving(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [walking])
 
   const handleDeselect = () => {
     if (pickMode) {
@@ -617,12 +656,54 @@ export default function HouseViewer() {
 
         <OrbitControls
           makeDefault
-          enabled={!draggingFurniture && !draggingPicture}
+          enabled={!draggingFurniture && !draggingPicture && !walking}
           minDistance={5}
           maxDistance={100}
           maxPolarAngle={Math.PI / 2}
         />
+
+        {walking && (
+          <FirstPersonControls
+            start={walkStart}
+            segments={walkSegments}
+            offset={houseOffset}
+            leaving={leaving}
+            onLeft={finishWalking}
+            moveInputRef={moveInputRef}
+            lookInputRef={lookInputRef}
+          />
+        )}
       </Canvas>
+
+      {walking ? (
+        !leaving && (
+          <WalkOverlay onExit={stopWalking} moveInputRef={moveInputRef} lookInputRef={lookInputRef} color={color} />
+        )
+      ) : (
+        rooms.length > 0 && (
+          <button
+            className="pixel-btn"
+            onClick={startWalking}
+            title="Walk through the house in first person"
+            style={{
+              position: 'absolute',
+              left: 12,
+              bottom: 12,
+              zIndex: 10,
+              padding: '8px 16px',
+              background: color.brand,
+              border: `1px solid ${color.brand}`,
+              borderRadius: radius.pill,
+              color: '#fff',
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            🚶 Walk through
+          </button>
+        )
+      )}
 
       {pickMode && (
         <div

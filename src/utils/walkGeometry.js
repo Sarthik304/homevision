@@ -1,0 +1,167 @@
+// Pure collision math for the first-person walkthrough (framework-free, unit-testable). Walls and
+// furniture become 2D segments in "house" coordinates — the same x/z space rooms use before
+// HouseViewer recenters the house on the grid — and the player is a circle that gets pushed out
+// of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
+import { INTERIOR_WALL_THICKNESS, getRoomWallLayout } from './wallGeometry'
+
+export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
+export const EYE_HEIGHT = 1.6 // meters
+export const WALK_SPEED = 2 // m/s
+export const RUN_SPEED = 4 // m/s
+const EPS = 0.001
+const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
+
+// rotates (x, z) about the Y axis by phi, the same convention three.js's rotation.y uses
+function rotY(x, z, phi) {
+  const cos = Math.cos(phi)
+  const sin = Math.sin(phi)
+  return { x: x * cos + z * sin, z: -x * sin + z * cos }
+}
+
+// a point in a room's own local frame (relative to its center) -> house coordinates, undoing the
+// room's rotation exactly the way Room3D's outer group applies it
+function roomLocalToHouse(room, lx, lz) {
+  const rotated = rotY(lx, lz, -((room.rotation ?? 0) * Math.PI) / 180)
+  return { x: room.x + room.width / 2 + rotated.x, z: room.y + room.height / 2 + rotated.z }
+}
+
+// [start, end] stretches of a wall (0..length) left solid once its door gaps are cut out — windows
+// aren't listed here on purpose, they stay blocked since you can't walk through glass
+function solidRanges(length, doors) {
+  const gaps = doors
+    .map((d) => {
+      const w = Math.min(d.width, length)
+      const start = Math.max(0, d.offset * length - w / 2)
+      return [start, Math.min(length, start + w)]
+    })
+    .sort((a, b) => a[0] - b[0])
+
+  const ranges = []
+  let cursor = 0
+  gaps.forEach(([start, end]) => {
+    if (start - cursor > EPS) ranges.push([cursor, start])
+    cursor = Math.max(cursor, end)
+  })
+  if (length - cursor > EPS) ranges.push([cursor, length])
+  return ranges
+}
+
+// one wall (laid out the way Room3D's WallWithOpenings places it: centered at `position`, running
+// along its own local X, turned by rotationY) -> one segment per solid stretch between its doors
+function wallSegments(room, position, rotationY, length, thickness, doors) {
+  return solidRanges(length, doors).map(([from, to]) => {
+    const a = rotY(from - length / 2, 0, rotationY)
+    const b = rotY(to - length / 2, 0, rotationY)
+    const start = roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
+    const end = roomLocalToHouse(room, position[0] + b.x, position[2] + b.z)
+    return { ax: start.x, az: start.z, bx: end.x, bz: end.z, r: thickness / 2 }
+  })
+}
+
+// a furniture item's 4 footprint edges (zero-thickness segments), honoring its own rotation
+function furnitureSegments(room, item) {
+  const cx = item.x + item.width / 2 - room.width / 2
+  const cz = item.y + item.depth / 2 - room.height / 2
+  const phi = -((item.rotation ?? 0) * Math.PI) / 180
+  const hw = item.width / 2
+  const hd = item.depth / 2
+  const corners = [
+    [-hw, -hd],
+    [hw, -hd],
+    [hw, hd],
+    [-hw, hd],
+  ].map(([lx, lz]) => {
+    const p = rotY(lx, lz, phi)
+    return roomLocalToHouse(room, cx + p.x, cz + p.z)
+  })
+  return corners.map((from, i) => {
+    const to = corners[(i + 1) % corners.length]
+    return { ax: from.x, az: from.z, bx: to.x, bz: to.z, r: 0 }
+  })
+}
+
+// every solid thing you can bump into: boundary walls, interior walls (each minus its doors) and furniture
+export function buildWalkSegments(rooms) {
+  const segments = []
+  rooms.forEach((room) => {
+    const walls = room.walls ?? DEFAULT_WALLS
+    const { defs, thicknessByKey, boundaryThickness } = getRoomWallLayout(room, rooms)
+    const doors = room.doors ?? []
+
+    defs
+      .filter((def) => walls[def.key])
+      .forEach((def) => {
+        segments.push(
+          ...wallSegments(
+            room,
+            def.position,
+            def.rotation[1],
+            def.length,
+            thicknessByKey[def.key] ?? boundaryThickness,
+            doors.filter((d) => d.wall === def.key)
+          )
+        )
+      })
+
+    ;(room.interiorWalls ?? []).forEach((wall) => {
+      const dx = wall.x2 - wall.x1
+      const dy = wall.y2 - wall.y1
+      const length = Math.hypot(dx, dy)
+      if (length < 0.01) return
+      const position = [(wall.x1 + wall.x2) / 2 - room.width / 2, 0, (wall.y1 + wall.y2) / 2 - room.height / 2]
+      segments.push(
+        ...wallSegments(room, position, Math.atan2(-dy, dx), length, wall.thickness ?? INTERIOR_WALL_THICKNESS, wall.doors ?? [])
+      )
+    })
+
+    ;(room.furniture ?? []).forEach((item) => {
+      segments.push(...furnitureSegments(room, item))
+    })
+  })
+  return segments
+}
+
+// pushes a circle at `pos` out of every segment it overlaps; a few passes so being squeezed into a
+// corner between two walls settles instead of jittering
+export function resolveCollisions(pos, segments, radius = PLAYER_RADIUS) {
+  let { x, z } = pos
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false
+    for (const s of segments) {
+      const dx = s.bx - s.ax
+      const dz = s.bz - s.az
+      const lengthSq = dx * dx + dz * dz
+      const t = lengthSq < 1e-9 ? 0 : Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / lengthSq))
+      const nearestX = s.ax + t * dx
+      const nearestZ = s.az + t * dz
+      let ox = x - nearestX
+      let oz = z - nearestZ
+      const dist = Math.hypot(ox, oz)
+      const minDist = radius + s.r
+      if (dist >= minDist) continue
+
+      if (dist < 1e-6) {
+        // dead on the segment — no direction to be pushed along, so use its own normal
+        const length = Math.sqrt(lengthSq) || 1
+        ox = -dz / length
+        oz = dx / length
+      } else {
+        ox /= dist
+        oz /= dist
+      }
+      x = nearestX + ox * minDist
+      z = nearestZ + oz * minDist
+      moved = true
+    }
+    if (!moved) break
+  }
+  return { x, z }
+}
+
+// where to start a walkthrough: the middle of the selected room (else the first one), nudged clear of any furniture there
+export function getSpawnPoint(rooms, selectedRoomId, segments) {
+  const room = rooms.find((r) => r.id === selectedRoomId) ?? rooms[0]
+  if (!room) return { x: 0, z: 0 }
+  const center = roomLocalToHouse(room, 0, 0)
+  return resolveCollisions(center, segments)
+}

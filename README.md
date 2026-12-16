@@ -21,6 +21,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
+- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), or the on-screen pad on touch screens. Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Dark mode** — toggle from the navbar, applied across both views
 - **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens
 - **Switch views** — jump between the 2D plan and 3D view with one click
@@ -81,7 +82,9 @@ src/
 ├── components/
 │   ├── 3d/
 │   │   ├── HouseViewer.jsx      # 3D canvas/scene, camera, grid, color picker popup + eyedropper
-│   │   └── Room3D.jsx           # A single room in 3D (walls, floor, ceiling, door/window cutouts, furniture)
+│   │   ├── Room3D.jsx           # A single room in 3D (walls, floor, ceiling, door/window cutouts, furniture)
+│   │   ├── FirstPersonControls.jsx # Walkthrough camera: keyboard/touch movement, look, collisions each frame
+│   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, touch walk pad
 │   ├── editor/
 │   │   └── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
 │   ├── ui/
@@ -111,6 +114,7 @@ src/
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture
 │   ├── pointerPosition.js       # Reads clientX/Y from either a mouse or touch event
