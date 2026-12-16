@@ -8,6 +8,7 @@ import { getWallKeys, MIN_NOTCH } from '../../constants/lshape'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { formatLength } from '../../utils/units'
 import DimensionInput from './DimensionInput'
+import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 
@@ -946,27 +947,12 @@ export default function Sidebar() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={sectionHeader}>Furniture</div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {FURNITURE_PRESETS.map((preset) => (
-                <button
-                  key={preset.type}
-                  className="pixel-btn"
-                  onClick={() => addFurniture(selectedRoom.id, preset)}
-                  style={{
-                    padding: '7px 0',
-                    borderRadius: radius.sm,
-                    border: `1px solid ${color.border}`,
-                    background: color.bg,
-                    color: color.text,
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    fontWeight: 600,
-                  }}
-                >
-                  + {preset.label}
-                </button>
-              ))}
-            </div>
+            <FurnitureCatalog
+              presets={FURNITURE_PRESETS}
+              onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
+              color={color}
+              unit={unit}
+            />
 
             {(selectedRoom.furniture ?? []).length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1011,8 +997,25 @@ export default function Sidebar() {
       )}
 
       {!selectedRoom && (
-        <div style={{ fontSize: 12, color: color.muted, textAlign: 'center', marginTop: 4 }}>
-          Click a room to edit it
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            padding: 12,
+            borderRadius: radius.md,
+            border: `1px dashed ${color.border}`,
+            background: color.surface,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
+            Click a room to edit it
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: color.muted, lineHeight: 1.6 }}>
+            <li>Drag a room in 2D to move it, or its edge handles to resize it</li>
+            <li>In 3D, double-click a wall to add doors, windows or pictures</li>
+            <li>In 3D, double-click the floor to drop in furniture</li>
+          </ul>
         </div>
       )}
       </div>

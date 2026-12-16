@@ -8,14 +8,15 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
 import { eventClientXY } from '../../utils/pointerPosition'
 import DimensionInput from '../ui/DimensionInput'
+import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const POPUP_WIDTH = 200
 const POPUP_HEIGHT = 560
-const FURNITURE_POPUP_WIDTH = 180
-const FURNITURE_POPUP_HEIGHT = 210
+const FURNITURE_POPUP_WIDTH = 220
+const FURNITURE_POPUP_HEIGHT = 330
 // hoisted so Canvas's `camera` prop keeps a stable reference across renders
 const INITIAL_CAMERA = { position: [20, 20, 20], fov: 50, near: 0.1, far: 1000 }
 // debounces Canvas's resize-triggered reconnect, which was dropping OrbitControls mid-setup
@@ -842,27 +843,7 @@ export default function HouseViewer() {
               ×
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            {FURNITURE_PRESETS.map((preset) => (
-              <button
-                key={preset.type}
-                className="pixel-btn"
-                onClick={() => handleAddFurniture(preset)}
-                style={{
-                  padding: '7px 0',
-                  borderRadius: radius.sm,
-                  border: `1px solid ${color.border}`,
-                  background: color.surface,
-                  color: color.text,
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontWeight: 600,
-                }}
-              >
-                + {preset.label}
-              </button>
-            ))}
-          </div>
+          <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} />
         </div>
       )}
     </div>

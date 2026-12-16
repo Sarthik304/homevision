@@ -1,4 +1,4 @@
-export const lightColors = {
+ export const lightColors = {
   bg: '#FFFFFF',
   workspace: '#F7F7F7',
   surface: '#F5F5F5',
@@ -9,6 +9,8 @@ export const lightColors = {
   brand: '#0058A3',
   brandTint: '#F0F5FA',
   danger: '#E00751',
+  accent: '#FFDB00', // IKEA yellow, used sparingly next to the blue
+  onAccent: '#111111',
   ceiling: '#FAFAFA',
   gridCell: '#E8E8E8',
   gridSection: '#D4D4D4',
@@ -28,6 +30,8 @@ export const darkColors = {
   brand: '#4C9AE8',
   brandTint: '#1E2A38',
   danger: '#FF6B8B',
+  accent: '#FFDB00',
+  onAccent: '#111111',
   ceiling: '#2A2A30',
   gridCell: '#26262B',
   gridSection: '#38383F',

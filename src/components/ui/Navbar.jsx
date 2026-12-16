@@ -249,7 +249,7 @@ export default function Navbar() {
         style={{
           height: 56,
           background: color.bg,
-          borderBottom: `1px solid ${color.border}`,
+          borderBottom: `3px solid ${color.accent}`, // IKEA-style yellow rule under the blue-and-white bar
           display: 'flex',
           alignItems: 'center',
           padding: isMobile ? '0 12px' : '0 20px',
