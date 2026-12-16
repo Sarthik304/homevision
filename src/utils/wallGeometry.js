@@ -1,6 +1,7 @@
 // Pure 3D wall-layout math for rect, L-shaped, and freeform quadrilateral rooms, framework-free for unit testing.
 import { getLEdges } from '../constants/lshape'
-import { getQuadEdges } from '../constants/quad'
+import { getQuadEdges, quadCornersOf } from '../constants/quad'
+import { findAdjacentWall } from './roomAdjacency'
 
 // India standard brick-wall thicknesses: a 9" (230mm) external/load-bearing wall, a 4.5" (115mm)
 // internal partition wall — see IS 1905/SP 7 (National Building Code). Either can be overridden
@@ -86,4 +87,31 @@ export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNE
       }
     })
     .filter(Boolean)
+}
+
+// A room's boundary wall defs plus the thickness each wall is actually built at — shared by Room3D
+// (to render) and the first-person walkthrough (to collide), so what you see is what blocks you.
+// Every boundary wall on a room shares one thickness so their corners miter without a gap — real
+// houses build their exterior walls uniformly too, unlike interior partition walls, which carry
+// their own. A rect side is halved where it sits flush against another room, so the two rooms'
+// halves — each still independently colored/decorated — read as one shared wall instead of two
+// full-thickness walls stacked back to back. findAdjacentWall only matches plain, unrotated rects,
+// so L-shape/quad/rotated rooms keep their uniform thickness.
+export function getRoomWallLayout(room, rooms) {
+  const { width, height } = room
+  const boundaryThickness = room.wallThickness ?? WALL_THICKNESS
+  const thicknessFor = (key) => (findAdjacentWall(rooms, room, key) ? boundaryThickness / 2 : boundaryThickness)
+  const thicknessByKey = {
+    top: thicknessFor('top'),
+    bottom: thicknessFor('bottom'),
+    left: thicknessFor('left'),
+    right: thicknessFor('right'),
+  }
+  const defs =
+    room.shape === 'L'
+      ? getLWallDefs(width, height, room.notchWidth, room.notchHeight, boundaryThickness)
+      : room.shape === 'quad'
+        ? getQuadWallDefs(quadCornersOf(room), width, height, boundaryThickness)
+        : getRectWallDefs(width, height, thicknessByKey)
+  return { defs, thicknessByKey, boundaryThickness }
 }
