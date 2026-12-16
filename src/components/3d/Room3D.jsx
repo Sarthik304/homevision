@@ -211,9 +211,11 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
   const cos = Math.cos(rotationRad)
   const sin = Math.sin(rotationRad)
 
-  function pointerToRoomLocal(e) {
+  // null when the pointer ray never reaches the plane (e.g. aimed at the sky), so callers can skip
+  // that event instead of snapping to the world origin
+  function pointerToRoomLocal(e, plane = FLOOR_PLANE) {
     const point = new Vector3()
-    e.ray.intersectPlane(FLOOR_PLANE, point)
+    if (!e.ray.intersectPlane(plane, point)) return null
     const dx = point.x - posX
     const dz = point.z - posZ
     return { x: dx * cos + dz * sin, z: -dx * sin + dz * cos }
@@ -232,8 +234,9 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
       return
     }
 
-    e.target.setPointerCapture(e.pointerId)
     const local = pointerToRoomLocal(e)
+    if (!local) return
+    e.target.setPointerCapture(e.pointerId)
     dragRef.current = { grabX: local.x, grabZ: local.z, startX: item.x, startY: item.y, currentX: item.x, currentY: item.y }
     onDragChange(true)
   }
@@ -242,6 +245,7 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
     if (!dragRef.current) return
     e.stopPropagation()
     const local = pointerToRoomLocal(e)
+    if (!local) return
     const rawX = dragRef.current.startX + (local.x - dragRef.current.grabX)
     const rawY = dragRef.current.startY + (local.z - dragRef.current.grabZ)
     const x = Math.min(Math.max(0, rawX), Math.max(0, room.width - item.width))
@@ -273,6 +277,9 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
   // rotation = -atan2(dx, dz) for a pointer at room-local offset (dx, dz) from the item's center.
   const rotateRef = useRef(null) // { deg } while actively rotating
   const rotateHandleReach = Math.max(item.width, item.depth) / 2 + 0.3
+  // the handle floats at half the item's height, so the pointer is read on that plane — reading it
+  // on the floor instead skews the angle (and offsets it from the cursor) at any oblique camera angle
+  const rotatePlane = new Plane(new Vector3(0, 1, 0), -item.height / 2)
 
   const handleRotateStart = (e) => {
     e.stopPropagation()
@@ -286,7 +293,8 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
   const handleRotateMove = (e) => {
     if (!rotateRef.current) return
     e.stopPropagation()
-    const local = pointerToRoomLocal(e)
+    const local = pointerToRoomLocal(e, rotatePlane)
+    if (!local) return
     const dx = local.x - baseX
     const dz = local.z - baseZ
     const deg = ((-Math.atan2(dx, dz) * 180) / Math.PI % 360 + 360) % 360
