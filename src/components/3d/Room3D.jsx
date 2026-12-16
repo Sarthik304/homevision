@@ -185,6 +185,7 @@ const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
 function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, onDragChange }) {
   const selectFurniture = useHouseStore((s) => s.selectFurniture)
   const updateFurniture = useHouseStore((s) => s.updateFurniture)
+  const removeFurniture = useHouseStore((s) => s.removeFurniture)
   const unit = useHouseStore((s) => s.unit)
   const darkMode = useHouseStore((s) => s.darkMode)
   const color = getColors(darkMode)
@@ -454,6 +455,23 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
                   }}
                 />
               </div>
+
+              <button
+                className="pixel-btn"
+                onClick={() => removeFurniture(room.id, item.id)}
+                style={{
+                  padding: '7px 0',
+                  borderRadius: radius.sm,
+                  border: `1px solid ${color.danger}`,
+                  background: 'transparent',
+                  color: color.danger,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Delete {item.label}
+              </button>
             </div>
           </div>
         </Html>

@@ -40,7 +40,7 @@ const WALL_KEYS = ['top', 'bottom', 'left', 'right']
 const FURNITURE_CORNERS = ['tl', 'tr', 'bl', 'br']
 const FURNITURE_CORNER_CURSORS = { tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize' }
 const DIMENSION_POPUP_WIDTH = 180
-const DIMENSION_POPUP_HEIGHT = 190
+const DIMENSION_POPUP_HEIGHT = 235
 const WALL_LENGTH_POPUP_WIDTH = 170
 const WALL_LENGTH_POPUP_HEIGHT = 100
 // manual double-click detection (Konva's dblclick is unreliable on draggable shapes)
@@ -795,6 +795,7 @@ const selectFloorPlanState = (s) => ({
   selectedFurnitureId: s.selectedFurnitureId,
   selectFurniture: s.selectFurniture,
   updateFurniture: s.updateFurniture,
+  removeFurniture: s.removeFurniture,
   updateQuadCorner: s.updateQuadCorner,
   darkMode: s.darkMode,
   unit: s.unit,
@@ -819,6 +820,7 @@ export default function FloorPlanEditor() {
     selectedFurnitureId,
     selectFurniture,
     updateFurniture,
+    removeFurniture,
     updateQuadCorner,
     darkMode,
     unit,
@@ -2121,6 +2123,26 @@ export default function FloorPlanEditor() {
                 }}
               />
             </div>
+
+            <button
+              className="pixel-btn"
+              onClick={() => {
+                removeFurniture(dimensionPopup.roomId, dimensionPopup.furnitureId)
+                setDimensionPopup(null)
+              }}
+              style={{
+                padding: '7px 0',
+                borderRadius: radius.sm,
+                border: `1px solid ${color.danger}`,
+                background: 'transparent',
+                color: color.danger,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              Delete {dimensionPopupItem.label}
+            </button>
           </div>
         </div>
       )}
