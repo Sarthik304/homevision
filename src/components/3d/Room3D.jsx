@@ -8,7 +8,8 @@ import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
-import { DOOR_LEAF_HEIGHT, DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from '../../utils/doorLeaf'
+import { DOOR_LEAF_HOLD, ownedDoors } from '../../utils/doorLeaf'
+import DoorLeaf from './DoorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
@@ -838,14 +839,17 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
 
       {leafDoors.map((door) => {
         const [start, end] = openingRange(length, door)
-        // hinged at the start of the opening, standing open square to the wall into the room
+        // hinged at the start of the opening; swings open into the room (see DoorLeaf)
         return (
-          <group key={`leaf-${door.id}`} position={[start + DOOR_LEAF_HOLD - length / 2, 0, insideSign * pictureDepth]} rotation={[0, (-insideSign * Math.PI) / 2, 0]}>
-            <mesh position={[(end - start - DOOR_LEAF_HOLD) / 2, DOOR_LEAF_HEIGHT / 2, 0]} castShadow receiveShadow onClick={handleClick}>
-              <boxGeometry args={[end - start - DOOR_LEAF_HOLD, DOOR_LEAF_HEIGHT, DOOR_LEAF_THICKNESS]} />
-              <meshStandardMaterial color={doorColor} />
-            </mesh>
-          </group>
+          <DoorLeaf
+            key={`leaf-${door.id}`}
+            position={[start + DOOR_LEAF_HOLD - length / 2, 0, insideSign * pictureDepth]}
+            width={end - start}
+            reach={end - start - DOOR_LEAF_HOLD}
+            insideSign={insideSign}
+            color={doorColor}
+            onClick={handleClick}
+          />
         )
       })}
 

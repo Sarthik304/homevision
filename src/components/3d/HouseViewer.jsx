@@ -5,6 +5,7 @@ import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
 import FirstPersonControls from './FirstPersonControls'
+import { WalkerPresence } from './walkerPresence'
 import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import useHouseStore from '../../store/useHouseStore'
@@ -355,6 +356,7 @@ export default function HouseViewer() {
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
+  const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
   const walkSegments = useMemo(() => (walking ? Array.from({ length: levelCount(rooms) }, (_, level) => buildLevelSegments(rooms, level)) : []), [walking, rooms])
@@ -686,24 +688,26 @@ export default function HouseViewer() {
           sectionColor={color.gridSection}
         />
 
-        <group position={[houseOffset[0], 0, houseOffset[1]]}>
-          {visibleRooms.map((room) => (
-            <Room3D
-              key={room.id}
-              room={room}
-              rooms={rooms}
-              isSelected={room.id === selectedRoomId}
-              onClick={selectRoom}
-              onSelectWall={handleSelectWall}
-              onWallDoubleClick={handleWallDoubleClick}
-              onFloorDoubleClick={handleFloorDoubleClick}
-              pickMode={pickMode}
-              onWallColorPick={handleWallColorPick}
-              onFurnitureDragChange={setDraggingFurniture}
-              onPictureDragChange={setDraggingPicture}
-            />
-          ))}
-        </group>
+        <WalkerPresence.Provider value={presenceRef}>
+          <group position={[houseOffset[0], 0, houseOffset[1]]}>
+            {visibleRooms.map((room) => (
+              <Room3D
+                key={room.id}
+                room={room}
+                rooms={rooms}
+                isSelected={room.id === selectedRoomId}
+                onClick={selectRoom}
+                onSelectWall={handleSelectWall}
+                onWallDoubleClick={handleWallDoubleClick}
+                onFloorDoubleClick={handleFloorDoubleClick}
+                pickMode={pickMode}
+                onWallColorPick={handleWallColorPick}
+                onFurnitureDragChange={setDraggingFurniture}
+                onPictureDragChange={setDraggingPicture}
+              />
+            ))}
+          </group>
+        </WalkerPresence.Provider>
 
         <mesh
           position={[0, -0.1, 0]}
@@ -734,6 +738,7 @@ export default function HouseViewer() {
             onLeft={finishWalking}
             moveInputRef={moveInputRef}
             lookInputRef={lookInputRef}
+            presenceRef={presenceRef}
           />
         )}
       </Canvas>

@@ -43,7 +43,7 @@ const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 // mounting/unmounting is the whole enter/exit: it takes the camera over (eye height, wider FOV)
 // and hands it back exactly where the orbit view left it. Looking (drag) and touch movement arrive
 // through the two refs HouseViewer's overlay writes into; keyboard movement is read here directly.
-export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef }) {
+export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
@@ -63,6 +63,14 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     window.__homevisionWalk = player.current
     return () => delete window.__homevisionWalk
   }, [])
+
+  // tell the scene where you are while you walk (doors swing open as you come near), and that you are gone when you leave
+  useEffect(() => {
+    const presence = presenceRef.current
+    return () => {
+      presence.active = false
+    }
+  }, [presenceRef])
 
   useEffect(() => {
     saved.current = {
@@ -225,6 +233,7 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     const z = p.z + offsetZ
     const walkFov = verticalFov(p.hfov, camera.aspect)
     const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
+    Object.assign(presenceRef.current, { active: true, x, y: p.ground, z })
 
     if (entering) {
       const e = smoothstep(enterT.current)
