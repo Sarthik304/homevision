@@ -78,7 +78,7 @@ function cleanRoom(room) {
   const height = numberIn(room.height, MIN_SIZE, MAX_SIZE, 4)
   const wallKeys = room.shape === 'L' ? L_WALL_KEYS : RECT_WALL_KEYS // an L room has six walls
   const walls = isObject(room.walls) ? room.walls : {}
-  return {
+  const cleaned = {
     ...room,
     id: idOr(room.id),
     name: typeof room.name === 'string' ? room.name.slice(0, MAX_NAME_LENGTH) : 'Room',
@@ -98,6 +98,9 @@ function cleanRoom(room) {
     interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
     furniture: objects(room.furniture).map(cleanFurniture),
   }
+  // an outside colour is optional, so a bad one is dropped rather than replaced
+  if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
+  return cleaned
 }
 
 // returns the rooms safe to load, or null when `rooms` isn't a list of rooms at all

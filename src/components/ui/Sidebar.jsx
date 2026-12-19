@@ -826,6 +826,19 @@ export default function Sidebar() {
           <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} />
 
           <div>
+            <ColorField label="Outside wall colour" value={selectedRoom.exteriorColor ?? selectedRoom.wallColor} target="exterior" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoom(selectedRoom.id, { exteriorColor: c })} color={color} />
+            {selectedRoom.exteriorColor && (
+              <button
+                className="pixel-btn"
+                onClick={() => updateRoom(selectedRoom.id, { exteriorColor: undefined })}
+                style={{ marginTop: 6, background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 11, fontWeight: 700, padding: 0 }}
+              >
+                Same as the inside
+              </button>
+            )}
+          </div>
+
+          <div>
             <label style={fieldLabel}>Floor finish</label>
             <select
               value={selectedRoom.floorMaterial ?? 'plain'}

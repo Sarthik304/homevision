@@ -17,6 +17,25 @@ export const DEFAULT_WALL_THICKNESS = 0.23 // matches wallGeometry's WALL_THICKN
 const EPS = 1e-6
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
+// Cuts each box of a wall at its centre line and says which parts face the outdoors, so the outside of
+// a wall can be a different colour from the inside. `insideSign` is the side (+1 / -1 along the wall's
+// local z) that faces into the room; boxes already wholly on one side are left whole.
+export function splitByFace(layers, insideSign) {
+  const out = []
+  layers.forEach((layer) => {
+    // depths measured toward the room, so "inside" is always positive
+    const from = insideSign > 0 ? layer.d0 : -layer.d1
+    const to = insideSign > 0 ? layer.d1 : -layer.d0
+    if (to <= EPS) out.push({ ...layer, outside: true })
+    else if (from >= -EPS) out.push({ ...layer, outside: false })
+    else {
+      const cut = (a, b, outside) => ({ ...layer, d0: Math.min(a, b), d1: Math.max(a, b), outside })
+      out.push(cut(layer.d0, 0, insideSign > 0), cut(0, layer.d1, insideSign < 0))
+    }
+  })
+  return out
+}
+
 export function isPlannable(room) {
   return (room.shape ?? 'rect') !== 'quad' && !room.rotation
 }

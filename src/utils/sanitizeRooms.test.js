@@ -75,6 +75,12 @@ describe('sanitizeRooms', () => {
     expect('floorMaterial' in sanitizeRooms([bare()])[0]).toBe(false) // old designs stay as they were
   })
 
+  it('keeps a valid outside wall colour and drops an invalid one', () => {
+    expect(sanitizeRooms([bare({ exteriorColor: '#336699' })])[0].exteriorColor).toBe('#336699')
+    expect('exteriorColor' in sanitizeRooms([bare({ exteriorColor: 'red; background:url(x)' })])[0]).toBe(false)
+    expect('exteriorColor' in sanitizeRooms([bare()])[0]).toBe(false)
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

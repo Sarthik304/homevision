@@ -8,6 +8,7 @@ import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
+import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
@@ -25,6 +26,10 @@ const DOOR_HEIGHT = 2.1
 const WINDOW_SILL = 0.9
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
+// a rotated or four-sided room's walls overlap at its corners (they aren't planned like other rooms');
+// each stops a fraction of a millimetre short of the last so their tops don't flicker against each other,
+// and the steps differ from the interior walls' so those can't line up with them either
+const CORNER_TOP_STEP = 0.0007 // meters
 const FLOOR_SHADOW_DEPTH = 0.4 // meters the soft floor shadow reaches into the room from a wall
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
@@ -653,27 +658,29 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, glassColor, trimColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
     () => plannedLayers ?? [{ s0: 0, s1: length, d0: -thickness / 2, d1: thickness / 2 }],
     [plannedLayers, length, thickness]
   )
+  const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
+  // with a separate outside colour, each box is cut at the wall's centre so the two faces can differ
+  const faces = useMemo(() => (exteriorColor ? splitByFace(layers, insideSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, insideSign, exteriorColor])
   const builtLayers = useMemo(() => {
     const solid = buildSolidSegments(length, openings, WALL_HEIGHT - topTrim)
-    return layers.map((layer) => {
+    return faces.map((layer) => {
       const boxes = clipSegments(solid, Math.max(0, layer.s0), Math.max(0, length - layer.s1), length)
       // the part of a layer that runs past the wall's ends is plain masonry (a corner), no openings
       if (layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT - topTrim })
       if (layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT - topTrim })
       return { ...layer, boxes }
     })
-  }, [length, openings, layers, topTrim])
+  }, [length, openings, faces, topTrim])
   const depthLow = Math.min(...layers.map((l) => l.d0))
   const depthHigh = Math.max(...layers.map((l) => l.d1))
   const windowOpenings = openings.filter((o) => o.type === 'window')
-  const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   // skirting, door and window frames and sills go on each surface that faces a room: a boundary wall has
@@ -729,7 +736,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
             onClick={handleClick}
           >
             <boxGeometry args={[seg.w, seg.h, layer.d1 - layer.d0]} />
-            <meshStandardMaterial color={color} />
+            <meshStandardMaterial color={layer.outside ? exteriorColor : color} />
           </mesh>
         ))
       )}
@@ -880,13 +887,15 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
 
       {wallDefs
         .filter((w) => walls[w.key])
-        .map((w) => (
+        .map((w, index) => (
           <WallWithOpenings
             key={w.key}
+            topTrim={isPlannable(room) ? 0 : CORNER_TOP_STEP * index}
             length={w.length}
             position={w.position}
             rotation={w.rotation}
             layers={w.layers}
+            exteriorColor={room.exteriorColor}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
             trimColor={palette.trim}

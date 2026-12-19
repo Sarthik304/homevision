@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWallPlan, getWallPlan } from './wallPlan'
+import { buildWallPlan, getWallPlan, splitByFace } from './wallPlan'
 import { getRoomWallLayout } from './wallGeometry'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 
@@ -176,5 +176,32 @@ describe('performance', () => {
     const started = performance.now()
     buildWallPlan(rooms)
     expect(performance.now() - started).toBeLessThan(2000)
+  })
+})
+
+describe('splitByFace', () => {
+  it('leaves a box that is wholly on one side whole, and says which side', () => {
+    expect(splitByFace([{ s0: 0, s1: 3, d0: 0, d1: 0.115 }], 1)).toEqual([{ s0: 0, s1: 3, d0: 0, d1: 0.115, outside: false }])
+    expect(splitByFace([{ s0: 0, s1: 3, d0: -0.115, d1: 0 }], 1)).toEqual([{ s0: 0, s1: 3, d0: -0.115, d1: 0, outside: true }])
+  })
+
+  it('cuts a box that spans the wall at its centre, outer half and inner half', () => {
+    const [first, second] = splitByFace([{ s0: 0, s1: 3, d0: -0.115, d1: 0.115 }], 1)
+    expect(first).toMatchObject({ d0: -0.115, d1: 0, outside: true })
+    expect(second).toMatchObject({ d0: 0, d1: 0.115, outside: false })
+  })
+
+  it('reads the sides the other way round when the room is on the wall\'s negative side', () => {
+    const [first, second] = splitByFace([{ s0: 0, s1: 3, d0: -0.115, d1: 0.115 }], -1)
+    expect(first).toMatchObject({ d0: -0.115, d1: 0, outside: false }) // negative depths face the room here
+    expect(second).toMatchObject({ d0: 0, d1: 0.115, outside: true })
+  })
+
+  it('splits what the real plan builds, so a lone room\'s walls have an outer and an inner face', () => {
+    const lone = [room(1, 0, 0, 5, 4)]
+    const top = buildWallPlan(lone).get(1).find((d) => d.key === 'top')
+    const faces = splitByFace(top.layers, 1) // the top wall's room-facing side is +z
+    expect(faces.some((f) => f.outside)).toBe(true)
+    expect(faces.some((f) => !f.outside)).toBe(true)
   })
 })
