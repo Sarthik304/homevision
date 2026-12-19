@@ -2,7 +2,8 @@
 // furniture become 2D segments in "house" coordinates — the same x/z space rooms use before
 // HouseViewer recenters the house on the grid — and the player is a circle that gets pushed out
 // of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
-import { INTERIOR_WALL_THICKNESS, getRoomWallLayout, wallInwardSign } from './wallGeometry'
+import { INTERIOR_WALL_THICKNESS, faceDepthAt, getRoomWallLayout, wallInwardSign } from './wallGeometry'
+import { isPlannable } from './wallPlan'
 import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
 import { openingRange } from './wallPlan2d'
 import { levelOf } from '../constants/levels'
@@ -50,10 +51,23 @@ function solidRanges(length, doors) {
   return ranges
 }
 
+// the parts of two sorted lists of [start, end] ranges that are in both
+function overlapOf(first, second) {
+  const out = []
+  first.forEach(([a0, a1]) => second.forEach(([b0, b1]) => {
+    const from = Math.max(a0, b0)
+    const to = Math.min(a1, b1)
+    if (to - from > EPS) out.push([from, to])
+  }))
+  return out
+}
+
 // one wall (laid out the way Room3D's WallWithOpenings places it: centered at `position`, running
-// along its own local X, turned by rotationY) -> one segment per solid stretch between its doors
-function wallSegments(room, position, rotationY, length, thickness, doors) {
-  return solidRanges(length, doors).map(([from, to]) => {
+// along its own local X, turned by rotationY) -> one segment per solid stretch between its doors, and, when
+// `built` (the stretches the wall is actually built along) is given, only along those
+function wallSegments(room, position, rotationY, length, thickness, doors, built = null) {
+  const solid = solidRanges(length, doors)
+  return (built ? overlapOf(solid, built) : solid).map(([from, to]) => {
     const a = rotY(from - length / 2, 0, rotationY)
     const b = rotY(to - length / 2, 0, rotationY)
     const start = roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
@@ -117,14 +131,19 @@ export function buildWalkSegments(rooms, level = null) {
             def.rotation[1],
             def.length,
             thicknessByKey[def.key] ?? boundaryThickness,
-            doors.filter((d) => d.wall === def.key)
+            doors.filter((d) => d.wall === def.key),
+            // a wall of a room that isn't planned with its neighbours is only there where it isn't shared away
+            isPlannable(room) ? null : def.layers.map((l) => [Math.max(0, l.s0), Math.min(def.length, l.s1)])
           )
         )
         // each door's leaf stands open square to the wall, so it is something to bump into too
         ownedDoors(room, rooms)
           .filter((d) => d.wall === def.key)
           .forEach((door) => {
-            segments.push(leafSegment(room, def.position, def.rotation[1], def.length, def.pictureDepth, wallInwardSign(def.position, def.rotation[1]), door))
+            const side = wallInwardSign(def.position, def.rotation[1])
+            const [start, end] = openingRange(def.length, door)
+            const depth = faceDepthAt(def.layers, (start + end) / 2, side, def.pictureDepth) // less where a neighbour shares the wall
+            segments.push(leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door))
           })
       })
 

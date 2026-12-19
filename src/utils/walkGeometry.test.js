@@ -97,6 +97,30 @@ describe('buildWalkSegments', () => {
     })
   })
 
+  describe('walls shared with a neighbour', () => {
+    const square = (w, h) => ({ tl: { x: 0, y: 0 }, tr: { x: w, y: 0 }, br: { x: w, y: h }, bl: { x: 0, y: h } })
+    const quad = makeRoom({ id: 2, x: 6, y: 0, width: 5, height: 6, shape: 'quad', corners: square(5, 6) })
+    const plain = makeRoom({ id: 1, x: 0, y: 0, width: 6, height: 6 })
+
+    it('is not blocked twice: a four-sided room leaves out the wall a plain room already builds', () => {
+      const segments = buildWalkSegments([plain, quad])
+      // the plain room's right wall is a segment on x = 6; the quad's own (it would lie on x = 6.115) is not there
+      expect(segments.filter((s) => Math.abs(s.ax - 6) < 1e-6 && Math.abs(s.bx - 6) < 1e-6)).toHaveLength(1)
+      expect(segments.filter((s) => Math.abs(s.ax - 6.115) < 1e-3 && Math.abs(s.bx - 6.115) < 1e-3)).toHaveLength(0)
+    })
+
+    it('still has all four walls when the rooms are apart', () => {
+      expect(buildWalkSegments([{ ...plain, x: -20 }, quad])).toHaveLength(4 + 4)
+    })
+
+    it('lets someone in the four-sided room walk right up to the wall the plain room builds, and no closer', () => {
+      const segments = buildWalkSegments([plain, quad])
+      const pushed = resolveCollisions({ x: 6.1, z: 3 }, segments)
+      expect(pushed.x).toBeGreaterThan(6.1)
+      expect(pushed.x).toBeLessThan(6.5) // not held back by an invisible second wall
+    })
+  })
+
   it('adds 4 edges per furniture item and 1+ per interior wall', () => {
     const room = makeRoom({
       furniture: [{ id: 'f', x: 1, y: 1, width: 1, depth: 1, rotation: 0 }],
