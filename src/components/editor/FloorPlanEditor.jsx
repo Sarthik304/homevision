@@ -25,6 +25,8 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
+import { getRoomWallLayout } from '../../utils/wallGeometry'
+import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 
@@ -95,7 +97,21 @@ function solidWallStretches(lengthPx, doors) {
 // a plain rectangle's four walls, as edges for EdgeWalls: each runs the way its doors/windows are
 // measured along it (left→right on the top and bottom, top→bottom on the sides), and `inward` says
 // which way is into the room
-function RoomWalls({ room, pixelW, pixelH, isSelected, color, selectedWallKey, onSelectWall }) {
+// each wall's planned masonry (the same boxes the 3D view builds), cut for its doors and windows, in plan pixels
+function plannedMasonry(room, rooms) {
+  const openings = [...(room.doors ?? []), ...(room.windows ?? [])]
+  return Object.fromEntries(
+    getRoomWallLayout(room, rooms).defs.map((def) => [
+      def.key,
+      {
+        rects: wallMasonryRects(room, def, openings.filter((o) => o.wall === def.key)).map((r) => ({ x: r.x * SCALE, y: r.y * SCALE, w: r.w * SCALE, h: r.h * SCALE })),
+        half: def.pictureDepth * SCALE,
+      },
+    ])
+  )
+}
+
+function RoomWalls({ room, rooms, pixelW, pixelH, isSelected, color, selectedWallKey, onSelectWall }) {
   const edges = [
     { key: 'top', from: { x: 0, y: 0 }, to: { x: pixelW, y: 0 }, inward: 1 },
     { key: 'bottom', from: { x: 0, y: pixelH }, to: { x: pixelW, y: pixelH }, inward: -1 },
@@ -109,6 +125,7 @@ function RoomWalls({ room, pixelW, pixelH, isSelected, color, selectedWallKey, o
       doors={room.doors ?? []}
       windows={room.windows ?? []}
       pictures={room.pictures ?? []}
+      masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
       color={color}
       selectedWallKey={selectedWallKey}
@@ -120,7 +137,7 @@ function RoomWalls({ room, pixelW, pixelH, isSelected, color, selectedWallKey, o
 // wall/door/window rendering for any room whose boundary is a list of straight edges, at any angle. An edge's
 // normal (the way a door swings, and picture markers hang) is its left-hand side as drawn; `edge.inward: -1`
 // flips it for an edge drawn the other way round.
-function EdgeWalls({ edges, walls, doors, windows, pictures, isSelected, color, selectedWallKey, onSelectWall }) {
+function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected, color, selectedWallKey, onSelectWall }) {
   return edges.filter((edge) => walls[edge.key]).map((edge) => {
     const dx = edge.to.x - edge.from.x
     const dy = edge.to.y - edge.from.y
@@ -138,11 +155,17 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, isSelected, color, 
     const wallWindows = windows.filter((w) => w.wall === edge.key)
     const wallPictures = pictures.filter((p) => p.wall === edge.key)
     const solids = solidWallStretches(lengthPx, wallDoors)
+    const built = masonry?.[edge.key] // the wall drawn at its real thickness, when the room's walls are planned
+    const wallFill = wallHighlighted || isSelected ? color.brand : color.text
     const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI
 
     return (
       <Group key={edge.key}>
-        {solids.map(([s, e2], i) => {
+        {built?.rects.map((r, i) => (
+          <Rect key={`masonry-${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={wallFill} stroke={wallFill} strokeWidth={0.4} listening={false} />
+        ))}
+
+        {!built && solids.map(([s, e2], i) => {
           const [sx, sy] = toPoint(s)
           const [ex, ey] = toPoint(e2)
           return (
@@ -187,14 +210,19 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, isSelected, color, 
           const end = Math.min(lengthPx, start + w)
           const [sx, sy] = toPoint(start)
           const [ex, ey] = toPoint(end)
-          return (
-            <Line
-              key={win.id}
-              points={[sx, sy, ex, ey]}
-              stroke={color.window}
-              strokeWidth={5}
-              lineCap="square"
-            />
+          // drawn as an architect would: three thin lines across the gap (both faces and the glass between)
+          return built ? (
+            [-1, 0, 1].map((k) => (
+              <Line
+                key={`${win.id}-${k}`}
+                points={[sx + nx * k * built.half, sy + ny * k * built.half, ex + nx * k * built.half, ey + ny * k * built.half]}
+                stroke={color.window}
+                strokeWidth={k === 0 ? 1.6 : 1}
+                listening={false}
+              />
+            ))
+          ) : (
+            <Line key={win.id} points={[sx, sy, ex, ey]} stroke={color.window} strokeWidth={5} lineCap="square" />
           )
         })}
 
@@ -203,6 +231,16 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, isSelected, color, 
           const start = Math.max(0, d.offset * lengthPx - w / 2)
           const mid = start + w / 2
           const [cx, cy] = toPoint(mid)
+          if (built) {
+            // the leaf, opened square to the wall into the room, and the arc it sweeps
+            const [hx, hy] = toPoint(start)
+            return (
+              <Group key={d.id} listening={false}>
+                <Line points={[hx, hy, hx + nx * w, hy + ny * w]} stroke={color.muted} strokeWidth={1.2} />
+                <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx, ny], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+              </Group>
+            )
+          }
           return (
             <Line
               key={d.id}
@@ -240,7 +278,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, isSelected, color, 
   })
 }
 
-function LRoomWalls({ room, pixelW, pixelH, pixelNW, pixelNH, isSelected, color, selectedWallKey, onSelectWall }) {
+function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected, color, selectedWallKey, onSelectWall }) {
   return (
     <EdgeWalls
       edges={getLEdges(pixelW, pixelH, pixelNW, pixelNH)}
@@ -248,6 +286,7 @@ function LRoomWalls({ room, pixelW, pixelH, pixelNW, pixelNH, isSelected, color,
       doors={room.doors ?? []}
       windows={room.windows ?? []}
       pictures={room.pictures ?? []}
+      masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
       color={color}
       selectedWallKey={selectedWallKey}
@@ -1637,6 +1676,7 @@ export default function FloorPlanEditor() {
                 {isL ? (
                   <LRoomWalls
                     room={room}
+                    rooms={rooms}
                     pixelW={pixelW}
                     pixelH={pixelH}
                     pixelNW={pixelNW}
@@ -1658,6 +1698,7 @@ export default function FloorPlanEditor() {
                 ) : (
                   <RoomWalls
                     room={room}
+                    rooms={rooms}
                     pixelW={pixelW}
                     pixelH={pixelH}
                     isSelected={isSelected}
