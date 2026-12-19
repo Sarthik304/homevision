@@ -482,6 +482,7 @@ const selectSidebarState = (s) => ({
   addFloor: s.addFloor,
   removeRoom: s.removeRoom,
   duplicateRoom: s.duplicateRoom,
+  tidyUp: s.tidyUp,
   toggleWall: s.toggleWall,
   addDoor: s.addDoor,
   updateDoor: s.updateDoor,
@@ -520,6 +521,7 @@ export default function Sidebar() {
     addFloor,
     removeRoom,
     duplicateRoom,
+    tidyUp,
     toggleWall,
     addDoor,
     updateDoor,
@@ -565,6 +567,7 @@ export default function Sidebar() {
   const [doorWallChoice, setDoorWallChoice] = useState('top')
   const [windowWallChoice, setWindowWallChoice] = useState('top')
   const [newRoomShape, setNewRoomShape] = useState('rect')
+  const [tidyMessage, setTidyMessage] = useState(null)
   const isMobile = useIsMobile()
   // sideways phone: the panel slides in from the right so the plan stays visible and usable beside
   // it, instead of a bottom sheet covering most of a screen that is only ~390px tall
@@ -581,6 +584,12 @@ export default function Sidebar() {
   useEffect(() => {
     if (activeView === '3d') setMobileOpen(false)
   }, [activeView])
+
+  useEffect(() => {
+    if (!tidyMessage) return
+    const timer = setTimeout(() => setTidyMessage(null), 3500)
+    return () => clearTimeout(timer)
+  }, [tidyMessage])
 
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
   const availableWalls = selectedRoom ? getWallKeys(selectedRoom).filter((key) => selectedRoom.walls[key]) : []
@@ -780,6 +789,22 @@ export default function Sidebar() {
           <button className="pixel-btn" onClick={addFloor} style={secondaryButton}>
             + Add floor (no walls)
           </button>
+          <button
+            className="pixel-btn"
+            title="Nudge rooms that are a few centimetres off into line, so neighbours sit flush"
+            onClick={() => {
+              const moved = tidyUp()
+              setTidyMessage(moved === 0 ? 'Everything is already lined up.' : `Lined up ${moved} room${moved === 1 ? '' : 's'}.`)
+            }}
+            style={secondaryButton}
+          >
+            Tidy up rooms
+          </button>
+          {tidyMessage && (
+            <div role="status" style={{ fontSize: 11, color: color.muted, textAlign: 'center' }}>
+              {tidyMessage}
+            </div>
+          )}
         </div>
       </div>
 

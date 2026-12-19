@@ -205,3 +205,21 @@ describe('adding and removing rooms', () => {
     expect(Object.values(floor.walls).every((present) => present === false)).toBe(true)
   })
 })
+
+describe('Tidy up rooms', () => {
+  it('says so when everything is already lined up', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tidy up rooms' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Everything is already lined up.')
+  })
+
+  it('lines up rooms that are a few centimetres off and says how many', () => {
+    useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, x: 12.07 } : r)) })
+    render(<Sidebar />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tidy up rooms' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Lined up 1 room.')
+    expect(getRoom(BEDROOM_ID).x).toBeCloseTo(12, 6)
+  })
+})

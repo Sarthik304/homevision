@@ -203,3 +203,34 @@ describe('duplicateRoom', () => {
     expect(store().rooms).toHaveLength(2)
   })
 })
+
+describe('tidyUp', () => {
+  it('moves rooms that are a few centimetres off, reports how many, and is one undo step', () => {
+    useHouseStore.setState({ rooms: [{ ...getRoom(1) }, { ...getRoom(2), x: 12.06 }] })
+    store().loadRooms(store().rooms)
+
+    expect(store().tidyUp()).toBe(1)
+    expect(getRoom(2).x).toBeCloseTo(12, 6)
+
+    store().undo()
+    expect(getRoom(2).x).toBeCloseTo(12.06, 6)
+  })
+
+  it('does nothing, and records nothing, when everything is already lined up', () => {
+    expect(store().tidyUp()).toBe(0)
+    expect(store().canUndo).toBe(false)
+  })
+
+  it('moves a shared doorway along with the room it sits in', () => {
+    store().addDoor(1, 'right') // a doorway between the living room and the bedroom
+    store().loadRooms(store().rooms)
+    useHouseStore.setState({ rooms: store().rooms.map((r) => (r.id === 2 ? { ...r, x: 12.05, y: 0.04 } : r)) })
+
+    store().tidyUp()
+
+    const door = getRoom(2).doors[0]
+    expect(getRoom(2).y).toBeCloseTo(0, 6)
+    expect(door.wall).toBe('left')
+    expect(door.offset).toBeCloseTo(0.5, 2) // still facing the doorway in the living room's wall
+  })
+})

@@ -6,6 +6,7 @@ import { nextId } from '../utils/id'
 import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
 import { clearAutosave, readAutosave } from '../utils/autosave'
+import { tidyRooms } from '../utils/tidyRooms'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -279,6 +280,21 @@ const useHouseStore = create((set, get) => ({
     travelTo(set, get, future.pop())
     syncHistoryFlags()
     return true
+  },
+
+  // nudges rooms that are a few centimetres off into line with their neighbours (see tidyRooms); shared
+  // doorways follow the rooms they sit between. Returns how many rooms moved.
+  tidyUp: () => {
+    const { rooms, movedIds } = tidyRooms(get().rooms)
+    if (movedIds.length === 0) return 0
+    set(() => {
+      let next = rooms
+      movedIds.forEach((id) => {
+        next = resyncSharedDoors(next, next.find((r) => r.id === id))
+      })
+      return { rooms: next }
+    })
+    return movedIds.length
   },
 
   // adds a copy of a room, offset a metre down-right, and selects it
