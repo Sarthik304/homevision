@@ -53,10 +53,24 @@ create policy "Users can insert their own designs"
   on public.designs for insert
   with check (auth.uid() = user_id);
 
+-- `using` says which rows may be changed; `with check` says what they may become. Without it a user could
+-- change a row's user_id and hand their design to somebody else's account.
 drop policy if exists "Users can update their own designs" on public.designs;
 create policy "Users can update their own designs"
   on public.designs for update
-  using (auth.uid() = user_id);
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Size limits, so one account can't store enormous rows: a name of up to 200 characters (the app allows 80) and a
+-- design of up to 10 MB of JSON (pictures are shrunk before they are stored, so real designs are far smaller).
+-- `not valid` applies them to new and changed rows only, so re-running this never fails on designs saved before.
+alter table public.designs drop constraint if exists designs_name_length;
+alter table public.designs add constraint designs_name_length
+  check (char_length(name) between 1 and 200) not valid;
+
+alter table public.designs drop constraint if exists designs_rooms_size;
+alter table public.designs add constraint designs_rooms_size
+  check (octet_length(rooms::text) <= 10000000) not valid;
 
 drop policy if exists "Users can delete their own designs" on public.designs;
 create policy "Users can delete their own designs"
