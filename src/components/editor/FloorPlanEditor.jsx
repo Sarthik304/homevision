@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
 import { Stage, Layer, Rect, Group, Line, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
@@ -29,6 +29,7 @@ import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
 import { getRoomWallLayout } from '../../utils/wallGeometry'
 import { ownedDoors } from '../../utils/doorLeaf'
+import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -715,7 +716,8 @@ function ZoomButton({ children, onClick, title, color }) {
 
 // state selector for useShallow
 const selectFloorPlanState = (s) => ({
-  rooms: s.rooms,
+  allRooms: s.rooms,
+  activeLevel: s.activeLevel,
   selectedRoomId: s.selectedRoomId,
   selectRoom: s.selectRoom,
   updateRoom: s.updateRoom,
@@ -740,7 +742,8 @@ const selectFloorPlanState = (s) => ({
 
 export default function FloorPlanEditor() {
   const {
-    rooms,
+    allRooms,
+    activeLevel,
     selectedRoomId,
     selectRoom,
     updateRoom,
@@ -762,6 +765,10 @@ export default function FloorPlanEditor() {
     unit,
     setViewCenter,
   } = useHouseStore(useShallow(selectFloorPlanState))
+  // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
+  // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
+  const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
+  const guideRooms = useMemo(() => (activeLevel > 0 ? roomsOnLevel(allRooms, activeLevel - 1) : []), [allRooms, activeLevel])
   const color = getColors(darkMode)
   const containerRef = useRef(null)
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 })
@@ -821,7 +828,7 @@ export default function FloorPlanEditor() {
     const updateSize = () => setStageSize({ width: el.clientWidth, height: el.clientHeight })
     updateSize()
     // frame the whole house whenever the editor opens, instead of dropping it in the top-left corner
-    const fit = fitView(useHouseStore.getState().rooms, { width: el.clientWidth, height: el.clientHeight }, fitOptions())
+    const fit = fitView(roomsOnLevel(useHouseStore.getState().rooms, useHouseStore.getState().activeLevel), { width: el.clientWidth, height: el.clientHeight }, fitOptions())
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
     const observer = new ResizeObserver(updateSize)
@@ -1605,7 +1612,7 @@ export default function FloorPlanEditor() {
     paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
     sheet.document.write(
       sheetHtml({
-        title: useDesignsStore.getState().activeDesignName ?? 'My floor plan',
+        title: `${useDesignsStore.getState().activeDesignName ?? 'My floor plan'}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`,
         dateText: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }),
         imageUrl: picture.toDataURL('image/png'),
         summary: roomSummary(rooms, unit),
@@ -1678,6 +1685,25 @@ export default function FloorPlanEditor() {
         onTap={handleStageClick}
       >
         <Layer>
+          {/* the floor below, faintly, so what you draw lines up with it */}
+          {guideRooms.map((room) => {
+            const box = getRoomAABB(room) ?? { x: room.x, y: room.y, width: room.width, height: room.height }
+            return (
+              <Rect
+                key={`guide-${room.id}`}
+                x={box.x * SCALE + PADDING}
+                y={box.y * SCALE + PADDING}
+                width={box.width * SCALE}
+                height={box.height * SCALE}
+                stroke={color.muted}
+                strokeWidth={1.5}
+                dash={[6, 5]}
+                opacity={0.55}
+                listening={false}
+              />
+            )
+          })}
+
           {rooms.map((room) => {
             const isSelected = selectedRoomIds.includes(room.id)
             const pixelX = room.x * SCALE + PADDING

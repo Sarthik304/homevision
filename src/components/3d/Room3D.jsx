@@ -11,6 +11,7 @@ import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HEIGHT, DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from '../../utils/doorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
+import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
 import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
@@ -24,11 +25,11 @@ import {
   resizePictureToPoint,
 } from '../../utils/pictureGeometry'
 
-const WALL_HEIGHT = 3
 const DOOR_HEIGHT = 2.1
 const WINDOW_SILL = 0.9
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
+const SLAB_SINK = 0.003 // the slab's top sits this far under the room's floor, so the two surfaces don't flicker
 // a rotated or four-sided room's walls overlap at its corners (they aren't planned like other rooms');
 // each stops a fraction of a millimetre short of the last so their tops don't flicker against each other,
 // and the steps differ from the interior walls' so those can't line up with them either
@@ -880,7 +881,20 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
   const leafDoors = ownedDoors(room, rooms) // a doorway shared with a neighbour has one door, not two
 
   return (
-    <group position={[posX, 0, posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
+    <group position={[posX, levelElevation(levelOf(room)), posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
+      {/* the floor a room above sits on: a slab under it, which is also the ceiling of whatever is below */}
+      {levelOf(room) > 0 &&
+        (polygonPoints ? (
+          <mesh position={[0, -SLAB_THICKNESS - SLAB_SINK, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <extrudeGeometry args={[floorShape, { depth: SLAB_THICKNESS, bevelEnabled: false }]} />
+            <meshStandardMaterial color={palette.ceiling} />
+          </mesh>
+        ) : (
+          <mesh position={[0, -SLAB_THICKNESS / 2 - SLAB_SINK, 0]} castShadow receiveShadow>
+            <boxGeometry args={[width, SLAB_THICKNESS, height]} />
+            <meshStandardMaterial color={palette.ceiling} />
+          </mesh>
+        ))}
       <mesh
         position={[0, 0, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -913,7 +927,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       </mesh>
 
       {anyWalls && (
-        <mesh position={[0, WALL_HEIGHT, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+        <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
           {polygonPoints ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
           <meshStandardMaterial color={palette.ceiling} />
         </mesh>

@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Quaternion, Raycaster, Vector2 } from 'three'
 import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
 import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walkSteering'
+import { levelElevation } from '../../constants/levels'
 
 // Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
 // cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
@@ -204,19 +205,20 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     const x = p.x + offsetX
     const z = p.z + offsetZ
     const walkFov = verticalFov(p.hfov, camera.aspect)
+    const eyeY = levelElevation(start.level ?? 0) + EYE_HEIGHT // the floor you are on, plus eye height
 
     if (entering) {
       const e = smoothstep(enterT.current)
       camera.position.set(
         origin.position.x + (x - origin.position.x) * e,
-        origin.position.y + (EYE_HEIGHT - origin.position.y) * e,
+        origin.position.y + (eyeY - origin.position.y) * e,
         origin.position.z + (z - origin.position.z) * e
       )
       camera.quaternion.slerpQuaternions(origin.quaternion, quat, e)
       camera.fov = origin.fov + (walkFov - origin.fov) * e
       camera.updateProjectionMatrix()
     } else {
-      camera.position.set(x, EYE_HEIGHT, z)
+      camera.position.set(x, eyeY, z)
       camera.quaternion.copy(quat)
       // follows the scroll wheel and any window resize; only rebuilt when it actually changed
       if (Math.abs(camera.fov - walkFov) > 0.01) {

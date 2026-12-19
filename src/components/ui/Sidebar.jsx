@@ -14,6 +14,7 @@ import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
+import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 
 const getSectionHeader = (color) => ({
   fontSize: 11,
@@ -482,6 +483,10 @@ const selectSidebarState = (s) => ({
   addFloor: s.addFloor,
   removeRoom: s.removeRoom,
   duplicateRoom: s.duplicateRoom,
+  activeLevel: s.activeLevel,
+  setActiveLevel: s.setActiveLevel,
+  addLevel: s.addLevel,
+  removeLevel: s.removeLevel,
   tidyUp: s.tidyUp,
   toggleWall: s.toggleWall,
   addDoor: s.addDoor,
@@ -521,6 +526,10 @@ export default function Sidebar() {
     addFloor,
     removeRoom,
     duplicateRoom,
+    activeLevel,
+    setActiveLevel,
+    addLevel,
+    removeLevel,
     tidyUp,
     toggleWall,
     addDoor,
@@ -591,6 +600,8 @@ export default function Sidebar() {
     return () => clearTimeout(timer)
   }, [tidyMessage])
 
+  const levels = levelCount(rooms)
+  const levelRooms = roomsOnLevel(rooms, activeLevel)
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
   const availableWalls = selectedRoom ? getWallKeys(selectedRoom).filter((key) => selectedRoom.walls[key]) : []
   const doorWall = availableWalls.includes(doorWallChoice) ? doorWallChoice : availableWalls[0]
@@ -700,9 +711,61 @@ export default function Sidebar() {
       )}
 
       <div>
-        <div style={{ ...sectionHeader, marginBottom: 10 }}>Rooms</div>
+        {/* the floors of the house: pick one to edit, add another above, or take one away */}
+        <div style={{ ...sectionHeader, marginBottom: 8 }}>Floors</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          {Array.from({ length: levels }, (_, level) => {
+            const active = level === activeLevel
+            return (
+              <button
+                key={level}
+                className="pixel-btn"
+                aria-pressed={active}
+                onClick={() => setActiveLevel(level)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: radius.sm,
+                  border: `1px solid ${active ? color.brand : color.border}`,
+                  background: active ? color.brandTint : color.bg,
+                  color: active ? color.brand : color.muted,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: active ? 700 : 500,
+                }}
+              >
+                {levelName(level)}
+              </button>
+            )
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+          {levels < MAX_LEVELS && (
+            <button
+              className="pixel-btn"
+              title="Add a floor above the top one, starting from the outline of the floor below"
+              onClick={addLevel}
+              style={{ ...secondaryButton, padding: '7px' }}
+            >
+              + Add a floor above
+            </button>
+          )}
+          {levels > 1 && (
+            <button
+              className="pixel-btn"
+              title="Remove this floor and everything on it"
+              onClick={() => {
+                if (window.confirm(`Remove the ${levelName(activeLevel).toLowerCase()} and all its rooms? This can't be undone.`)) removeLevel(activeLevel)
+              }}
+              style={{ ...secondaryButton, padding: '7px', borderColor: color.danger, color: color.danger }}
+            >
+              Remove this floor
+            </button>
+          )}
+        </div>
 
-        {rooms.map((room) => {
+        <div style={{ ...sectionHeader, marginBottom: 10 }}>Rooms{levels > 1 ? ` — ${levelName(activeLevel)}` : ''}</div>
+
+        {levelRooms.map((room) => {
           const isSelected = room.id === selectedRoomId
           const isHovered = room.id === hoveredRoomId
 

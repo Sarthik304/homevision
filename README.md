@@ -25,6 +25,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
+- **Several floors** — "Floors" in the sidebar: add a floor above (it starts as the outline of the floor below, with no furniture, doors or windows), switch between floors, remove one. The 2D plan edits one floor at a time with the floor below shown as a faint dashed guide; the 3D view stacks all the floors with a slab between them and a "Show" switch to hide the upper floors and look inside the lower ones. Walls, doorways and tidy-up work within each floor, and the walkthrough walks the floor you are on
 - **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account, sharing and photo import still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
@@ -133,6 +134,7 @@ src/
 ├── constants/
 │   ├── floors.js                # The floor finishes a room can have
 │   ├── floorPlan.js             # Shared 2D scale/padding constants (editor <-> store)
+│   ├── levels.js                # Floors: a room's level, floor heights, how many levels a house has
 │   ├── lshape.js                # L-shaped room edge/wall-key geometry
 │   └── furniture.js             # Furniture presets (type, size, color) offered in the sidebar
 ├── utils/

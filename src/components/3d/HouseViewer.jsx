@@ -16,6 +16,7 @@ import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_T
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildWalkSegments, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
 import { fitCameraToBox } from '../../utils/cameraFit'
+import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../../constants/levels'
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
@@ -243,12 +244,10 @@ function ScreenshotBridge({ captureRef }) {
   return null
 }
 
-const HOUSE_HEIGHT = 3 // meters, matches the wall height Room3D builds
-
 // Frames the whole house when the 3D view opens (and again if the phone is turned the other way),
 // instead of leaving the camera at a fixed spot where the house is a small island in empty grid.
 // After that the camera is yours — orbiting, zooming and panning are never overridden.
-function FitCameraToHouse({ width, depth, layoutVersion }) {
+function FitCameraToHouse({ width, depth, height, layoutVersion }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const invalidate = useThree((s) => s.invalidate)
@@ -257,18 +256,18 @@ function FitCameraToHouse({ width, depth, layoutVersion }) {
   const framedFor = useRef(null) // what the camera was last framed for: screen orientation + which layout
 
   useEffect(() => {
-    const framing = `${portrait}|${layoutVersion}`
+    const framing = `${portrait}|${layoutVersion}|${height}` // turning the phone, a new layout or a new floor each re-frame the house
     if (!controls || width <= 0 || framedFor.current === framing) return
     framedFor.current = framing
     const { position, target } = fitCameraToBox(
-      { width, depth, height: HOUSE_HEIGHT },
+      { width, depth, height },
       { fovDegrees: camera.fov, aspect }
     )
     camera.position.set(...position)
     controls.target.set(...target)
     controls.update()
     invalidate()
-  }, [controls, camera, portrait, aspect, width, depth, layoutVersion, invalidate])
+  }, [controls, camera, portrait, aspect, width, depth, height, layoutVersion, invalidate])
 
   return null
 }
@@ -277,6 +276,7 @@ function FitCameraToHouse({ width, depth, layoutVersion }) {
 const selectHouseViewerState = (s) => ({
   rooms: s.rooms,
   selectedRoomId: s.selectedRoomId,
+  activeLevel: s.activeLevel,
   selectRoom: s.selectRoom,
   selectBoundaryWall: s.selectBoundaryWall,
   selectInteriorWall: s.selectInteriorWall,
@@ -310,6 +310,7 @@ export default function HouseViewer() {
   const {
     rooms,
     selectedRoomId,
+    activeLevel,
     selectRoom,
     selectBoundaryWall,
     selectInteriorWall,
@@ -349,13 +350,20 @@ export default function HouseViewer() {
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
   const [draggingFurniture, setDraggingFurniture] = useState(false) // disables orbit while dragging
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
-  const [walkStart, setWalkStart] = useState(null) // { x, z, yaw } while walking through the house in first person, else null
+  const [walkStart, setWalkStart] = useState(null) // { x, z, yaw, level } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
-  const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms) : []), [walking, rooms])
+  const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms, walkStart.level) : []), [walking, rooms, walkStart])
+
+  // several floors: which are shown (all, or only up to some floor so the ones below can be seen into)
+  const levels = levelCount(rooms)
+  const [viewUpTo, setViewUpTo] = useState(null)
+  useEffect(() => setViewUpTo(null), [levels]) // a floor was added or removed: show them all again
+  const shownTop = viewUpTo === null ? levels - 1 : Math.min(viewUpTo, levels - 1)
+  const visibleRooms = useMemo(() => rooms.filter((room) => levelOf(room) <= shownTop), [rooms, shownTop])
 
   const handleSelectWall = (kind, key) => {
     if (kind === 'boundary') selectBoundaryWall(key)
@@ -438,9 +446,11 @@ export default function HouseViewer() {
     moveInputRef.current = { forward: 0, strafe: 0, run: false }
     lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null }
     setLeaving(false)
-    const segments = buildWalkSegments(rooms)
-    const spawn = getSpawnPoint(rooms, selectedRoomId, segments)
-    setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments) })
+    // you walk the floor you are on: the selected room's, else the one being edited in 2D
+    const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : Math.min(activeLevel, shownTop)
+    const segments = buildWalkSegments(rooms, level)
+    const spawn = getSpawnPoint(roomsOnLevel(rooms, level), selectedRoomId, segments)
+    setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments), level })
     selectRoom(null)
     closeColorPicker()
     closeFurniturePicker()
@@ -675,7 +685,7 @@ export default function HouseViewer() {
         />
 
         <group position={[houseOffset[0], 0, houseOffset[1]]}>
-          {rooms.map((room) => (
+          {visibleRooms.map((room) => (
             <Room3D
               key={room.id}
               room={room}
@@ -702,7 +712,7 @@ export default function HouseViewer() {
           <meshStandardMaterial transparent opacity={0} />
         </mesh>
 
-        <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} layoutVersion={layoutVersion} />
+        <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} height={levels * STOREY_HEIGHT - SLAB_THICKNESS} layoutVersion={layoutVersion} />
 
         <OrbitControls
           makeDefault
@@ -740,6 +750,27 @@ export default function HouseViewer() {
             </button>
           </div>
         )
+      )}
+
+      {levels > 1 && !walking && (
+        <div style={{ position: 'absolute', top: 12, left: 'calc(12px + var(--safe-left))', zIndex: 10, display: 'flex', alignItems: 'center', gap: 4, background: color.bg, border: `1.5px solid ${color.text}`, borderRadius: radius.pill, padding: 3 }}>
+          <span style={{ fontSize: 11, color: color.muted, padding: '0 6px' }}>Show</span>
+          {[null, ...Array.from({ length: levels }, (_, level) => level)].map((level) => {
+            const active = level === null ? viewUpTo === null : shownTop === level && viewUpTo !== null
+            return (
+              <button
+                key={level ?? 'all'}
+                className="pixel-btn"
+                aria-pressed={active}
+                title={level === null ? 'Show every floor' : `Show floors up to the ${levelName(level).toLowerCase()}, so you can see into the ones below`}
+                onClick={() => setViewUpTo(level)}
+                style={{ padding: '4px 10px', borderRadius: radius.pill, border: 'none', background: active ? color.brand : 'transparent', color: active ? '#fff' : color.text, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}
+              >
+                {level === null ? 'All' : levelName(level)}
+              </button>
+            )
+          })}
+        </div>
       )}
 
       {pickMode && (

@@ -223,3 +223,47 @@ describe('Tidy up rooms', () => {
     expect(getRoom(BEDROOM_ID).x).toBeCloseTo(12, 6)
   })
 })
+
+describe('Floors', () => {
+  const levelButtons = () => screen.getAllByRole('button').filter((b) => /^(Ground floor|Level \d)$/.test(b.textContent))
+
+  it('starts with one floor and offers to add another above', () => {
+    render(<Sidebar />)
+    expect(levelButtons().map((b) => b.textContent)).toEqual(['Ground floor'])
+    expect(screen.queryByRole('button', { name: 'Remove this floor' })).not.toBeInTheDocument() // nothing to remove yet
+    expect(screen.getByRole('button', { name: '+ Add a floor above' })).toBeInTheDocument()
+  })
+
+  it('adds a floor, switches to it, and lists only that floor\'s rooms', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a floor above' }))
+
+    expect(levelButtons().map((b) => b.textContent)).toEqual(['Ground floor', 'Level 1'])
+    expect(screen.getByRole('button', { name: 'Level 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Rooms — Level 1')).toBeInTheDocument()
+    expect(screen.getAllByText('Living Room')).toHaveLength(1) // upstairs' copy; the ground floor's is not listed now
+  })
+
+  it('goes back to the ground floor', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a floor above' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ground floor' }))
+    expect(useHouseStore.getState().activeLevel).toBe(0)
+    expect(screen.getByRole('button', { name: 'Ground floor' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('asks before removing a floor, and removes it when told to', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a floor above' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this floor' }))
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(useHouseStore.getState().rooms).toHaveLength(4) // declined: nothing removed
+
+    confirmSpy.mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this floor' }))
+    expect(useHouseStore.getState().rooms).toHaveLength(2)
+    confirmSpy.mockRestore()
+  })
+})
