@@ -7,6 +7,7 @@ import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
 import { clearAutosave, readAutosave } from '../utils/autosave'
 import { tidyRooms } from '../utils/tidyRooms'
+import { clampStair, newStair } from '../utils/stairs'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
@@ -156,6 +157,7 @@ function outlineCopy(source, level) {
     pictures: [],
     interiorWalls: [],
     furniture: [],
+    stairs: [], // stairs below it show up as an opening in its floor; they don't repeat on the new floor
   }
 }
 
@@ -183,6 +185,7 @@ function copyRoom(source) {
       pictures: fresh(wall.pictures),
     })),
     furniture: fresh(source.furniture),
+    ...(source.stairs ? { stairs: fresh(source.stairs) } : {}),
   }
 }
 
@@ -312,6 +315,23 @@ const useHouseStore = create((set, get) => ({
     syncHistoryFlags()
     return true
   },
+
+  // stairs: a flight in a room that climbs to the floor above (an opening is cut in that floor)
+  addStairs: (roomId) =>
+    set((state) => {
+      const room = state.rooms.find((r) => r.id === roomId)
+      if (!room || room.rotation) return {}
+      return { rooms: editList(state.rooms, roomId, 'stairs', append(newStair(room, nextId()))) }
+    }),
+
+  updateStairs: (roomId, stairId, updates) =>
+    set((state) => {
+      const room = state.rooms.find((r) => r.id === roomId)
+      if (!room) return {}
+      return { rooms: editList(state.rooms, roomId, 'stairs', (list) => list.map((s) => (s.id === stairId ? clampStair(room, { ...s, ...updates }) : s))) }
+    }),
+
+  removeStairs: (roomId, stairId) => set((state) => ({ rooms: editList(state.rooms, roomId, 'stairs', dropItem(stairId)) })),
 
   // switches the floor being edited in 2D
   setActiveLevel: (level) =>

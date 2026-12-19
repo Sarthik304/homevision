@@ -87,6 +87,16 @@ describe('sanitizeRooms', () => {
     expect('level' in sanitizeRooms([bare()])[0]).toBe(false)
   })
 
+  it('keeps stairs, repairing sizes and positions, and drops stairs that are not objects', () => {
+    const [room] = sanitizeRooms([bare({ stairs: [{ id: 's1', x: 1, y: 1, width: 1, length: 4, direction: 'e' }, 'junk', { id: 's2', x: 'far', width: 99, length: -1, direction: 'up' }] })])
+    expect(room.stairs).toHaveLength(2)
+    expect(room.stairs[0]).toMatchObject({ id: 's1', direction: 'e' })
+    expect(room.stairs[1].direction).toBe('n')
+    expect(room.stairs[1].width).toBeLessThanOrEqual(3)
+    expect(Number.isFinite(room.stairs[1].x)).toBe(true)
+    expect('stairs' in sanitizeRooms([bare()])[0]).toBe(false)
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

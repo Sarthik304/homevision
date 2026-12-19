@@ -14,6 +14,7 @@ import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
+import StairsSection from './StairsSection'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 
 const getSectionHeader = (color) => ({
@@ -487,6 +488,9 @@ const selectSidebarState = (s) => ({
   setActiveLevel: s.setActiveLevel,
   addLevel: s.addLevel,
   removeLevel: s.removeLevel,
+  addStairs: s.addStairs,
+  updateStairs: s.updateStairs,
+  removeStairs: s.removeStairs,
   tidyUp: s.tidyUp,
   toggleWall: s.toggleWall,
   addDoor: s.addDoor,
@@ -530,6 +534,9 @@ export default function Sidebar() {
     setActiveLevel,
     addLevel,
     removeLevel,
+    addStairs,
+    updateStairs,
+    removeStairs,
     tidyUp,
     toggleWall,
     addDoor,
@@ -1063,6 +1070,22 @@ export default function Sidebar() {
               Drag a wall or its endpoints in the 2D view to position and resize it.
             </div>
           </div>
+
+          <div style={{ height: 1, background: color.border }} />
+
+          <StairsSection
+            room={selectedRoom}
+            onAdd={() => addStairs(selectedRoom.id)}
+            onUpdate={(stairId, updates) => updateStairs(selectedRoom.id, stairId, updates)}
+            onRemove={(stairId) => removeStairs(selectedRoom.id, stairId)}
+            hasFloorAbove={selectedRoom && (selectedRoom.level ?? 0) + 1 < levels}
+            color={color}
+            unit={unit}
+            sectionHeader={sectionHeader}
+            fieldLabel={fieldLabel}
+            inputStyle={inputStyle}
+            secondaryButton={secondaryButton}
+          />
 
           <div style={{ height: 1, background: color.border }} />
 

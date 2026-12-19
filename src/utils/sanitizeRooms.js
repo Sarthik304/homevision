@@ -2,6 +2,7 @@ import { nextId } from './id'
 import { L_WALL_KEYS, RECT_WALL_KEYS } from '../constants/lshape'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { MAX_LEVELS } from '../constants/levels'
+import { clampStair } from './stairs'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -74,6 +75,11 @@ function cleanFurniture(item) {
   }
 }
 
+function cleanStair(room, stair) {
+  const number = (value, fallback) => (isNumber(value) ? value : fallback)
+  return clampStair(room, { ...stair, id: idOr(stair.id), x: number(stair.x, 0), y: number(stair.y, 0), width: number(stair.width, 1), length: number(stair.length, 4.5) })
+}
+
 function cleanRoom(room) {
   const width = numberIn(room.width, MIN_SIZE, MAX_SIZE, 4)
   const height = numberIn(room.height, MIN_SIZE, MAX_SIZE, 4)
@@ -99,6 +105,7 @@ function cleanRoom(room) {
     interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
     furniture: objects(room.furniture).map(cleanFurniture),
   }
+  if (room.stairs !== undefined) cleaned.stairs = objects(room.stairs).map((stair) => cleanStair(cleaned, stair))
   // a level is a whole number from 0 up; anything else is dropped (the room is then on the ground floor)
   if (!(Number.isInteger(room.level) && room.level >= 0 && room.level < MAX_LEVELS)) delete cleaned.level
   // an outside colour is optional, so a bad one is dropped rather than replaced

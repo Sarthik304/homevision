@@ -141,3 +141,56 @@ describe('floors do not interact', () => {
     expect(onLevel(1).find((r) => r.name === 'Bedroom').x).toBe(12) // ...and the upper floor was left alone
   })
 })
+
+describe('stairs', () => {
+  const stairsOf = (id) => store().rooms.find((r) => r.id === id).stairs ?? []
+
+  it('adds a stair in the middle of a room, then edits and removes it', () => {
+    store().addStairs(1)
+    const [stair] = stairsOf(1)
+    expect(stair).toMatchObject({ width: 1, length: 4.5, direction: 'n' })
+    expect(stair.x).toBeGreaterThanOrEqual(0)
+
+    store().updateStairs(1, stair.id, { direction: 'e', width: 1.2 })
+    expect(stairsOf(1)[0]).toMatchObject({ direction: 'e', width: 1.2 })
+
+    store().removeStairs(1, stair.id)
+    expect(stairsOf(1)).toEqual([])
+  })
+
+  it('keeps a dragged stair inside its room', () => {
+    store().addStairs(1)
+    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { x: 999, y: 999 })
+    const moved = stairsOf(1)[0]
+    expect(moved.x).toBeLessThanOrEqual(12) // the living room is 12 wide
+    expect(moved.y).toBeLessThanOrEqual(10)
+  })
+
+  it('does not put stairs in a rotated room', () => {
+    useHouseStore.setState({ rooms: store().rooms.map((r) => (r.id === 1 ? { ...r, rotation: 45 } : r)) })
+    store().addStairs(1)
+    expect(stairsOf(1)).toEqual([])
+  })
+
+  it('is undoable, like any other edit', () => {
+    store().addStairs(1)
+    store().undo()
+    expect(stairsOf(1)).toEqual([])
+  })
+
+  it('gives a copied room its own stairs, with new ids', () => {
+    store().addStairs(1)
+    store().duplicateRoom(1)
+    const copy = store().rooms.at(-1)
+    expect(copy.stairs).toHaveLength(1)
+    expect(copy.stairs[0].id).not.toBe(stairsOf(1)[0].id)
+  })
+
+  it('leaves stairs off a new floor, which gets the opening instead', () => {
+    store().addStairs(1)
+    store().addLevel()
+    const upstairs = store().rooms.find((r) => r.level === 1 && r.name === 'Living Room')
+    expect(upstairs.stairs).toEqual([])
+  })
+})
