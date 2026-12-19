@@ -34,7 +34,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
-- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
+- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: tap or click the floor to walk there (any key, the joystick or a look-drag stops it), drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Dark mode** — toggle from the navbar, applied across both views
 - **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas (no zoom buttons on touch screens — just a reset-view button — and a thin margin so the plan fills the screen), a 3D view that frames the whole house to fit the screen, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a smaller joystick and a Run button
 - **Switch views** — jump between the 2D plan and 3D view with one click
@@ -145,6 +145,7 @@ src/
 │   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps
 │   ├── cameraFit.js             # Where to put the 3D camera so the whole house just fits the screen
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
+│   ├── walkSteering.js          # Tap-to-walk: where a tap lands on the floor, and how to turn and step toward it
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture

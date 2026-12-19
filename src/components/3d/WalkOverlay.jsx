@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { radius } from '../../theme'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import WalkJoystick from './WalkJoystick'
+import { isTap } from '../../utils/walkSteering'
 
 // the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
 // the controls, offers an Exit button, and — on touch screens — a joystick for walking. Sitting
@@ -21,6 +22,7 @@ const PINCH_ZOOM_PER_PX = 4
 export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color }) {
   const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the joystick or Run button)
   const pinchDistance = useRef(null) // gap between two fingers while pinching
+  const tapCandidate = useRef(null) // the one pointer that might turn out to be a tap: { id, time, travelled }
   const [showStick] = useState(hasTouchScreen)
   const [running, setRunning] = useState(false) // touch has no Shift key, so running is a toggle
   const landscape = useIsLandscapePhone()
@@ -33,6 +35,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
 
   const handleLookStart = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId)
+    // a press only counts as a possible tap when it is the only pointer down
+    tapCandidate.current = pointers.current.size === 0 ? { id: e.pointerId, time: performance.now(), travelled: 0 } : null
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointers.current.size === 2) pinchDistance.current = gap()
   }
@@ -44,6 +48,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
     const dy = e.clientY - p.y
     p.x = e.clientX
     p.y = e.clientY
+    if (tapCandidate.current?.id === e.pointerId) tapCandidate.current.travelled += Math.hypot(dx, dy)
 
     if (pointers.current.size >= 2) {
       // two fingers: pinch to zoom — fingers apart zooms in (the wheel's negative direction)
@@ -59,6 +64,13 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
   }
 
   const handleLookEnd = (e) => {
+    const candidate = tapCandidate.current
+    if (e.type === 'pointerup' && candidate?.id === e.pointerId && isTap({ distance: candidate.travelled, ms: performance.now() - candidate.time })) {
+      // a tap: tell the walkthrough where on the view (in -1…1 screen coordinates), and it finds the floor spot
+      const rect = e.currentTarget.getBoundingClientRect()
+      lookInputRef.current.tap = { x: ((e.clientX - rect.left) / rect.width) * 2 - 1, y: -(((e.clientY - rect.top) / rect.height) * 2 - 1) }
+    }
+    tapCandidate.current = null
     pointers.current.delete(e.pointerId)
     pinchDistance.current = null
   }
@@ -93,8 +105,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
         }}
       >
         {showStick
-          ? 'Drag to look · Pinch to zoom · Use the joystick to walk'
-          : 'Drag to look · W A S D or arrow keys to walk · Shift to run · Scroll to zoom · Esc to exit'}
+          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Use the joystick to walk'
+          : 'Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · Scroll to zoom · Esc to exit'}
       </div>
 
       <button

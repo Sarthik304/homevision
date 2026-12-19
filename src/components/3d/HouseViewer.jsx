@@ -351,7 +351,7 @@ export default function HouseViewer() {
   const [walkStart, setWalkStart] = useState(null) // { x, z } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
-  const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0 }) // look-drag pixels and wheel units since the last frame
+  const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
   const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms) : []), [walking, rooms])
@@ -435,7 +435,7 @@ export default function HouseViewer() {
   const startWalking = () => {
     if (rooms.length === 0) return
     moveInputRef.current = { forward: 0, strafe: 0, run: false }
-    lookInputRef.current = { dx: 0, dy: 0, zoom: 0 }
+    lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null }
     setLeaving(false)
     setWalkStart(getSpawnPoint(rooms, selectedRoomId, buildWalkSegments(rooms)))
     selectRoom(null)

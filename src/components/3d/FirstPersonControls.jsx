@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Euler, Quaternion } from 'three'
+import { Euler, Quaternion, Raycaster, Vector2 } from 'three'
 import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
+import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walkSteering'
 
 // Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
 // cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
@@ -22,6 +23,9 @@ const WHEEL_FOV_STEP = 0.05 // degrees per wheel unit — scroll up zooms in, do
 const toRadians = (deg) => (deg * Math.PI) / 180
 // vertical field of view (degrees) that gives `hfov` across a canvas `aspect` (width / height) wide
 const verticalFov = (hfov, aspect) => (2 * Math.atan(Math.tan(toRadians(hfov) / 2) / aspect) * 180) / Math.PI
+const TAP_TURN_SPEED = 5 // radians/second the view swings round toward a tapped spot
+const TAP_STALL_SECONDS = 1.2 // give up on a tapped spot when no closer after this long (a wall in the way)
+const raycaster = new Raycaster()
 const ENTER_SECONDS = 0.8 // glide from the orbit view down to eye height
 const EXIT_SECONDS = 0.6 // and back out again
 const MAX_FRAME_DT = 0.05 // seconds — caps a long frame so one lag spike can't step through a wall
@@ -40,7 +44,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
-  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV })
+  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, target: null, targetBest: Infinity, targetStalled: 0 })
   const keys = useRef(new Set())
   const saved = useRef(null)
   const enterT = useRef(0)
@@ -121,6 +125,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     const move = moveInputRef.current
 
     const turn = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0)
+    const dragged = look.dx !== 0 || look.dy !== 0
     p.yaw += turn * TURN_SPEED * dt + look.dx * LOOK_SENSITIVITY
     p.pitch = clamp(p.pitch + look.dy * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
     look.dx = 0
@@ -145,6 +150,35 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
         wantStrafe /= magnitude
       }
     }
+    // tap-to-walk: a tap on the floor sets a spot to walk to; any key, joystick push or look-drag cancels it
+    const tap = look.tap
+    look.tap = null
+    if (tap && !entering) {
+      raycaster.setFromCamera(new Vector2(tap.x, tap.y), camera)
+      const hit = floorPointFromRay(raycaster.ray.origin, raycaster.ray.direction)
+      if (hit) p.target = { x: hit.x - latest.current.offset[0], z: hit.z - latest.current.offset[1] }
+      p.targetBest = Infinity
+      p.targetStalled = 0
+    }
+    if (wantForward !== 0 || wantStrafe !== 0 || turn !== 0 || dragged) {
+      p.target = null
+    } else if (p.target) {
+      const step = steerToward(p, p.yaw, p.target, TAP_TURN_SPEED * dt)
+      if (step.distance < ARRIVED_WITHIN) {
+        p.target = null
+      } else {
+        p.yaw = step.yaw
+        wantForward = step.forward
+        // closing in? if not for a while, something (a wall) is in the way
+        if (step.distance < p.targetBest - 0.02) {
+          p.targetBest = step.distance
+          p.targetStalled = 0
+        } else if ((p.targetStalled += dt) > TAP_STALL_SECONDS) {
+          p.target = null
+        }
+      }
+    }
+
     const topSpeed = held.has('ShiftLeft') || held.has('ShiftRight') || move.run ? RUN_SPEED : WALK_SPEED
     const moveStep = catchUp(MOVE_SMOOTHING, dt)
     p.vForward += (wantForward * topSpeed - p.vForward) * moveStep
