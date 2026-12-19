@@ -11,6 +11,7 @@ import { getColors, radius } from '../../theme'
 import { shareLinkFor } from '../../utils/shareLink'
 import { UNIT_OPTIONS } from '../../utils/units'
 import useIsMobile from '../../hooks/useIsMobile'
+import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 
 const secondaryBtnStyle = (color) => ({
   padding: '6px 12px',
@@ -43,6 +44,7 @@ export default function Navbar() {
   const color = getColors(darkMode)
   const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'open-design' | 'import-photo'
   const isMobile = useIsMobile()
+  const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
   const [menuOpen, setMenuOpen] = useState(false)
   const [unitMenuOpen, setUnitMenuOpen] = useState(false)
   const secondaryBtn = secondaryBtnStyle(color)
@@ -247,7 +249,7 @@ export default function Navbar() {
     <div style={{ position: 'relative', flexShrink: 0 }}>
       <div
         style={{
-          height: 56,
+          height: slimBar ? 42 : 56,
           background: color.bg,
           borderBottom: `3px solid ${color.accent}`, // IKEA-style yellow rule under the blue-and-white bar
           display: 'flex',
@@ -344,6 +346,8 @@ export default function Navbar() {
             borderRadius: radius.md,
             padding: 12,
             width: 220,
+            maxHeight: 'calc(100dvh - 60px)', // a sideways phone is too short for the whole menu: scroll it
+            overflowY: 'auto',
             zIndex: 40,
           }}
         >

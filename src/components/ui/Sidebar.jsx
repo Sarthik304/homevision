@@ -10,6 +10,7 @@ import { formatLength } from '../../utils/units'
 import DimensionInput from './DimensionInput'
 import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
+import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 
 const getSectionHeader = (color) => ({
@@ -574,13 +575,17 @@ export default function Sidebar() {
   const [windowWallChoice, setWindowWallChoice] = useState('top')
   const [newRoomShape, setNewRoomShape] = useState('rect')
   const isMobile = useIsMobile()
+  // sideways phone: the panel slides in from the right so the plan stays visible and usable beside
+  // it, instead of a bottom sheet covering most of a screen that is only ~390px tall
+  const sidePanel = useIsLandscapePhone()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // opens the drawer automatically when a room gets selected on the 2D plan. Not in 3D: there, double-
-  // tapping a wall selects its room and opens a popup the drawer would cover
+  // tapping a wall selects its room and opens a popup the drawer would cover. Not in the side panel
+  // either: it would slide over half the plan on every tap, so there it opens from the ⚙ button
   useEffect(() => {
-    if (isMobile && selectedRoomId && activeView === '2d') setMobileOpen(true)
-  }, [isMobile, selectedRoomId, activeView])
+    if (isMobile && !sidePanel && selectedRoomId && activeView === '2d') setMobileOpen(true)
+  }, [isMobile, sidePanel, selectedRoomId, activeView])
 
   useEffect(() => {
     if (activeView === '3d') setMobileOpen(false)
@@ -609,8 +614,8 @@ export default function Sidebar() {
           position: 'fixed',
           right: 'calc(16px + env(safe-area-inset-right))',
           bottom: 'calc(16px + env(safe-area-inset-bottom))',
-          width: 48,
-          height: 48,
+          width: sidePanel ? 44 : 48,
+          height: sidePanel ? 44 : 48,
           borderRadius: '50%',
           border: `1.5px solid ${color.text}`,
           background: color.brand,
@@ -631,7 +636,7 @@ export default function Sidebar() {
 
   return (
     <>
-      {isMobile && (
+      {isMobile && !sidePanel && (
         <div
           onClick={() => setMobileOpen(false)}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 30 }}
@@ -639,28 +644,53 @@ export default function Sidebar() {
       )}
       <div
       style={{
-        width: isMobile ? '100%' : 280,
-        height: isMobile ? 'min(75dvh, 560px)' : '100%',
-        maxHeight: isMobile ? '75dvh' : undefined,
-        position: isMobile ? 'fixed' : 'static',
-        left: isMobile ? 0 : undefined,
-        right: isMobile ? 0 : undefined,
-        bottom: isMobile ? 0 : undefined,
-        borderRadius: isMobile ? '16px 16px 0 0' : 0,
-        zIndex: isMobile ? 31 : undefined,
+        ...(sidePanel
+          ? {
+              // full-height panel on the right, clear of the notch and home bar
+              width: 'min(320px, 50vw)',
+              position: 'fixed',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              borderRadius: '16px 0 0 16px',
+              borderLeft: `1px solid ${color.border}`,
+              padding: 'calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 16px',
+              zIndex: 31,
+            }
+          : {
+              width: isMobile ? '100%' : 280,
+              height: isMobile ? 'min(75dvh, 560px)' : '100%',
+              maxHeight: isMobile ? '75dvh' : undefined,
+              position: isMobile ? 'fixed' : 'static',
+              left: isMobile ? 0 : undefined,
+              right: isMobile ? 0 : undefined,
+              bottom: isMobile ? 0 : undefined,
+              borderRadius: isMobile ? '16px 16px 0 0' : 0,
+              zIndex: isMobile ? 31 : undefined,
+              borderLeft: isMobile ? 'none' : `1px solid ${color.border}`,
+              borderTop: isMobile ? `1px solid ${color.border}` : 'none',
+              padding: isMobile ? '20px 16px calc(20px + env(safe-area-inset-bottom))' : '20px 16px',
+            }),
         background: color.bg,
-        borderLeft: isMobile ? 'none' : `1px solid ${color.border}`,
-        borderTop: isMobile ? `1px solid ${color.border}` : 'none',
         color: color.text,
         display: 'flex',
         flexDirection: 'column',
-        padding: isMobile ? '20px 16px calc(20px + env(safe-area-inset-bottom))' : '20px 16px',
         gap: 20,
         overflowY: 'auto',
         boxSizing: 'border-box',
       }}
     >
-      {isMobile && (
+      {sidePanel && (
+        <button
+          className="pixel-btn"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Close"
+          style={{ alignSelf: 'flex-end', margin: '-4px 0 -12px', background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 22, lineHeight: 1, padding: '2px 6px' }}
+        >
+          ×
+        </button>
+      )}
+      {isMobile && !sidePanel && (
         <div
           onClick={() => setMobileOpen(false)}
           style={{ display: 'flex', justifyContent: 'center', margin: '-8px 0 -4px', cursor: 'pointer' }}

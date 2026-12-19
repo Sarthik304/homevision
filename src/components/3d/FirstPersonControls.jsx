@@ -145,7 +145,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
         wantStrafe /= magnitude
       }
     }
-    const topSpeed = held.has('ShiftLeft') || held.has('ShiftRight') ? RUN_SPEED : WALK_SPEED
+    const topSpeed = held.has('ShiftLeft') || held.has('ShiftRight') || move.run ? RUN_SPEED : WALK_SPEED
     const moveStep = catchUp(MOVE_SMOOTHING, dt)
     p.vForward += (wantForward * topSpeed - p.vForward) * moveStep
     p.vStrafe += (wantStrafe * topSpeed - p.vStrafe) * moveStep

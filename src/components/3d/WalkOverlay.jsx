@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { radius } from '../../theme'
+import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 
 // the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
 // the controls, offers an Exit button, and — on touch screens — a small pad for walking. Sitting
@@ -27,6 +28,9 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
   const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the pad buttons)
   const pinchDistance = useRef(null) // gap between two fingers while pinching
   const [showPad] = useState(hasTouchScreen)
+  const [running, setRunning] = useState(false) // touch has no Shift key, so running is a toggle
+  const landscape = useIsLandscapePhone()
+  const padSize = landscape ? 46 : 52 // smaller sideways, so the pad leaves more of a short screen to look through
 
   const gap = () => {
     const [a, b] = [...pointers.current.values()]
@@ -137,8 +141,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
             left: 16,
             bottom: 16,
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 52px)',
-            gridTemplateRows: 'repeat(3, 52px)',
+            gridTemplateColumns: `repeat(3, ${padSize}px)`,
+            gridTemplateRows: `repeat(3, ${padSize}px)`,
             gap: 4,
           }}
         >
@@ -166,6 +170,33 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
             </button>
           ))}
         </div>
+      )}
+
+      {showPad && (
+        <button
+          className="pixel-btn"
+          aria-pressed={running}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            moveInputRef.current.run = !running
+            setRunning(!running)
+          }}
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: 16,
+            padding: '12px 18px',
+            background: running ? color.accent : color.bg,
+            border: `1.5px solid ${running ? color.onAccent : color.text}`,
+            borderRadius: radius.pill,
+            color: running ? color.onAccent : color.text,
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          {running ? 'Running' : 'Run'}
+        </button>
       )}
     </div>
   )
