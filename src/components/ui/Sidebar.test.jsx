@@ -322,6 +322,16 @@ describe('Stairs', () => {
     expect(stairOf(LIVING_ROOM_ID).length).toBe(straightLength)
   })
 
+  it('offers U-shaped stairs too, with each flight about half the straight run', () => {
+    addStairsTo('Living Room')
+    const straightLength = stairOf(LIVING_ROOM_ID).length
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'u-left' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'u-left', length: straightLength / 2 })
+    expect(screen.getByText(/^Each flight \(/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'u-right' } })
+    expect(stairOf(LIVING_ROOM_ID).turn).toBe('u-right')
+  })
+
   it('offers no L-shaped version in a room too narrow for the landing and two flights', () => {
     useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 2.2 } : r)) })
     addStairsTo('Bedroom')

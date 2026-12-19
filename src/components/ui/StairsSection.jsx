@@ -7,6 +7,8 @@ const SHAPES = [
   { value: '', label: 'Straight' },
   { value: 'left', label: 'L-shaped, turns left' },
   { value: 'right', label: 'L-shaped, turns right' },
+  { value: 'u-left', label: 'U-shaped, comes back on the left' },
+  { value: 'u-right', label: 'U-shaped, comes back on the right' },
 ]
 
 // The stairs in one room: add a stair, say which way it climbs, whether it is straight or turns at a landing,
@@ -22,7 +24,6 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
 
       {stairs.map((stair, index) => {
         const turn = stairTurn(stair)
-        const roomForTurn = canTurn(room, stair)
         return (
           <div key={stair.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, background: color.surface, borderRadius: radius.sm, padding: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -46,7 +47,7 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
                 style={inputStyle}
               >
                 {SHAPES.map(({ value, label }) => (
-                  <option key={value} value={value} disabled={value !== '' && !roomForTurn}>
+                  <option key={value} value={value} disabled={value !== '' && !canTurn(room, stair, value)}>
                     {label}
                   </option>
                 ))}
