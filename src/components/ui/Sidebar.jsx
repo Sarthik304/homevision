@@ -207,7 +207,7 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
 
       {flippable && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
-          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand }} />
+          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand, width: 18, height: 18 }} />
           Opens the other way
         </label>
       )}
