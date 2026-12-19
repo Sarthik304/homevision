@@ -1553,6 +1553,34 @@ export default function FloorPlanEditor() {
     resetView()
   }, [layoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // downloads the whole plan as a PNG: framed to fit, drawn at twice the screen's detail on the page
+  // colour, whatever the current pan and zoom (which are put back afterwards)
+  function savePlanImage() {
+    const stage = stageRef.current
+    if (!stage || rooms.length === 0) return
+    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin: 48 })
+    const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
+    stage.scale({ x: fit.scale, y: fit.scale })
+    stage.position({ x: fit.x, y: fit.y })
+    stage.draw()
+    const plan = stage.toCanvas({ pixelRatio: 2 })
+    stage.scale({ x: before.scale, y: before.scale })
+    stage.position({ x: before.x, y: before.y })
+    stage.draw()
+
+    const picture = document.createElement('canvas')
+    picture.width = plan.width
+    picture.height = plan.height
+    const ctx = picture.getContext('2d')
+    ctx.fillStyle = color.workspace // the canvas itself is see-through
+    ctx.fillRect(0, 0, picture.width, picture.height)
+    ctx.drawImage(plan, 0, 0)
+    const link = document.createElement('a')
+    link.href = picture.toDataURL('image/png')
+    link.download = 'homevision-plan.png'
+    link.click()
+  }
+
   // frames every room in the canvas
   function resetView() {
     const fit = fitView(rooms, stageSize, fitOptions())
@@ -1942,6 +1970,9 @@ export default function FloorPlanEditor() {
         )}
         <ZoomButton title="Reset view" onClick={resetView} color={color}>
           ⤢
+        </ZoomButton>
+        <ZoomButton title="Save the plan as a picture" onClick={savePlanImage} color={color}>
+          ⤓
         </ZoomButton>
       </div>
 
