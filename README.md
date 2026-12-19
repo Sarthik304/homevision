@@ -25,9 +25,9 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
-- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen pad on touch screens. Walls, interior walls and furniture block you; doorways let you through and windows don't
+- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Dark mode** — toggle from the navbar, applied across both views
-- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a Run button and a smaller walk pad
+- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a smaller joystick and a Run button
 - **Switch views** — jump between the 2D plan and 3D view with one click
 - **Crash recovery** — an error boundary catches render crashes instead of showing a blank page, with options to retry or reload
 
@@ -88,7 +88,8 @@ src/
 │   │   ├── HouseViewer.jsx      # 3D canvas/scene, camera, grid, color picker popup + eyedropper
 │   │   ├── Room3D.jsx           # A single room in 3D (walls, floor, ceiling, door/window cutouts, furniture)
 │   │   ├── FirstPersonControls.jsx # Walkthrough camera: keyboard/touch movement, look, collisions each frame
-│   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, touch walk pad
+│   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
+│   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
 │   │   └── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
 │   ├── ui/
@@ -122,6 +123,7 @@ src/
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture
