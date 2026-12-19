@@ -4,6 +4,7 @@ import useAuthStore from '../../store/useAuthStore'
 import { supabase } from '../../lib/supabaseClient'
 import Modal from '../ui/Modal'
 import { radius } from '../../theme'
+import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
 export default function AuthModal({ onClose, color }) {
   const { signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
@@ -36,16 +37,7 @@ export default function AuthModal({ onClose, color }) {
     )
   }
 
-  const inputStyle = {
-    width: '100%',
-    padding: '8px 10px',
-    background: color.bg,
-    border: `1px solid ${color.borderInput}`,
-    borderRadius: radius.sm,
-    color: color.text,
-    fontSize: 13,
-    boxSizing: 'border-box',
-  }
+  const inputStyle = textInputStyle(color)
 
   const switchMode = (next) => {
     setMode(next)
@@ -132,18 +124,7 @@ export default function AuthModal({ onClose, color }) {
           className="pixel-btn"
           type="submit"
           disabled={authLoading}
-          style={{
-            marginTop: 4,
-            padding: '9px',
-            background: color.brand,
-            border: `1px solid ${color.brand}`,
-            borderRadius: radius.pill,
-            color: '#fff',
-            cursor: authLoading ? 'default' : 'pointer',
-            opacity: authLoading ? 0.7 : 1,
-            fontSize: 13,
-            fontWeight: 700,
-          }}
+          style={{ ...solidButtonStyle(color, authLoading), marginTop: 4 }}
         >
           {authLoading ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
         </button>

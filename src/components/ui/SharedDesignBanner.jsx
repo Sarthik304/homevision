@@ -5,6 +5,7 @@ import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import AuthModal from '../auth/AuthModal'
 import { getColors, radius } from '../../theme'
+import { solidButtonStyle } from './uiStyles'
 
 // Shown when viewing a design loaded from someone else's shareable link; lets the visitor save their own copy
 export default function SharedDesignBanner() {
@@ -67,15 +68,10 @@ export default function SharedDesignBanner() {
             onClick={handleSaveCopy}
             disabled={savingDesign}
             style={{
+              ...solidButtonStyle(color, savingDesign),
               padding: '5px 12px',
-              background: color.brand,
-              border: `1px solid ${color.brand}`,
               borderRadius: radius.sm,
-              color: '#fff',
-              cursor: savingDesign ? 'default' : 'pointer',
-              opacity: savingDesign ? 0.7 : 1,
               fontSize: 11,
-              fontWeight: 700,
               whiteSpace: 'nowrap',
             }}
           >

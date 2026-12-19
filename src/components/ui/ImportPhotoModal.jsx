@@ -5,6 +5,7 @@ import { radius } from '../../theme'
 import { importedLayoutToHouseRooms } from '../../utils/importLayout'
 import { resizeImageFile } from '../../utils/imageResize'
 import { supabase } from '../../lib/supabaseClient'
+import { solidButtonStyle } from './uiStyles'
 
 const MAX_DIMENSION = 1800 // px — big enough to keep printed dimension labels on the plan legible
 const JPEG_QUALITY = 0.85
@@ -120,17 +121,7 @@ export default function ImportPhotoModal({ onClose, color }) {
           className="pixel-btn"
           onClick={handleGenerate}
           disabled={!preview || loading}
-          style={{
-            padding: '9px',
-            borderRadius: radius.pill,
-            border: `1px solid ${color.brand}`,
-            background: color.brand,
-            color: '#fff',
-            cursor: !preview || loading ? 'default' : 'pointer',
-            opacity: !preview || loading ? 0.7 : 1,
-            fontSize: 13,
-            fontWeight: 700,
-          }}
+          style={solidButtonStyle(color, !preview || loading)}
         >
           {loading ? 'Generating layout…' : 'Generate layout'}
         </button>

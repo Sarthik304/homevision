@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from './Modal'
-import { radius } from '../../theme'
+import { solidButtonStyle, textInputStyle } from './uiStyles'
 
 // accepts either a full share link (?design=<uuid>) or a bare design id
 function extractDesignId(input) {
@@ -47,16 +47,7 @@ export default function OpenDesignModal({ onClose, color }) {
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="Paste a shared design link"
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              background: color.bg,
-              border: `1px solid ${color.borderInput}`,
-              borderRadius: radius.sm,
-              color: color.text,
-              fontSize: 13,
-              boxSizing: 'border-box',
-            }}
+            style={textInputStyle(color)}
           />
         </div>
 
@@ -66,18 +57,7 @@ export default function OpenDesignModal({ onClose, color }) {
           className="pixel-btn"
           type="submit"
           disabled={loading}
-          style={{
-            marginTop: 4,
-            padding: '9px',
-            background: color.brand,
-            border: `1px solid ${color.brand}`,
-            borderRadius: radius.pill,
-            color: '#fff',
-            cursor: loading ? 'default' : 'pointer',
-            opacity: loading ? 0.7 : 1,
-            fontSize: 13,
-            fontWeight: 700,
-          }}
+          style={{ ...solidButtonStyle(color, loading), marginTop: 4 }}
         >
           {loading ? 'Opening…' : 'Open'}
         </button>

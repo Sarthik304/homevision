@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useAuthStore from '../../store/useAuthStore'
 import { radius } from '../../theme'
+import { textInputStyle } from '../ui/uiStyles'
 
 const CONFIRM_WORD = 'DELETE'
 
@@ -73,15 +74,7 @@ export default function DeleteAccountSection({ savedDesignCount, onDeleted, colo
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder={CONFIRM_WORD}
-            style={{
-              padding: '8px 10px',
-              border: `1px solid ${color.borderInput}`,
-              borderRadius: radius.sm,
-              background: color.bg,
-              color: color.text,
-              fontSize: 13,
-              boxSizing: 'border-box',
-            }}
+            style={{ ...textInputStyle(color), width: 'auto' }}
           />
           {authError && <div style={{ fontSize: 12, color: color.danger }}>{authError}</div>}
           <div style={{ display: 'flex', gap: 6 }}>

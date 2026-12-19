@@ -6,6 +6,7 @@ import Modal from '../ui/Modal'
 import DeleteAccountSection from './DeleteAccountSection'
 import { radius } from '../../theme'
 import { shareLinkFor } from '../../utils/shareLink'
+import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
 const selectDesignsState = (s) => ({
   designs: s.designs,
@@ -86,32 +87,17 @@ export default function DesignsPanel({ onClose, color }) {
           value={nameDraft}
           onChange={(e) => setNameDraft(e.target.value)}
           placeholder="Design name"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            padding: '8px 10px',
-            border: `1px solid ${color.borderInput}`,
-            borderRadius: radius.sm,
-            background: color.bg,
-            color: color.text,
-            fontSize: 13,
-            boxSizing: 'border-box',
-          }}
+          style={{ ...textInputStyle(color), width: 'auto', flex: 1, minWidth: 0 }}
         />
         <button
           className="pixel-btn"
           onClick={() => saveDesign(user.id, nameDraft.trim() || 'Untitled design')}
           disabled={savingDesign}
           style={{
+            ...solidButtonStyle(color, savingDesign),
             padding: '0 14px',
-            background: color.brand,
-            border: `1px solid ${color.brand}`,
             borderRadius: radius.sm,
-            color: '#fff',
-            cursor: savingDesign ? 'default' : 'pointer',
-            opacity: savingDesign ? 0.7 : 1,
             fontSize: 12,
-            fontWeight: 700,
             whiteSpace: 'nowrap',
           }}
         >

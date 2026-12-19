@@ -12,6 +12,7 @@ import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
+import { textInputStyle } from './uiStyles'
 
 const getSectionHeader = (color) => ({
   fontSize: 11,
@@ -26,17 +27,6 @@ const getFieldLabel = (color) => ({
   color: color.muted,
   display: 'block',
   marginBottom: 6,
-})
-
-const getInputStyle = (color) => ({
-  width: '100%',
-  padding: '8px 10px',
-  background: color.bg,
-  border: `1px solid ${color.borderInput}`,
-  borderRadius: radius.sm,
-  color: color.text,
-  fontSize: 13,
-  boxSizing: 'border-box',
 })
 
 const getSecondaryButton = (color) => ({
@@ -233,7 +223,7 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
 
 function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, color, unit }) {
   const fieldLabel = getFieldLabel(color)
-  const inputStyle = getInputStyle(color)
+  const inputStyle = textInputStyle(color)
 
   return (
     <div>
@@ -566,7 +556,7 @@ export default function Sidebar() {
   const color = getColors(darkMode)
   const sectionHeader = getSectionHeader(color)
   const fieldLabel = getFieldLabel(color)
-  const inputStyle = getInputStyle(color)
+  const inputStyle = textInputStyle(color)
   const secondaryButton = getSecondaryButton(color)
 
   const [colorTarget, setColorTarget] = useState(null)
