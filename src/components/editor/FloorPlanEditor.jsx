@@ -3,6 +3,8 @@ import Konva from 'konva'
 import { Stage, Layer, Rect, Group, Line, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
+import useDesignsStore from '../../store/useDesignsStore'
+import { paintAnnotations, planAnnotations, roomSummary, sheetHtml } from '../../utils/planSheet'
 import { getColors, radius } from '../../theme'
 import { SCALE, PADDING, MIN_ROOM_SIZE } from '../../constants/floorPlan'
 import { getLEdges, getLPolygon, isLShape, MIN_NOTCH, L_WALL_KEYS, DEFAULT_L_WALLS } from '../../constants/lshape'
@@ -36,6 +38,7 @@ if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').ma
   Konva.pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
 }
 
+const PICTURE_RATIO = 2 // saved and printed pictures are drawn at twice the screen's detail
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
 const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
@@ -1553,17 +1556,16 @@ export default function FloorPlanEditor() {
     resetView()
   }, [layoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // downloads the whole plan as a PNG: framed to fit, drawn at twice the screen's detail on the page
-  // colour, whatever the current pan and zoom (which are put back afterwards)
-  function savePlanImage() {
+  // The whole plan drawn onto a picture, framed to fit with `margin` pixels around it whatever the current
+  // pan and zoom (which are put back afterwards), at twice the screen's detail, on the page colour.
+  function renderPlanPicture(margin) {
     const stage = stageRef.current
-    if (!stage || rooms.length === 0) return
-    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin: 48 })
+    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin })
     const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
     stage.draw()
-    const plan = stage.toCanvas({ pixelRatio: 2 })
+    const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -1575,10 +1577,42 @@ export default function FloorPlanEditor() {
     ctx.fillStyle = color.workspace // the canvas itself is see-through
     ctx.fillRect(0, 0, picture.width, picture.height)
     ctx.drawImage(plan, 0, 0)
+    return { picture, ctx, fit }
+  }
+
+  // downloads the whole plan as a PNG
+  function savePlanImage() {
+    if (!stageRef.current || rooms.length === 0) return
+    const { picture } = renderPlanPicture(48)
     const link = document.createElement('a')
     link.href = picture.toDataURL('image/png')
     link.download = 'homevision-plan.png'
     link.click()
+  }
+
+  // opens a printable sheet — the plan with each room's name, size and area on it, the overall dimensions
+  // along two edges, and a table of rooms — and the browser's print dialog (which can "Save as PDF")
+  function printPlanSheet() {
+    if (!stageRef.current || rooms.length === 0) return
+    const sheet = window.open('', '_blank') // opened first, while this is still the click that asked for it
+    if (!sheet) {
+      window.alert('Allow pop-ups for this site to print the plan.')
+      return
+    }
+    const { picture, ctx, fit } = renderPlanPicture(96)
+    const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
+    paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    sheet.document.write(
+      sheetHtml({
+        title: useDesignsStore.getState().activeDesignName ?? 'My floor plan',
+        dateText: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }),
+        imageUrl: picture.toDataURL('image/png'),
+        summary: roomSummary(rooms, unit),
+        background: color.workspace,
+        text: color.text,
+      })
+    )
+    sheet.document.close()
   }
 
   // frames every room in the canvas
@@ -1973,6 +2007,9 @@ export default function FloorPlanEditor() {
         </ZoomButton>
         <ZoomButton title="Save the plan as a picture" onClick={savePlanImage} color={color}>
           ⤓
+        </ZoomButton>
+        <ZoomButton title="Print the plan with dimensions, or save it as a PDF" onClick={printPlanSheet} color={color}>
+          ⎙
         </ZoomButton>
       </div>
 

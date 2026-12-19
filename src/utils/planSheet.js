@@ -1,0 +1,149 @@
+// The printable plan sheet: the plan with each room's name, size and area written on it, the overall
+// dimensions marked along two edges, and a table of the rooms underneath. This file is the thinking
+// (numbers, text, layout of the labels); the editor draws the picture and opens the page.
+import { getQuadPolygon, quadCornersOf } from '../constants/quad'
+import { toDisplayLength, formatLength } from './units'
+
+const AREA_UNIT = { m: 'm²', yd: 'yd²', ft: 'sq ft', in: 'sq in' }
+
+// floor area in square metres: a rectangle, an L (the rectangle less its notch), or a quad (shoelace)
+export function roomArea(room) {
+  if (room.shape === 'L') return Math.max(0, room.width * room.height - (room.notchWidth ?? 0) * (room.notchHeight ?? 0))
+  if (room.shape === 'quad') {
+    const points = getQuadPolygon(quadCornersOf(room))
+    const twice = points.reduce((sum, p, i) => {
+      const q = points[(i + 1) % points.length]
+      return sum + (p.x * q.y - q.x * p.y)
+    }, 0)
+    return Math.abs(twice) / 2
+  }
+  return room.width * room.height
+}
+
+// "125.0 sq ft" — a square-metre figure in the display unit's own square
+export function formatArea(squareMeters, unit) {
+  const side = toDisplayLength(1, unit)
+  return `${(squareMeters * side * side).toFixed(1)} ${AREA_UNIT[unit] ?? unit}`
+}
+
+// -> { rows: [{ name, size, area }], total } for the table
+export function roomSummary(rooms, unit) {
+  return {
+    rows: rooms.map((room) => ({
+      name: room.name,
+      size: `${formatLength(room.width, unit)} × ${formatLength(room.height, unit)}`,
+      area: formatArea(roomArea(room), unit),
+    })),
+    total: formatArea(rooms.reduce((sum, room) => sum + roomArea(room), 0), unit),
+  }
+}
+
+// Where to write things on the picture, in its own pixels. `view` says how the plan was drawn onto it:
+// { scale, x, y } is the plan's zoom and pan (as on screen), `pixelRatio` how much bigger the picture is
+// than the screen, and `sceneScale` / `padding` the editor's metres-to-pixels conversion.
+export function planAnnotations(rooms, view, unit) {
+  if (rooms.length === 0) return { labels: [], dimensions: [] }
+  const toX = (meters) => ((meters * view.sceneScale + view.padding) * view.scale + view.x) * view.pixelRatio
+  const toY = (meters) => ((meters * view.sceneScale + view.padding) * view.scale + view.y) * view.pixelRatio
+
+  const labels = rooms.map((room) => ({
+    x: toX(room.x + room.width / 2),
+    y: toY(room.y + room.height / 2),
+    lines: [room.name, `${formatLength(room.width, unit)} × ${formatLength(room.height, unit)}`, formatArea(roomArea(room), unit)],
+  }))
+
+  const left = Math.min(...rooms.map((r) => r.x))
+  const right = Math.max(...rooms.map((r) => r.x + r.width))
+  const top = Math.min(...rooms.map((r) => r.y))
+  const bottom = Math.max(...rooms.map((r) => r.y + r.height))
+  const gap = 28 * view.pixelRatio // how far outside the plan the dimension lines sit
+  const dimensions = [
+    { from: [toX(left), toY(top) - gap], to: [toX(right), toY(top) - gap], text: formatLength(right - left, unit), vertical: false },
+    { from: [toX(left) - gap, toY(top)], to: [toX(left) - gap, toY(bottom)], text: formatLength(bottom - top, unit), vertical: true },
+  ]
+  return { labels, dimensions }
+}
+
+// draws the annotations onto a 2D canvas context
+export function paintAnnotations(ctx, { labels, dimensions }, { text, muted, background }, pixelRatio = 2) {
+  const size = 11 * pixelRatio
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  labels.forEach(({ x, y, lines }) => {
+    ctx.font = `700 ${size}px sans-serif`
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width))
+    const lineHeight = size * 1.25
+    const boxHeight = lineHeight * lines.length + size * 0.4
+    ctx.fillStyle = background
+    ctx.globalAlpha = 0.82
+    ctx.fillRect(x - widest / 2 - size * 0.4, y - boxHeight / 2, widest + size * 0.8, boxHeight) // keeps the text readable over furniture
+    ctx.globalAlpha = 1
+    lines.forEach((line, i) => {
+      ctx.font = `${i === 0 ? 700 : 400} ${size}px sans-serif`
+      ctx.fillStyle = i === 0 ? text : muted
+      ctx.fillText(line, x, y - boxHeight / 2 + size * 0.2 + lineHeight * (i + 0.5))
+    })
+  })
+
+  ctx.strokeStyle = muted
+  ctx.fillStyle = text
+  ctx.lineWidth = pixelRatio
+  dimensions.forEach(({ from, to, text: label, vertical }) => {
+    const tick = 5 * pixelRatio
+    ctx.beginPath()
+    ctx.moveTo(...from)
+    ctx.lineTo(...to)
+    ;[from, to].forEach(([px, py]) => {
+      ctx.moveTo(vertical ? px - tick : px, vertical ? py : py - tick)
+      ctx.lineTo(vertical ? px + tick : px, vertical ? py : py + tick)
+    })
+    ctx.stroke()
+    ctx.save()
+    ctx.translate((from[0] + to[0]) / 2, (from[1] + to[1]) / 2)
+    if (vertical) ctx.rotate(-Math.PI / 2)
+    ctx.font = `700 ${size}px sans-serif`
+    ctx.fillStyle = background
+    ctx.fillRect(-ctx.measureText(label).width / 2 - 4 * pixelRatio, -size * 0.7, ctx.measureText(label).width + 8 * pixelRatio, size * 1.4)
+    ctx.fillStyle = text
+    ctx.fillText(label, 0, 0)
+    ctx.restore()
+  })
+}
+
+export function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
+
+// the whole sheet as a web page that prints itself on load (the browser's print dialog can "Save as PDF")
+export function sheetHtml({ title, dateText, imageUrl, summary, background, text }) {
+  const rows = summary.rows
+    .map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.size)}</td><td>${escapeHtml(row.area)}</td></tr>`)
+    .join('')
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Noto Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; color: ${escapeHtml(text)}; background: ${escapeHtml(background)}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #ffda1a; padding-bottom: 6px; margin-bottom: 10px; }
+  h1 { font-size: 20px; margin: 0; }
+  header span { font-size: 12px; opacity: 0.7; }
+  img { display: block; max-width: 100%; max-height: 135mm; margin: 0 auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 12px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgba(128,128,128,0.35); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; }
+  tfoot td { font-weight: 700; border-bottom: none; }
+  @media screen { body { padding: 16px; } }
+</style></head>
+<body>
+  <header><h1>${escapeHtml(title)}</h1><span>${escapeHtml(dateText)} · drawn with HomeVision</span></header>
+  <img src="${escapeHtml(imageUrl)}" alt="Floor plan">
+  <table>
+    <thead><tr><th>Room</th><th>Size</th><th>Floor area</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="2">Total</td><td>${escapeHtml(summary.total)}</td></tr></tfoot>
+  </table>
+  <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300))</script>
+</body></html>`
+}

@@ -23,6 +23,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit and dark mode), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
+- **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
@@ -133,6 +134,7 @@ src/
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── planSheet.js             # The printable plan sheet: room areas and sizes, dimension lines, label layout, the page itself
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
 │   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
 │   ├── mergeGeometries.js       # Joins a wall's many boxes into one geometry, so 3D needs far fewer draw calls

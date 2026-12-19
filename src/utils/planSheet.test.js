@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import { escapeHtml, formatArea, planAnnotations, roomArea, roomSummary, sheetHtml } from './planSheet'
+import { INITIAL_ROOMS } from '../constants/initialLayout'
+
+const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 4, height: 3, shape: 'rect', ...extra })
+
+describe('roomArea', () => {
+  it('is width times depth for a rectangle', () => expect(roomArea(room())).toBe(12))
+
+  it('takes the notch out of an L', () => {
+    expect(roomArea(room({ shape: 'L', width: 6, height: 5, notchWidth: 2, notchHeight: 2 }))).toBe(26)
+  })
+
+  it('works out a four-sided room from its corners', () => {
+    const quad = room({ shape: 'quad', width: 4, height: 4, corners: { tl: { x: 0, y: 0 }, tr: { x: 4, y: 0 }, br: { x: 4, y: 2 }, bl: { x: 0, y: 4 } } })
+    expect(roomArea(quad)).toBeCloseTo(12, 6) // a trapezoid 4 wide, 4 tall on the left and 2 tall on the right: (4 + 2) / 2 * 4
+  })
+
+  it('is the same whichever way a quad is drawn', () => {
+    const corners = { tl: { x: 0, y: 0 }, tr: { x: 4, y: 0 }, br: { x: 4, y: 3 }, bl: { x: 0, y: 3 } }
+    expect(roomArea(room({ shape: 'quad', corners }))).toBeCloseTo(12, 6)
+  })
+})
+
+describe('formatArea', () => {
+  it('writes square metres, and square feet for feet', () => {
+    expect(formatArea(12, 'm')).toBe('12.0 m²')
+    expect(formatArea(10, 'ft')).toBe('107.6 sq ft') // 10 m² is about 107.64 sq ft
+  })
+})
+
+describe('roomSummary', () => {
+  it('lists each room with its size and area, and a total', () => {
+    const { rows, total } = roomSummary([room(), room({ id: 2, name: 'Study', width: 2, height: 2 })], 'm')
+    expect(rows).toEqual([
+      { name: 'Hall', size: '4.0m × 3.0m', area: '12.0 m²' },
+      { name: 'Study', size: '2.0m × 2.0m', area: '4.0 m²' },
+    ])
+    expect(total).toBe('16.0 m²')
+  })
+
+  it('adds up the sample house', () => {
+    const { rows, total } = roomSummary(INITIAL_ROOMS, 'ft')
+    expect(rows).toHaveLength(INITIAL_ROOMS.length)
+    expect(parseFloat(total)).toBeGreaterThan(900) // a 3-bedroom flat of ~1,000+ sq ft of rooms
+  })
+})
+
+describe('planAnnotations', () => {
+  const view = { scale: 2, x: 10, y: 20, pixelRatio: 2, sceneScale: 20, padding: 40 }
+
+  it('puts each room\'s label at the middle of the room, on the picture', () => {
+    const { labels } = planAnnotations([room()], view, 'm')
+    // room centre (2, 1.5) m -> ((2*20+40)*2 + 10) * 2 = 340 across, ((1.5*20+40)*2 + 20) * 2 = 320 down
+    expect(labels[0]).toMatchObject({ x: 340, y: 320 })
+    expect(labels[0].lines).toEqual(['Hall', '4.0m × 3.0m', '12.0 m²'])
+  })
+
+  it('marks the overall width above the plan and the depth beside it', () => {
+    const { dimensions } = planAnnotations([room(), room({ id: 2, x: 4, width: 3 })], view, 'm')
+    const [across, down] = dimensions
+    expect(across.text).toBe('7.0m')
+    expect(across.vertical).toBe(false)
+    expect(across.from[1]).toBeLessThan((40 * 2 + 20) * 2) // above the plan's top edge
+    expect(down.text).toBe('3.0m')
+    expect(down.vertical).toBe(true)
+    expect(down.from[0]).toBeLessThan((40 * 2 + 10) * 2) // left of the plan's left edge
+  })
+
+  it('has nothing to say for an empty house', () => {
+    expect(planAnnotations([], view, 'm')).toEqual({ labels: [], dimensions: [] })
+  })
+})
+
+describe('sheetHtml', () => {
+  const summary = roomSummary([room({ name: '<script>alert(1)</script> & "Den"' })], 'm')
+  const html = sheetHtml({ title: 'My <flat>', dateText: '1 Jan 2026', imageUrl: 'data:image/png;base64,AAAA', summary, background: '#fff', text: '#000' })
+
+  it('escapes anything a person typed, so a room name cannot add to the page', () => {
+    expect(html).not.toContain('<script>alert(1)</script>')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Den&quot;')
+    expect(html).toContain('<title>My &lt;flat&gt;</title>')
+  })
+
+  it('holds the picture, the table and the total, and prints itself', () => {
+    expect(html).toContain('<img src="data:image/png;base64,AAAA"')
+    expect(html).toContain('12.0 m²')
+    expect(html).toContain('window.print()')
+  })
+})
+
+describe('escapeHtml', () => {
+  it('escapes the five characters that matter', () => expect(escapeHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;'))
+})
