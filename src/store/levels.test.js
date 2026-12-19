@@ -167,6 +167,23 @@ describe('stairs', () => {
     expect(moved.y).toBeLessThanOrEqual(10)
   })
 
+  it('pulls stairs back inside a room that is made smaller', () => {
+    store().addStairs(1)
+    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { x: 6, y: 0 }) // up against the living room's right-hand end
+    store().updateRoom(1, { width: 8 }) // 12 -> 8 m wide: the stair (1 m wide, 4.5 m long, climbing north) now needs x <= 7
+    const after = stairsOf(1)[0]
+    expect(after.x).toBeLessThanOrEqual(7 + 1e-9)
+    expect(after.x + 1).toBeLessThanOrEqual(8 + 1e-9)
+  })
+
+  it('leaves stairs alone when other things about the room change', () => {
+    store().addStairs(1)
+    const before = stairsOf(1)[0]
+    store().updateRoom(1, { name: 'Lounge' })
+    expect(stairsOf(1)[0]).toEqual(before)
+  })
+
   it('does not put stairs in a rotated room', () => {
     useHouseStore.setState({ rooms: store().rooms.map((r) => (r.id === 1 ? { ...r, rotation: 45 } : r)) })
     store().addStairs(1)

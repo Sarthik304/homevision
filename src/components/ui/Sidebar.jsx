@@ -857,7 +857,7 @@ export default function Sidebar() {
             + Add room
           </button>
           <button className="pixel-btn" onClick={addFloor} style={secondaryButton}>
-            + Add floor (no walls)
+            + Add open area (no walls)
           </button>
           <button
             className="pixel-btn"

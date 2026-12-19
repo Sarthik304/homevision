@@ -443,6 +443,10 @@ const useHouseStore = create((set, get) => ({
         if (room.shape === 'quad' && ('width' in updates || 'height' in updates)) {
           merged.corners = rescaleQuadCorners(quadCornersOf(room), room.width, room.height, merged.width, merged.height)
         }
+        // a smaller room must not leave its stairs sticking out through the wall
+        if (merged.stairs?.length && ('width' in updates || 'height' in updates)) {
+          merged.stairs = merged.stairs.map((stair) => clampStair(merged, stair))
+        }
         return merged
       })
       const geometryChanged = ['x', 'y', 'width', 'height', 'notchWidth', 'notchHeight', 'rotation'].some(

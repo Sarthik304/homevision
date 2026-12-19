@@ -1749,12 +1749,6 @@ export default function FloorPlanEditor() {
             return (
               <Group key={`guide-${room.id}`} listening={false} opacity={0.55}>
                 <Rect x={box.x * SCALE + PADDING} y={box.y * SCALE + PADDING} width={box.width * SCALE} height={box.height * SCALE} stroke={color.muted} strokeWidth={1.5} dash={[6, 5]} />
-                {/* where the stairs below come up, so the floor above leaves room for them */}
-                {!room.rotation &&
-                  (room.stairs ?? []).map((stair) => {
-                    const { w, h } = stairSize(stair)
-                    return <Rect key={stair.id} x={(room.x + stair.x) * SCALE + PADDING} y={(room.y + stair.y) * SCALE + PADDING} width={w * SCALE} height={h * SCALE} stroke={color.brand} strokeWidth={1.5} dash={[3, 3]} />
-                  })}
               </Group>
             )
           })}
@@ -1892,6 +1886,30 @@ export default function FloorPlanEditor() {
               </Group>
             )
           })}
+
+          {/* where the stairs below come up through this floor, drawn over the rooms so the opening can be left clear */}
+          {guideRooms.flatMap((room) =>
+            room.rotation
+              ? []
+              : (room.stairs ?? []).map((stair) => {
+                  const { w, h } = stairSize(stair)
+                  return (
+                    <Rect
+                      key={`opening-${stair.id}`}
+                      x={(room.x + stair.x) * SCALE + PADDING}
+                      y={(room.y + stair.y) * SCALE + PADDING}
+                      width={w * SCALE}
+                      height={h * SCALE}
+                      fill={color.brand}
+                      opacity={0.18}
+                      stroke={color.brand}
+                      strokeWidth={1.5}
+                      dash={[5, 4]}
+                      listening={false}
+                    />
+                  )
+                })
+          )}
 
           {rooms
             .filter((room) => room.id === selectedRoomId)

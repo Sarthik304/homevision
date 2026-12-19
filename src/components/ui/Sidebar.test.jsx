@@ -196,9 +196,9 @@ describe('adding and removing rooms', () => {
     expect(useHouseStore.getState().rooms).toHaveLength(before + 1)
   })
 
-  it('"+ Add floor (no walls)" appends a room with every wall off', () => {
+  it('"+ Add open area (no walls)" appends a room with every wall off', () => {
     render(<Sidebar />)
-    fireEvent.click(screen.getByRole('button', { name: '+ Add floor (no walls)' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Add open area (no walls)' }))
 
     const rooms = useHouseStore.getState().rooms
     const floor = rooms[rooms.length - 1]
