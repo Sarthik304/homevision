@@ -463,3 +463,75 @@ describe('quad room shapes', () => {
     expect(theirs.offset).toBeCloseTo(0.5, 6)
   })
 })
+
+describe('windows in a wall two rooms share', () => {
+  const sharedWindow = () => {
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'right')
+    return getRoom(LIVING_ROOM_ID).windows[0]
+  }
+
+  it('puts the same window into the neighbour\'s wall, as for a door', () => {
+    const mine = sharedWindow()
+    const theirs = getRoom(BEDROOM_ID).windows[0]
+    expect(theirs).toMatchObject({ id: mine.id, wall: 'left', width: mine.width, height: mine.height })
+    expect(theirs.offset).toBeCloseTo(0.5, 9)
+  })
+
+  it('keeps both halves together when one is moved or resized', () => {
+    const mine = sharedWindow()
+    useHouseStore.getState().updateWindow(LIVING_ROOM_ID, mine.id, { offset: 0.3, width: 2, height: 0.8 })
+    expect(getRoom(BEDROOM_ID).windows[0]).toMatchObject({ width: 2, height: 0.8 })
+    expect(getRoom(BEDROOM_ID).windows[0].offset).toBeCloseTo(0.3, 9)
+    // and from the other side too
+    useHouseStore.getState().updateWindow(BEDROOM_ID, mine.id, { offset: 0.7 })
+    expect(getRoom(LIVING_ROOM_ID).windows[0].offset).toBeCloseTo(0.7, 9)
+  })
+
+  it('takes both halves out when one is removed', () => {
+    const mine = sharedWindow()
+    useHouseStore.getState().removeWindow(BEDROOM_ID, mine.id)
+    expect(getRoom(LIVING_ROOM_ID).windows).toHaveLength(0)
+    expect(getRoom(BEDROOM_ID).windows).toHaveLength(0)
+  })
+
+  it('leaves a window in a wall that nobody shares as one window', () => {
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'top')
+    expect(getRoom(LIVING_ROOM_ID).windows).toHaveLength(1)
+    expect(getRoom(BEDROOM_ID).windows).toHaveLength(0)
+    const [win] = getRoom(LIVING_ROOM_ID).windows
+    useHouseStore.getState().updateWindow(LIVING_ROOM_ID, win.id, { width: 1.5 })
+    expect(getRoom(LIVING_ROOM_ID).windows[0].width).toBe(1.5)
+    useHouseStore.getState().removeWindow(LIVING_ROOM_ID, win.id)
+    expect(getRoom(LIVING_ROOM_ID).windows).toHaveLength(0)
+  })
+
+  it('does nothing for a window that is not there, or a room that is not', () => {
+    const before = useHouseStore.getState().rooms
+    useHouseStore.getState().removeWindow(LIVING_ROOM_ID, 'nope')
+    useHouseStore.getState().addWindow(12345, 'right')
+    expect(useHouseStore.getState().rooms).toBe(before)
+  })
+
+  it('works across a four-sided room\'s flush wall, carrying the place along the wall', () => {
+    useHouseStore.setState({
+      rooms: useHouseStore.getState().rooms.map((r) => (r.id === LIVING_ROOM_ID ? { ...r, shape: 'quad', corners: defaultQuadCorners(r.width, r.height) } : r)),
+    })
+    const mine = sharedWindow()
+    useHouseStore.getState().updateWindow(LIVING_ROOM_ID, mine.id, { offset: 0.2 })
+    expect(getRoom(BEDROOM_ID).windows[0].offset).toBeCloseTo(0.2, 6)
+  })
+
+  it('does not mirror a picture, which hangs on one side of a wall only', () => {
+    useHouseStore.getState().addPicture(LIVING_ROOM_ID, 'right', 'data:image/png;base64,AAAA')
+    expect(getRoom(LIVING_ROOM_ID).pictures).toHaveLength(1)
+    expect(getRoom(BEDROOM_ID).pictures ?? []).toHaveLength(0)
+  })
+
+  it('re-aligns both halves when a room is resized so the walls no longer line up the same', () => {
+    const mine = sharedWindow()
+    useHouseStore.getState().updateWindow(LIVING_ROOM_ID, mine.id, { offset: 0.25 }) // y = 2.5 along the 10 m wall
+    useHouseStore.getState().updateRoom(BEDROOM_ID, { height: 20 }) // the bedroom's wall is now twice as long; its window must stay at y = 2.5
+    expect(getRoom(BEDROOM_ID).windows[0].offset).toBeCloseTo(2.5 / 20, 6)
+  })
+})
+

@@ -105,24 +105,68 @@ function adjacentWall(rooms, room, wallKey) {
   }
 }
 
-// after room's geometry changes, realigns its shared doorways (see addDoor) to the still-adjacent neighbor
-function resyncSharedDoors(rooms, room) {
-  let changed = false
-  const doors = room.doors.map((d) => {
-    const adjacent = adjacentWall(rooms, room, d.wall)
-    if (!adjacent) return d
-    const partner = rooms.find((r) => r.id === adjacent.room.id)
-    const partnerDoor = partner?.doors.find((pd) => pd.id === d.id)
-    if (!partnerDoor) return d
-    changed = true
+// what a shared doorway or window has in common in both rooms (its place along each wall is worked out, not copied)
+const SHARED_FIELDS = { doors: ['width'], windows: ['width', 'height'] }
+const OPENING_KINDS = Object.keys(SHARED_FIELDS)
+
+// after room's geometry changes, realigns its shared doorways and windows (see addDoor) to the still-adjacent neighbor
+function resyncSharedOpenings(rooms, room) {
+  let current = rooms
+  OPENING_KINDS.forEach((key) => {
+    const self = current.find((r) => r.id === room.id)
+    let changed = false
+    const list = (self[key] ?? []).map((item) => {
+      const adjacent = adjacentWall(current, self, item.wall)
+      if (!adjacent) return item
+      const partner = current.find((r) => r.id === adjacent.room.id)
+      const partnerItem = (partner?.[key] ?? []).find((p) => p.id === item.id)
+      if (!partnerItem) return item
+      changed = true
+      return {
+        ...item,
+        offset: adjacent.fromThem(partnerItem.offset),
+        ...Object.fromEntries(SHARED_FIELDS[key].map((field) => [field, partnerItem[field]])),
+      }
+    })
+    if (changed) current = current.map((r) => (r.id === room.id ? { ...r, [key]: list } : r))
+  })
+  return current
+}
+
+// an opening (a door or window, `key`) in one of room's boundary walls; where the wall is shared with a neighbour the
+// same opening, with the same id, goes into theirs too, so it is one opening through both halves of the wall
+function withSharedOpening(rooms, roomId, wall, key, item) {
+  const room = rooms.find((r) => r.id === roomId)
+  if (!room) return rooms
+  const adjacent = adjacentWall(rooms, room, wall)
+  return rooms.map((r) => {
+    if (r.id === roomId) return { ...r, [key]: [...(r[key] ?? []), { ...item, wall }] }
+    if (adjacent && r.id === adjacent.room.id) return { ...r, [key]: [...(r[key] ?? []), { ...item, wall: adjacent.wallKey, offset: adjacent.toThem(item.offset) }] }
+    return r
+  })
+}
+
+// changes an opening in room, and the other half of it if it is shared (its place along their wall is carried across)
+function updateSharedOpening(rooms, roomId, key, id, updates) {
+  const room = rooms.find((r) => r.id === roomId)
+  const item = (room?.[key] ?? []).find((i) => i.id === id)
+  const adjacent = item ? adjacentWall(rooms, room, item.wall) : null
+  return rooms.map((r) => {
+    if (r.id === roomId) return { ...r, [key]: (r[key] ?? []).map((i) => (i.id === id ? { ...i, ...updates } : i)) }
+    if (!adjacent || r.id !== adjacent.room.id) return r
     return {
-      ...d,
-      offset: adjacent.fromThem(partnerDoor.offset),
-      width: partnerDoor.width,
+      ...r,
+      [key]: (r[key] ?? []).map((i) => {
+        if (i.id !== id) return i
+        const shared = Object.fromEntries(SHARED_FIELDS[key].filter((field) => updates[field] !== undefined).map((field) => [field, updates[field]]))
+        return { ...i, ...shared, ...(updates.offset !== undefined ? { offset: adjacent.toThem(updates.offset) } : {}) }
+      }),
     }
   })
-  return changed ? rooms.map((r) => (r.id === room.id ? { ...r, doors } : r)) : rooms
 }
+
+// takes an opening out of every room that has it: both halves of a shared one
+const withoutOpening = (rooms, key, id) => rooms.map((r) => ({ ...r, [key]: (r[key] ?? []).filter((i) => i.id !== id) }))
 
 // ---- undo / redo ----
 // Every change to `rooms` (from any action) is recorded by the subscriber at the bottom of this
@@ -382,7 +426,7 @@ const useHouseStore = create((set, get) => ({
     set(() => {
       let next = rooms
       movedIds.forEach((id) => {
-        next = resyncSharedDoors(next, next.find((r) => r.id === id))
+        next = resyncSharedOpenings(next, next.find((r) => r.id === id))
       })
       return { rooms: next }
     })
@@ -467,7 +511,7 @@ const useHouseStore = create((set, get) => ({
       )
       if (!geometryChanged) return { rooms }
       const movedRoom = rooms.find((r) => r.id === id)
-      return { rooms: resyncSharedDoors(rooms, movedRoom) }
+      return { rooms: resyncSharedOpenings(rooms, movedRoom) }
     }),
 
   // sets one corner of a quad room, reshaping it into a rhombus/trapezoid/kite/parallelogram/any irregular quad
@@ -491,7 +535,7 @@ const useHouseStore = create((set, get) => ({
       )
       positions.forEach(({ id }) => {
         const moved = rooms.find((r) => r.id === id)
-        if (moved) rooms = resyncSharedDoors(rooms, moved)
+        if (moved) rooms = resyncSharedOpenings(rooms, moved)
       })
       return { rooms }
     }),
@@ -523,7 +567,7 @@ const useHouseStore = create((set, get) => ({
               ? { ...r, x: Math.round((r.x + dx) * 10) / 10, y: Math.round((r.y + dy) * 10) / 10 }
               : r
           )
-          rooms = resyncSharedDoors(rooms, rooms.find((r) => r.id === roomId))
+          rooms = resyncSharedOpenings(rooms, rooms.find((r) => r.id === roomId))
         }
       }
 
@@ -543,81 +587,30 @@ const useHouseStore = create((set, get) => ({
 
   // adds a door, mirroring it into an adjacent room's wall as one shared doorway
   addDoor: (roomId, wall) =>
-    set((state) => {
-      const room = state.rooms.find((r) => r.id === roomId)
-      if (!room) return {}
-      const id = nextId()
-      const offset = 0.5
-      const width = 0.9
-      const adjacent = adjacentWall(state.rooms, room, wall)
-      return {
-        rooms: state.rooms.map((r) => {
-          if (r.id === roomId) return { ...r, doors: [...r.doors, { id, wall, offset, width }] }
-          if (adjacent && r.id === adjacent.room.id) {
-            return {
-              ...r,
-              doors: [
-                ...r.doors,
-                { id, wall: adjacent.wallKey, offset: adjacent.toThem(offset), width },
-              ],
-            }
-          }
-          return r
-        }),
-      }
-    }),
+    set((state) => ({ rooms: withSharedOpening(state.rooms, roomId, wall, 'doors', { id: nextId(), offset: 0.5, width: 0.9 }) })),
 
   // updates a door, syncing its shared doorway's other half (see addDoor)
-  updateDoor: (roomId, doorId, updates) =>
-    set((state) => {
-      const room = state.rooms.find((r) => r.id === roomId)
-      const door = room?.doors.find((d) => d.id === doorId)
-      const adjacent = door ? adjacentWall(state.rooms, room, door.wall) : null
-      return {
-        rooms: state.rooms.map((r) => {
-          if (r.id === roomId) {
-            return { ...r, doors: r.doors.map((d) => (d.id === doorId ? { ...d, ...updates } : d)) }
-          }
-          if (adjacent && r.id === adjacent.room.id) {
-            return {
-              ...r,
-              doors: r.doors.map((d) =>
-                d.id === doorId
-                  ? {
-                      ...d,
-                      width: updates.width ?? d.width,
-                      offset: updates.offset !== undefined ? adjacent.toThem(updates.offset) : d.offset,
-                    }
-                  : d
-              ),
-            }
-          }
-          return r
-        }),
-      }
-    }),
+  updateDoor: (roomId, doorId, updates) => set((state) => ({ rooms: updateSharedOpening(state.rooms, roomId, 'doors', doorId, updates) })),
 
   // removes a door by id plan-wide, clearing a shared doorway's other half too
   removeDoor: (roomId, doorId) =>
     set((state) => {
       const room = state.rooms.find((r) => r.id === roomId)
       if (!room?.doors.some((d) => d.id === doorId)) return {}
-      return {
-        rooms: state.rooms.map((r) => ({
-          ...r,
-          doors: r.doors.filter((d) => d.id !== doorId),
-        })),
-      }
+      return { rooms: withoutOpening(state.rooms, 'doors', doorId) }
     }),
 
-  addWindow: (roomId, wall) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', append({ ...newWindow(), wall })) })),
+  // windows work the same way: in a wall two rooms share, a window is one opening through both halves of it
+  addWindow: (roomId, wall) => set((state) => ({ rooms: withSharedOpening(state.rooms, roomId, wall, 'windows', newWindow()) })),
 
-  updateWindow: (roomId, windowId, updates) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', patchItem(windowId, updates)) })),
+  updateWindow: (roomId, windowId, updates) => set((state) => ({ rooms: updateSharedOpening(state.rooms, roomId, 'windows', windowId, updates) })),
 
   removeWindow: (roomId, windowId) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', dropItem(windowId)) })),
+    set((state) => {
+      const room = state.rooms.find((r) => r.id === roomId)
+      if (!room?.windows?.some((w) => w.id === windowId)) return {}
+      return { rooms: withoutOpening(state.rooms, 'windows', windowId) }
+    }),
 
   // hangs an uploaded image on a boundary wall as a framed picture
   addPicture: (roomId, wall, src) =>
