@@ -142,7 +142,7 @@ export function buildWalkSegments(rooms, level = null) {
           .forEach((door) => {
             const side = wallInwardSign(def.position, def.rotation[1])
             const [start, end] = openingRange(def.length, door)
-            const depth = faceDepthAt(def.layers, (start + end) / 2, side, def.pictureDepth) // less where a neighbour shares the wall
+            const depth = faceDepthAt(def.layers, (start + end) / 2, side) // less where a neighbour shares the wall
             segments.push(leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door))
           })
       })

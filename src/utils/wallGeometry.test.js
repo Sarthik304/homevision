@@ -396,14 +396,14 @@ describe('faceDepthAt', () => {
   ]
 
   it('is how far the room-facing surface is from the middle, where each layer is', () => {
-    expect(faceDepthAt(layers, 1, 1, 9)).toBeCloseTo(0.1, 9)
-    expect(faceDepthAt(layers, 3.5, 1, 9)).toBeCloseTo(0, 9)
-    expect(faceDepthAt(layers, 1, -1, 9)).toBeCloseTo(0.1, 9) // the other side, as a depth toward it
+    expect(faceDepthAt(layers, 1, 1)).toBeCloseTo(0.1, 9)
+    expect(faceDepthAt(layers, 3.5, 1)).toBeCloseTo(0, 9)
+    expect(faceDepthAt(layers, 1, -1)).toBeCloseTo(0.1, 9) // the other side, as a depth toward it
   })
 
-  it('falls back where no layer is built', () => {
-    expect(faceDepthAt(layers, 8, 1, 0.115)).toBe(0.115)
-    expect(faceDepthAt([], 1, 1, 0.115)).toBe(0.115)
+  it('is 0 where none of this room\'s wall is built, because a neighbour\'s face is in the middle there', () => {
+    expect(faceDepthAt(layers, 8, 1)).toBe(0)
+    expect(faceDepthAt([], 1, 1)).toBe(0)
   })
 })
 

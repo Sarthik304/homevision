@@ -180,10 +180,11 @@ function layersOf(def, thickness, { shared, inwardSign }) {
 }
 
 // how far the room-facing surface is from a wall's centre line at `s` along it: half the wall where a layer covers it
-// whole, less where it is shared and only this room's half is built; `fallback` where nothing is built
-export function faceDepthAt(layers, s, sign, fallback) {
+// whole, less where it is shared and only this room's half is built, and 0 where nothing of this room's is built
+// (a neighbour's wall is there, with its face in the middle)
+export function faceDepthAt(layers, s, sign) {
   const layer = layers.find((l) => s >= l.s0 - EPS && s <= l.s1 + EPS)
-  return layer ? (sign > 0 ? layer.d1 : -layer.d0) : fallback
+  return layer ? (sign > 0 ? layer.d1 : -layer.d0) : 0
 }
 
 // A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them

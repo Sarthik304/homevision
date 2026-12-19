@@ -732,11 +732,12 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
       return { ...layer, boxes }
     })
   }, [length, openings, faces, topTrim])
-  const depthLow = Math.min(...layers.map((l) => l.d0))
-  const depthHigh = Math.max(...layers.map((l) => l.d1))
+  // (a wall with nothing built of its own, where a neighbour builds the shared wall, still has its middle as a surface)
+  const depthLow = layers.length > 0 ? Math.min(...layers.map((l) => l.d0)) : 0
+  const depthHigh = layers.length > 0 ? Math.max(...layers.map((l) => l.d1)) : 0
   const windowOpenings = openings.filter((o) => o.type === 'window')
   // how far the room-facing surface is from the centre line (pictures hang on it)
-  const pictureDepth = insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
+  const pictureDepth = layers.length === 0 ? 0 : insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
   // that reach the room-facing surface, and the ones that stop short of it where a neighbour shares the wall
   const facing = (sign) =>
@@ -853,7 +854,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         return (
           <DoorLeaf
             key={`leaf-${door.id}`}
-            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * faceDepthAt(layers, (start + end) / 2, leafSide, pictureDepth)]}
+            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * faceDepthAt(layers, (start + end) / 2, leafSide)]}
             width={end - start}
             reach={end - start - DOOR_LEAF_HOLD}
             insideSign={leafSide}
@@ -879,7 +880,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           key={pic.id}
           picture={pic}
           length={length}
-          thickness={faceDepthAt(layers, pic.offset * length, insideSign, pictureDepth) * 2}
+          thickness={faceDepthAt(layers, pic.offset * length, insideSign) * 2}
           insideSign={insideSign}
           wallGroupRef={wallGroupRef}
           roomId={roomId}
@@ -1009,7 +1010,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       )}
 
       {wallDefs
-        .filter((w) => walls[w.key] && w.layers.length > 0) // (a wall a neighbour builds for both rooms has nothing of its own here)
+        .filter((w) => walls[w.key] && (w.layers.length > 0 || leafDoors.some((d) => d.wall === w.key))) // (a wall a neighbour builds for both rooms has nothing of its own, but its door is still ours to hang)
         .map((w, index) => (
           <WallWithOpenings
             key={w.key}
