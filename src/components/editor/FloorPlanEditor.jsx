@@ -23,6 +23,7 @@ import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
+import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 
 // phones report a pixel ratio of 3, which makes every redraw push nine times the pixels of a plain
@@ -34,6 +35,9 @@ if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').ma
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
 const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
+// a phone has little room to spare, so the plan gets a thin margin instead of the roomy desktop one
+const PHONE_FIT_OPTIONS = { ...FIT_OPTIONS, margin: 12 }
+const fitOptions = () => (window.matchMedia?.('(pointer: coarse)').matches ? PHONE_FIT_OPTIONS : FIT_OPTIONS)
 const ZOOM_STEP = 1.15
 const HANDLE_SIZE = 9 // px, edge resize handle size
 const EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', left: 'ew-resize', right: 'ew-resize' }
@@ -817,6 +821,7 @@ export default function FloorPlanEditor() {
   stagePosRef.current = stagePos
   const isMobile = useIsMobile()
   const landscapePhone = useIsLandscapePhone()
+  const touchScreen = useIsTouchScreen() // pinching zooms, so zoom buttons would only take up space
   const dimensionPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : DIMENSION_POPUP_WIDTH
   const wallLengthPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : WALL_LENGTH_POPUP_WIDTH
 
@@ -853,7 +858,7 @@ export default function FloorPlanEditor() {
     const updateSize = () => setStageSize({ width: el.clientWidth, height: el.clientHeight })
     updateSize()
     // frame the whole house whenever the editor opens, instead of dropping it in the top-left corner
-    const fit = fitView(useHouseStore.getState().rooms, { width: el.clientWidth, height: el.clientHeight }, FIT_OPTIONS)
+    const fit = fitView(useHouseStore.getState().rooms, { width: el.clientWidth, height: el.clientHeight }, fitOptions())
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
     const observer = new ResizeObserver(updateSize)
@@ -1653,7 +1658,7 @@ export default function FloorPlanEditor() {
 
   // frames every room in the canvas
   function resetView() {
-    const fit = fitView(rooms, stageSize, FIT_OPTIONS)
+    const fit = fitView(rooms, stageSize, fitOptions())
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
   }
@@ -2175,22 +2180,26 @@ export default function FloorPlanEditor() {
           '--pixel-shadow-color': color.text,
         }}
       >
-        <ZoomButton title="Zoom in" onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color}>
-          +
-        </ZoomButton>
-        <ZoomButton title="Zoom out" onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color}>
-          −
-        </ZoomButton>
-        <div
-          style={{
-            textAlign: 'center',
-            fontSize: 10,
-            color: color.muted,
-            padding: '2px 0',
-          }}
-        >
-          {Math.round(stageScale * 100)}%
-        </div>
+        {!touchScreen && (
+          <>
+            <ZoomButton title="Zoom in" onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color}>
+              +
+            </ZoomButton>
+            <ZoomButton title="Zoom out" onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color}>
+              −
+            </ZoomButton>
+            <div
+              style={{
+                textAlign: 'center',
+                fontSize: 10,
+                color: color.muted,
+                padding: '2px 0',
+              }}
+            >
+              {Math.round(stageScale * 100)}%
+            </div>
+          </>
+        )}
         <ZoomButton title="Reset view" onClick={resetView} color={color}>
           ⤢
         </ZoomButton>
