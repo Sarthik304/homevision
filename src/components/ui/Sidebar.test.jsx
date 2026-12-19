@@ -267,3 +267,41 @@ describe('Floors', () => {
     confirmSpy.mockRestore()
   })
 })
+
+describe('Stairs', () => {
+  const addStairsTo = (roomName) => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText(roomName))
+    fireEvent.click(screen.getByRole('button', { name: '+ Add stairs' }))
+  }
+  const stairOf = (id) => getRoom(id).stairs[0]
+
+  it('adds a straight stair, with a way to make it L-shaped', () => {
+    addStairsTo('Living Room')
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ direction: 'n' })
+    expect(screen.getByLabelText('Stair shape')).toHaveValue('')
+    expect(screen.getByText(/^Length \(/)).toBeInTheDocument()
+  })
+
+  it('switches to an L-shaped stair, with a landing and shorter flights, and back', () => {
+    addStairsTo('Living Room')
+    const straightLength = stairOf(LIVING_ROOM_ID).length
+
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'left' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'left', length: straightLength / 2 })
+    expect(screen.getByText(/^Each flight \(/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'right' } })
+    expect(stairOf(LIVING_ROOM_ID).turn).toBe('right')
+
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: '' } })
+    expect('turn' in stairOf(LIVING_ROOM_ID)).toBe(false)
+    expect(stairOf(LIVING_ROOM_ID).length).toBe(straightLength)
+  })
+
+  it('offers no L-shaped version in a room too narrow for the landing and two flights', () => {
+    useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 2.2 } : r)) })
+    addStairsTo('Bedroom')
+    expect(within(screen.getByLabelText('Stair shape')).getByRole('option', { name: 'L-shaped, turns left' })).toBeDisabled()
+  })
+})
