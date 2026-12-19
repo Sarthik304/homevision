@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plane, PlaneGeometry, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
+import { Path, Plane, PlaneGeometry, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
 import { Edges, Html, Line } from '@react-three/drei'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
@@ -11,7 +11,8 @@ import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HEIGHT, DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from '../../utils/doorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
-import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
+import { SLAB_THICKNESS, STOREY_HEIGHT, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
+import { STAIR_RISER, STAIR_STEPS, stairSize, stairwellsFor } from '../../utils/stairs'
 import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
@@ -485,16 +486,63 @@ function buildSolidSegments(length, openings, top = WALL_HEIGHT) {
 }
 
 // flat non-rectangular mesh for floor/ceiling — any ordered polygon works (flipY handles their opposite X rotations)
-function buildPolygonShape(points, width, height, flipY) {
-  const shape = new Shape()
-  points.forEach(({ x, y }, i) => {
-    const sx = x - width / 2
-    const sy = flipY ? height / 2 - y : y - height / 2
-    if (i === 0) shape.moveTo(sx, sy)
-    else shape.lineTo(sx, sy)
-  })
-  shape.closePath()
+function buildPolygonShape(points, width, height, flipY, holes = []) {
+  const toShape = (list) => {
+    const path = new Path()
+    list.forEach(({ x, y }, i) => {
+      const sx = x - width / 2
+      const sy = flipY ? height / 2 - y : y - height / 2
+      if (i === 0) path.moveTo(sx, sy)
+      else path.lineTo(sx, sy)
+    })
+    path.closePath()
+    return path
+  }
+  const shape = new Shape(toShape(points).getPoints())
+  // openings cut through it (rectangles, in metres from the room's top-left): where stairs come through
+  holes.forEach((h) =>
+    shape.holes.push(
+      toShape([
+        { x: h.x0, y: h.y0 },
+        { x: h.x1, y: h.y0 },
+        { x: h.x1, y: h.y1 },
+        { x: h.x0, y: h.y1 },
+      ])
+    )
+  )
   return shape
+}
+
+// the steps of one flight, drawn in the room: solid blocks rising to the floor above, with a handrail down
+// each side. Built facing north (up the plan) around its own centre, then turned to its direction.
+const STAIR_TURN = { n: 0, e: -Math.PI / 2, s: Math.PI, w: Math.PI / 2 }
+function Stairs({ room, stair, color, railColor }) {
+  const { w: footW, h: footH } = stairSize(stair)
+  const { width, length } = stair
+  const tread = length / STAIR_STEPS
+  const geometry = useMemo(
+    () =>
+      boxesToGeometry(
+        Array.from({ length: STAIR_STEPS }, (_, i) => ({ x: 0, y: ((i + 1) * STAIR_RISER) / 2, z: length / 2 - (i + 0.5) * tread, w: width, h: (i + 1) * STAIR_RISER, d: tread }))
+      ),
+    [width, length, tread]
+  )
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  const slope = Math.atan2(STOREY_HEIGHT, length)
+  const rail = Math.hypot(STOREY_HEIGHT, length)
+  return (
+    <group position={[stair.x + footW / 2 - room.width / 2, 0, stair.y + footH / 2 - room.height / 2]} rotation={[0, STAIR_TURN[stair.direction] ?? 0, 0]}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial color={color} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (width / 2 - 0.03), STOREY_HEIGHT / 2 + 0.9, 0]} rotation={[slope, 0, 0]} castShadow>
+          <boxGeometry args={[0.04, 0.04, rail]} />
+          <meshStandardMaterial color={railColor} />
+        </mesh>
+      ))}
+    </group>
+  )
 }
 
 // loads an uploaded image (a data URL) as a texture; manual instead of drei's useTexture since
@@ -864,16 +912,31 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       ? getQuadPolygon(corners)
       : null
 
-  // flat plane UVs run 0-1 over the room, polygon (L / quad) UVs run in metres
-  const floorTexture = useFloorTexture(floorMaterial, polygonPoints ? 1 : width, polygonPoints ? 1 : height)
+  // where stairs pass through: the floor of a room above them has an opening, and so does the ceiling
+  // of the room they start in (both in metres from the room's top-left)
+  const ownStairs = room.rotation ? [] : room.stairs ?? []
+  const floorHoles = stairwellsFor(rooms, room).map((h) => ({ x0: h.x0 - x, y0: h.y0 - y, x1: h.x1 - x, y1: h.y1 - y }))
+  const ceilingHoles = ownStairs.map((stair) => {
+    const { w, h } = stairSize(stair)
+    return { x0: stair.x, y0: stair.y, x1: stair.x + w, y1: stair.y + h }
+  })
+  const floorUsesShape = Boolean(polygonPoints) || floorHoles.length > 0
+  const ceilingUsesShape = Boolean(polygonPoints) || ceilingHoles.length > 0
 
+  // flat plane UVs run 0-1 over the room, shape (L / quad / with an opening) UVs run in metres
+  const floorTexture = useFloorTexture(floorMaterial, floorUsesShape ? 1 : width, floorUsesShape ? 1 : height)
+
+  const outline = polygonPoints ?? [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }]
+  const outlineKey = JSON.stringify(outline)
+  const floorHoleKey = JSON.stringify(floorHoles)
+  const ceilingHoleKey = JSON.stringify(ceilingHoles)
   const floorShape = useMemo(
-    () => (polygonPoints ? buildPolygonShape(polygonPoints, width, height, true) : null),
-    [polygonPoints, width, height]
+    () => (floorUsesShape || levelOf(room) > 0 ? buildPolygonShape(outline, width, height, true, floorHoles) : null),
+    [outlineKey, floorHoleKey, width, height] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const ceilingShape = useMemo(
-    () => (polygonPoints ? buildPolygonShape(polygonPoints, width, height, false) : null),
-    [polygonPoints, width, height]
+    () => (ceilingUsesShape ? buildPolygonShape(outline, width, height, false, ceilingHoles) : null),
+    [outlineKey, ceilingHoleKey, width, height] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // the room's boundary walls, planned together with its neighbours — see getRoomWallLayout
@@ -884,7 +947,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
     <group position={[posX, levelElevation(levelOf(room)), posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
       {/* the floor a room above sits on: a slab under it, which is also the ceiling of whatever is below */}
       {levelOf(room) > 0 &&
-        (polygonPoints ? (
+        (floorUsesShape ? (
           <mesh position={[0, -SLAB_THICKNESS - SLAB_SINK, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
             <extrudeGeometry args={[floorShape, { depth: SLAB_THICKNESS, bevelEnabled: false }]} />
             <meshStandardMaterial color={palette.ceiling} />
@@ -922,13 +985,13 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
           }
         }}
       >
-        {polygonPoints ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}
+        {floorUsesShape ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}
         <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} />
       </mesh>
 
       {anyWalls && (
         <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
-          {polygonPoints ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
+          {ceilingUsesShape ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
           <meshStandardMaterial color={palette.ceiling} />
         </mesh>
       )}
@@ -1000,6 +1063,10 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
           />
         )
       })}
+
+      {ownStairs.map((stair) => (
+        <Stairs key={stair.id} room={room} stair={stair} color={palette.door} railColor={palette.trim} />
+      ))}
 
       {(room.furniture ?? []).map((item) => (
         <FurnitureItem

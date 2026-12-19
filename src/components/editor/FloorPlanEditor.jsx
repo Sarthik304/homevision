@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
-import { Stage, Layer, Rect, Group, Line, Circle } from 'react-konva'
+import { Stage, Layer, Rect, Group, Line, Circle, Arrow } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -30,6 +30,7 @@ import { placePopup } from '../../utils/popupPosition'
 import { getRoomWallLayout } from '../../utils/wallGeometry'
 import { ownedDoors } from '../../utils/doorLeaf'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
+import { STAIR_STEPS, stairHeading, stairSize } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -102,6 +103,61 @@ function solidWallStretches(lengthPx, doors) {
 // a plain rectangle's four walls, as edges for EdgeWalls: each runs the way its doors/windows are
 // measured along it (left→right on the top and bottom, top→bottom on the sides), and `inward` says
 // which way is into the room
+// One flight of stairs drawn on the plan the way an architect does: the outline, a line for every step and
+// an arrow pointing up the flight. Drag it to move it; it can't leave its room.
+function StairsDrawing({ room, stair, color, onMove }) {
+  const { w, h } = stairSize(stair)
+  const pixelW = w * SCALE
+  const pixelH = h * SCALE
+  const heading = stairHeading(stair.direction)
+  const steps = []
+  for (let i = 1; i < STAIR_STEPS; i++) {
+    const t = i / STAIR_STEPS
+    steps.push(heading.x !== 0 ? [heading.x > 0 ? t * pixelW : pixelW - t * pixelW, 0, heading.x > 0 ? t * pixelW : pixelW - t * pixelW, pixelH] : [0, heading.y > 0 ? t * pixelH : pixelH - t * pixelH, pixelW, heading.y > 0 ? t * pixelH : pixelH - t * pixelH])
+  }
+  const cx = pixelW / 2
+  const cy = pixelH / 2
+  const reach = (heading.x !== 0 ? pixelW : pixelH) * 0.38
+  const grab = (e) => {
+    e.cancelBubble = true // moving the stairs must not move the room behind them
+  }
+  return (
+    <Group
+      x={stair.x * SCALE}
+      y={stair.y * SCALE}
+      draggable
+      onMouseDown={grab}
+      onTouchStart={grab}
+      onDragStart={grab}
+      onDragMove={(e) => {
+        e.cancelBubble = true
+        e.target.x(Math.max(0, Math.min((room.width - w) * SCALE, e.target.x())))
+        e.target.y(Math.max(0, Math.min((room.height - h) * SCALE, e.target.y())))
+      }}
+      onDragEnd={(e) => {
+        e.cancelBubble = true
+        onMove(Math.round((e.target.x() / SCALE) * 20) / 20, Math.round((e.target.y() / SCALE) * 20) / 20) // to 5 cm
+      }}
+      onMouseEnter={(e) => (e.target.getStage().container().style.cursor = 'move')}
+      onMouseLeave={(e) => (e.target.getStage().container().style.cursor = 'default')}
+    >
+      <Rect width={pixelW} height={pixelH} fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
+      {steps.map((points, i) => (
+        <Line key={i} points={points} stroke={color.text} strokeWidth={0.8} opacity={0.7} listening={false} />
+      ))}
+      <Arrow
+        points={[cx - heading.x * reach, cy - heading.y * reach, cx + heading.x * reach, cy + heading.y * reach]}
+        stroke={color.brand}
+        fill={color.brand}
+        strokeWidth={1.6}
+        pointerLength={7}
+        pointerWidth={7}
+        listening={false}
+      />
+    </Group>
+  )
+}
+
 // each wall's planned masonry (the same boxes the 3D view builds), cut for its doors and windows, in plan pixels
 function plannedMasonry(room, rooms) {
   const openings = [...(room.doors ?? []), ...(room.windows ?? [])]
@@ -717,6 +773,7 @@ function ZoomButton({ children, onClick, title, color }) {
 // state selector for useShallow
 const selectFloorPlanState = (s) => ({
   allRooms: s.rooms,
+  updateStairs: s.updateStairs,
   activeLevel: s.activeLevel,
   selectedRoomId: s.selectedRoomId,
   selectRoom: s.selectRoom,
@@ -743,6 +800,7 @@ const selectFloorPlanState = (s) => ({
 export default function FloorPlanEditor() {
   const {
     allRooms,
+    updateStairs,
     activeLevel,
     selectedRoomId,
     selectRoom,
@@ -1689,18 +1747,15 @@ export default function FloorPlanEditor() {
           {guideRooms.map((room) => {
             const box = getRoomAABB(room) ?? { x: room.x, y: room.y, width: room.width, height: room.height }
             return (
-              <Rect
-                key={`guide-${room.id}`}
-                x={box.x * SCALE + PADDING}
-                y={box.y * SCALE + PADDING}
-                width={box.width * SCALE}
-                height={box.height * SCALE}
-                stroke={color.muted}
-                strokeWidth={1.5}
-                dash={[6, 5]}
-                opacity={0.55}
-                listening={false}
-              />
+              <Group key={`guide-${room.id}`} listening={false} opacity={0.55}>
+                <Rect x={box.x * SCALE + PADDING} y={box.y * SCALE + PADDING} width={box.width * SCALE} height={box.height * SCALE} stroke={color.muted} strokeWidth={1.5} dash={[6, 5]} />
+                {/* where the stairs below come up, so the floor above leaves room for them */}
+                {!room.rotation &&
+                  (room.stairs ?? []).map((stair) => {
+                    const { w, h } = stairSize(stair)
+                    return <Rect key={stair.id} x={(room.x + stair.x) * SCALE + PADDING} y={(room.y + stair.y) * SCALE + PADDING} width={w * SCALE} height={h * SCALE} stroke={color.brand} strokeWidth={1.5} dash={[3, 3]} />
+                  })}
+              </Group>
             )
           })}
 
@@ -1808,6 +1863,11 @@ export default function FloorPlanEditor() {
                   onEndpointMove={handleInteriorWallEndpointMove}
                   onEndpointEnd={handleInteriorWallEndpointEnd}
                 />
+
+                {!room.rotation &&
+                  (room.stairs ?? []).map((stair) => (
+                    <StairsDrawing key={stair.id} room={room} stair={stair} color={color} onMove={(x, y) => updateStairs(room.id, stair.id, { x, y })} />
+                  ))}
 
                 <RoomFurniture
                   room={room}
