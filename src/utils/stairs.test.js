@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_STAIR_LENGTH, MIN_STAIR_WIDTH, STAIR_RISER, STAIR_STEPS, clampStair, insideRect, newStair, stairEdges, stairProgress, stairRampHeight, stairRect, stairSize, stairwellsFor, allStairs } from './stairs'
+import { MAX_STAIR_LENGTH, MIN_STAIR_WIDTH, STAIR_RISER, STAIR_STEPS, clampStair, insideRect, newStair, stairEdges, stairProgress, stairRampHeight, stairRect, stairSize, stairwellsFor, allStairs, stairwellOutlines } from './stairs'
 import { STOREY_HEIGHT } from '../constants/levels'
 
 const room = (extra = {}) => ({ id: 1, x: 2, y: 1, width: 6, height: 8, ...extra })
@@ -144,5 +144,40 @@ describe('clampStair', () => {
     const turned = clampStair(r, stair({ x: 5, y: 7.5, direction: 'e' })) // now 4 wide x 1 deep
     expect(turned.x).toBe(2)
     expect(turned.y).toBeCloseTo(7, 9)
+  })
+})
+
+describe('stairwellOutlines', () => {
+  const lower = room({ id: 1, x: 0, y: 0, width: 12, height: 12, stairs: [stair({ x: 8, y: 1, width: 3, length: 4, direction: 'n' })] }) // opening x 8-11, y 1-5
+  const flat = (outline) => outline.map((p) => `${p.x},${p.y}`).join(' ')
+
+  it('is a plain rectangle in a plain room', () => {
+    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 12, height: 12 })
+    expect(stairwellOutlines([lower, above], above).map(flat)).toEqual(['8,1 11,1 11,5 8,5'])
+  })
+
+  it('leaves out the part over the notch of an L-shaped room above, making an L', () => {
+    // notch: the top-right 4 wide x 2 deep, i.e. x 8-12, y 0-2: it covers the opening's top (y 1-2)
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 4, notchHeight: 2 })
+    const [outline] = stairwellOutlines([lower, above], above)
+    expect(flat(outline)).toBe('8,2 11,2 11,5 8,5') // the opening spans the notch's full width, so it simply loses its top strip
+  })
+
+  it('makes an L-shaped opening when the notch takes a corner of it', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 }) // notch x 10-12, y 0-2
+    const [outline] = stairwellOutlines([lower, above], above)
+    expect(outline).toHaveLength(6)
+    expect(flat(outline)).toBe('8,1 10,1 10,2 11,2 11,5 8,5')
+  })
+
+  it('drops an opening that lies wholly over the notch', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 6, notchHeight: 8 }) // notch x 6-12, y 0-8
+    expect(stairwellOutlines([lower, above], above)).toEqual([])
+  })
+
+  it('leaves an opening clear of the notch alone', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 })
+    const away = { ...lower, stairs: [stair({ x: 1, y: 6, width: 1, length: 3 })] }
+    expect(stairwellOutlines([away, above], above).map(flat)).toEqual(['1,6 2,6 2,9 1,9'])
   })
 })

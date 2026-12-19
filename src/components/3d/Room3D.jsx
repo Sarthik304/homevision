@@ -12,7 +12,7 @@ import { DOOR_LEAF_HEIGHT, DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } fro
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { SLAB_THICKNESS, STOREY_HEIGHT, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
-import { STAIR_RISER, STAIR_STEPS, stairSize, stairwellsFor } from '../../utils/stairs'
+import { STAIR_RISER, STAIR_STEPS, stairSize, stairwellOutlines } from '../../utils/stairs'
 import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
@@ -499,17 +499,8 @@ function buildPolygonShape(points, width, height, flipY, holes = []) {
     return path
   }
   const shape = new Shape(toShape(points).getPoints())
-  // openings cut through it (rectangles, in metres from the room's top-left): where stairs come through
-  holes.forEach((h) =>
-    shape.holes.push(
-      toShape([
-        { x: h.x0, y: h.y0 },
-        { x: h.x1, y: h.y0 },
-        { x: h.x1, y: h.y1 },
-        { x: h.x0, y: h.y1 },
-      ])
-    )
-  )
+  // openings cut through it (outlines in metres from the room's top-left): where stairs come through
+  holes.forEach((outline) => shape.holes.push(toShape(outline)))
   return shape
 }
 
@@ -915,10 +906,10 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
   // where stairs pass through: the floor of a room above them has an opening, and so does the ceiling
   // of the room they start in (both in metres from the room's top-left)
   const ownStairs = room.rotation ? [] : room.stairs ?? []
-  const floorHoles = stairwellsFor(rooms, room).map((h) => ({ x0: h.x0 - x, y0: h.y0 - y, x1: h.x1 - x, y1: h.y1 - y }))
+  const floorHoles = stairwellOutlines(rooms, room)
   const ceilingHoles = ownStairs.map((stair) => {
     const { w, h } = stairSize(stair)
-    return { x0: stair.x, y0: stair.y, x1: stair.x + w, y1: stair.y + h }
+    return [{ x: stair.x, y: stair.y }, { x: stair.x + w, y: stair.y }, { x: stair.x + w, y: stair.y + h }, { x: stair.x, y: stair.y + h }]
   })
   const floorUsesShape = Boolean(polygonPoints) || floorHoles.length > 0
   const ceilingUsesShape = Boolean(polygonPoints) || ceilingHoles.length > 0

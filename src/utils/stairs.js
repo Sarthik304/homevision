@@ -92,6 +92,28 @@ export function stairwellsFor(rooms, room) {
     .filter((hole) => hole.x1 - hole.x0 > 0.01 && hole.y1 - hole.y0 > 0.01)
 }
 
+// The openings stairs make in the floor of `room`, as outlines (lists of {x, y} points, in metres from the
+// room's top-left) ready to cut out of its floor. Usually a rectangle; where an opening would run into the
+// notch of an L-shaped room — where there is no floor to cut — that part is left out, which can make the
+// outline an L itself, or drop the opening altogether.
+export function stairwellOutlines(rooms, room) {
+  const rectPoints = ({ x0, y0, x1, y1 }) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
+  return stairwellsFor(rooms, room).flatMap((hole) => {
+    const local = { x0: hole.x0 - room.x, y0: hole.y0 - room.y, x1: hole.x1 - room.x, y1: hole.y1 - room.y }
+    if (room.shape !== 'L') return [rectPoints(local)]
+    // the L's notch is its top-right corner; the part of the opening inside it is always anchored at the opening's own top-right
+    const cutX = Math.max(local.x0, room.width - room.notchWidth)
+    const cutY = Math.min(local.y1, room.notchHeight)
+    if (cutX >= local.x1 || cutY <= local.y0) return [rectPoints(local)] // clear of the notch
+    const fullWidth = cutX <= local.x0
+    const fullHeight = cutY >= local.y1
+    if (fullWidth && fullHeight) return [] // entirely over the notch: no floor there
+    if (fullWidth) return [rectPoints({ ...local, y0: cutY })]
+    if (fullHeight) return [rectPoints({ ...local, x1: cutX })]
+    return [[{ x: local.x0, y: local.y0 }, { x: cutX, y: local.y0 }, { x: cutX, y: cutY }, { x: local.x1, y: cutY }, { x: local.x1, y: local.y1 }, { x: local.x0, y: local.y1 }]]
+  })
+}
+
 // the four edges of a footprint, as segments, named by what they are on the flight
 export function stairEdges(rect, direction) {
   const edge = (ax, ay, bx, by) => ({ ax, az: ay, bx, bz: by })
