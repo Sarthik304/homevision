@@ -14,6 +14,7 @@ import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
+import { fitCameraToBox } from '../../utils/cameraFit'
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import useIsMobile from '../../hooks/useIsMobile'
@@ -239,6 +240,35 @@ function ScreenshotBridge({ captureRef }) {
   return null
 }
 
+const HOUSE_HEIGHT = 3 // meters, matches the wall height Room3D builds
+
+// Frames the whole house when the 3D view opens (and again if the phone is turned the other way),
+// instead of leaving the camera at a fixed spot where the house is a small island in empty grid.
+// After that the camera is yours — orbiting, zooming and panning are never overridden.
+function FitCameraToHouse({ width, depth }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls)
+  const invalidate = useThree((s) => s.invalidate)
+  const portrait = useThree((s) => s.size.width < s.size.height)
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const framedFor = useRef(null)
+
+  useEffect(() => {
+    if (!controls || width <= 0 || framedFor.current === portrait) return
+    framedFor.current = portrait
+    const { position, target } = fitCameraToBox(
+      { width, depth, height: HOUSE_HEIGHT },
+      { fovDegrees: camera.fov, aspect }
+    )
+    camera.position.set(...position)
+    controls.target.set(...target)
+    controls.update()
+    invalidate()
+  }, [controls, camera, portrait, aspect, width, depth, invalidate])
+
+  return null
+}
+
 // state selector for useShallow
 const selectHouseViewerState = (s) => ({
   rooms: s.rooms,
@@ -454,9 +484,9 @@ export default function HouseViewer() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pickMode])
 
-  // recenter the house on the grid (rooms use absolute 2D coords)
-  const houseOffset = (() => {
-    if (rooms.length === 0) return [0, 0]
+  // the house's footprint: where to recentre it on the grid, and how big it is (for framing the camera)
+  const [houseOffset, houseSize] = (() => {
+    if (rooms.length === 0) return [[0, 0], [0, 0]]
     const bounds = rooms.reduce(
       (acc, r) => ({
         minX: Math.min(acc.minX, r.x),
@@ -466,7 +496,10 @@ export default function HouseViewer() {
       }),
       { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
     )
-    return [-(bounds.minX + bounds.maxX) / 2, -(bounds.minY + bounds.maxY) / 2]
+    return [
+      [-(bounds.minX + bounds.maxX) / 2, -(bounds.minY + bounds.maxY) / 2],
+      [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY],
+    ]
   })()
 
   const activeRoom = colorPicker ? rooms.find((r) => r.id === colorPicker.roomId) : null
@@ -661,6 +694,8 @@ export default function HouseViewer() {
           <planeGeometry args={[1000, 1000]} />
           <meshStandardMaterial transparent opacity={0} />
         </mesh>
+
+        <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} />
 
         <OrbitControls
           makeDefault
