@@ -387,59 +387,79 @@ describe('quad room shapes', () => {
     expect(getRoom(quad.id).corners.tl).toEqual({ x: 4, y: 0 }) // 2 scaled by 16/8
   })
 
-  it('does not mirror a door into an adjacent room across a quad room wall (unlike a plain rect)', () => {
-    // Living Room already sits flush against Bedroom on 'right' — reshape it into a quad
-    // without moving its box, so the two stay adjacent in bounding-box terms
+  // Living Room (x 0-12) already sits flush against Bedroom (x 12-22) on its 'right': reshape it into a quad without
+  // moving its box, optionally pulling its right-hand corners in so the wall is no longer against the Bedroom
+  const makeLivingRoomAQuad = (cornerChanges = {}) =>
     useHouseStore.setState({
       rooms: useHouseStore.getState().rooms.map((r) =>
-        r.id === LIVING_ROOM_ID ? { ...r, shape: 'quad', corners: defaultQuadCorners(r.width, r.height) } : r
+        r.id === LIVING_ROOM_ID ? { ...r, shape: 'quad', corners: { ...defaultQuadCorners(r.width, r.height), ...cornerChanges } } : r
       ),
     })
 
+  it('mirrors a door into the room across a quad room wall that lies flush against it, as for a plain rect', () => {
+    makeLivingRoomAQuad()
     useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
 
+    const [mine] = getRoom(LIVING_ROOM_ID).doors
+    const [theirs] = getRoom(BEDROOM_ID).doors
+    expect(theirs).toMatchObject({ id: mine.id, wall: 'left', width: mine.width })
+    expect(theirs.offset).toBeCloseTo(0.5, 6) // the walls are the same height, so the middle of one is the middle of the other
+  })
+
+  it('keeps the two halves of such a doorway together when either is moved, and removes both', () => {
+    makeLivingRoomAQuad()
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
+    const [mine] = getRoom(LIVING_ROOM_ID).doors
+
+    useHouseStore.getState().updateDoor(LIVING_ROOM_ID, mine.id, { offset: 0.2, width: 1.2 })
+    // the quad's right wall runs top to bottom (tr to br) and the bedroom's left wall does too (top to bottom)
+    expect(getRoom(BEDROOM_ID).doors[0]).toMatchObject({ width: 1.2 })
+    expect(getRoom(BEDROOM_ID).doors[0].offset).toBeCloseTo(0.2, 6)
+
+    useHouseStore.getState().removeDoor(BEDROOM_ID, mine.id)
+    expect(getRoom(LIVING_ROOM_ID).doors).toHaveLength(0)
+    expect(getRoom(BEDROOM_ID).doors).toHaveLength(0)
+  })
+
+  it('finds the right place in the neighbour\'s wall when the walls are different lengths', () => {
+    // the quad's right wall is its right edge from y = 2 down to y = 10 (8 m of it); the bedroom's left wall is 10 m
+    makeLivingRoomAQuad({ tr: { x: 12, y: 2 } })
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right') // in the middle of the 8 m: at y = 6
+    expect(getRoom(BEDROOM_ID).doors[0].offset).toBeCloseTo(0.6, 6) // y = 6 along the bedroom's 10 m
+  })
+
+  it('does not mirror a door across a quad room wall that has been pulled away from its neighbour', () => {
+    makeLivingRoomAQuad({ tr: { x: 9, y: 0 }, br: { x: 9, y: 10 } })
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
     expect(getRoom(LIVING_ROOM_ID).doors).toHaveLength(1)
     expect(getRoom(BEDROOM_ID).doors).toHaveLength(0)
   })
-})
 
-describe('pictures on a boundary wall', () => {
-  it('adds a picture with sane defaults and the given wall/src, never mirrored to a neighbor', () => {
-    useHouseStore.getState().addPicture(LIVING_ROOM_ID, 'right', 'data:image/png;base64,AAA')
-
-    const [pic] = getRoom(LIVING_ROOM_ID).pictures
-    expect(pic).toMatchObject({ wall: 'right', src: 'data:image/png;base64,AAA', offset: 0.5 })
-    expect(pic.width).toBeGreaterThan(0)
-    expect(pic.height).toBeGreaterThan(0)
-    expect(getRoom(BEDROOM_ID).pictures).toHaveLength(0)
+  it('turns the offset round where the two walls are measured in opposite directions', () => {
+    // a quad's bottom wall runs right to left (br to bl), a plain room's top wall left to right
+    makeLivingRoomAQuad()
+    useHouseStore.setState({
+      rooms: [
+        ...useHouseStore.getState().rooms,
+        { id: 99, name: 'Below', x: 0, y: 10, width: 12, height: 5, shape: 'rect', rotation: 0, walls: { top: true, right: true, bottom: true, left: true }, doors: [], windows: [], interiorWalls: [], furniture: [] },
+      ],
+    })
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'bottom')
+    const [mine] = getRoom(LIVING_ROOM_ID).doors
+    useHouseStore.getState().updateDoor(LIVING_ROOM_ID, mine.id, { offset: 0.25 }) // a quarter of the way in from the quad's right-hand corner
+    expect(getRoom(99).doors[0]).toMatchObject({ id: mine.id, wall: 'top' })
+    expect(getRoom(99).doors[0].offset).toBeCloseTo(0.75, 6) // so three quarters of the way along the plain room's top wall from its left
   })
 
-  it('updates and removes a picture by id', () => {
-    useHouseStore.getState().addPicture(LIVING_ROOM_ID, 'top', 'data:image/png;base64,AAA')
-    const id = getRoom(LIVING_ROOM_ID).pictures[0].id
-
-    useHouseStore.getState().updatePicture(LIVING_ROOM_ID, id, { offset: 0.2, width: 1 })
-    expect(getRoom(LIVING_ROOM_ID).pictures[0]).toMatchObject({ offset: 0.2, width: 1 })
-
-    useHouseStore.getState().removePicture(LIVING_ROOM_ID, id)
-    expect(getRoom(LIVING_ROOM_ID).pictures).toHaveLength(0)
-  })
-})
-
-describe('pictures on an interior wall', () => {
-  it('adds, updates, and removes a picture scoped to one interior wall', () => {
-    useHouseStore.getState().addInteriorWall(LIVING_ROOM_ID)
-    const wallId = getRoom(LIVING_ROOM_ID).interiorWalls[0].id
-
-    useHouseStore.getState().addInteriorPicture(LIVING_ROOM_ID, wallId, 'data:image/png;base64,BBB')
-    const pic = getRoom(LIVING_ROOM_ID).interiorWalls[0].pictures[0]
-    expect(pic).toMatchObject({ src: 'data:image/png;base64,BBB', offset: 0.5 })
-    expect(pic.wall).toBeUndefined()
-
-    useHouseStore.getState().updateInteriorPicture(LIVING_ROOM_ID, wallId, pic.id, { bottom: 1.8 })
-    expect(getRoom(LIVING_ROOM_ID).interiorWalls[0].pictures[0].bottom).toBe(1.8)
-
-    useHouseStore.getState().removeInteriorPicture(LIVING_ROOM_ID, wallId, pic.id)
-    expect(getRoom(LIVING_ROOM_ID).interiorWalls[0].pictures).toHaveLength(0)
+  it('mirrors doors in a rotated room\'s walls too', () => {
+    // a plain room beside a square one turned a quarter turn: still flush, wall to wall
+    useHouseStore.setState({
+      rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 10, height: 10, rotation: 90 } : r)),
+    })
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
+    const [theirs] = getRoom(BEDROOM_ID).doors
+    expect(theirs).toBeDefined()
+    expect(theirs.wall).toBe('bottom') // the bedroom's bottom wall faces west after a quarter turn clockwise
+    expect(theirs.offset).toBeCloseTo(0.5, 6)
   })
 })

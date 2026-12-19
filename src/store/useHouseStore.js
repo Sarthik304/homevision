@@ -5,6 +5,7 @@ import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../consta
 import { nextId } from '../utils/id'
 import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
+import { findFlushWall } from '../utils/sharedDoors'
 import { clearAutosave, readAutosave } from '../utils/autosave'
 import { tidyRooms } from '../utils/tidyRooms'
 import { clampStair, newStair } from '../utils/stairs'
@@ -92,11 +93,23 @@ function mirrorOffset(room, wallKey, offset, otherRoom) {
   return Math.min(1, Math.max(0, raw))
 }
 
+// the room across a wall that two rooms share, with functions that carry a door's offset to its wall and back:
+// plain rectangles side by side, or rooms of any shape and turn whose walls lie flush
+function adjacentWall(rooms, room, wallKey) {
+  const plain = findAdjacentWall(rooms, room, wallKey)
+  if (!plain) return findFlushWall(rooms, room, wallKey)
+  return {
+    ...plain,
+    toThem: (offset) => mirrorOffset(room, wallKey, offset, plain.room),
+    fromThem: (offset) => mirrorOffset(plain.room, plain.wallKey, offset, room),
+  }
+}
+
 // after room's geometry changes, realigns its shared doorways (see addDoor) to the still-adjacent neighbor
 function resyncSharedDoors(rooms, room) {
   let changed = false
   const doors = room.doors.map((d) => {
-    const adjacent = findAdjacentWall(rooms, room, d.wall)
+    const adjacent = adjacentWall(rooms, room, d.wall)
     if (!adjacent) return d
     const partner = rooms.find((r) => r.id === adjacent.room.id)
     const partnerDoor = partner?.doors.find((pd) => pd.id === d.id)
@@ -104,7 +117,7 @@ function resyncSharedDoors(rooms, room) {
     changed = true
     return {
       ...d,
-      offset: mirrorOffset(partner, adjacent.wallKey, partnerDoor.offset, room),
+      offset: adjacent.fromThem(partnerDoor.offset),
       width: partnerDoor.width,
     }
   })
@@ -536,7 +549,7 @@ const useHouseStore = create((set, get) => ({
       const id = nextId()
       const offset = 0.5
       const width = 0.9
-      const adjacent = findAdjacentWall(state.rooms, room, wall)
+      const adjacent = adjacentWall(state.rooms, room, wall)
       return {
         rooms: state.rooms.map((r) => {
           if (r.id === roomId) return { ...r, doors: [...r.doors, { id, wall, offset, width }] }
@@ -545,7 +558,7 @@ const useHouseStore = create((set, get) => ({
               ...r,
               doors: [
                 ...r.doors,
-                { id, wall: adjacent.wallKey, offset: mirrorOffset(room, wall, offset, r), width },
+                { id, wall: adjacent.wallKey, offset: adjacent.toThem(offset), width },
               ],
             }
           }
@@ -559,7 +572,7 @@ const useHouseStore = create((set, get) => ({
     set((state) => {
       const room = state.rooms.find((r) => r.id === roomId)
       const door = room?.doors.find((d) => d.id === doorId)
-      const adjacent = door ? findAdjacentWall(state.rooms, room, door.wall) : null
+      const adjacent = door ? adjacentWall(state.rooms, room, door.wall) : null
       return {
         rooms: state.rooms.map((r) => {
           if (r.id === roomId) {
@@ -573,10 +586,7 @@ const useHouseStore = create((set, get) => ({
                   ? {
                       ...d,
                       width: updates.width ?? d.width,
-                      offset:
-                        updates.offset !== undefined
-                          ? mirrorOffset(room, door.wall, updates.offset, r)
-                          : d.offset,
+                      offset: updates.offset !== undefined ? adjacent.toThem(updates.offset) : d.offset,
                     }
                   : d
               ),
