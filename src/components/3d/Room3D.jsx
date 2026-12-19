@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plane, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
+import { Plane, PlaneGeometry, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
 import { Edges, Html, Line } from '@react-three/drei'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
@@ -9,6 +9,7 @@ import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
+import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
@@ -702,6 +703,39 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
       extents.flatMap(([from, to]) => leftOver(from, to, doorGaps).map(([a, b]) => ({ sign, x: a, w: b - a })))
     )
   }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
+  // Each wall's boxes are joined into one geometry per colour (and its trim and floor shadow into one
+  // each): a wall is then a handful of draw calls instead of dozens, which is most of what a phone
+  // spends its time on. The geometries are ours, so we free them when they are replaced or the wall goes.
+  const wallGeometries = useMemo(() => {
+    const inside = []
+    const outside = []
+    builtLayers.forEach((layer) =>
+      layer.boxes.forEach((seg) =>
+        (layer.outside ? outside : inside).push({ x: seg.x + seg.w / 2 - length / 2, y: seg.y + seg.h / 2, z: (layer.d0 + layer.d1) / 2, w: seg.w, h: seg.h, d: layer.d1 - layer.d0 })
+      )
+    )
+    return { inside: boxesToGeometry(inside), outside: boxesToGeometry(outside) }
+  }, [builtLayers, length])
+  const trimGeometry = useMemo(
+    () => boxesToGeometry(trims.map((piece) => ({ x: piece.x + piece.w / 2 - length / 2, y: piece.y + piece.h / 2, z: piece.sign * (pictureDepth + piece.proud / 2), w: piece.w, h: piece.h, d: piece.proud }))),
+    [trims, length, pictureDepth]
+  )
+  const shadowGeometry = useMemo(
+    () =>
+      mergeGeometries(
+        floorShadows.map((strip) =>
+          new PlaneGeometry(strip.w, FLOOR_SHADOW_DEPTH)
+            .rotateZ(strip.sign > 0 ? 0 : Math.PI)
+            .rotateX(-Math.PI / 2)
+            .translate(strip.x + strip.w / 2 - length / 2, 0.004, strip.sign * (pictureDepth + FLOOR_SHADOW_DEPTH / 2))
+        )
+      ),
+    [floorShadows, length, pictureDepth]
+  )
+  useEffect(() => () => wallGeometries.inside?.dispose(), [wallGeometries.inside])
+  useEffect(() => () => wallGeometries.outside?.dispose(), [wallGeometries.outside])
+  useEffect(() => () => trimGeometry?.dispose(), [trimGeometry])
+  useEffect(() => () => shadowGeometry?.dispose(), [shadowGeometry])
   const lastClickRef = useRef(0)
 
   const handleClick = (e) => {
@@ -726,45 +760,29 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
 
   return (
     <group ref={wallGroupRef} position={position} rotation={rotation}>
-      {builtLayers.flatMap((layer, l) =>
-        layer.boxes.map((seg, i) => (
-          <mesh
-            key={`${l}-${i}`}
-            position={[seg.x + seg.w / 2 - length / 2, seg.y + seg.h / 2, (layer.d0 + layer.d1) / 2]}
-            castShadow
-            receiveShadow
-            onClick={handleClick}
-          >
-            <boxGeometry args={[seg.w, seg.h, layer.d1 - layer.d0]} />
-            <meshStandardMaterial color={layer.outside ? exteriorColor : color} />
-          </mesh>
-        ))
+      {[
+        [wallGeometries.inside, color],
+        [wallGeometries.outside, exteriorColor],
+      ].map(
+        ([geometry, fill], i) =>
+          geometry && (
+            <mesh key={`mass-${i}`} geometry={geometry} castShadow receiveShadow onClick={handleClick}>
+              <meshStandardMaterial color={fill} />
+            </mesh>
+          )
       )}
 
-      {trims.map((piece, i) => (
-        <mesh
-          key={`trim-${i}`}
-          position={[piece.x + piece.w / 2 - length / 2, piece.y + piece.h / 2, piece.sign * (pictureDepth + piece.proud / 2)]}
-          receiveShadow
-          onClick={handleClick}
-        >
-          <boxGeometry args={[piece.w, piece.h, piece.proud]} />
+      {trimGeometry && (
+        <mesh geometry={trimGeometry} receiveShadow onClick={handleClick}>
           <meshStandardMaterial color={trimColor} />
         </mesh>
-      ))}
+      )}
 
-      {floorShadows.map((strip, i) => (
-        <mesh
-          key={`shadow-${i}`}
-          position={[strip.x + strip.w / 2 - length / 2, 0.004, strip.sign * (pictureDepth + FLOOR_SHADOW_DEPTH / 2)]}
-          rotation={[-Math.PI / 2, 0, strip.sign > 0 ? 0 : Math.PI]}
-          raycast={() => null} // purely decoration: clicks go through to the floor
-          renderOrder={1}
-        >
-          <planeGeometry args={[strip.w, FLOOR_SHADOW_DEPTH]} />
+      {shadowGeometry && (
+        <mesh geometry={shadowGeometry} raycast={() => null} renderOrder={1}>
           <meshBasicMaterial map={getContactShadowTexture()} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
-      ))}
+      )}
 
       {windowOpenings.map((win, i) => (
         <mesh

@@ -135,6 +135,7 @@ src/
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
 │   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
+│   ├── mergeGeometries.js       # Joins a wall's many boxes into one geometry, so 3D needs far fewer draw calls
 │   ├── contactShadow.js         # The soft floor shadow strip drawn beside each room-facing wall in 3D
 │   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
 │   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
