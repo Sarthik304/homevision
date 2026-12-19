@@ -69,6 +69,12 @@ describe('sanitizeRooms', () => {
     expect(room.name).toHaveLength(80)
   })
 
+  it('keeps a known floor finish and replaces an unknown one with plain', () => {
+    expect(sanitizeRooms([bare({ floorMaterial: 'wood' })])[0].floorMaterial).toBe('wood')
+    expect(sanitizeRooms([bare({ floorMaterial: 'lava' })])[0].floorMaterial).toBe('plain')
+    expect('floorMaterial' in sanitizeRooms([bare()])[0]).toBe(false) // old designs stay as they were
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

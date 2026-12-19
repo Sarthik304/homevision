@@ -13,6 +13,7 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { textInputStyle } from './uiStyles'
+import { FLOOR_MATERIALS } from '../../constants/floors'
 
 const getSectionHeader = (color) => ({
   fontSize: 11,
@@ -798,6 +799,21 @@ export default function Sidebar() {
           </div>
 
           <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} />
+
+          <div>
+            <label style={fieldLabel}>Floor finish</label>
+            <select
+              value={selectedRoom.floorMaterial ?? 'plain'}
+              onChange={(e) => updateRoom(selectedRoom.id, { floorMaterial: e.target.value })}
+              style={inputStyle}
+            >
+              {FLOOR_MATERIALS.map((material) => (
+                <option key={material.key} value={material.key}>
+                  {material.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} />
 

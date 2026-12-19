@@ -1,5 +1,6 @@
 import { nextId } from './id'
 import { L_WALL_KEYS, RECT_WALL_KEYS } from '../constants/lshape'
+import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -88,6 +89,7 @@ function cleanRoom(room) {
     ...(room.rotation !== undefined ? { rotation: numberIn(room.rotation, -3600, 3600, 0) } : {}),
     wallColor: colorOr(room.wallColor, '#ffffff'),
     floorColor: colorOr(room.floorColor, '#d4c5a9'),
+    ...(room.floorMaterial !== undefined ? { floorMaterial: FLOOR_MATERIAL_KEYS.includes(room.floorMaterial) ? room.floorMaterial : 'plain' } : {}),
     walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
     wallColors: isObject(room.wallColors) ? room.wallColors : {},
     doors: objects(room.doors).map((d) => ({ ...cleanOpening(d), wall: wallOr(d.wall, wallKeys) })),

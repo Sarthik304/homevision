@@ -7,6 +7,8 @@ import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
 import { wallTrimPieces } from '../../utils/wallTrim'
+import { createFloorTexture } from '../../utils/floorTextures'
+import { floorRoughness } from '../../constants/floors'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -761,12 +763,21 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   )
 }
 
+// the floor's pattern at one tile per metre; a plain floor has none. Rebuilt only when the finish or
+// the room's size changes, and released when it does.
+function useFloorTexture(kind, repeatX, repeatY) {
+  const texture = useMemo(() => createFloorTexture(kind, repeatX, repeatY), [kind, repeatX, repeatY])
+  useEffect(() => () => texture?.dispose(), [texture])
+  return texture
+}
+
 export default function Room3D({ room, rooms = [], isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
   const lastFloorClickRef = useRef(0)
   const darkMode = useHouseStore((s) => s.darkMode)
   const selectedFurnitureId = useHouseStore((s) => s.selectedFurnitureId)
   const palette = getColors(darkMode)
   const { width, height, x, y, wallColor, floorColor } = room
+  const floorMaterial = room.floorMaterial ?? 'plain'
   const isL = room.shape === 'L'
   const isQuad = room.shape === 'quad'
   const notchWidth = isL ? room.notchWidth : 0
@@ -786,6 +797,9 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
     : isQuad
       ? getQuadPolygon(corners)
       : null
+
+  // flat plane UVs run 0-1 over the room, polygon (L / quad) UVs run in metres
+  const floorTexture = useFloorTexture(floorMaterial, polygonPoints ? 1 : width, polygonPoints ? 1 : height)
 
   const floorShape = useMemo(
     () => (polygonPoints ? buildPolygonShape(polygonPoints, width, height, true) : null),
@@ -829,7 +843,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
         }}
       >
         {polygonPoints ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}
-        <meshStandardMaterial color={floorColor} />
+        <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} />
       </mesh>
 
       {anyWalls && (

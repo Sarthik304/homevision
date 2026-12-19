@@ -22,6 +22,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Room management** — add rooms or open floor areas, rename, resize, and delete them from the sidebar (with a confirmation before deleting)
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit and dark mode), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
+- **Floor finishes** — pick plain, wood planks, tiles or carpet for each room (tinted by its floor colour); the sample plan has tiles in the wet areas and kitchen, wood in the living areas and carpet in the bedrooms
 - **Drawn like an architect's plan** — in 2D, walls are solid masonry at their real thickness (the same walls the 3D view builds, so two rooms share one wall), doors show their swing, and windows are drawn as three thin lines across the gap
 - **Undo, redo and duplicate** — buttons in the top bar, or Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
 - **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
@@ -120,12 +121,14 @@ src/
 │   ├── useDeleteSelectionShortcut.js # Backspace/Delete removes the selection after a confirmation
 │   └── useEditShortcuts.js      # Ctrl/Cmd + Z / Shift+Z / Y / D: undo, redo, duplicate room
 ├── constants/
+│   ├── floors.js                # The floor finishes a room can have
 │   ├── floorPlan.js             # Shared 2D scale/padding constants (editor <-> store)
 │   ├── lshape.js                # L-shaped room edge/wall-key geometry
 │   └── furniture.js             # Furniture presets (type, size, color) offered in the sidebar
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
 │   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
 │   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
 │   ├── wallPlan2d.js            # The planned walls as flat rectangles for the 2D plan, plus door-swing arcs

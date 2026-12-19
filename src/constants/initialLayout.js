@@ -56,6 +56,9 @@ function piece(id, type, xFt, yFt, size = {}) {
   }
 }
 
+// the finish each floor colour is meant to be: tiles in the wet areas and kitchen, carpet in the grey bedrooms
+const FLOOR_FINISH = { [FLOOR_WOOD]: 'wood', [FLOOR_DECK]: 'wood', [FLOOR_GREY]: 'carpet', [FLOOR_TILE]: 'tile', [FLOOR_WET]: 'tile', [FLOOR_KITCHEN]: 'tile' }
+
 // a room spanning the grid from (x1, y1) to (x2, y2)
 function room({ id, name, from, to, ...fields }) {
   return {
@@ -74,6 +77,7 @@ function room({ id, name, from, to, ...fields }) {
     pictures: [],
     interiorWalls: [],
     furniture: [],
+    floorMaterial: FLOOR_FINISH[fields.floorColor] ?? 'plain',
     ...fields,
   }
 }

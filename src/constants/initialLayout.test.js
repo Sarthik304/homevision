@@ -197,3 +197,13 @@ describe('walking through the starting house', () => {
     expect(resolveCollisions(settled, segments)).toEqual(settled)
   })
 })
+
+describe('floor finishes', () => {
+  it('gives every sample room a finish that suits it, with tiles in the wet rooms and wood in the living areas', () => {
+    const finish = (name) => INITIAL_ROOMS.find((r) => r.name === name).floorMaterial
+    expect(INITIAL_ROOMS.every((r) => ['wood', 'tile', 'carpet'].includes(r.floorMaterial))).toBe(true)
+    expect(finish('Toilet 1')).toBe('tile')
+    expect(finish('Kitchen Dining')).toBe('tile')
+    expect(finish('Living Room')).toBe('wood')
+  })
+})
