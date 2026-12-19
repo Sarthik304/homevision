@@ -96,6 +96,8 @@ src/
 │   ├── 3d/
 │   │   ├── HouseViewer.jsx      # 3D canvas/scene, camera, grid, color picker popup + eyedropper
 │   │   ├── Room3D.jsx           # A single room in 3D (walls, floor, ceiling, door/window cutouts, furniture)
+│   │   ├── OptionalEnvironment.jsx # The soft reflected lighting, loaded in the background so a slow or blocked download never blanks the 3D view
+│   │   ├── QuietBoundary.jsx       # Shows nothing (rather than crashing the page) if what it wraps fails
 │   │   ├── FirstPersonControls.jsx # Walkthrough camera: keyboard/touch movement, look, collisions each frame
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button

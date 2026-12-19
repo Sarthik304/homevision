@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls, Grid, Environment } from '@react-three/drei'
+import { OrbitControls, Grid } from '@react-three/drei'
 import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
 import FirstPersonControls from './FirstPersonControls'
+import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
@@ -664,7 +665,7 @@ export default function HouseViewer() {
             bounced sky light would, instead of leaving it flat black */}
         <directionalLight position={[-12, 10, -8]} intensity={darkMode ? 0.12 : 0.28} color={darkMode ? '#6d7fff' : '#dbe8ff'} />
 
-        <Environment preset="apartment" environmentIntensity={darkMode ? 0.2 : 0.35} />
+        <OptionalEnvironment preset="apartment" environmentIntensity={darkMode ? 0.2 : 0.35} />
 
         <Grid
           args={[100, 100]}
