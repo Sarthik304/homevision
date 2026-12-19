@@ -14,6 +14,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
 
   return (
     <div
+      data-modal="true" // lets app-wide shortcuts (e.g. Backspace-to-delete) stand down while a dialog is open
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -31,7 +32,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
         style={{
           width,
           maxWidth: '90vw',
-          maxHeight: '85vh',
+          maxHeight: '85dvh',
           overflowY: 'auto',
           background: color.bg,
           border: `1.5px solid ${color.text}`,

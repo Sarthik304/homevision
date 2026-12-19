@@ -7,6 +7,8 @@ import WelcomeTip from './components/ui/WelcomeTip'
 import useHouseStore from './store/useHouseStore'
 import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
+import useDeleteSelectionShortcut from './hooks/useDeleteSelectionShortcut'
+import useEditShortcuts from './hooks/useEditShortcuts'
 import { getColors } from './theme'
 
 // lazy-load the 3D view — three.js/fiber/drei are ~5MB, only needed once opened
@@ -16,6 +18,9 @@ export default function App() {
   const activeView = useHouseStore((s) => s.activeView)
   const darkMode = useHouseStore((s) => s.darkMode)
   const color = getColors(darkMode)
+
+  useDeleteSelectionShortcut()
+  useEditShortcuts()
 
   // pick up existing Supabase session, subscribe to auth changes
   useEffect(() => {
@@ -49,8 +54,10 @@ export default function App() {
   return (
     <div
       style={{
-        width: '100vw',
+        width: '100%',
         height: '100dvh',
+        // the page extends under a phone's notch and home bar (viewport-fit=cover), so keep the app clear of them
+        padding: 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
         display: 'flex',
         flexDirection: 'column',
         background: color.workspace,
