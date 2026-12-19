@@ -268,6 +268,29 @@ describe('Floors', () => {
   })
 })
 
+describe('doors that open the other way', () => {
+  it('has a checkbox on each doorway that flips the door in the store', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
+    const [door] = getRoom(LIVING_ROOM_ID).doors
+    const checkbox = screen.getByLabelText('Opens the other way')
+    expect(checkbox).not.toBeChecked()
+    fireEvent.click(checkbox)
+    expect(getRoom(LIVING_ROOM_ID).doors[0]).toMatchObject({ id: door.id, flip: true })
+    expect(screen.getByLabelText('Opens the other way')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Opens the other way'))
+    expect(getRoom(LIVING_ROOM_ID).doors[0].flip).toBe(false)
+  })
+
+  it('offers it on doors only, not on windows', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    fireEvent.click(within(screen.getByText('Windows').parentElement).getByRole('button', { name: '+ Add' }))
+    expect(screen.queryByLabelText('Opens the other way')).not.toBeInTheDocument()
+  })
+})
+
 describe('Stairs', () => {
   const addStairsTo = (roomName) => {
     render(<Sidebar />)

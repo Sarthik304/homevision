@@ -175,7 +175,7 @@ function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
 
 // one door or window already cut into the wall the popup is currently open for; windows also
 // get a height (`minHeight`), doors don't
-function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, color, unit }) {
+function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
   const field = { color, unit, width: 44 }
   return (
     <ItemCard color={color}>
@@ -187,13 +187,20 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
         <RemoveItemButton label={`Remove ${label}`} onClick={() => onRemove(item.id)} color={color} />
       </div>
 
+      {flippable && (
+        <label style={{ ...flexRow, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
+          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand }} />
+          Opens the other way
+        </label>
+      )}
+
       <OffsetSlider item={item} onUpdate={onUpdate} color={color} />
     </ItemCard>
   )
 }
 
 // "Doors" / "Windows" header with a + Add button, then a row per opening on this wall
-function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWidth, minHeight, color, unit }) {
+function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
   return (
     <>
       <div style={{ height: 1, background: color.border, margin: '10px 0' }} />
@@ -220,7 +227,7 @@ function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWid
       {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {items.map((item) => (
-            <OpeningItemRow key={item.id} {...{ item, label, onUpdate, onRemove, minWidth, minHeight, color, unit }} />
+            <OpeningItemRow key={item.id} {...{ item, label, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }} />
           ))}
         </div>
       )}
@@ -943,6 +950,7 @@ export default function HouseViewer() {
             onUpdate={handleUpdateDoor}
             onRemove={handleRemoveDoor}
             minWidth={0.3}
+            flippable
             color={color}
             unit={unit}
           />

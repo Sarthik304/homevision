@@ -152,7 +152,7 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
   )
 }
 
-function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, showPosition, color, unit, removeLabel }) {
+function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, showPosition, flippable, color, unit, removeLabel }) {
   return (
     <div
       style={{
@@ -205,6 +205,13 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
         </button>
       </div>
 
+      {flippable && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
+          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand }} />
+          Opens the other way
+        </label>
+      )}
+
       {showPosition && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
@@ -224,7 +231,7 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
   )
 }
 
-function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, color, unit }) {
+function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
   const fieldLabel = getFieldLabel(color)
   const inputStyle = textInputStyle(color)
 
@@ -279,6 +286,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
               minWidth={minWidth}
               minHeight={minHeight}
               showPosition={showPosition}
+              flippable={flippable}
               color={color}
               unit={unit}
               removeLabel={`Remove ${title.toLowerCase()}`}
@@ -383,6 +391,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
               label={null}
               minWidth={0.3}
               showPosition
+              flippable
               color={color}
               unit={unit}
               removeLabel="Remove door"
@@ -1025,6 +1034,7 @@ export default function Sidebar() {
             setWallChoice={setDoorWallChoice}
             minWidth={0.3}
             showPosition
+            flippable
             color={color}
             unit={unit}
           />
