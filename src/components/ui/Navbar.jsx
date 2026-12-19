@@ -86,7 +86,7 @@ export default function Navbar() {
           aria-expanded={unitMenuOpen}
           style={secondaryBtn}
         >
-          SI Unit
+          {UNIT_OPTIONS.find((option) => option.key === unit)?.label ?? 'Units'}
         </button>
 
         {unitMenuOpen && (
