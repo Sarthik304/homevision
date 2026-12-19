@@ -21,7 +21,8 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open floor areas, rename, resize, and delete them from the sidebar (with a confirmation before deleting)
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
-- **Undo, redo and duplicate** — Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
+- **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit and dark mode), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
+- **Undo, redo and duplicate** — buttons in the top bar, or Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
 - **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
@@ -107,6 +108,7 @@ src/
 ├── store/
 │   ├── useHouseStore.js         # Central data store (all rooms, walls, doors, windows, furniture live here)
 │   ├── useAuthStore.js          # Signed-in user + sign up/in/out/delete, backed by Supabase Auth
+│   ├── installAutosave.js       # Saves the house to the browser shortly after each edit (skipped while viewing a shared design)
 │   └── useDesignsStore.js       # Saved-design list + save/load/delete/share against Supabase
 ├── lib/
 │   └── supabaseClient.js        # Supabase client (null if VITE_SUPABASE_* env vars aren't set)
@@ -123,6 +125,8 @@ src/
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
+│   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
 │   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps
 │   ├── cameraFit.js             # Where to put the 3D camera so the whole house just fits the screen
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position

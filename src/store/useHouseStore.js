@@ -5,6 +5,10 @@ import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../consta
 import { nextId } from '../utils/id'
 import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
+import { clearAutosave, readAutosave } from '../utils/autosave'
+
+// what you were working on when you last left (null the first time, or if nothing usable was kept)
+const saved = readAutosave()
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
@@ -115,10 +119,19 @@ let future = []
 let lastChangeAt = 0
 let travelling = false // true while undo/redo itself is swapping `rooms`, so it isn't recorded
 
+// keeps the store's canUndo / canRedo flags (what the Undo and Redo buttons listen to) in step
+function syncHistoryFlags() {
+  const canUndo = past.length > 0
+  const canRedo = future.length > 0
+  const current = useHouseStore.getState()
+  if (current.canUndo !== canUndo || current.canRedo !== canRedo) useHouseStore.setState({ canUndo, canRedo })
+}
+
 function clearHistory() {
   past = []
   future = []
   lastChangeAt = 0
+  syncHistoryFlags()
 }
 
 // a room's copy gets fresh ids all the way down — two doors sharing an id would be treated as one
@@ -186,7 +199,10 @@ function travelTo(set, get, rooms) {
 }
 
 const useHouseStore = create((set, get) => ({
-  rooms: INITIAL_ROOMS,
+  rooms: saved?.rooms ?? INITIAL_ROOMS,
+  canUndo: false, // whether there is a change to step back over / forward again
+  canRedo: false,
+  layoutVersion: 0, // goes up whenever a whole new layout is put in place (opened, started over), so views can re-frame it
 
   selectedRoomId: null,
   selectedRoomIds: [], // multi-selected room ids in the 2D view (dragging any moves them all)
@@ -194,8 +210,8 @@ const useHouseStore = create((set, get) => ({
   selectedBoundaryWallKey: null,
   selectedFurnitureId: null,
   activeView: '2d',
-  darkMode: false,
-  unit: 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
+  darkMode: saved?.darkMode ?? false,
+  unit: saved?.unit ?? 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
   viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
   toggleDarkMode: () => set((state) => ({ darkMode: !state.darkMode })),
@@ -237,8 +253,15 @@ const useHouseStore = create((set, get) => ({
 
   // replaces the whole house with a loaded design, resetting selection
   loadRooms: (rooms) => {
-    set({ rooms, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION })
+    set((state) => ({ rooms, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
+  },
+
+  // back to the sample layout, forgetting the saved copy in this browser
+  startOver: () => {
+    get().loadRooms(INITIAL_ROOMS)
+    set({ viewCenter: INITIAL_VIEW_CENTER })
+    clearAutosave()
   },
 
   // steps back / forward through changes to the rooms; returns whether anything changed
@@ -246,6 +269,7 @@ const useHouseStore = create((set, get) => ({
     if (past.length === 0) return false
     future.push(get().rooms)
     travelTo(set, get, past.pop())
+    syncHistoryFlags()
     return true
   },
 
@@ -253,6 +277,7 @@ const useHouseStore = create((set, get) => ({
     if (future.length === 0) return false
     past.push(get().rooms)
     travelTo(set, get, future.pop())
+    syncHistoryFlags()
     return true
   },
 
@@ -591,6 +616,7 @@ useHouseStore.subscribe((state, previous) => {
   }
   lastChangeAt = now
   future = [] // a new edit replaces whatever redo would have brought back
+  syncHistoryFlags()
 })
 
 export default useHouseStore

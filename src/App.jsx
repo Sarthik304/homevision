@@ -9,6 +9,7 @@ import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
 import useDeleteSelectionShortcut from './hooks/useDeleteSelectionShortcut'
 import useEditShortcuts from './hooks/useEditShortcuts'
+import installAutosave from './store/installAutosave'
 import { getColors } from './theme'
 
 // lazy-load the 3D view — three.js/fiber/drei are ~5MB, only needed once opened
@@ -21,6 +22,9 @@ export default function App() {
 
   useDeleteSelectionShortcut()
   useEditShortcuts()
+
+  // keep the house in this browser as you edit, so a refresh doesn't lose it
+  useEffect(() => installAutosave(), [])
 
   // pick up existing Supabase session, subscribe to auth changes
   useEffect(() => {

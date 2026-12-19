@@ -25,7 +25,7 @@ const secondaryBtnStyle = (color) => ({
 })
 
 export default function Navbar() {
-  const { activeView, setActiveView, darkMode, toggleDarkMode, unit, setUnit } = useHouseStore(
+  const { activeView, setActiveView, darkMode, toggleDarkMode, unit, setUnit, canUndo, canRedo, undo, redo } = useHouseStore(
     useShallow((s) => ({
       activeView: s.activeView,
       setActiveView: s.setActiveView,
@@ -33,6 +33,10 @@ export default function Navbar() {
       toggleDarkMode: s.toggleDarkMode,
       unit: s.unit,
       setUnit: s.setUnit,
+      canUndo: s.canUndo,
+      canRedo: s.canRedo,
+      undo: s.undo,
+      redo: s.redo,
     }))
   )
   const { user, initializing, signOut } = useAuthStore(
@@ -147,6 +151,20 @@ export default function Navbar() {
         style={secondaryBtn}
       >
         Open design
+      </button>
+
+      <button
+        className="pixel-btn"
+        onClick={() => {
+          setMenuOpen(false)
+          if (!window.confirm('Start over with the sample layout? Your current layout will be replaced (designs saved to your account are not touched).')) return
+          useHouseStore.getState().startOver()
+          useDesignsStore.getState().startNewDesign() // the next Save makes a new design instead of overwriting the open one
+        }}
+        title="Replace the current layout with the sample layout"
+        style={secondaryBtn}
+      >
+        Start over
       </button>
 
       <button
@@ -304,6 +322,25 @@ export default function Navbar() {
               </button>
             )
           })}
+        </div>
+
+        <div style={{ display: 'flex', gap: 4 }}>
+          {[
+            { label: 'Undo', icon: '↶', enabled: canUndo, run: undo, shortcut: 'Ctrl/Cmd + Z' },
+            { label: 'Redo', icon: '↷', enabled: canRedo, run: redo, shortcut: 'Ctrl/Cmd + Shift + Z' },
+          ].map(({ label, icon, enabled, run, shortcut }) => (
+            <button
+              key={label}
+              className="pixel-btn"
+              onClick={run}
+              disabled={!enabled}
+              aria-label={label}
+              title={`${label} (${shortcut})`}
+              style={{ ...secondaryBtn, padding: '5px 9px', fontSize: 16, lineHeight: 1, opacity: enabled ? 1 : 0.35, cursor: enabled ? 'pointer' : 'default' }}
+            >
+              {icon}
+            </button>
+          ))}
         </div>
 
         {!isMobile && (

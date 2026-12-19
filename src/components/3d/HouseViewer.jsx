@@ -247,17 +247,18 @@ const HOUSE_HEIGHT = 3 // meters, matches the wall height Room3D builds
 // Frames the whole house when the 3D view opens (and again if the phone is turned the other way),
 // instead of leaving the camera at a fixed spot where the house is a small island in empty grid.
 // After that the camera is yours — orbiting, zooming and panning are never overridden.
-function FitCameraToHouse({ width, depth }) {
+function FitCameraToHouse({ width, depth, layoutVersion }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const invalidate = useThree((s) => s.invalidate)
   const portrait = useThree((s) => s.size.width < s.size.height)
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
-  const framedFor = useRef(null)
+  const framedFor = useRef(null) // what the camera was last framed for: screen orientation + which layout
 
   useEffect(() => {
-    if (!controls || width <= 0 || framedFor.current === portrait) return
-    framedFor.current = portrait
+    const framing = `${portrait}|${layoutVersion}`
+    if (!controls || width <= 0 || framedFor.current === framing) return
+    framedFor.current = framing
     const { position, target } = fitCameraToBox(
       { width, depth, height: HOUSE_HEIGHT },
       { fovDegrees: camera.fov, aspect }
@@ -266,7 +267,7 @@ function FitCameraToHouse({ width, depth }) {
     controls.target.set(...target)
     controls.update()
     invalidate()
-  }, [controls, camera, portrait, aspect, width, depth, invalidate])
+  }, [controls, camera, portrait, aspect, width, depth, layoutVersion, invalidate])
 
   return null
 }
@@ -338,6 +339,7 @@ export default function HouseViewer() {
   } = useHouseStore(useShallow(selectHouseViewerState))
   const color = getColors(darkMode)
   const containerRef = useRef(null)
+  const layoutVersion = useHouseStore((s) => s.layoutVersion)
   const isMobile = useIsMobile()
   const wallPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : POPUP_WIDTH
   const furniturePopupWidth = isMobile ? MOBILE_POPUP_WIDTH : FURNITURE_POPUP_WIDTH
@@ -697,7 +699,7 @@ export default function HouseViewer() {
           <meshStandardMaterial transparent opacity={0} />
         </mesh>
 
-        <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} />
+        <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} layoutVersion={layoutVersion} />
 
         <OrbitControls
           makeDefault

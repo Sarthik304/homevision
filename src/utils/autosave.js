@@ -1,0 +1,41 @@
+import { sanitizeRooms } from './sanitizeRooms'
+import { UNIT_OPTIONS } from './units'
+
+// The house you're working on is kept in the browser (localStorage) as you edit, so a refresh, a
+// closed tab or a phone that reclaims the page doesn't throw it away. Storage can be blocked
+// (private window, site data off) or full (large pictures), so every access is guarded: the app just
+// carries on without saving.
+const KEY = 'homevision:autosave'
+
+// -> { rooms, unit, darkMode } as last saved, or null when there is nothing usable
+export function readAutosave() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY))
+    const rooms = sanitizeRooms(data?.rooms) // same checks as a design loaded from the database
+    if (!rooms) return null
+    return {
+      rooms,
+      unit: UNIT_OPTIONS.some((option) => option.key === data.unit) ? data.unit : undefined,
+      darkMode: data.darkMode === true,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function writeAutosave({ rooms, unit, darkMode }) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearAutosave() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // nothing to clear
+  }
+}

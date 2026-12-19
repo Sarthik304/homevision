@@ -120,6 +120,29 @@ describe('undo / redo', () => {
   })
 })
 
+describe('canUndo / canRedo', () => {
+  it('start off, and follow the history as changes are made, undone and redone', () => {
+    expect(store()).toMatchObject({ canUndo: false, canRedo: false })
+
+    store().updateRoom(1, { name: 'A' })
+    expect(store()).toMatchObject({ canUndo: true, canRedo: false })
+
+    store().undo()
+    expect(store()).toMatchObject({ canUndo: false, canRedo: true })
+
+    store().redo()
+    expect(store()).toMatchObject({ canUndo: true, canRedo: false })
+  })
+
+  it('clear when a different design is opened', () => {
+    store().updateRoom(1, { name: 'A' })
+    later()
+    store().undo()
+    store().loadRooms(store().rooms)
+    expect(store()).toMatchObject({ canUndo: false, canRedo: false })
+  })
+})
+
 describe('duplicateRoom', () => {
   function furnishedRoom() {
     store().addDoor(1, 'right') // a doorway shared with the bedroom

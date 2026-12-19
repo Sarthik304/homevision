@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import installAutosave from './installAutosave'
+import useHouseStore from './useHouseStore'
+import useDesignsStore from './useDesignsStore'
+import { readAutosave } from '../utils/autosave'
+import { twoRoomState } from '../test/fixtureRooms'
+
+const initialState = useHouseStore.getState()
+let stop
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
+  useDesignsStore.setState({ sharedDesign: null })
+  stop = installAutosave(500)
+})
+
+afterEach(() => {
+  stop()
+  vi.useRealTimers()
+})
+
+describe('installAutosave', () => {
+  it('saves shortly after an edit, not on every keystroke', () => {
+    useHouseStore.getState().updateRoom(1, { name: 'Lounge' })
+    vi.advanceTimersByTime(300)
+    expect(readAutosave()).toBeNull() // still waiting for the edit to settle
+
+    useHouseStore.getState().updateRoom(1, { name: 'Lounge 2' })
+    vi.advanceTimersByTime(499)
+    expect(readAutosave()).toBeNull()
+    vi.advanceTimersByTime(2)
+    expect(readAutosave().rooms[0].name).toBe('Lounge 2')
+  })
+
+  it('also saves the unit and dark mode', () => {
+    useHouseStore.getState().setUnit('ft')
+    useHouseStore.getState().toggleDarkMode()
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ unit: 'ft', darkMode: true })
+  })
+
+  it('does not save for changes that are not part of the house', () => {
+    useHouseStore.getState().selectRoom(1)
+    useHouseStore.getState().setActiveView('3d')
+    vi.advanceTimersByTime(1000)
+    expect(readAutosave()).toBeNull()
+  })
+
+  it('saves at once when the page is hidden, so the last edit is not lost', () => {
+    useHouseStore.getState().updateRoom(1, { name: 'Last-second edit' })
+    window.dispatchEvent(new Event('pagehide'))
+    expect(readAutosave().rooms[0].name).toBe('Last-second edit')
+  })
+
+  it("never overwrites your own work with a design someone shared with you", () => {
+    useHouseStore.getState().updateRoom(1, { name: 'Mine' })
+    vi.advanceTimersByTime(600)
+
+    useDesignsStore.setState({ sharedDesign: { id: 's', name: "Jane's" } })
+    useHouseStore.getState().loadRooms([{ ...twoRoomState().rooms[1], name: "Jane's room" }])
+    vi.advanceTimersByTime(600)
+
+    expect(readAutosave().rooms[0].name).toBe('Mine')
+  })
+
+  it('stops saving once stopped', () => {
+    stop()
+    useHouseStore.getState().updateRoom(1, { name: 'After stop' })
+    vi.advanceTimersByTime(1000)
+    expect(readAutosave()).toBeNull()
+  })
+})
+
+describe('startOver', () => {
+  it('puts the sample layout back, frames it afresh, and forgets the saved copy', () => {
+    useHouseStore.getState().updateRoom(1, { name: 'Edited' })
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).not.toBeNull()
+    const before = useHouseStore.getState().layoutVersion
+
+    useHouseStore.getState().startOver()
+
+    expect(useHouseStore.getState().rooms).toBe(initialState.rooms)
+    expect(useHouseStore.getState().layoutVersion).toBe(before + 1)
+    expect(useHouseStore.getState().undo()).toBe(false) // a fresh start has no history
+  })
+})

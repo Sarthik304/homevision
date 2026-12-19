@@ -1505,6 +1505,15 @@ export default function FloorPlanEditor() {
     }
   }, [])
 
+  // a whole new layout (opened from your designs, or started over) may sit anywhere: frame it
+  const layoutVersion = useHouseStore((s) => s.layoutVersion)
+  const framedLayout = useRef(layoutVersion)
+  useEffect(() => {
+    if (framedLayout.current === layoutVersion) return
+    framedLayout.current = layoutVersion
+    resetView()
+  }, [layoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // frames every room in the canvas
   function resetView() {
     const fit = fitView(rooms, stageSize, fitOptions())

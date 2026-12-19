@@ -69,3 +69,22 @@ describe('Navbar "Open share link" button', () => {
     expect(fetchDesigns).toHaveBeenCalledWith(USER.id)
   })
 })
+
+describe('Navbar undo / redo buttons', () => {
+  it('are disabled until there is something to undo, then step through the history', () => {
+    useHouseStore.setState({ canUndo: false, canRedo: false })
+    const { rerender } = render(<Navbar />)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+
+    const undo = vi.fn()
+    const redo = vi.fn()
+    useHouseStore.setState({ canUndo: true, canRedo: true, undo, redo })
+    rerender(<Navbar />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(redo).toHaveBeenCalledTimes(1)
+  })
+})
