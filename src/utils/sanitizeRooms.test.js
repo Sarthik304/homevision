@@ -103,6 +103,13 @@ describe('sanitizeRooms', () => {
     expect('turn' in room.stairs[1]).toBe(false)
   })
 
+  it('keeps a door that opens the other way, and drops anything else in that place', () => {
+    const [room] = sanitizeRooms([bare({ doors: [{ id: 'a', wall: 'top', offset: 0.5, width: 0.9, flip: true }, { id: 'b', wall: 'top', offset: 0.5, width: 0.9, flip: 'yes' }, { id: 'c', wall: 'top', offset: 0.5, width: 0.9, flip: false }] })])
+    expect(room.doors[0].flip).toBe(true)
+    expect('flip' in room.doors[1]).toBe(false)
+    expect('flip' in room.doors[2]).toBe(false)
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

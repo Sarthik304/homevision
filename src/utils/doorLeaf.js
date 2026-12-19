@@ -11,11 +11,17 @@ export function doorOwnerId(rooms, doorId) {
   return rooms.find((room) => (room.doors ?? []).some((d) => d.id === doorId))?.id
 }
 
-// the doors of `room` that it owns (every door, when it isn't one of `rooms`)
+// The doors of `room` that it draws (every door, when it isn't one of `rooms`). A doorway two rooms share is one
+// door: by default the first room that lists it draws it, swinging into itself. One set to open the other way is
+// drawn by the other room instead, as an ordinary swing into that room, so the leaf always lies in the room it
+// swings into. A door nobody shares that opens the other way swings out of its room (and keeps its `flip`).
 export function ownedDoors(room, rooms) {
-  return (room.doors ?? []).filter((door) => {
-    const owner = doorOwnerId(rooms, door.id)
-    return owner === undefined || owner === room.id
+  return (room.doors ?? []).flatMap((door) => {
+    const listers = rooms.filter((r) => (r.doors ?? []).some((d) => d.id === door.id))
+    if (listers.length < 2 || !listers.some((r) => r.id === room.id)) return [door]
+    const flipped = Boolean(listers[0].doors.find((d) => d.id === door.id).flip) // (both halves say the same; the first one decides)
+    const drawer = flipped ? listers[1] : listers[0]
+    return drawer.id === room.id ? [{ ...door, flip: false }] : []
   })
 }
 

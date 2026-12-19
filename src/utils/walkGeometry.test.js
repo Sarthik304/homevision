@@ -52,6 +52,14 @@ describe('buildWalkSegments', () => {
     expect(leaf.bx).toBeLessThan(leaf.ax) // from the wall toward the room's inside (left of the right wall)
   })
 
+  it('swings a door set to open the other way out of the room, hung on the outer face of the wall', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9, flip: true }] })
+    const leaf = buildWalkSegments([room]).find((s) => s.r === 0.02)
+    expect(leaf.bx).toBeGreaterThan(leaf.ax) // out through the right-hand wall, away from the room's inside
+    expect(Math.hypot(leaf.bx - leaf.ax, leaf.bz - leaf.az)).toBeCloseTo(0.9 - 0.02, 3)
+    expect(leaf.ax).toBeGreaterThan(room.width) // the hinge is on the outer face, beyond the room's outline
+  })
+
   it('has one leaf for a doorway two rooms share, not two', () => {
     const a = makeRoom({ id: 1, x: 0, doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
     const b = makeRoom({ id: 2, x: a.width, doors: [{ id: 'd', wall: 'left', offset: 0.5, width: 0.9 }] })
@@ -90,6 +98,15 @@ describe('buildWalkSegments', () => {
       expect(resolveCollisions({ x: 4.52, z: 5.1 }, segments).z).toBeGreaterThan(5.1) // pushed out of the open leaf
       const doorway = { x: 5.1, z: 4 }
       expect(resolveCollisions(doorway, segments)).toEqual(doorway)
+    })
+
+    it('swings to the other side when the door opens the other way', () => {
+      const flipped = wallWithDoor(2, 4, 8, 4)
+      flipped.interiorWalls[0].doors[0].flip = true
+      const leaf = leafOf(flipped)
+      expect(leaf.bz).toBeLessThan(4) // running east, the usual side is down the page; now it is up
+      expect(leaf.ax).toBeCloseTo(4.52, 6)
+      expect(leaf.az).toBeCloseTo(4 - 0.115 / 2, 6)
     })
 
     it('has no leaf for a wall with no doors', () => {

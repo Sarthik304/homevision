@@ -200,6 +200,13 @@ export function faceDepthAt(layers, s, sign) {
   return layer ? (sign > 0 ? layer.d1 : -layer.d0) : 0
 }
 
+// how far the face on the far side of a wall (away from the room) is from its centre line at `s` along it: half the
+// wall, and where a neighbour's wall shares it, that neighbour's half as well (its face is the wall's far face)
+export function farFaceDepth(def, s) {
+  const stretch = (def.shared ?? []).find((st) => s >= st.s0 - EPS && s <= st.s1 + EPS)
+  return def.pictureDepth + (stretch ? stretch.thickness / 2 : 0)
+}
+
 // A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them
 // (one source, so what you see is what blocks you). Every wall carries `layers`: the boxes it is made
 // of, as stretches along the wall and depths across it, around its centre line.
@@ -254,6 +261,7 @@ export function getRoomWallLayout(room, rooms) {
       ...def,
       layers: layersOf(def, boundaryThickness, sharing[def.key], meetingOf(def)),
       pictureDepth: boundaryThickness / 2,
+      shared: sharing[def.key].shared,
     })),
     thicknessByKey: {},
     boundaryThickness,

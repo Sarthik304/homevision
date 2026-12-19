@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges } from '../constants/quad'
-import { cornerCut, faceDepthAt, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
+import { cornerCut, faceDepthAt, farFaceDepth, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
 
 // Same rotation convention getLWallDefs relies on (three.js's RotationY matrix): every wall's
 // rotation here is an exact multiple of 90° (since L-shape edges are always axis-aligned), so
@@ -442,6 +442,28 @@ describe('cornerCut', () => {
     expect(cornerCut(0.001, 0.23, 0.115, 5)).toBe(0)
     expect(cornerCut(Math.PI, 0.23, 0.23, 5)).toBeLessThanOrEqual(2.25)
     expect(Number.isFinite(cornerCut(3.1, 0.23, 0.115, 5))).toBe(true)
+  })
+})
+
+describe('farFaceDepth', () => {
+  it('is half the wall for a wall nobody shares', () => {
+    expect(farFaceDepth({ pictureDepth: 0.115 }, 2)).toBeCloseTo(0.115, 9)
+    expect(farFaceDepth({ pictureDepth: 0.115, shared: [] }, 2)).toBeCloseTo(0.115, 9)
+  })
+
+  it('includes the neighbour\'s half where the wall is shared, so a door can hang on the face of the room beyond', () => {
+    const def = { pictureDepth: 0.115, shared: [{ s0: 1, s1: 4, planned: true, thickness: 0.2 }] }
+    expect(farFaceDepth(def, 2)).toBeCloseTo(0.115 + 0.1, 9)
+    expect(farFaceDepth(def, 0.5)).toBeCloseTo(0.115, 9) // off the shared stretch
+    expect(farFaceDepth(def, 5)).toBeCloseTo(0.115, 9)
+  })
+
+  it('is what the real layout reports for a four-sided room beside a plain one', () => {
+    const next = { id: 1, x: 0, y: 0, width: 6, height: 6, shape: 'rect', rotation: 0, walls: { top: true, right: true, bottom: true, left: true } }
+    const mine = { id: 2, x: 6, y: 0, width: 5, height: 6, shape: 'quad', corners: { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 5, y: 6 }, bl: { x: 0, y: 6 } }, rotation: 0, walls: { top: true, right: true, bottom: true, left: true } }
+    const left = getRoomWallLayout(mine, [next, mine]).defs.find((d) => d.key === 'left')
+    expect(farFaceDepth(left, 3)).toBeCloseTo(WALL_THICKNESS / 2 + WALL_THICKNESS / 2, 9) // across the whole party wall
+    expect(faceDepthAt(left.layers, 3, 1)).toBe(0) // while this room's own face is at the middle
   })
 })
 

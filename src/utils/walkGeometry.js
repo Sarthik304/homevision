@@ -2,7 +2,7 @@
 // furniture become 2D segments in "house" coordinates — the same x/z space rooms use before
 // HouseViewer recenters the house on the grid — and the player is a circle that gets pushed out
 // of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
-import { INTERIOR_WALL_THICKNESS, faceDepthAt, getRoomWallLayout, wallInwardSign } from './wallGeometry'
+import { INTERIOR_WALL_THICKNESS, faceDepthAt, farFaceDepth, getRoomWallLayout, wallInwardSign } from './wallGeometry'
 import { isPlannable } from './wallPlan'
 import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
 import { openingRange } from './wallPlan2d'
@@ -140,9 +140,12 @@ export function buildWalkSegments(rooms, level = null) {
         ownedDoors(room, rooms)
           .filter((d) => d.wall === def.key)
           .forEach((door) => {
-            const side = wallInwardSign(def.position, def.rotation[1])
+            // a door set to open the other way hangs on the far face of the wall and swings out of the room
+            const home = wallInwardSign(def.position, def.rotation[1])
+            const side = door.flip ? -home : home
             const [start, end] = openingRange(def.length, door)
-            const depth = faceDepthAt(def.layers, (start + end) / 2, side) // less where a neighbour shares the wall
+            const middle = (start + end) / 2
+            const depth = door.flip ? farFaceDepth(def, middle) : faceDepthAt(def.layers, middle, side) // (less where a neighbour shares the wall)
             segments.push(leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door))
           })
       })
@@ -157,7 +160,7 @@ export function buildWalkSegments(rooms, level = null) {
       const thickness = wall.thickness ?? INTERIOR_WALL_THICKNESS
       segments.push(...wallSegments(room, position, rotationY, length, thickness, wall.doors ?? []))
       // a door in a wall inside the room swings to the wall's left-hand side as drawn, where the plan puts the door
-      ;(wall.doors ?? []).forEach((door) => segments.push(leafSegment(room, position, rotationY, length, thickness / 2, 1, door)))
+      ;(wall.doors ?? []).forEach((door) => segments.push(leafSegment(room, position, rotationY, length, thickness / 2, door.flip ? -1 : 1, door)))
     })
 
     ;(room.furniture ?? []).forEach((item) => {

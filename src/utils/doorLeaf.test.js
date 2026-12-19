@@ -17,6 +17,25 @@ describe('door ownership', () => {
     expect(ownedDoors(b, [a, b]).map((d) => d.id)).toEqual(['b-only'])
   })
 
+  it('hands a shared doorway that opens the other way to the other room, as an ordinary swing into it', () => {
+    const flippedA = { id: 1, doors: [{ id: 'shared', wall: 'right', flip: true }] }
+    const flippedB = { id: 2, doors: [{ id: 'shared', wall: 'left', flip: true }] }
+    expect(ownedDoors(flippedA, [flippedA, flippedB])).toEqual([])
+    expect(ownedDoors(flippedB, [flippedA, flippedB])).toEqual([{ id: 'shared', wall: 'left', flip: false }])
+  })
+
+  it('lets the first room that lists the doorway decide whether it is flipped, if the two halves disagree', () => {
+    const first = { id: 1, doors: [{ id: 'shared', wall: 'right' }] }
+    const second = { id: 2, doors: [{ id: 'shared', wall: 'left', flip: true }] }
+    expect(ownedDoors(first, [first, second])).toHaveLength(1)
+    expect(ownedDoors(second, [first, second])).toEqual([])
+  })
+
+  it('keeps the flip of a door nobody shares, which swings out of its room', () => {
+    const solo = { id: 1, doors: [{ id: 'out', wall: 'top', flip: true }] }
+    expect(ownedDoors(solo, [solo, b])).toEqual([{ id: 'out', wall: 'top', flip: true }])
+  })
+
   it('treats every door as owned when the room is not in the list', () => {
     expect(ownedDoors(a, []).map((d) => d.id)).toEqual(['shared', 'a-only'])
   })

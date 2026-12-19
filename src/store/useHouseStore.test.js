@@ -406,6 +406,17 @@ describe('quad room shapes', () => {
     expect(theirs.offset).toBeCloseTo(0.5, 6) // the walls are the same height, so the middle of one is the middle of the other
   })
 
+  it('keeps a door\'s "opens the other way" the same in both halves of a shared doorway', () => {
+    makeLivingRoomAQuad()
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
+    const [mine] = getRoom(LIVING_ROOM_ID).doors
+    useHouseStore.getState().updateDoor(BEDROOM_ID, mine.id, { flip: true })
+    expect(getRoom(LIVING_ROOM_ID).doors[0].flip).toBe(true)
+    expect(getRoom(BEDROOM_ID).doors[0].flip).toBe(true)
+    useHouseStore.getState().updateDoor(LIVING_ROOM_ID, mine.id, { flip: false })
+    expect(getRoom(BEDROOM_ID).doors[0].flip).toBe(false)
+  })
+
   it('keeps the two halves of such a doorway together when either is moved, and removes both', () => {
     makeLivingRoomAQuad()
     useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')

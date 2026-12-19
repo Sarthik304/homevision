@@ -106,7 +106,7 @@ function adjacentWall(rooms, room, wallKey) {
 }
 
 // what a shared doorway or window has in common in both rooms (its place along each wall is worked out, not copied)
-const SHARED_FIELDS = { doors: ['width'], windows: ['width', 'height'] }
+const SHARED_FIELDS = { doors: ['width', 'flip'], windows: ['width', 'height'] }
 const OPENING_KINDS = Object.keys(SHARED_FIELDS)
 
 // after room's geometry changes, realigns its shared doorways and windows (see addDoor) to the still-adjacent neighbor
@@ -122,11 +122,12 @@ function resyncSharedOpenings(rooms, room) {
       const partnerItem = (partner?.[key] ?? []).find((p) => p.id === item.id)
       if (!partnerItem) return item
       changed = true
-      return {
-        ...item,
-        offset: adjacent.fromThem(partnerItem.offset),
-        ...Object.fromEntries(SHARED_FIELDS[key].map((field) => [field, partnerItem[field]])),
-      }
+      const next = { ...item, offset: adjacent.fromThem(partnerItem.offset) }
+      SHARED_FIELDS[key].forEach((field) => {
+        if (partnerItem[field] === undefined) delete next[field]
+        else next[field] = partnerItem[field]
+      })
+      return next
     })
     if (changed) current = current.map((r) => (r.id === room.id ? { ...r, [key]: list } : r))
   })

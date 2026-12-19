@@ -37,6 +37,12 @@ function cleanOpening(item, { height = false } = {}) {
   }
 }
 
+// a door: the opening, and whether it opens the other way (only ever true; absent means the usual way)
+function cleanDoor(door) {
+  const { flip, ...rest } = cleanOpening(door)
+  return flip === true ? { ...rest, flip: true } : rest
+}
+
 function cleanPictures(list, { wallKeys }) {
   return objects(list)
     .filter((p) => typeof p.src === 'string' && EMBEDDED_IMAGE.test(p.src))
@@ -56,7 +62,7 @@ function cleanInteriorWall(wall) {
     x2: numberIn(wall.x2, -MAX_COORD, MAX_COORD, 1),
     y2: numberIn(wall.y2, -MAX_COORD, MAX_COORD, 0),
     thickness: numberIn(wall.thickness, 0.02, 1, 0.1),
-    doors: objects(wall.doors).map((d) => cleanOpening(d)),
+    doors: objects(wall.doors).map(cleanDoor),
     windows: objects(wall.windows).map((w) => cleanOpening(w, { height: true })),
     pictures: cleanPictures(wall.pictures, {}),
   }
@@ -99,7 +105,7 @@ function cleanRoom(room) {
     ...(room.floorMaterial !== undefined ? { floorMaterial: FLOOR_MATERIAL_KEYS.includes(room.floorMaterial) ? room.floorMaterial : 'plain' } : {}),
     walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
     wallColors: isObject(room.wallColors) ? room.wallColors : {},
-    doors: objects(room.doors).map((d) => ({ ...cleanOpening(d), wall: wallOr(d.wall, wallKeys) })),
+    doors: objects(room.doors).map((d) => ({ ...cleanDoor(d), wall: wallOr(d.wall, wallKeys) })),
     windows: objects(room.windows).map((w) => ({ ...cleanOpening(w, { height: true }), wall: wallOr(w.wall, wallKeys) })),
     pictures: cleanPictures(room.pictures, { wallKeys }),
     interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
