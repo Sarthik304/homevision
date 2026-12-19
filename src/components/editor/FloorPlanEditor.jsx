@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Stage, Layer, Rect, Text, Group, Line, Circle } from 'react-konva'
+import { Stage, Layer, Rect, Group, Line, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
-import { getColors, font, radius } from '../../theme'
+import { getColors, radius } from '../../theme'
 import { SCALE, PADDING, MIN_ROOM_SIZE } from '../../constants/floorPlan'
 import { getLEdges, getLPolygon, MIN_NOTCH, L_WALL_KEYS, DEFAULT_L_WALLS } from '../../constants/lshape'
 import { QUAD_CORNER_KEYS, getQuadEdges, getQuadPolygon, quadCornersOf } from '../../constants/quad'
@@ -16,14 +16,16 @@ import {
 } from '../../utils/interiorWallGeometry'
 import { getRoomWallAngles, snapQuadCorner, snapToOtherRooms } from '../../utils/quadGeometry'
 import { MIN_BOUNDARY_WALL_LENGTH, getBoundaryWallLength, resizeQuadWall, resizeRectOrLWall } from '../../utils/boundaryWallGeometry'
-import { formatLength } from '../../utils/units'
 import { MIN_FURNITURE_SIZE, resizeFurnitureCorner } from '../../utils/furnitureGeometry'
 import { eventClientXY } from '../../utils/pointerPosition'
+import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
 import useIsMobile from '../../hooks/useIsMobile'
+import { placePopup } from '../../utils/popupPosition'
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
+const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
 const ZOOM_STEP = 1.15
 const HANDLE_SIZE = 9 // px, edge resize handle size
 const EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', left: 'ew-resize', right: 'ew-resize' }
@@ -39,40 +41,13 @@ const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 const WALL_KEYS = ['top', 'bottom', 'left', 'right']
 const FURNITURE_CORNERS = ['tl', 'tr', 'bl', 'br']
 const FURNITURE_CORNER_CURSORS = { tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize' }
+const MOBILE_POPUP_WIDTH = 240 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
 const DIMENSION_POPUP_WIDTH = 180
 const DIMENSION_POPUP_HEIGHT = 235
 const WALL_LENGTH_POPUP_WIDTH = 170
 const WALL_LENGTH_POPUP_HEIGHT = 100
 // manual double-click detection (Konva's dblclick is unreliable on draggable shapes)
 const DOUBLE_CLICK_MS = 350
-
-let measureTextCtx = null
-// how many lines Konva's word-wrap will need for `text` at this font size within `maxWidth` —
-// used only to reserve space for a room's dimension label below its name, never to size the name
-// text itself (which is never height-constrained, so a wrong guess here can't clip it)
-function estimateWrappedLines(text, fontSize, maxWidth) {
-  if (!text || maxWidth <= 0) return 1
-  if (!measureTextCtx) measureTextCtx = document.createElement('canvas').getContext('2d')
-  measureTextCtx.font = `${fontSize}px ${font}`
-
-  let lines = 1
-  let lineWidth = 0
-  for (const word of text.split(' ')) {
-    const wordWidth = measureTextCtx.measureText(word).width
-    const spaceWidth = lineWidth > 0 ? measureTextCtx.measureText(' ').width : 0
-    if (lineWidth + spaceWidth + wordWidth <= maxWidth) {
-      lineWidth += spaceWidth + wordWidth
-    } else if (wordWidth > maxWidth) {
-      // the word alone doesn't fit — Konva breaks it mid-word, costing at least one more line
-      lines += lineWidth > 0 ? 2 : 1
-      lineWidth = 0
-    } else {
-      lines += 1
-      lineWidth = wordWidth
-    }
-  }
-  return lines
-}
 
 // true if two rooms' bounding boxes are within margin meters of each other (approximate, for rotation-snap gating)
 function roomsAreNear(a, b, margin) {
@@ -602,20 +577,6 @@ function RoomFurniture({
             e.target.getStage().container().style.cursor = 'default'
           }}
         />
-        <Text
-          text={item.label}
-          x={centerX}
-          y={centerY}
-          offsetX={pixelW / 2}
-          offsetY={6}
-          rotation={rotationDeg}
-          width={pixelW}
-          align="center"
-          fontSize={10}
-          fill={color.text}
-          fontFamily={font}
-          listening={false}
-        />
 
         {isSelected &&
           FURNITURE_CORNERS.map((corner) => {
@@ -754,7 +715,7 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
 function ZoomButton({ children, onClick, title, color }) {
   return (
     <button
-      className="pixel-btn"
+      className="pixel-btn zoom-btn"
       onClick={onClick}
       title={title}
       style={{
@@ -847,6 +808,8 @@ export default function FloorPlanEditor() {
   stageScaleRef.current = stageScale
   stagePosRef.current = stagePos
   const isMobile = useIsMobile()
+  const dimensionPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : DIMENSION_POPUP_WIDTH
+  const wallLengthPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : WALL_LENGTH_POPUP_WIDTH
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -880,6 +843,10 @@ export default function FloorPlanEditor() {
     if (!el) return
     const updateSize = () => setStageSize({ width: el.clientWidth, height: el.clientHeight })
     updateSize()
+    // frame the whole house whenever the editor opens, instead of dropping it in the top-left corner
+    const fit = fitView(useHouseStore.getState().rooms, { width: el.clientWidth, height: el.clientHeight }, FIT_OPTIONS)
+    setStageScale(fit.scale)
+    setStagePos({ x: fit.x, y: fit.y })
     const observer = new ResizeObserver(updateSize)
     observer.observe(el)
     return () => observer.disconnect()
@@ -1044,8 +1011,7 @@ export default function FloorPlanEditor() {
     setDimensionPopup({
       roomId,
       furnitureId,
-      x: Math.min(Math.max(8, rawX), rect.width - DIMENSION_POPUP_WIDTH - 8),
-      y: Math.min(Math.max(8, rawY), rect.height - DIMENSION_POPUP_HEIGHT - 8),
+      ...placePopup({ x: rawX, y: rawY }, { width: dimensionPopupWidth, height: DIMENSION_POPUP_HEIGHT }, rect),
     })
   }
 
@@ -1095,8 +1061,7 @@ export default function FloorPlanEditor() {
       roomId,
       kind,
       wallKey,
-      x: Math.min(Math.max(8, rawX), rect.width - WALL_LENGTH_POPUP_WIDTH - 8),
-      y: Math.min(Math.max(8, rawY), rect.height - WALL_LENGTH_POPUP_HEIGHT - 8),
+      ...placePopup({ x: rawX, y: rawY }, { width: wallLengthPopupWidth, height: WALL_LENGTH_POPUP_HEIGHT }, rect),
     })
   }
 
@@ -1666,9 +1631,11 @@ export default function FloorPlanEditor() {
     }
   }, [])
 
+  // frames every room in the canvas
   function resetView() {
-    setStageScale(1)
-    setStagePos({ x: 0, y: 0 })
+    const fit = fitView(rooms, stageSize, FIT_OPTIONS)
+    setStageScale(fit.scale)
+    setStagePos({ x: fit.x, y: fit.y })
   }
 
   const dimensionPopupRoom = dimensionPopup ? rooms.find((r) => r.id === dimensionPopup.roomId) : null
@@ -1745,23 +1712,6 @@ export default function FloorPlanEditor() {
                 )
               : null
             const hasAnyWall = Object.values(room.walls ?? DEFAULT_WALLS).some(Boolean)
-
-            const nameFontSize = 12
-            const dimFontSize = 10
-            const singleLineHeight = nameFontSize + 6
-            const dimSingleLineHeight = dimFontSize + 4
-            const labelGap = 2
-            const dimensionText = `${formatLength(room.width, unit)} × ${formatLength(room.height, unit)}`
-            // measure how many lines the name and dimension text will actually wrap to, so the two
-            // labels don't collide or spill past the room — neither Text node is height-constrained,
-            // so a wrong estimate here can only affect spacing, never clip or crop the text itself
-            const nameLines = estimateWrappedLines(room.name, nameFontSize, pixelW)
-            const dimLines = estimateWrappedLines(dimensionText, dimFontSize, pixelW)
-            const nameBlockHeight = singleLineHeight * nameLines
-            const dimBlockHeight = dimSingleLineHeight * dimLines
-            const showDimensionLabel = pixelH >= nameBlockHeight + labelGap + dimBlockHeight
-            const labelBlockHeight = showDimensionLabel ? nameBlockHeight + labelGap + dimBlockHeight : nameBlockHeight
-            const labelStartY = Math.max(0, (pixelH - labelBlockHeight) / 2)
 
             return (
               <Group
@@ -1857,31 +1807,6 @@ export default function FloorPlanEditor() {
                   onRotateMove={handleFurnitureRotateMove}
                   onRotateEnd={handleFurnitureRotateEnd}
                 />
-
-                <Text
-                  text={room.name}
-                  width={pixelW}
-                  y={labelStartY}
-                  align="center"
-                  fontSize={nameFontSize}
-                  fontStyle={isSelected ? 'bold' : 'normal'}
-                  fill={isSelected ? color.brand : color.text}
-                  fontFamily={font}
-                  listening={false}
-                />
-
-                {showDimensionLabel && (
-                  <Text
-                    text={dimensionText}
-                    width={pixelW}
-                    y={labelStartY + nameBlockHeight + labelGap}
-                    align="center"
-                    fontSize={dimFontSize}
-                    fill={color.muted}
-                    fontFamily={font}
-                    listening={false}
-                  />
-                )}
 
                 {isSelected && (
                   <Line
@@ -2032,7 +1957,7 @@ export default function FloorPlanEditor() {
             position: 'absolute',
             left: dimensionPopup.x,
             top: dimensionPopup.y,
-            width: DIMENSION_POPUP_WIDTH,
+            width: dimensionPopupWidth,
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
@@ -2154,7 +2079,7 @@ export default function FloorPlanEditor() {
             position: 'absolute',
             left: wallLengthPopup.x,
             top: wallLengthPopup.y,
-            width: WALL_LENGTH_POPUP_WIDTH,
+            width: wallLengthPopupWidth,
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
