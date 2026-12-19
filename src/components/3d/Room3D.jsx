@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { getRoomWallLayout, wallInwardSign, WALL_THICKNESS } from '../../utils/wallGeometry'
+import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -643,15 +643,32 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
   )
 }
 
-function WallWithOpenings({ length, position, rotation, thickness = WALL_THICKNESS, trimStart = 0, trimEnd = 0, color, glassColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+// One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
+// `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
+// it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, color, glassColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
-  const segments = useMemo(
-    () => clipSegments(buildSolidSegments(length, openings), trimStart, trimEnd, length),
-    [length, openings, trimStart, trimEnd]
+  const layers = useMemo(
+    () => plannedLayers ?? [{ s0: 0, s1: length, d0: -thickness / 2, d1: thickness / 2 }],
+    [plannedLayers, length, thickness]
   )
+  const builtLayers = useMemo(() => {
+    const solid = buildSolidSegments(length, openings)
+    return layers.map((layer) => {
+      const boxes = clipSegments(solid, Math.max(0, layer.s0), Math.max(0, length - layer.s1), length)
+      // the part of a layer that runs past the wall's ends is plain masonry (a corner), no openings
+      if (layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT })
+      if (layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT })
+      return { ...layer, boxes }
+    })
+  }, [length, openings, layers])
+  const depthLow = Math.min(...layers.map((l) => l.d0))
+  const depthHigh = Math.max(...layers.map((l) => l.d1))
   const windowOpenings = openings.filter((o) => o.type === 'window')
   const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
+  // how far the room-facing surface is from the centre line (pictures hang on it)
+  const pictureDepth = insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   const lastClickRef = useRef(0)
 
   const handleClick = (e) => {
@@ -676,26 +693,28 @@ function WallWithOpenings({ length, position, rotation, thickness = WALL_THICKNE
 
   return (
     <group ref={wallGroupRef} position={position} rotation={rotation}>
-      {segments.map((seg, i) => (
-        <mesh
-          key={i}
-          position={[seg.x + seg.w / 2 - length / 2, seg.y + seg.h / 2, 0]}
-          castShadow
-          receiveShadow
-          onClick={handleClick}
-        >
-          <boxGeometry args={[seg.w, seg.h, thickness]} />
-          <meshStandardMaterial color={color} />
-        </mesh>
-      ))}
+      {builtLayers.flatMap((layer, l) =>
+        layer.boxes.map((seg, i) => (
+          <mesh
+            key={`${l}-${i}`}
+            position={[seg.x + seg.w / 2 - length / 2, seg.y + seg.h / 2, (layer.d0 + layer.d1) / 2]}
+            castShadow
+            receiveShadow
+            onClick={handleClick}
+          >
+            <boxGeometry args={[seg.w, seg.h, layer.d1 - layer.d0]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+        ))
+      )}
 
       {windowOpenings.map((win, i) => (
         <mesh
           key={`glass-${i}`}
-          position={[(win.start + win.end) / 2 - length / 2, (win.bottom + win.top) / 2, 0]}
+          position={[(win.start + win.end) / 2 - length / 2, (win.bottom + win.top) / 2, (depthLow + depthHigh) / 2]}
           onClick={handleClick}
         >
-          <boxGeometry args={[win.end - win.start, win.top - win.bottom, thickness * 0.4]} />
+          <boxGeometry args={[win.end - win.start, win.top - win.bottom, (depthHigh - depthLow) * 0.4]} />
           <meshStandardMaterial color={glassColor} transparent opacity={0.35} />
         </mesh>
       ))}
@@ -705,7 +724,7 @@ function WallWithOpenings({ length, position, rotation, thickness = WALL_THICKNE
           key={pic.id}
           picture={pic}
           length={length}
-          thickness={thickness}
+          thickness={pictureDepth * 2}
           insideSign={insideSign}
           wallGroupRef={wallGroupRef}
           roomId={roomId}
@@ -753,8 +772,8 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
     [polygonPoints, width, height]
   )
 
-  // boundary wall layout + per-wall thickness (shared-wall halving etc.) — see getRoomWallLayout
-  const { defs: wallDefs, thicknessByKey: wallThicknessByKey, boundaryThickness } = getRoomWallLayout(room, rooms)
+  // the room's boundary walls, planned together with its neighbours — see getRoomWallLayout
+  const { defs: wallDefs } = getRoomWallLayout(room, rooms)
 
   return (
     <group position={[posX, 0, posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
@@ -804,9 +823,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             length={w.length}
             position={w.position}
             rotation={w.rotation}
-            thickness={wallThicknessByKey[w.key] ?? boundaryThickness}
-            trimStart={w.trimStart}
-            trimEnd={w.trimEnd}
+            layers={w.layers}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
             roomId={room.id}

@@ -123,6 +123,7 @@ src/
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps
 │   ├── cameraFit.js             # Where to put the 3D camera so the whole house just fits the screen
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding

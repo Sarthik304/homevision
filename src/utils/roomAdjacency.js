@@ -1,7 +1,6 @@
-// Detects when two rectangular, unrotated rooms sit flush against each other along one edge.
-// Shared by useHouseStore (to keep a shared doorway in sync between both rooms) and Room3D (to
-// halve each side's wall thickness where two rooms are flush, so the pair reads as one shared
-// wall instead of two full-thickness walls stacked back to back).
+// Detects when two rectangular, unrotated rooms sit flush against each other along one edge, so
+// useHouseStore can keep a shared doorway in sync between both rooms. (How the walls between rooms
+// are built is wallPlan.js's job, and handles partial overlaps and L-shaped rooms too.)
 export const WALL_ADJACENCY = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' }
 export const ADJACENCY_TOLERANCE = 0.05 // meters, max gap to count two boundary walls as flush/shared
 
