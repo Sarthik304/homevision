@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges } from '../constants/quad'
-import { faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
+import { faceDepthAt, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
 
 // Same rotation convention getLWallDefs relies on (three.js's RotationY matrix): every wall's
 // rotation here is an exact multiple of 90° (since L-shape edges are always axis-aligned), so
@@ -311,6 +311,99 @@ describe('mitred corners of a four-sided room', () => {
       expect(layer.i0).toBeCloseTo(def.slant[0], 9)
       expect(layer.i1).toBeCloseTo(def.length - def.slant[1], 9)
     })
+  })
+})
+
+describe('walls shared with a neighbour (rooms not planned with their neighbours)', () => {
+  const t = WALL_THICKNESS
+  const base = { rotation: 0, walls: { top: true, right: true, bottom: true, left: true }, doors: [], windows: [] }
+  const plain = (id, x, y, width, height, extra = {}) => ({ id, name: `p${id}`, x, y, width, height, shape: 'rect', ...base, ...extra })
+  const quad = (id, x, y, width, height, corners, extra = {}) => ({ id, name: `q${id}`, x, y, width, height, shape: 'quad', corners, ...base, ...extra })
+  const square = (w, h) => ({ tl: { x: 0, y: 0 }, tr: { x: w, y: 0 }, br: { x: w, y: h }, bl: { x: 0, y: h } })
+  const wall = (room, rooms, key) => getRoomWallLayout(room, rooms).defs.find((d) => d.key === key)
+
+  it('builds the whole wall, as one slab, when nothing shares it', () => {
+    const lone = quad(1, 0, 0, 6, 6, square(6, 6))
+    const layers = wall(lone, [lone], 'left').layers
+    expect(layers).toHaveLength(1)
+    expect(layers[0]).toMatchObject({ s0: 0, s1: 6, d0: -t / 2, d1: t / 2 })
+    expect(layers[0].roomFacing).toBeUndefined()
+  })
+
+  it('builds nothing of a wall that a plain room next door already builds for both of them', () => {
+    const next = plain(1, 0, 0, 6, 6)
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    expect(wall(mine, [next, mine], 'left').layers).toEqual([])
+    // its other walls are untouched
+    expect(wall(mine, [next, mine], 'right').layers).toHaveLength(1)
+    expect(wall(mine, [next, mine], 'top').layers).toHaveLength(1)
+  })
+
+  it('builds only its own half of a wall it shares with a room built the same way', () => {
+    const a = quad(1, 0, 0, 6, 6, square(6, 6))
+    const b = quad(2, 6, 0, 5, 6, square(5, 6))
+    const [layer] = wall(b, [a, b], 'left').layers
+    expect(layer).toMatchObject({ s0: 0, s1: 6, d0: -t / 2, d1: 0, roomFacing: true })
+    expect(layer.d1 - layer.d0).toBeCloseTo(t / 2, 9)
+    const [other] = wall(a, [a, b], 'right').layers // and the other room builds the other half
+    expect(other).toMatchObject({ d0: -t / 2, d1: 0 })
+  })
+
+  it('shares only the stretch that is flush, building the rest whole', () => {
+    const plainRoom = plain(1, 0, 0, 6, 4) // beside the first 4 m of the 6 m wall (from y = 0)
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    const layers = wall(mine, [plainRoom, mine], 'left').layers
+    // the quad's left wall runs from y = 6 up to y = 0: the shared part is the last 4 m of it, so the whole piece is the first 2
+    expect(layers).toHaveLength(1)
+    expect(layers[0]).toMatchObject({ s0: 0, d1: t / 2 })
+    expect(layers[0].s1).toBeCloseTo(2, 9)
+  })
+
+  it('cuts the mitre at the end of a half-built wall in proportion, and none where the cut is square', () => {
+    const a = quad(1, 0, 0, 6, 6, { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 6, y: 6 }, bl: { x: 0, y: 6 } })
+    const b = quad(2, 5, 0, 6, 6, { tl: { x: 0, y: 0 }, tr: { x: 6, y: 0 }, br: { x: 6, y: 6 }, bl: { x: 1, y: 6 } })
+    const def = wall(b, [a, b], 'left')
+    const [layer] = def.layers
+    expect(layer.d1).toBe(0)
+    expect(layer.i0).toBeCloseTo(def.slant[0] / 2, 9) // half as deep, so half the slant
+    expect(layer.i1).toBeCloseTo(def.length - def.slant[1] / 2, 9)
+  })
+
+  it('leaves a wall whole when the neighbour\'s wall is switched off, or the neighbour is on another floor', () => {
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    const open = plain(1, 0, 0, 6, 6, { walls: { top: true, right: false, bottom: true, left: true } })
+    expect(wall(mine, [open, mine], 'left').layers).toHaveLength(1)
+    expect(wall(mine, [plain(1, 0, 0, 6, 6, { level: 1 }), mine], 'left').layers).toHaveLength(1)
+    expect(wall(mine, [open, mine], 'left').layers[0].d1).toBeCloseTo(t / 2, 9)
+  })
+
+  it('works for a rotated room too, taking the half on whichever side of its slab faces in', () => {
+    const turned = plain(1, 0, 0, 4, 4, { rotation: 90 }) // its own bottom wall now faces west, along x = 0
+    const next = quad(2, -3, 0, 3, 4, square(3, 4)) // its right wall is at x = 0
+    const [layer] = wall(turned, [turned, next], 'bottom').layers
+    expect(layer.roomFacing).toBe(true)
+    expect(layer.d1 - layer.d0).toBeCloseTo(t / 2, 9)
+    // the bottom wall's inside is toward -z, so the half it keeps is the near side of that
+    expect(layer.d0).toBeCloseTo(0, 9)
+    expect(layer.d1).toBeCloseTo(t / 2, 9)
+  })
+})
+
+describe('faceDepthAt', () => {
+  const layers = [
+    { s0: 0, s1: 2, d0: -0.1, d1: 0.1 },
+    { s0: 2, s1: 5, d0: -0.1, d1: 0, roomFacing: true },
+  ]
+
+  it('is how far the room-facing surface is from the middle, where each layer is', () => {
+    expect(faceDepthAt(layers, 1, 1, 9)).toBeCloseTo(0.1, 9)
+    expect(faceDepthAt(layers, 3.5, 1, 9)).toBeCloseTo(0, 9)
+    expect(faceDepthAt(layers, 1, -1, 9)).toBeCloseTo(0.1, 9) // the other side, as a depth toward it
+  })
+
+  it('falls back where no layer is built', () => {
+    expect(faceDepthAt(layers, 8, 1, 0.115)).toBe(0.115)
+    expect(faceDepthAt([], 1, 1, 0.115)).toBe(0.115)
   })
 })
 

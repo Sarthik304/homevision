@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { getRoomWallLayout, wallInwardSign, faceStretch, pieceFace } from '../../utils/wallGeometry'
+import { faceDepthAt, faceStretch, getRoomWallLayout, pieceFace, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HOLD, ownedDoors } from '../../utils/doorLeaf'
@@ -737,28 +737,31 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   const windowOpenings = openings.filter((o) => o.type === 'window')
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
+  // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
+  // that reach the room-facing surface, and the ones that stop short of it where a neighbour shares the wall
+  const facing = (sign) =>
+    layers
+      .filter((l) => l.roomFacing || Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS)
+      .map((l) => ({ extent: sign > 0 ? faceStretch(l) : [l.s0, l.s1], depth: sign > 0 ? l.d1 : -l.d0 }))
   // skirting, door and window frames and sills go on each surface that faces a room: a boundary wall has
   // one (the stretches of it that are room-facing), an interior wall has both
   const trims = useMemo(() => {
-    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => (sign > 0 ? faceStretch(l) : [l.s0, l.s1]))
     const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
     return faces.flatMap(({ sign, extents }) =>
-      extents.flatMap((extent) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign })))
+      extents.flatMap(({ extent, depth }) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign, depth })))
     )
-  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
+  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings]) // eslint-disable-line react-hooks/exhaustive-deps
   // a soft shadow on the floor where it meets each room-facing wall (ambient occlusion, drawn flat): without
   // it walls look pasted onto the floor. Not across doorways.
   const floorShadows = useMemo(() => {
-    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => {
-      const [from, to] = sign > 0 ? faceStretch(l) : [l.s0, l.s1]
-      return [Math.max(0, from), Math.min(length, to)]
-    })
     const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
     const doorGaps = openings.filter((o) => o.type === 'door').map((o) => [o.start, o.end])
     return faces.flatMap(({ sign, extents }) =>
-      extents.flatMap(([from, to]) => leftOver(from, to, doorGaps).map(([a, b]) => ({ sign, x: a, w: b - a })))
+      extents.flatMap(({ extent: [from, to], depth }) =>
+        leftOver(Math.max(0, from), Math.min(length, to), doorGaps).map(([a, b]) => ({ sign, x: a, w: b - a, depth }))
+      )
     )
-  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
+  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings]) // eslint-disable-line react-hooks/exhaustive-deps
   // Each wall's boxes are joined into one geometry per colour (and its trim and floor shadow into one
   // each): a wall is then a handful of draw calls instead of dozens, which is most of what a phone
   // spends its time on. The geometries are ours, so we free them when they are replaced or the wall goes.
@@ -775,8 +778,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
     return { inside: boxesToGeometry(inside), outside: boxesToGeometry(outside) }
   }, [builtLayers, length])
   const trimGeometry = useMemo(
-    () => boxesToGeometry(trims.map((piece) => ({ x: piece.x + piece.w / 2 - length / 2, y: piece.y + piece.h / 2, z: piece.sign * (pictureDepth + piece.proud / 2), w: piece.w, h: piece.h, d: piece.proud }))),
-    [trims, length, pictureDepth]
+    () => boxesToGeometry(trims.map((piece) => ({ x: piece.x + piece.w / 2 - length / 2, y: piece.y + piece.h / 2, z: piece.sign * (piece.depth + piece.proud / 2), w: piece.w, h: piece.h, d: piece.proud }))),
+    [trims, length]
   )
   const shadowGeometry = useMemo(
     () =>
@@ -785,10 +788,10 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           new PlaneGeometry(strip.w, FLOOR_SHADOW_DEPTH)
             .rotateZ(strip.sign > 0 ? 0 : Math.PI)
             .rotateX(-Math.PI / 2)
-            .translate(strip.x + strip.w / 2 - length / 2, 0.004, strip.sign * (pictureDepth + FLOOR_SHADOW_DEPTH / 2))
+            .translate(strip.x + strip.w / 2 - length / 2, 0.004, strip.sign * (strip.depth + FLOOR_SHADOW_DEPTH / 2))
         )
       ),
-    [floorShadows, length, pictureDepth]
+    [floorShadows, length]
   )
   useEffect(() => () => wallGeometries.inside?.dispose(), [wallGeometries.inside])
   useEffect(() => () => wallGeometries.outside?.dispose(), [wallGeometries.outside])
@@ -850,7 +853,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         return (
           <DoorLeaf
             key={`leaf-${door.id}`}
-            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * pictureDepth]}
+            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * faceDepthAt(layers, (start + end) / 2, leafSide, pictureDepth)]}
             width={end - start}
             reach={end - start - DOOR_LEAF_HOLD}
             insideSign={leafSide}
@@ -876,7 +879,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           key={pic.id}
           picture={pic}
           length={length}
-          thickness={pictureDepth * 2}
+          thickness={faceDepthAt(layers, pic.offset * length, insideSign, pictureDepth) * 2}
           insideSign={insideSign}
           wallGroupRef={wallGroupRef}
           roomId={roomId}
@@ -1006,11 +1009,11 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       )}
 
       {wallDefs
-        .filter((w) => walls[w.key])
+        .filter((w) => walls[w.key] && w.layers.length > 0) // (a wall a neighbour builds for both rooms has nothing of its own here)
         .map((w, index) => (
           <WallWithOpenings
             key={w.key}
-            topTrim={isPlannable(room) ? 0 : CORNER_TOP_STEP * index}
+            topTrim={isPlannable(room) ? 0 : CORNER_TOP_STEP * (index + 1)}
             length={w.length}
             position={w.position}
             rotation={w.rotation}

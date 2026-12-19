@@ -2,6 +2,7 @@
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { getWallPlan } from './wallPlan'
+import { roomVectorToHouse, roomWallEdges, sharedStretches } from './sharedWalls'
 
 // India standard brick-wall thicknesses: a 9" (230mm) external/load-bearing wall, a 4.5" (115mm)
 // internal partition wall — see IS 1905/SP 7 (National Building Code). Either can be overridden
@@ -125,12 +126,64 @@ export function pieceFace(layer, x0, x1, wallLength) {
   return lo > hi ? [(lo + hi) / 2, (lo + hi) / 2] : [lo, hi]
 }
 
-// a wall's one slab: its stretch along the wall and across it, with the mitre at each end if it has one
-const layerOf = (def, thickness) => {
-  const s0 = def.trimStart
-  const s1 = def.length - def.trimEnd
-  const layer = { s0, s1, d0: -thickness / 2, d1: thickness / 2 }
-  return def.slant ? { ...layer, i0: s0 + def.slant[0], i1: s1 - def.slant[1] } : layer
+// how a wall is shared with its neighbours: the stretches along it that a neighbouring room's wall shares, and which
+// side of the wall (+1 / -1 along its own z) faces into the room
+function sharingOf(room, rooms, edges, def) {
+  const edge = edges.find((e) => e.key === def.key)
+  if (!edge) return { shared: [], inwardSign: 1 }
+  const phi = def.rotation[1]
+  const heading = roomVectorToHouse(room, Math.cos(phi), -Math.sin(phi)) // the way the wall's own length runs on the plan
+  const across = roomVectorToHouse(room, Math.sin(phi), Math.cos(phi)) // and its own z
+  const forward = (edge.b.x - edge.a.x) * heading.x + (edge.b.y - edge.a.y) * heading.y >= 0
+  const [a, b] = forward ? [edge.a, edge.b] : [edge.b, edge.a]
+  return {
+    shared: sharedStretches(room, rooms, { a, b, inward: edge.normal }),
+    inwardSign: across.x * edge.normal.x + across.y * edge.normal.y >= 0 ? 1 : -1,
+  }
+}
+
+// A wall's slabs: its stretch along the wall and across it, with the mitre at each end if it has one. Where a
+// neighbour shares the wall it is cut back: to nothing against a plain room (whose wall covers both sides), to
+// the half on this room's side against a room built the same way (marked `roomFacing`, since its face is nearer
+// the wall's middle than the rest). Each piece keeps the mitre only at the end of the wall it reaches, and an
+// end slants by the share of the thickness it still has. (Mitres only come with four-sided rooms, whose
+// room-facing side is always +z.)
+function layersOf(def, thickness, { shared, inwardSign }) {
+  const start = def.trimStart
+  const end = def.length - def.trimEnd
+  const pieces = []
+  let cursor = start
+  shared.forEach(({ s0, s1, planned }) => {
+    const from = Math.max(start, s0)
+    const to = Math.min(end, s1)
+    if (to - from < EPS) return
+    if (from - cursor > EPS) pieces.push({ s0: cursor, s1: from, whole: true })
+    if (!planned) pieces.push({ s0: from, s1: to, whole: false })
+    cursor = Math.max(cursor, to)
+  })
+  if (end - cursor > EPS) pieces.push({ s0: cursor, s1: end, whole: true })
+  return pieces.map(({ s0, s1, whole }) => {
+    const layer = { s0, s1, d0: -thickness / 2, d1: thickness / 2 }
+    if (!whole) {
+      if (inwardSign > 0) layer.d1 = 0
+      else layer.d0 = 0
+      layer.roomFacing = true
+    }
+    if (!def.slant) return layer
+    const share = whole ? 1 : 0.5
+    return {
+      ...layer,
+      i0: s0 + (Math.abs(s0 - start) < EPS ? def.slant[0] * share : 0),
+      i1: s1 - (Math.abs(s1 - end) < EPS ? def.slant[1] * share : 0),
+    }
+  })
+}
+
+// how far the room-facing surface is from a wall's centre line at `s` along it: half the wall where a layer covers it
+// whole, less where it is shared and only this room's half is built; `fallback` where nothing is built
+export function faceDepthAt(layers, s, sign, fallback) {
+  const layer = layers.find((l) => s >= l.s0 - EPS && s <= l.s1 + EPS)
+  return layer ? (sign > 0 ? layer.d1 : -layer.d0) : fallback
 }
 
 // A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them
@@ -141,6 +194,8 @@ const layerOf = (def, thickness) => {
 //     along their whole length, and corners close cleanly.
 //   - Rotated and four-sided rooms keep one slab per wall, set just inside the room's edge, as before; a
 //     four-sided room's slabs are cut to meet in mitres (`i0`/`i1` on the layer: where its room-facing face runs).
+//     Where such a wall lies flush against a neighbour's it is shared, not doubled (see sharedWalls.js): the
+//     wall then has fewer layers, or none, along that stretch.
 // `thicknessByKey` is each wall's full thickness (what the walkthrough treats as solid).
 export function getRoomWallLayout(room, rooms) {
   const boundaryThickness = room.wallThickness ?? WALL_THICKNESS
@@ -156,10 +211,11 @@ export function getRoomWallLayout(room, rooms) {
       : room.shape === 'quad'
         ? getQuadWallDefs(quadCornersOf(room), width, height, boundaryThickness)
         : getRectWallDefs(width, height, boundaryThickness)
+  const edges = roomWallEdges(room)
   return {
     defs: defs.map((def) => ({
       ...def,
-      layers: [layerOf(def, boundaryThickness)],
+      layers: layersOf(def, boundaryThickness, sharingOf(room, rooms, edges, def)),
       pictureDepth: boundaryThickness / 2,
     })),
     thicknessByKey: {},
