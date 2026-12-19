@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges } from '../constants/quad'
-import { getLWallDefs, getQuadWallDefs, getRectWallDefs, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
+import { faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
 
 // Same rotation convention getLWallDefs relies on (three.js's RotationY matrix): every wall's
 // rotation here is an exact multiple of 90° (since L-shape edges are always axis-aligned), so
@@ -219,6 +219,126 @@ describe('getQuadWallDefs', () => {
       expect(end.x).toBeCloseTo(edge.to.x, 0)
       expect(end.y).toBeCloseTo(edge.to.y, 0)
     })
+  })
+})
+
+describe('mitreInset', () => {
+  it('is a whole thickness at a square corner, nothing along a straight run, and less at a wider corner', () => {
+    expect(mitreInset(Math.PI / 2, 0.23, 5)).toBeCloseTo(0.23, 9)
+    expect(mitreInset(0, 0.23, 5)).toBeCloseTo(0, 9)
+    expect(mitreInset(Math.PI / 4, 0.23, 5)).toBeCloseTo(0.23 * Math.tan(Math.PI / 8), 9) // a corner of 135 degrees
+  })
+
+  it('is more at a sharper corner, and negative where the corner points into the room', () => {
+    expect(mitreInset((2 * Math.PI) / 3, 0.23, 5)).toBeGreaterThan(0.23) // a corner of 60 degrees
+    expect(mitreInset(-Math.PI / 2, 0.23, 5)).toBeCloseTo(-0.23, 9)
+  })
+
+  it('never takes more than 45% of a short wall, and stays finite at a hair-thin corner', () => {
+    expect(mitreInset(Math.PI / 2, 0.23, 0.2)).toBeCloseTo(0.09, 9)
+    expect(Number.isFinite(mitreInset(Math.PI, 0.23, 5))).toBe(true)
+    expect(mitreInset(Math.PI, 0.23, 5)).toBeLessThanOrEqual(2.25)
+  })
+})
+
+describe('mitred corners of a four-sided room', () => {
+  const width = 10
+  const height = 8
+  const t = WALL_THICKNESS
+  // a skewed quad: one sharp corner (top right, about 69 degrees) and one wide one (top left, about 117 degrees)
+  const skewed = { tl: { x: 3, y: 0 }, tr: { x: 10, y: 0 }, br: { x: 7, y: 8 }, bl: { x: 0, y: 6 } }
+  // a point on a wall, in the room's own frame: `s` along it from its start, `d` across it (outer face -t/2, room-facing +t/2)
+  const at = (def, s, d) => {
+    const { x, z } = localToWorld(def, s - def.length / 2, d)
+    return { x: x + width / 2, y: z + height / 2 }
+  }
+
+  it('has each wall end exactly where the next wall begins, on both the outer and the room-facing face', () => {
+    const defs = getQuadWallDefs(skewed, width, height)
+    defs.forEach((def, i) => {
+      const next = defs[(i + 1) % defs.length]
+      const outerEnd = at(def, def.length, -t / 2)
+      const outerStart = at(next, 0, -t / 2)
+      const innerEnd = at(def, def.length - def.slant[1], t / 2)
+      const innerStart = at(next, next.slant[0], t / 2)
+      expect(outerEnd.x).toBeCloseTo(outerStart.x, 9)
+      expect(outerEnd.y).toBeCloseTo(outerStart.y, 9)
+      expect(innerEnd.x).toBeCloseTo(innerStart.x, 9)
+      expect(innerEnd.y).toBeCloseTo(innerStart.y, 9)
+    })
+  })
+
+  it('puts the outer corner on the room outline and the inner corner a thickness inside it', () => {
+    const defs = getQuadWallDefs(skewed, width, height)
+    const topRight = at(defs[0], defs[0].length, -t / 2) // where the top wall ends
+    expect(topRight.x).toBeCloseTo(10, 9)
+    expect(topRight.y).toBeCloseTo(0, 9)
+    // the inner corner is t from both edges meeting there: the top edge (y = 0) and the right one
+    const inner = at(defs[0], defs[0].length - defs[0].slant[1], t / 2)
+    expect(inner.y).toBeCloseTo(t, 9)
+    const right = { dx: 7 - 10, dy: 8 }
+    const distance = Math.abs(right.dx * (inner.y - 0) - right.dy * (inner.x - 10)) / Math.hypot(right.dx, right.dy)
+    expect(distance).toBeCloseTo(t, 9)
+  })
+
+  it('slants more at the sharp corner than the square one, and less at the wide one', () => {
+    const [top, right, , left] = getQuadWallDefs(skewed, width, height)
+    expect(top.slant[1]).toBeGreaterThan(t) // the sharp corner, where top meets right
+    expect(top.slant[0]).toBeLessThan(t) // the wide one, where left meets top
+    expect(right.slant[0]).toBeCloseTo(top.slant[1], 9) // both walls at a corner give up the same amount
+    expect(left.slant[1]).toBeCloseTo(top.slant[0], 9)
+  })
+
+  it('is a straight cut of a whole thickness at every corner of a plain rectangle', () => {
+    const rectangle = { tl: { x: 0, y: 0 }, tr: { x: 10, y: 0 }, br: { x: 10, y: 8 }, bl: { x: 0, y: 8 } }
+    getQuadWallDefs(rectangle, width, height).forEach((def) => def.slant.forEach((m) => expect(m).toBeCloseTo(t, 9)))
+  })
+
+  it('turns the other way at a corner that points into the room', () => {
+    // bottom-right corner pushed in past the diagonal: an arrowhead
+    const arrowhead = { tl: { x: 0, y: 0 }, tr: { x: 10, y: 0 }, br: { x: 4, y: 3 }, bl: { x: 0, y: 8 } }
+    const defs = getQuadWallDefs(arrowhead, width, height)
+    const reflex = defs.find((d) => d.key === 'right').slant[1] // where right meets bottom, the pointing-in corner
+    expect(reflex).toBeLessThan(0)
+  })
+
+  it('gives each wall a layer that carries where its room-facing face runs', () => {
+    const room = { id: 1, x: 0, y: 0, width, height, shape: 'quad', corners: skewed, rotation: 0, walls: { top: true, right: true, bottom: true, left: true } }
+    const { defs } = getRoomWallLayout(room, [room])
+    defs.forEach((def) => {
+      const [layer] = def.layers
+      expect(layer).toMatchObject({ s0: 0, s1: def.length })
+      expect(layer.i0).toBeCloseTo(def.slant[0], 9)
+      expect(layer.i1).toBeCloseTo(def.length - def.slant[1], 9)
+    })
+  })
+})
+
+describe('faceStretch and pieceFace', () => {
+  const layer = { s0: 0, s1: 6, d0: -0.1, d1: 0.1, i0: 0.2, i1: 5.7 }
+
+  it('reports where the room-facing face runs, which is the whole layer when nothing is cut', () => {
+    expect(faceStretch(layer)).toEqual([0.2, 5.7])
+    expect(faceStretch({ s0: 1, s1: 4, d0: -0.1, d1: 0.1 })).toEqual([1, 4])
+  })
+
+  it('slants a piece only at the ends where it reaches the end of the wall', () => {
+    expect(pieceFace(layer, 0, 2, 6)[0]).toBeCloseTo(0.2, 9) // the first piece: its start is mitred, its far end is not
+    expect(pieceFace(layer, 0, 2, 6)[1]).toBeCloseTo(2, 9)
+    expect(pieceFace(layer, 3, 4, 6)).toEqual([3, 4]) // a piece in the middle is square
+    expect(pieceFace(layer, 4, 6, 6)[1]).toBeCloseTo(5.7, 9) // the last piece: its end is mitred
+  })
+
+  it('narrows a piece too short for its mitre to a point instead of turning it inside out', () => {
+    const [from, to] = pieceFace({ ...layer, i0: 0.5, i1: 5.5 }, 0, 0.2, 6)
+    expect(to).toBeGreaterThanOrEqual(from)
+    expect(from).toBeGreaterThanOrEqual(0)
+    expect(to).toBeLessThanOrEqual(0.2 + 1e-9)
+  })
+
+  it('lets the face run past the wall where the corner points inward', () => {
+    const [from] = pieceFace({ s0: 0, s1: 6, d0: -0.1, d1: 0.1, i0: -0.3, i1: 6.3 }, 0, 2, 6)
+    expect(from).toBeCloseTo(-0.3, 9)
   })
 })
 

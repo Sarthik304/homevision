@@ -64,29 +64,73 @@ export function wallInwardSign(position, rotationY) {
   return distSq(1) <= distSq(-1) ? 1 : -1
 }
 
-// same wall-def shape as getRectWallDefs, derived from a quad's 4 corners — left untrimmed since a fixed trim only suits 90° corners, so adjacent walls overlap slightly rather than risk a gap
+// How far a wall's room-facing face stops short of its outer face at a corner where two walls meet in a mitre
+// (each cut along the line that bisects the corner, so they meet exactly, with nothing sticking out or missing):
+// `turn` is how far the walls swing there (0 for a straight run, a quarter turn for a square corner, negative
+// where the room's corner points inward). A wall's ends are kept from eating more than 45% of it each.
+const MITRE_LIMIT = Math.PI - 0.35 // beyond this a corner is so sharp that a mitre would be longer than the walls
+export function mitreInset(turn, thickness, length) {
+  const t = Math.max(-MITRE_LIMIT, Math.min(MITRE_LIMIT, turn))
+  return Math.min(thickness * Math.tan(t / 2), length * 0.45)
+}
+
+// same wall-def shape as getRectWallDefs, derived from a quad's 4 corners. Not trimmed (a fixed trim only suits
+// 90° corners); instead each wall carries `slant: [start, end]`, how far its room-facing face stops short of its
+// outer face at each end, so neighbouring walls meet in a mitre whatever the angle.
 export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNESS) {
   const inset = thickness / 2
-  return getQuadEdges(corners)
-    .map(({ key, from, to }) => {
-      const dx = to.x - from.x
-      const dy = to.y - from.y
-      const length = Math.hypot(dx, dy)
+  const edges = getQuadEdges(corners).map((edge) => {
+    const dx = edge.to.x - edge.from.x
+    const dy = edge.to.y - edge.from.y
+    const length = Math.hypot(dx, dy)
+    return { ...edge, dx, dy, length }
+  })
+  // the swing from one edge to the next, or none where either has collapsed to a point
+  const swing = (a, b) => (a.length < EPS || b.length < EPS ? 0 : Math.atan2(a.dx * b.dy - a.dy * b.dx, a.dx * b.dx + a.dy * b.dy))
+  return edges
+    .map((edge, i) => {
+      const { dx, dy, length } = edge
       if (length < EPS) return null
+      const before = edges[(i + edges.length - 1) % edges.length]
+      const after = edges[(i + 1) % edges.length]
       const nx = -dy / length
       const ny = dx / length
-      const midX = (from.x + to.x) / 2 + nx * inset
-      const midY = (from.y + to.y) / 2 + ny * inset
+      const midX = (edge.from.x + edge.to.x) / 2 + nx * inset
+      const midY = (edge.from.y + edge.to.y) / 2 + ny * inset
       return {
-        key,
+        key: edge.key,
         length,
         position: [midX - width / 2, 0, midY - height / 2],
         rotation: [0, Math.atan2(-dy, dx), 0],
         trimStart: 0,
         trimEnd: 0,
+        slant: [mitreInset(swing(before, edge), thickness, length), mitreInset(swing(edge, after), thickness, length)],
       }
     })
     .filter(Boolean)
+}
+
+// the stretch of a wall's layer along its room-facing face (where skirting runs and pictures hang): a mitred
+// layer's is shorter than its outer face; `i0`/`i1` are where the room-facing face starts and ends
+export const faceStretch = (layer) => [layer.i0 ?? layer.s0, layer.i1 ?? layer.s1]
+
+// the room-facing face of a piece [x0, x1] cut from a layer along the wall (between doors and windows): a piece
+// that reaches an end of the layer takes that end's mitre, and a piece too short for it narrows to a point
+export function pieceFace(layer, x0, x1, wallLength) {
+  const [i0, i1] = faceStretch(layer)
+  const a = Math.abs(x0 - Math.max(0, layer.s0)) < EPS ? x0 + (i0 - layer.s0) : x0 // (a piece is never cut from beyond the wall's own ends)
+  const b = Math.abs(x1 - Math.min(wallLength, layer.s1)) < EPS ? x1 - (layer.s1 - i1) : x1
+  const lo = Math.min(a, x1)
+  const hi = Math.max(b, x0)
+  return lo > hi ? [(lo + hi) / 2, (lo + hi) / 2] : [lo, hi]
+}
+
+// a wall's one slab: its stretch along the wall and across it, with the mitre at each end if it has one
+const layerOf = (def, thickness) => {
+  const s0 = def.trimStart
+  const s1 = def.length - def.trimEnd
+  const layer = { s0, s1, d0: -thickness / 2, d1: thickness / 2 }
+  return def.slant ? { ...layer, i0: s0 + def.slant[0], i1: s1 - def.slant[1] } : layer
 }
 
 // A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them
@@ -95,7 +139,8 @@ export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNE
 //   - Plain and L-shaped rooms that aren't rotated are planned together with their neighbours (see
 //     wallPlan.js): shared walls are built once between the rooms, partly shared walls are right
 //     along their whole length, and corners close cleanly.
-//   - Rotated and four-sided rooms keep one slab per wall, set just inside the room's edge, as before.
+//   - Rotated and four-sided rooms keep one slab per wall, set just inside the room's edge, as before; a
+//     four-sided room's slabs are cut to meet in mitres (`i0`/`i1` on the layer: where its room-facing face runs).
 // `thicknessByKey` is each wall's full thickness (what the walkthrough treats as solid).
 export function getRoomWallLayout(room, rooms) {
   const boundaryThickness = room.wallThickness ?? WALL_THICKNESS
@@ -114,7 +159,7 @@ export function getRoomWallLayout(room, rooms) {
   return {
     defs: defs.map((def) => ({
       ...def,
-      layers: [{ s0: def.trimStart, s1: def.length - def.trimEnd, d0: -boundaryThickness / 2, d1: boundaryThickness / 2 }],
+      layers: [layerOf(def, boundaryThickness)],
       pictureDepth: boundaryThickness / 2,
     })),
     thicknessByKey: {},
