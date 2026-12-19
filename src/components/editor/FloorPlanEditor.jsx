@@ -301,10 +301,11 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
             const [edgeX, edgeY] = toPoint(start)
             const hx = edgeX + nx * built.centre // (from the wall's centre line, which is inside the outline of a room not planned with its neighbours)
             const hy = edgeY + ny * built.centre
+            const swing = d.flip ? -1 : 1 // a door set to open the other way swings out of the room
             return (
               <Group key={d.id} listening={false}>
-                <Line points={[hx, hy, hx + nx * w, hy + ny * w]} stroke={color.muted} strokeWidth={1.2} />
-                <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx, ny], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+                <Line points={[hx, hy, hx + nx * swing * w, hy + ny * swing * w]} stroke={color.muted} strokeWidth={1.2} />
+                <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx * swing, ny * swing], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
               </Group>
             )
           }
@@ -449,10 +450,11 @@ function InteriorWalls({ room, selectedWallId, color, onSelectWall, onBodyStart,
           // the leaf opened square to the wall, to its left-hand side, and the arc it sweeps (as in the 3D view)
           const w = Math.min(d.width * SCALE, lengthPx)
           const [hx, hy] = toPoint(Math.max(0, d.offset * lengthPx - w / 2))
+          const swing = d.flip ? -1 : 1
           return (
             <Group key={d.id} listening={false}>
-              <Line points={[hx, hy, hx + nx * w, hy + ny * w]} stroke={color.muted} strokeWidth={1.2} />
-              <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx, ny], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+              <Line points={[hx, hy, hx + nx * swing * w, hy + ny * swing * w]} stroke={color.muted} strokeWidth={1.2} />
+              <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx * swing, ny * swing], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
             </Group>
           )
         })}

@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { faceDepthAt, faceStretch, getRoomWallLayout, pieceFace, wallInwardSign } from '../../utils/wallGeometry'
+import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HOLD, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
@@ -712,7 +712,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], glassIds = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -850,12 +850,16 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
       {leafDoors.map((door) => {
         const [start, end] = openingRange(length, door)
         // hinged at the start of the opening; swings open into the room (see DoorLeaf). A wall inside a room
-        // has no "into the room" side, so it swings to the wall's left-hand side as drawn, where the plan puts the door
-        const leafSide = wallKind === 'interior' ? 1 : insideSign
+        // has no "into the room" side, so it swings to the wall's left-hand side as drawn, where the plan puts the door.
+        // A door set to open the other way hangs on the far face of the wall and swings out of the room instead
+        const homeSide = wallKind === 'interior' ? 1 : insideSign
+        const leafSide = door.flip ? -homeSide : homeSide
+        const middle = (start + end) / 2
+        const hingeDepth = door.flip ? (farDepthAt ? farDepthAt(middle) : pictureDepth) : faceDepthAt(layers, middle, leafSide)
         return (
           <DoorLeaf
             key={`leaf-${door.id}`}
-            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * faceDepthAt(layers, (start + end) / 2, leafSide)]}
+            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * hingeDepth]}
             width={end - start}
             reach={end - start - DOOR_LEAF_HOLD}
             insideSign={leafSide}
@@ -1028,6 +1032,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             doorColor={palette.door}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
             glassIds={glassIds}
+            farDepthAt={(s) => farFaceDepth(w, s)}
             roomId={room.id}
             wallKind="boundary"
             wallKey={w.key}
