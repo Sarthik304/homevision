@@ -430,19 +430,14 @@ function InteriorWalls({ room, selectedWallId, color, onSelectWall, onBodyStart,
         })}
 
         {doors.map((d) => {
+          // the leaf opened square to the wall, to its left-hand side, and the arc it sweeps (as in the 3D view)
           const w = Math.min(d.width * SCALE, lengthPx)
-          const start = Math.max(0, d.offset * lengthPx - w / 2)
-          const mid = start + w / 2
-          const [cx, cy] = toPoint(mid)
+          const [hx, hy] = toPoint(Math.max(0, d.offset * lengthPx - w / 2))
           return (
-            <Line
-              key={d.id}
-              points={[cx, cy, cx + nx * w * 0.7, cy + ny * w * 0.7]}
-              stroke={color.muted}
-              strokeWidth={1.5}
-              dash={[3, 3]}
-              listening={false}
-            />
+            <Group key={d.id} listening={false}>
+              <Line points={[hx, hy, hx + nx * w, hy + ny * w]} stroke={color.muted} strokeWidth={1.2} />
+              <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx, ny], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+            </Group>
           )
         })}
 
