@@ -75,9 +75,21 @@ export function mitreInset(turn, thickness, length) {
   return Math.min(thickness * Math.tan(t / 2), length * 0.45)
 }
 
+// Where a wall's room-facing face ends at a corner, as how far it stops short of the outer face: the walls
+// meet where their room-facing faces cross, so it depends on the thickness of this wall (`mine`) and of the
+// wall it meets (`theirs`), which is less than a whole wall where that one is shared with a neighbour. With
+// equal thicknesses it is `mitreInset`. A run that hardly turns just butts square.
+export function cornerCut(turn, mine, theirs, length) {
+  const t = Math.max(-MITRE_LIMIT, Math.min(MITRE_LIMIT, turn))
+  if (Math.abs(Math.sin(t)) < 0.03) return 0
+  const cut = (theirs - mine * Math.cos(t)) / Math.sin(t)
+  return Math.max(-4 * Math.max(mine, theirs), Math.min(length * 0.45, cut))
+}
+
 // same wall-def shape as getRectWallDefs, derived from a quad's 4 corners. Not trimmed (a fixed trim only suits
-// 90° corners); instead each wall carries `slant: [start, end]`, how far its room-facing face stops short of its
-// outer face at each end, so neighbouring walls meet in a mitre whatever the angle.
+// 90° corners); instead each wall carries `turn: [start, end]`, how far the walls swing at each of its corners, and
+// `slant: [start, end]`, how far its room-facing face stops short of its outer face there, so neighbouring walls
+// meet in a mitre whatever the angle.
 export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNESS) {
   const inset = thickness / 2
   const edges = getQuadEdges(corners).map((edge) => {
@@ -105,6 +117,7 @@ export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNE
         rotation: [0, Math.atan2(-dy, dx), 0],
         trimStart: 0,
         trimEnd: 0,
+        turn: [swing(before, edge), swing(edge, after)],
         slant: [mitreInset(swing(before, edge), thickness, length), mitreInset(swing(edge, after), thickness, length)],
       }
     })
@@ -145,10 +158,10 @@ function sharingOf(room, rooms, edges, def) {
 // A wall's slabs: its stretch along the wall and across it, with the mitre at each end if it has one. Where a
 // neighbour shares the wall it is cut back: to nothing against a plain room (whose wall covers both sides), to
 // the half on this room's side against a room built the same way (marked `roomFacing`, since its face is nearer
-// the wall's middle than the rest). Each piece keeps the mitre only at the end of the wall it reaches, and an
-// end slants by the share of the thickness it still has. (Mitres only come with four-sided rooms, whose
-// room-facing side is always +z.)
-function layersOf(def, thickness, { shared, inwardSign }) {
+// the wall's middle than the rest). Each piece keeps the mitre only at the end of the wall it reaches, cut to
+// meet the next wall as thick as it really is there (`meeting`: how far its room-facing face is from the outline
+// at the start and at the end). (Mitres only come with four-sided rooms, whose room-facing side is always +z.)
+function layersOf(def, thickness, { shared, inwardSign }, meeting) {
   const start = def.trimStart
   const end = def.length - def.trimEnd
   const pieces = []
@@ -169,12 +182,12 @@ function layersOf(def, thickness, { shared, inwardSign }) {
       else layer.d0 = 0
       layer.roomFacing = true
     }
-    if (!def.slant) return layer
-    const share = whole ? 1 : 0.5
+    if (!def.turn) return layer
+    const mine = whole ? thickness : thickness / 2
     return {
       ...layer,
-      i0: s0 + (Math.abs(s0 - start) < EPS ? def.slant[0] * share : 0),
-      i1: s1 - (Math.abs(s1 - end) < EPS ? def.slant[1] * share : 0),
+      i0: s0 + (Math.abs(s0 - start) < EPS ? cornerCut(def.turn[0], mine, meeting.start, def.length) : 0),
+      i1: s1 - (Math.abs(s1 - end) < EPS ? cornerCut(def.turn[1], mine, meeting.end, def.length) : 0),
     }
   })
 }
@@ -213,10 +226,33 @@ export function getRoomWallLayout(room, rooms) {
         ? getQuadWallDefs(quadCornersOf(room), width, height, boundaryThickness)
         : getRectWallDefs(width, height, boundaryThickness)
   const edges = roomWallEdges(room)
+  const sharing = Object.fromEntries(defs.map((def) => [def.key, sharingOf(room, rooms, edges, def)]))
+  // how far a wall's room-facing face is from the outline at one of its ends, where the next wall meets it: a whole
+  // thickness, or less where a neighbour shares the wall right up to that corner (half of it against a room built the
+  // same way, and against a plain room half of the thickness of its own walls, which stand on the line)
+  const faceAtCorner = (key, atEnd) => {
+    const def = defs.find((d) => d.key === key)
+    if (!def) return boundaryThickness
+    const corner = atEnd ? def.length : 0
+    const stretch = sharing[key].shared.find((s) => (atEnd ? s.s1 >= corner - EPS && s.s0 < corner - EPS : s.s0 <= corner + EPS && s.s1 > corner + EPS))
+    if (!stretch) return boundaryThickness
+    return stretch.planned ? stretch.thickness / 2 : boundaryThickness / 2
+  }
+  // a rotated rectangle's side walls stop short of the corner by as much as the top and bottom walls reach into it
+  const trimmed = (def) => {
+    if (room.shape === 'L' || room.shape === 'quad' || (def.key !== 'left' && def.key !== 'right')) return def
+    const atEnd = def.key === 'right'
+    return { ...def, trimStart: faceAtCorner('top', atEnd), trimEnd: faceAtCorner('bottom', atEnd) }
+  }
+  const ring = ['top', 'right', 'bottom', 'left'] // four-sided rooms: each wall ends where the next begins
+  const meetingOf = (def) => {
+    const at = ring.indexOf(def.key)
+    return at < 0 ? { start: boundaryThickness, end: boundaryThickness } : { start: faceAtCorner(ring[(at + 3) % 4], true), end: faceAtCorner(ring[(at + 1) % 4], false) }
+  }
   return {
-    defs: defs.map((def) => ({
+    defs: defs.map(trimmed).map((def) => ({
       ...def,
-      layers: layersOf(def, boundaryThickness, sharingOf(room, rooms, edges, def)),
+      layers: layersOf(def, boundaryThickness, sharing[def.key], meetingOf(def)),
       pictureDepth: boundaryThickness / 2,
     })),
     thicknessByKey: {},

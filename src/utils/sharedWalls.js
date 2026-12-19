@@ -7,7 +7,7 @@
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { sameLevel } from '../constants/levels'
-import { isPlannable } from './wallPlan'
+import { DEFAULT_WALL_THICKNESS, isPlannable } from './wallPlan'
 
 export const SHARED_TOLERANCE = 0.05 // metres: how far apart two walls can be and still count as one
 export const SHARED_MIN = 0.05 // metres: a shorter stretch than this is a corner touching, not a shared wall
@@ -59,8 +59,9 @@ export function roomWallEdges(room) {
 
 // Which stretches of a wall are shared with a neighbouring room. `line` is the wall's outer face where it
 // follows the room's outline, in house coordinates, running from `a` (s = 0) to `b`, with `inward` the unit
-// vector pointing into this room. Returns [{ s0, s1, planned }], in order along the wall and never
-// overlapping, where `planned` says the neighbour is a plain room (see the top of this file).
+// vector pointing into this room. Returns [{ s0, s1, planned, thickness }], in order along the wall and never
+// overlapping, where `planned` says the neighbour is a plain room (see the top of this file) and `thickness`
+// is how thick the neighbour's walls are.
 export function sharedStretches(room, rooms, line) {
   const { a, b, inward } = line
   const length = Math.hypot(b.x - a.x, b.y - a.y)
@@ -80,7 +81,7 @@ export function sharedStretches(room, rooms, line) {
       const sb = (edge.b.x - a.x) * ux + (edge.b.y - a.y) * uy
       const s0 = Math.max(0, Math.min(sa, sb))
       const s1 = Math.min(length, Math.max(sa, sb))
-      if (s1 - s0 >= SHARED_MIN) found.push({ s0, s1, planned: isPlannable(other) })
+      if (s1 - s0 >= SHARED_MIN) found.push({ s0, s1, planned: isPlannable(other), thickness: other.wallThickness ?? DEFAULT_WALL_THICKNESS })
     })
   })
   // in order, with no overlaps (two neighbours can't both be beside the same stretch, but rounding can make them touch)

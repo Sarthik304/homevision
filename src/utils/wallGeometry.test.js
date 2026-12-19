@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges } from '../constants/quad'
-import { faceDepthAt, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
+import { cornerCut, faceDepthAt, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
 
 // Same rotation convention getLWallDefs relies on (three.js's RotationY matrix): every wall's
 // rotation here is an exact multiple of 90° (since L-shape edges are always axis-aligned), so
@@ -359,14 +359,37 @@ describe('walls shared with a neighbour (rooms not planned with their neighbours
     expect(layers[0].s1).toBeCloseTo(2, 9)
   })
 
-  it('cuts the mitre at the end of a half-built wall in proportion, and none where the cut is square', () => {
+  it('cuts the end of a half-built wall to meet the next wall as thick as it is there', () => {
     const a = quad(1, 0, 0, 6, 6, { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 6, y: 6 }, bl: { x: 0, y: 6 } })
     const b = quad(2, 5, 0, 6, 6, { tl: { x: 0, y: 0 }, tr: { x: 6, y: 0 }, br: { x: 6, y: 6 }, bl: { x: 1, y: 6 } })
     const def = wall(b, [a, b], 'left')
     const [layer] = def.layers
     expect(layer.d1).toBe(0)
-    expect(layer.i0).toBeCloseTo(def.slant[0] / 2, 9) // half as deep, so half the slant
-    expect(layer.i1).toBeCloseTo(def.length - def.slant[1] / 2, 9)
+    // half a thickness of wall here, meeting the whole thickness of the bottom wall at one end and the top wall's at the other
+    expect(layer.i0).toBeCloseTo(cornerCut(def.turn[0], t / 2, t, def.length), 9)
+    expect(layer.i1).toBeCloseTo(def.length - cornerCut(def.turn[1], t / 2, t, def.length), 9)
+  })
+
+  it('stops the walls beside a shared stretch at the neighbour\'s wall, so no notch is left where it ends', () => {
+    const next = plain(1, 0, 0, 6, 6)
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    // its top wall starts at the corner on the line it shares with the plain room's wall, whose face is half a thickness in
+    const top = wall(mine, [next, mine], 'top').layers[0]
+    expect(top.i0).toBeCloseTo(t / 2, 9)
+    // and its far end, at an ordinary corner, is the usual mitre
+    expect(top.i1).toBeCloseTo(5 - t, 9)
+    // the same against a room built like this one: the neighbour's half wall is the same half
+    const likeMine = quad(1, 0, 0, 6, 6, square(6, 6))
+    expect(wall(mine, [likeMine, mine], 'top').layers[0].i0).toBeCloseTo(t / 2, 9)
+  })
+
+  it('trims a rotated rectangle\'s side walls by what its top and bottom walls really reach into the corner', () => {
+    const turned = plain(1, 0, 0, 4, 4, { rotation: 90 }) // the walls of a turned room: its local top wall is now along x = 4
+    const east = plain(2, 4, 0, 3, 4) // beside it, on its right: a plain room, whose wall stands on the line
+    const left = wall(turned, [turned, east], 'left') // a side wall, starting at the (shared) top wall's corner
+    expect(left.trimStart).toBeCloseTo(t / 2, 9) // not a whole thickness: the plain room's wall already covers half of it
+    expect(left.trimEnd).toBeCloseTo(t, 9) // and a whole one where the bottom wall is its own
+    expect(left.layers[0].s0).toBeCloseTo(t / 2, 9)
   })
 
   it('leaves a wall whole when the neighbour\'s wall is switched off, or the neighbour is on another floor', () => {
@@ -386,6 +409,39 @@ describe('walls shared with a neighbour (rooms not planned with their neighbours
     // the bottom wall's inside is toward -z, so the half it keeps is the near side of that
     expect(layer.d0).toBeCloseTo(0, 9)
     expect(layer.d1).toBeCloseTo(t / 2, 9)
+  })
+})
+
+describe('cornerCut', () => {
+  it('is mitreInset when both walls are as thick as each other', () => {
+    ;[Math.PI / 2, Math.PI / 3, 2.4, -Math.PI / 2, -1].forEach((turn) => expect(cornerCut(turn, 0.23, 0.23, 8)).toBeCloseTo(mitreInset(turn, 0.23, 8), 9))
+  })
+
+  it('is as thick as the wall it meets at a square corner, whatever this wall\'s own thickness', () => {
+    expect(cornerCut(Math.PI / 2, 0.23, 0.115, 5)).toBeCloseTo(0.115, 9)
+    expect(cornerCut(Math.PI / 2, 0.115, 0.23, 5)).toBeCloseTo(0.23, 9)
+  })
+
+  it('makes the walls\' room-facing faces meet exactly, for any angle and any two thicknesses', () => {
+    // wall A runs along +x ending at the origin, room above it (y > 0 is inside); wall B leaves the origin turned by `turn`.
+    // A's face is the line y = a. B's face is the line at distance b from B's edge on the inside. They cross at the end of A's face.
+    ;[0.9, 1.3, Math.PI / 2, 2.0, -0.7].forEach((turn) => {
+      ;[[0.23, 0.23], [0.23, 0.115], [0.115, 0.23]].forEach(([a, b]) => {
+        const cut = cornerCut(turn, a, b, 50)
+        // A runs from (-50, 0) to (0, 0), with the room on its right-hand side (y positive); B leaves (0, 0) in direction (cos turn, sin turn)
+        const face = { x: -cut, y: a } // where A's face ends
+        const ex = Math.cos(turn)
+        const ey = Math.sin(turn)
+        const distanceFromB = ex * face.y - ey * face.x // signed distance of that point from B's edge line, positive on the room's side
+        expect(distanceFromB).toBeCloseTo(b, 9)
+      })
+    })
+  })
+
+  it('butts square where the walls hardly turn, however thick each is, and stays bounded at a hair-thin corner', () => {
+    expect(cornerCut(0.001, 0.23, 0.115, 5)).toBe(0)
+    expect(cornerCut(Math.PI, 0.23, 0.23, 5)).toBeLessThanOrEqual(2.25)
+    expect(Number.isFinite(cornerCut(3.1, 0.23, 0.115, 5))).toBe(true)
   })
 })
 
