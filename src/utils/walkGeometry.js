@@ -158,6 +158,47 @@ export function resolveCollisions(pos, segments, radius = PLAYER_RADIUS) {
   return { x, z }
 }
 
+// distance from (x, z) to the segment, minus the segment's own thickness (negative when inside it)
+function gapToSegment(x, z, s) {
+  const dx = s.bx - s.ax
+  const dz = s.bz - s.az
+  const lengthSq = dx * dx + dz * dz
+  const t = lengthSq < 1e-9 ? 0 : Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / lengthSq))
+  return Math.hypot(x - (s.ax + t * dx), z - (s.az + t * dz)) - s.r
+}
+
+const LOOK_AROUND_STEPS = 4 // directions tried: along the house's own grid, a quarter turn apart
+const LOOK_AHEAD = 12 // metres
+const LOOK_STEP = 0.1
+
+// Which way to face when a walkthrough starts: of the four ways along the house's grid, the one with the
+// longest clear view, so you begin looking along a room or out through a doorway instead of at the
+// nearest wall. (Trying every angle would aim you at the far corner, the longest line in any room.) Yaw follows the
+// walkthrough's convention (0 faces -Z; the facing direction is (-sin yaw, -cos yaw)).
+export function getSpawnYaw(point, segments, radius = PLAYER_RADIUS) {
+  let bestYaw = 0
+  let bestDistance = -1
+  for (let i = 0; i < LOOK_AROUND_STEPS; i++) {
+    const yaw = (i / LOOK_AROUND_STEPS) * Math.PI * 2
+    const dirX = -Math.sin(yaw)
+    const dirZ = -Math.cos(yaw)
+    let distance = 0
+    while (distance < LOOK_AHEAD) {
+      const x = point.x + dirX * distance
+      const z = point.z + dirZ * distance
+      if (segments.some((s) => gapToSegment(x, z, s) < radius)) break
+      distance += LOOK_STEP
+    }
+    // beat the best by a clear margin, so two equally good directions don't flip on rounding
+    if (distance > bestDistance + 1e-6) {
+      bestDistance = distance
+      bestYaw = yaw
+    }
+  }
+  // kept to -π…π, the range turning comes back in
+  return Math.atan2(Math.sin(bestYaw), Math.cos(bestYaw))
+}
+
 // where to start a walkthrough: the middle of the selected room (else the first one), nudged clear of any furniture there
 export function getSpawnPoint(rooms, selectedRoomId, segments) {
   const room = rooms.find((r) => r.id === selectedRoomId) ?? rooms[0]

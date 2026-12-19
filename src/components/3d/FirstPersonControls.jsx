@@ -44,7 +44,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
-  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, target: null, targetBest: Infinity, targetStalled: 0 })
+  const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, target: null, targetBest: Infinity, targetStalled: 0 })
   const keys = useRef(new Set())
   const saved = useRef(null)
   const enterT = useRef(0)

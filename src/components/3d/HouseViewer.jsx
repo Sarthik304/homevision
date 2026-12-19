@@ -13,7 +13,7 @@ import DimensionInput from '../ui/DimensionInput'
 import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
-import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
+import { buildWalkSegments, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
 import { fitCameraToBox } from '../../utils/cameraFit'
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
@@ -348,7 +348,7 @@ export default function HouseViewer() {
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
   const [draggingFurniture, setDraggingFurniture] = useState(false) // disables orbit while dragging
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
-  const [walkStart, setWalkStart] = useState(null) // { x, z } while walking through the house in first person, else null
+  const [walkStart, setWalkStart] = useState(null) // { x, z, yaw } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
@@ -437,7 +437,9 @@ export default function HouseViewer() {
     moveInputRef.current = { forward: 0, strafe: 0, run: false }
     lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null }
     setLeaving(false)
-    setWalkStart(getSpawnPoint(rooms, selectedRoomId, buildWalkSegments(rooms)))
+    const segments = buildWalkSegments(rooms)
+    const spawn = getSpawnPoint(rooms, selectedRoomId, segments)
+    setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments) })
     selectRoom(null)
     closeColorPicker()
     closeFurniturePicker()

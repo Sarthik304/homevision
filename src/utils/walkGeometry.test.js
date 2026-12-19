@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAYER_RADIUS, buildWalkSegments, getSpawnPoint, resolveCollisions } from './walkGeometry'
+import { PLAYER_RADIUS, buildWalkSegments, getSpawnPoint, getSpawnYaw, resolveCollisions } from './walkGeometry'
 
 function makeRoom(overrides = {}) {
   return {
@@ -173,5 +173,46 @@ describe('getSpawnPoint', () => {
 
   it('returns the origin when there are no rooms', () => {
     expect(getSpawnPoint([], null, [])).toEqual({ x: 0, z: 0 })
+  })
+})
+
+describe('getSpawnYaw', () => {
+  // the four walls of a box, as the walkthrough sees them: thin segments with a little thickness
+  const box = (x0, z0, x1, z1) => [
+    { ax: x0, az: z0, bx: x1, bz: z0, r: 0.1 },
+    { ax: x1, az: z0, bx: x1, bz: z1, r: 0.1 },
+    { ax: x1, az: z1, bx: x0, bz: z1, r: 0.1 },
+    { ax: x0, az: z1, bx: x0, bz: z0, r: 0.1 },
+  ]
+  const facing = (yaw) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) })
+
+  it('faces along the long way of a long room', () => {
+    const yaw = getSpawnYaw({ x: 5, z: 1.5 }, box(0, 0, 10, 3))
+    const dir = facing(yaw)
+    expect(Math.abs(dir.x)).toBeGreaterThan(0.95) // along x, not toward the near walls
+    expect(Math.abs(dir.z)).toBeLessThan(0.3)
+  })
+
+  it('prefers looking out through a doorway to looking at a wall', () => {
+    // a small square room with a doorway in its far (+x) wall, and a long corridor beyond
+    const room = [
+      { ax: 0, az: 0, bx: 4, bz: 0, r: 0.1 },
+      { ax: 0, az: 4, bx: 4, bz: 4, r: 0.1 },
+      { ax: 0, az: 0, bx: 0, bz: 4, r: 0.1 },
+      { ax: 4, az: 0, bx: 4, bz: 1.2, r: 0.1 }, // the +x wall, with a gap between z 1.2 and 2.8
+      { ax: 4, az: 2.8, bx: 4, bz: 4, r: 0.1 },
+    ]
+    const dir = facing(getSpawnYaw({ x: 1.5, z: 2 }, room))
+    expect(dir.x).toBeGreaterThan(0.9) // toward +x, through the gap
+  })
+
+  it('defaults to straight ahead when there is nothing to see', () => {
+    expect(getSpawnYaw({ x: 0, z: 0 }, [])).toBe(0)
+  })
+
+  it('always gives a yaw in the turning range', () => {
+    const yaw = getSpawnYaw({ x: 5, z: 1.5 }, box(0, 0, 10, 3))
+    expect(yaw).toBeGreaterThanOrEqual(-Math.PI)
+    expect(yaw).toBeLessThanOrEqual(Math.PI)
   })
 })

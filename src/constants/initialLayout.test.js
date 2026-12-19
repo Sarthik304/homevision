@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { INITIAL_ROOMS } from './initialLayout'
 import { getWallKeys } from './lshape'
 import { getBoundaryWallLength } from '../utils/boundaryWallGeometry'
-import { buildWalkSegments, resolveCollisions } from '../utils/walkGeometry'
+import { buildWalkSegments, getSpawnPoint, getSpawnYaw, resolveCollisions } from '../utils/walkGeometry'
 import { METERS_PER_FOOT } from '../utils/units'
 
 const ft = (feet) => feet * METERS_PER_FOOT
@@ -205,5 +205,14 @@ describe('floor finishes', () => {
     expect(finish('Toilet 1')).toBe('tile')
     expect(finish('Kitchen Dining')).toBe('tile')
     expect(finish('Living Room')).toBe('wood')
+  })
+})
+
+describe('where a walkthrough starts', () => {
+  it('faces along the length of the living room, not at the nearest wall', () => {
+    const segments = buildWalkSegments(INITIAL_ROOMS)
+    const living = INITIAL_ROOMS.find((r) => r.name === 'Living Room')
+    const yaw = getSpawnYaw(getSpawnPoint(INITIAL_ROOMS, living.id, segments), segments)
+    expect(Math.abs(Math.sin(yaw))).toBeGreaterThan(0.95) // facing east or west: the room is longer than it is deep
   })
 })
