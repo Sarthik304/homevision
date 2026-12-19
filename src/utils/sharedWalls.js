@@ -25,6 +25,16 @@ export function roomPointToHouse(room, x, y) {
   return { x: room.x + room.width / 2 + lx * cos - ly * sin, y: room.y + room.height / 2 + lx * sin + ly * cos }
 }
 
+// the other way: a point in house coordinates -> the room's own frame (from its top-left, undoing its turn)
+export function roomPointFromHouse(room, x, y) {
+  const theta = ((room.rotation ?? 0) * Math.PI) / 180
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  const dx = x - (room.x + room.width / 2)
+  const dy = y - (room.y + room.height / 2)
+  return { x: room.width / 2 + dx * cos + dy * sin, y: room.height / 2 - dx * sin + dy * cos }
+}
+
 // a direction in a room's own frame -> the same direction in house coordinates (turned by the room's rotation)
 export function roomVectorToHouse(room, x, y) {
   const theta = ((room.rotation ?? 0) * Math.PI) / 180

@@ -28,6 +28,7 @@ import {
   stairwellOutlines,
   unionOutlines,
 } from './stairs'
+import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
 import { STOREY_HEIGHT } from '../constants/levels'
 
 const room = (extra = {}) => ({ id: 1, x: 2, y: 1, width: 6, height: 8, ...extra })
@@ -451,6 +452,86 @@ describe('U-shaped stairs', () => {
     expect(reshapeStair(r, stair({ length: 4.5 }), 'u-left')).toEqual({ turn: 'u-left', length: 2.25 })
     expect(reshapeStair(r, stair({ length: 2.4, turn: 'left' }), 'u-right')).toEqual({ turn: 'u-right', length: 2.4 })
     expect(reshapeStair(r, stair({ length: 2.4, turn: 'u-left' }), null)).toEqual({ turn: null, length: 4.8 })
+  })
+})
+
+describe('stairs in a turned room', () => {
+  const turnedRoom = (extra = {}) => room({ id: 1, x: 0, y: 0, width: 6, height: 8, rotation: 30, stairs: [stair({ x: 1, y: 1, width: 1, length: 4, direction: 'n' })], ...extra }) // frame: stair x 1-2, y 1-5, foot at y = 5
+  const near = (a, b) => {
+    expect(a.x).toBeCloseTo(b.x, 6)
+    expect(a.y).toBeCloseTo(b.y, 6)
+  }
+
+  it('is worked out in the room\'s own frame, with a way into the house and back', () => {
+    const [entry] = allStairs([turnedRoom()])
+    expect(entry.flights[0]).toMatchObject({ x0: 1, y0: 1, x1: 2, y1: 5 }) // as if the room were not turned
+    const there = entry.turn(1.5, 3)
+    near(there, roomPointToHouse(turnedRoom(), 1.5, 3)) // the same turn the 3D view and the plan use
+    near(entry.unturn(there.x, there.y), { x: 1.5, y: 3 })
+  })
+
+  it('has no turn to make for a room that is not turned', () => {
+    const [entry] = allStairs([turnedRoom({ rotation: 0 })])
+    expect(entry.turn).toBe(null)
+    expect(entry.unturn).toBe(null)
+  })
+
+  it('has a footprint in the house that holds all four corners of the turned stair', () => {
+    const [entry] = allStairs([turnedRoom()])
+    const corners = [[1, 1], [2, 1], [2, 5], [1, 5]].map(([x, y]) => entry.turn(x, y))
+    corners.forEach((c) => {
+      expect(c.x).toBeGreaterThanOrEqual(entry.rect.x0 - 1e-9)
+      expect(c.x).toBeLessThanOrEqual(entry.rect.x1 + 1e-9)
+      expect(c.y).toBeGreaterThanOrEqual(entry.rect.y0 - 1e-9)
+      expect(c.y).toBeLessThanOrEqual(entry.rect.y1 + 1e-9)
+    })
+  })
+
+  it('cuts the opening in the floor above as the stair really lies, turned', () => {
+    const lower = turnedRoom()
+    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 10, height: 10 })
+    const [outline] = stairwellOutlines([lower, above], above)
+    expect(outline).toHaveLength(4)
+    const [entry] = allStairs([lower])
+    const expected = [[1, 1], [2, 1], [2, 5], [1, 5]].map(([x, y]) => entry.turn(x, y))
+    expected.forEach((corner) => expect(outline.some((p) => Math.abs(p.x - corner.x) < 1e-6 && Math.abs(p.y - corner.y) < 1e-6)).toBe(true))
+  })
+
+  it('cuts nothing different when the room above is turned the same way: the opening is the stair\'s own rectangle there', () => {
+    const lower = turnedRoom()
+    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 6, height: 8, rotation: 30 })
+    const [outline] = stairwellOutlines([lower, above], above)
+    expect(flat(outline.map((p) => ({ x: Math.round(p.x * 1e6) / 1e6, y: Math.round(p.y * 1e6) / 1e6 })))).toBe('1,1 2,1 2,5 1,5') // in the upper room's own frame, which is the lower room's
+  })
+
+  it('cuts the opening to the room above, and drops it when that room is elsewhere', () => {
+    const lower = turnedRoom()
+    expect(stairwellOutlines([lower, room({ id: 2, level: 1, x: 40, y: 40, width: 3, height: 3 })], room({ id: 2, level: 1, x: 40, y: 40, width: 3, height: 3 }))).toEqual([])
+    const small = room({ id: 3, level: 1, x: 0, y: 0, width: 3, height: 3 }) // an unturned room that takes only a corner of the stair's opening
+    const outlines = stairwellOutlines([lower, small], small)
+    expect(outlines.length).toBeGreaterThan(0)
+    outlines.forEach((outline) => outline.forEach((p) => expect(p.x >= -1e-6 && p.x <= 3 + 1e-6 && p.y >= -1e-6 && p.y <= 3 + 1e-6).toBe(true))) // all inside the room
+    const area = outlines.reduce((sum, o) => sum + Math.abs(o.reduce((t, p, i) => t + p.x * o[(i + 1) % o.length].y - o[(i + 1) % o.length].x * p.y, 0)) / 2, 0)
+    expect(area).toBeGreaterThan(0)
+    expect(area).toBeLessThan(4) // less than the whole 1 x 4 m opening
+  })
+
+  it('is the same ramp up as in an unturned room, wherever the turn takes it', () => {
+    const [entry] = allStairs([turnedRoom()])
+    const at = (x, y) => {
+      const p = entry.turn(x, y)
+      const back = entry.unturn(p.x, p.y)
+      return stairRampHeight(turnedRoom(), stair({ x: 1, y: 1, width: 1, length: 4 }), back.x, back.y)
+    }
+    expect(at(1.5, 5)).toBeCloseTo(0, 6)
+    expect(at(1.5, 3)).toBeCloseTo(STOREY_HEIGHT / 2, 6)
+    expect(at(1.5, 1.001)).toBeCloseTo(STOREY_HEIGHT, 2)
+  })
+
+  it('is converted from the house frame and back by roomPointFromHouse', () => {
+    const r = turnedRoom()
+    const house = roomPointToHouse(r, 2.5, 6)
+    near(roomPointFromHouse(r, house.x, house.y), { x: 2.5, y: 6 })
   })
 })
 

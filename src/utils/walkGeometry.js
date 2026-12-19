@@ -178,10 +178,15 @@ const STAIR_RAIL_RADIUS = 0.04
 // (an L-shaped stair's sides run round its landing as well)
 export function buildStairSegments(rooms, level) {
   const segments = []
-  allStairs(rooms).forEach(({ level: from, flights }) => {
+  allStairs(rooms).forEach(({ level: from, flights, turn }) => {
     const { head, foot, sides } = stairEdges(flights)
     const blocked = from === level ? [...sides, head] : from + 1 === level ? [...sides, foot] : []
-    blocked.forEach((edge) => segments.push({ ...edge, r: STAIR_RAIL_RADIUS }))
+    blocked.forEach((edge) => {
+      // (a stair in a turned room is worked out in the room's own frame, and its edges carried into the house)
+      const a = turn ? turn(edge.ax, edge.az) : { x: edge.ax, y: edge.az }
+      const b = turn ? turn(edge.bx, edge.bz) : { x: edge.bx, y: edge.bz }
+      segments.push({ ax: a.x, az: a.y, bx: b.x, bz: b.y, r: STAIR_RAIL_RADIUS })
+    })
   })
   return segments
 }

@@ -14,7 +14,8 @@ export const levelAtHeight = (y, count) => Math.max(0, Math.min(count - 1, Math.
 export function groundHeightAt(stairs, x, z, y, levelCountTotal) {
   const heights = []
   stairs.forEach((s) => {
-    const onStair = heightOnFlights(s.flights, x, z)
+    const at = s.unturn ? s.unturn(x, z) : { x, y: z } // (a stair in a turned room is worked out in the room's own frame)
+    const onStair = heightOnFlights(s.flights, at.x, at.y)
     if (onStair !== null) heights.push(levelElevation(s.level) + onStair)
   })
   if (heights.length === 0) return levelElevation(levelAtHeight(y, levelCountTotal))

@@ -238,3 +238,43 @@ describe('walking a U-shaped stair', () => {
     expect(atFoot.y).toBeCloseTo(STOREY_HEIGHT, 6)
   })
 })
+
+// the same flight in a room turned 30 degrees: in the room's own frame it is x 1-2, y 1-5 rising north (foot at y = 5), and
+// the room is 10 x 10 about its middle (5, 5)
+const turnedGround = { ...ground, rotation: 30, stairs: [{ id: 't', x: 1, y: 1, width: 1, length: 4, direction: 'n' }] }
+const turnedRooms = [turnedGround, upper]
+const walkTurned = walkerIn(turnedRooms)
+const turnedEntry = allStairs(turnedRooms)[0]
+const along = { dx: 0.05 * Math.sin(Math.PI / 6), dz: -0.05 * Math.cos(Math.PI / 6) } // north in the room's frame, turned
+
+describe('stairs in a turned room', () => {
+  it('fences the turned stair, at its turned place', () => {
+    const segments = buildStairSegments(turnedRooms, 0)
+    expect(segments).toHaveLength(3) // the sides and the head
+    const head = turnedEntry.turn(1, 1)
+    const headEnd = turnedEntry.turn(2, 1)
+    expect(segments.some((s) => Math.abs(s.ax - head.x) < 1e-6 && Math.abs(s.az - head.y) < 1e-6 && Math.abs(s.bx - headEnd.x) < 1e-6 && Math.abs(s.bz - headEnd.y) < 1e-6)).toBe(true)
+    expect(segments.every((s) => s.r === 0.04)).toBe(true)
+  })
+
+  it('climbs from the foot to the upper floor, heading the way the turned flight points', () => {
+    const start = turnedEntry.turn(1.5, 7) // in the room's frame, 2 m south of the foot
+    const trail = walkTurned({ x: start.x, z: start.y, y: 0 }, along, 130)
+    const last = trail.at(-1)
+    const head = turnedEntry.turn(1.5, 0.5)
+    expect(Math.hypot(last.x - head.x, last.z - head.y)).toBeLessThan(1) // came off the head
+    expect(last.y).toBeCloseTo(STOREY_HEIGHT, 6)
+    expect(levelAtHeight(last.y, 2)).toBe(1)
+    trail.forEach((p, i) => i > 0 && expect(p.y - trail[i - 1].y).toBeLessThan(0.1))
+  })
+
+  it('cannot step in from the side of the turned flight', () => {
+    const side = turnedEntry.turn(0.2, 3) // west of the flight, in the room's frame
+    const toward = { dx: 0.05 * Math.cos(Math.PI / 6), dz: 0.05 * Math.sin(Math.PI / 6) } // east, turned
+    const last = walkTurned({ x: side.x, z: side.y, y: 0 }, toward, 60).at(-1)
+    expect(last.y).toBe(0)
+    const back = turnedEntry.unturn(last.x, last.z)
+    expect(back.x).toBeLessThan(1 - 0.25) // stopped by the rail
+  })
+})
+

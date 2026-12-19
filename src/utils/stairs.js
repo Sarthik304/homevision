@@ -13,6 +13,7 @@
 // starts and ends at — so the drawing, the openings and the walkthrough all work from the same shape.
 // Stairs work in rooms that aren't rotated. Framework-free, for testing.
 import { STOREY_HEIGHT, levelOf } from '../constants/levels'
+import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
 
 export const STAIR_STEPS = 18 // risers per flight: about 18 cm each over a 3.2 m storey
 export const STAIR_RISER = STOREY_HEIGHT / STAIR_STEPS
@@ -187,11 +188,41 @@ export function reshapeStair(room, stair, turn) {
   return { turn, length: clamp(stairTurn(stair) ? stair.length : stair.length / 2, fits) }
 }
 
-// Every stair in the house as { level, room, stair, rect, flights } — where it starts, its footprint, and its parts.
+// Every stair in the house as { level, room, stair, rect, flights, turn, unturn } — where it starts, its footprint, and
+// its parts. A stair in a turned room is described in the room's own frame (the plan as it would be if the room were
+// not turned: `flights` are in those coordinates, like every other room's are in house coordinates); `turn` and
+// `unturn` carry a point from that frame to the house and back, and are null for a room that isn't turned.
 export function allStairs(rooms) {
-  return rooms.flatMap((room) =>
-    (room.stairs ?? []).map((stair) => ({ level: levelOf(room), room, stair, rect: stairRect(room, stair), flights: stairFlights(room, stair) }))
-  )
+  return rooms.flatMap((room) => {
+    const about = turnAbout(room)
+    return (room.stairs ?? []).map((stair) => {
+      const rect = stairRect(room, stair)
+      const corners = about ? [about.turn(rect.x0, rect.y0), about.turn(rect.x1, rect.y0), about.turn(rect.x1, rect.y1), about.turn(rect.x0, rect.y1)] : null
+      return {
+        level: levelOf(room),
+        room,
+        stair,
+        rect: corners ? { x0: Math.min(...corners.map((c) => c.x)), y0: Math.min(...corners.map((c) => c.y)), x1: Math.max(...corners.map((c) => c.x)), y1: Math.max(...corners.map((c) => c.y)) } : rect,
+        flights: stairFlights(room, stair),
+        turn: about?.turn ?? null,
+        unturn: about?.unturn ?? null,
+      }
+    })
+  })
+}
+
+// a room's turn about its middle, as functions on points in the room's frame (see allStairs); null when it isn't turned
+function turnAbout(room) {
+  if (!room.rotation) return null
+  const theta = (room.rotation * Math.PI) / 180
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  const cx = room.x + room.width / 2
+  const cy = room.y + room.height / 2
+  return {
+    turn: (x, y) => ({ x: cx + (x - cx) * cos - (y - cy) * sin, y: cy + (x - cx) * sin + (y - cy) * cos }),
+    unturn: (x, y) => ({ x: cx + (x - cx) * cos + (y - cy) * sin, y: cy - (x - cx) * sin + (y - cy) * cos }),
+  }
 }
 
 // ---- openings: the outline of the ground some rectangles cover
@@ -271,11 +302,51 @@ const shifted = (rect, dx, dy) => ({ x0: rect.x0 - dx, y0: rect.y0 - dy, x1: rec
 export function stairwellOutlines(rooms, room) {
   const level = levelOf(room)
   if (level === 0) return []
-  const rects = allStairs(rooms)
-    .filter((s) => s.level === level - 1)
-    .flatMap((s) => s.flights)
-    .map((part) => shifted(part, room.x, room.y))
-  return unionOutlines(rects, floorRects(room))
+  const below = allStairs(rooms).filter((s) => s.level === level - 1)
+  if (!room.rotation && below.every((s) => !s.room.rotation)) {
+    const rects = below.flatMap((s) => s.flights).map((part) => shifted(part, room.x, room.y))
+    return unionOutlines(rects, floorRects(room))
+  }
+  // a turned room is involved: each stair's outline is carried from the room it is in, through the house, into this
+  // room's frame, and cut to this room's outline (as a rectangle: a notch in an L-shaped room is not taken out)
+  const box = [{ x: 0, y: 0 }, { x: room.width, y: 0 }, { x: room.width, y: room.height }, { x: 0, y: room.height }]
+  return below.flatMap((s) =>
+    unionOutlines(stairParts(s.stair)).map((outline) =>
+      clipToConvex(
+        outline.map((p) => {
+          const house = roomPointToHouse(s.room, s.stair.x + p.x, s.stair.y + p.y)
+          return roomPointFromHouse(room, house.x, house.y)
+        }),
+        box
+      )
+    )
+  ).filter((outline) => outline.length >= 3 && polygonArea(outline) > 1e-4)
+}
+
+// the area of a polygon, whichever way round it runs
+const polygonArea = (points) => Math.abs(points.reduce((sum, p, i) => sum + p.x * points[(i + 1) % points.length].y - points[(i + 1) % points.length].x * p.y, 0)) / 2
+
+// `subject` cut to the inside of a convex polygon `clip` that runs clockwise on the plan (Sutherland-Hodgman)
+function clipToConvex(subject, clip) {
+  const clockwise = clip.reduce((sum, p, i) => sum + p.x * clip[(i + 1) % clip.length].y - clip[(i + 1) % clip.length].x * p.y, 0) > 0
+  let output = subject
+  clip.forEach((a, i) => {
+    const b = clip[(i + 1) % clip.length]
+    const side = (p) => (clockwise ? 1 : -1) * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x))
+    const input = output
+    output = []
+    input.forEach((current, j) => {
+      const previous = input[(j + input.length - 1) % input.length]
+      const inside = side(current) >= -1e-9
+      const wasInside = side(previous) >= -1e-9
+      if (inside !== wasInside) {
+        const t = side(previous) / (side(previous) - side(current))
+        output.push({ x: previous.x + (current.x - previous.x) * t, y: previous.y + (current.y - previous.y) * t })
+      }
+      if (inside) output.push(current)
+    })
+  })
+  return output
 }
 
 // the openings a room's own stairs make in its ceiling, in metres from its top-left
