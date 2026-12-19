@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doorOwnerId, ownedDoors } from './doorLeaf'
+import { doorOwnerId, ownedDoors, ownedWindows } from './doorLeaf'
 
 const a = { id: 1, doors: [{ id: 'shared', wall: 'right' }, { id: 'a-only', wall: 'top' }] }
 const b = { id: 2, doors: [{ id: 'shared', wall: 'left' }, { id: 'b-only', wall: 'bottom' }] }
@@ -25,3 +25,26 @@ describe('door ownership', () => {
     expect(ownedDoors({ id: 3 }, [a, b])).toEqual([])
   })
 })
+
+describe('window ownership', () => {
+  const room = (id, windows) => ({ id, windows })
+
+  it('gives a window two rooms share to the first room that lists it', () => {
+    const rooms = [room(1, [{ id: 'w', wall: 'right' }]), room(2, [{ id: 'w', wall: 'left' }])]
+    expect(ownedWindows(rooms[0], rooms)).toHaveLength(1)
+    expect(ownedWindows(rooms[1], rooms)).toHaveLength(0)
+  })
+
+  it('leaves each room its own windows', () => {
+    const rooms = [room(1, [{ id: 'a' }]), room(2, [{ id: 'b' }, { id: 'c' }])]
+    expect(ownedWindows(rooms[0], rooms).map((w) => w.id)).toEqual(['a'])
+    expect(ownedWindows(rooms[1], rooms).map((w) => w.id)).toEqual(['b', 'c'])
+  })
+
+  it('copes with a room that has no windows, or is not one of the rooms', () => {
+    expect(ownedWindows({ id: 1 }, [{ id: 1 }])).toEqual([])
+    const stranger = room(9, [{ id: 'x' }])
+    expect(ownedWindows(stranger, [room(1, [])])).toHaveLength(1)
+  })
+})
+

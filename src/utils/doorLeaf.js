@@ -18,3 +18,12 @@ export function ownedDoors(room, rooms) {
     return owner === undefined || owner === room.id
   })
 }
+
+// A window in a wall two rooms share is listed by both and is one window: the first room that lists it owns it
+// (draws its glass and its symbol on the plan); both rooms still cut the opening through their half of the wall.
+export function ownedWindows(room, rooms) {
+  return (room.windows ?? []).filter((win) => {
+    const owner = rooms.find((r) => (r.windows ?? []).some((w) => w.id === win.id))?.id
+    return owner === undefined || owner === room.id
+  })
+}

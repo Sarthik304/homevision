@@ -8,7 +8,7 @@ import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { faceDepthAt, faceStretch, getRoomWallLayout, pieceFace, wallInwardSign } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
-import { DOOR_LEAF_HOLD, ownedDoors } from '../../utils/doorLeaf'
+import { DOOR_LEAF_HOLD, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import DoorLeaf from './DoorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
@@ -421,7 +421,7 @@ function computeOpenings(length, doors, windows) {
     const requestedHeight = Math.min(win.height, WALL_HEIGHT)
     const top = Math.min(WALL_HEIGHT, WINDOW_SILL + requestedHeight)
     const bottom = Math.max(0, top - requestedHeight)
-    openings.push({ start, end, bottom, top, type: 'window' })
+    openings.push({ start, end, bottom, top, type: 'window', id: win.id })
   })
 
   return openings
@@ -712,7 +712,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], glassIds = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -735,7 +735,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   // (a wall with nothing built of its own, where a neighbour builds the shared wall, still has its middle as a surface)
   const depthLow = layers.length > 0 ? Math.min(...layers.map((l) => l.d0)) : 0
   const depthHigh = layers.length > 0 ? Math.max(...layers.map((l) => l.d1)) : 0
-  const windowOpenings = openings.filter((o) => o.type === 'window')
+  // (a window two rooms share is cut through both halves of the wall, but has one pane of glass: the owner's)
+  const windowOpenings = openings.filter((o) => o.type === 'window' && (!glassIds || glassIds.has(o.id)))
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = layers.length === 0 ? 0 : insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
@@ -870,7 +871,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           position={[(win.start + win.end) / 2 - length / 2, (win.bottom + win.top) / 2, (depthLow + depthHigh) / 2]}
           onClick={handleClick}
         >
-          <boxGeometry args={[win.end - win.start, win.top - win.bottom, (depthHigh - depthLow) * 0.4]} />
+          <boxGeometry args={[win.end - win.start, win.top - win.bottom, Math.max(0.02, (depthHigh - depthLow) * 0.4)]} />
           <meshStandardMaterial color={glassColor} transparent opacity={0.35} />
         </mesh>
       ))}
@@ -955,6 +956,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
   // the room's boundary walls, planned together with its neighbours — see getRoomWallLayout
   const { defs: wallDefs } = getRoomWallLayout(room, rooms)
   const leafDoors = ownedDoors(room, rooms) // a doorway shared with a neighbour has one door, not two
+  const glassIds = new Set(ownedWindows(room, rooms).map((w) => w.id)) // and one window
 
   return (
     <group position={[posX, levelElevation(levelOf(room)), posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
@@ -1010,7 +1012,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       )}
 
       {wallDefs
-        .filter((w) => walls[w.key] && (w.layers.length > 0 || leafDoors.some((d) => d.wall === w.key))) // (a wall a neighbour builds for both rooms has nothing of its own, but its door is still ours to hang)
+        .filter((w) => walls[w.key] && (w.layers.length > 0 || leafDoors.some((d) => d.wall === w.key) || ownedWindows(room, rooms).some((win) => win.wall === w.key))) // (a wall a neighbour builds for both rooms has nothing of its own, but its door or window is still ours to hang)
         .map((w, index) => (
           <WallWithOpenings
             key={w.key}
@@ -1025,6 +1027,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             trimColor={palette.trim}
             doorColor={palette.door}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
+            glassIds={glassIds}
             roomId={room.id}
             wallKind="boundary"
             wallKey={w.key}

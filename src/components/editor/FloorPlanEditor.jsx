@@ -29,7 +29,7 @@ import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
 import { WALL_THICKNESS, getRoomWallLayout } from '../../utils/wallGeometry'
 import { isPlannable } from '../../utils/wallPlan'
-import { ownedDoors } from '../../utils/doorLeaf'
+import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
@@ -185,7 +185,7 @@ function RoomWalls({ room, rooms, pixelW, pixelH, isSelected, color, selectedWal
       edges={edges}
       walls={room.walls ?? DEFAULT_WALLS}
       doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
-      windows={room.windows ?? []}
+      windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
@@ -351,7 +351,7 @@ function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected,
       edges={getLEdges(pixelW, pixelH, pixelNW, pixelNH)}
       walls={room.walls ?? DEFAULT_L_WALLS}
       doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
-      windows={room.windows ?? []}
+      windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
@@ -368,7 +368,7 @@ function QuadRoomWalls({ room, rooms, pixelCorners, isSelected, color, selectedW
       edges={getQuadEdges(pixelCorners)}
       walls={room.walls ?? DEFAULT_WALLS}
       doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
-      windows={room.windows ?? []}
+      windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
