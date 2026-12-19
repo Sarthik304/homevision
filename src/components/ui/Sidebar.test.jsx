@@ -332,6 +332,19 @@ describe('Stairs', () => {
     expect(stairOf(LIVING_ROOM_ID).turn).toBe('u-right')
   })
 
+  it('offers a spiral, which has a width but no flights to give a length to', () => {
+    addStairsTo('Living Room')
+    expect(screen.getByText(/^Length \(/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'spiral-left' } })
+    expect(stairOf(LIVING_ROOM_ID).turn).toBe('spiral-left')
+    expect(screen.queryByText(/^Length \(/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Each flight \(/)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Width of each step \(/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: '' } })
+    expect('turn' in stairOf(LIVING_ROOM_ID)).toBe(false)
+    expect(screen.getByText(/^Length \(/)).toBeInTheDocument()
+  })
+
   it('offers no L-shaped version in a room too narrow for the landing and two flights', () => {
     useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 2.2 } : r)) })
     addStairsTo('Bedroom')
