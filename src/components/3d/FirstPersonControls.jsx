@@ -11,7 +11,17 @@ const LOOK_SMOOTHING = 22 // how fast the view catches up to where you dragged (
 const MOVE_SMOOTHING = 9 // how fast walking speeds up / slows down (higher = snappier)
 const TURN_SPEED = 1.8 // radians/second for the left/right arrow keys
 const MAX_PITCH = 1.2 // radians, how far up/down you can look
-const WALK_FOV = 70
+// The walking view is set by its HORIZONTAL angle — how wide the picture looks, whatever the shape of
+// the window — and the vertical angle three.js wants is worked out from the canvas each frame. (A
+// fixed vertical angle looks zoomed in on a tall/narrow window and fisheye on a wide one.) The scroll
+// wheel adjusts it live within the limits below.
+const WALK_HFOV = 100 // degrees; ~90 feels like a typical game, higher shows more of the room
+const MIN_HFOV = 60
+const MAX_HFOV = 120
+const WHEEL_FOV_STEP = 0.05 // degrees per wheel unit — scroll up zooms in, down zooms out
+const toRadians = (deg) => (deg * Math.PI) / 180
+// vertical field of view (degrees) that gives `hfov` across a canvas `aspect` (width / height) wide
+const verticalFov = (hfov, aspect) => (2 * Math.atan(Math.tan(toRadians(hfov) / 2) / aspect) * 180) / Math.PI
 const ENTER_SECONDS = 0.8 // glide from the orbit view down to eye height
 const EXIT_SECONDS = 0.6 // and back out again
 const MAX_FRAME_DT = 0.05 // seconds — caps a long frame so one lag spike can't step through a wall
@@ -30,7 +40,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
-  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0 })
+  const player = useRef({ x: start.x, z: start.z, yaw: 0, pitch: 0, viewYaw: 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV })
   const keys = useRef(new Set())
   const saved = useRef(null)
   const enterT = useRef(0)
@@ -115,6 +125,8 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     p.pitch = clamp(p.pitch + look.dy * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
     look.dx = 0
     look.dy = 0
+    p.hfov = clamp(p.hfov + (look.zoom ?? 0) * WHEEL_FOV_STEP, MIN_HFOV, MAX_HFOV)
+    look.zoom = 0
     // the view eases toward the drag instead of jumping, which hides the uneven rate pointer events arrive at
     const lookStep = catchUp(LOOK_SMOOTHING, dt)
     p.viewYaw += (p.yaw - p.viewYaw) * lookStep
@@ -157,6 +169,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     quat.setFromEuler(euler)
     const x = p.x + offsetX
     const z = p.z + offsetZ
+    const walkFov = verticalFov(p.hfov, camera.aspect)
 
     if (entering) {
       const e = smoothstep(enterT.current)
@@ -166,11 +179,16 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
         origin.position.z + (z - origin.position.z) * e
       )
       camera.quaternion.slerpQuaternions(origin.quaternion, quat, e)
-      camera.fov = origin.fov + (WALK_FOV - origin.fov) * e
+      camera.fov = origin.fov + (walkFov - origin.fov) * e
       camera.updateProjectionMatrix()
     } else {
       camera.position.set(x, EYE_HEIGHT, z)
       camera.quaternion.copy(quat)
+      // follows the scroll wheel and any window resize; only rebuilt when it actually changed
+      if (Math.abs(camera.fov - walkFov) > 0.01) {
+        camera.fov = walkFov
+        camera.updateProjectionMatrix()
+      }
     }
   })
 

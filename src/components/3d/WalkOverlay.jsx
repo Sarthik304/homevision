@@ -20,27 +20,49 @@ function hasTouchScreen() {
   }
 }
 
+// how far the view zooms per pixel two fingers move apart or together (the wheel's units, see FirstPersonControls)
+const PINCH_ZOOM_PER_PX = 4
+
 export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color }) {
-  const lookPointer = useRef(null) // { id, x, y } of the pointer currently dragging to look
+  const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the pad buttons)
+  const pinchDistance = useRef(null) // gap between two fingers while pinching
   const [showPad] = useState(hasTouchScreen)
 
+  const gap = () => {
+    const [a, b] = [...pointers.current.values()]
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+
   const handleLookStart = (e) => {
-    if (lookPointer.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    lookPointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.current.size === 2) pinchDistance.current = gap()
   }
 
   const handleLookMove = (e) => {
-    const p = lookPointer.current
-    if (!p || p.id !== e.pointerId) return
-    lookInputRef.current.dx += e.clientX - p.x
-    lookInputRef.current.dy += e.clientY - p.y
+    const p = pointers.current.get(e.pointerId)
+    if (!p) return
+    const dx = e.clientX - p.x
+    const dy = e.clientY - p.y
     p.x = e.clientX
     p.y = e.clientY
+
+    if (pointers.current.size >= 2) {
+      // two fingers: pinch to zoom — fingers apart zooms in (the wheel's negative direction)
+      const now = gap()
+      if (pinchDistance.current != null) {
+        lookInputRef.current.zoom = (lookInputRef.current.zoom ?? 0) + (pinchDistance.current - now) * PINCH_ZOOM_PER_PX
+      }
+      pinchDistance.current = now
+      return
+    }
+    lookInputRef.current.dx += dx
+    lookInputRef.current.dy += dy
   }
 
   const handleLookEnd = (e) => {
-    if (lookPointer.current?.id === e.pointerId) lookPointer.current = null
+    pointers.current.delete(e.pointerId)
+    pinchDistance.current = null
   }
 
   const press = (button) => (e) => {
@@ -59,6 +81,9 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
       onPointerMove={handleLookMove}
       onPointerUp={handleLookEnd}
       onPointerCancel={handleLookEnd}
+      onWheel={(e) => {
+        lookInputRef.current.zoom = (lookInputRef.current.zoom ?? 0) + e.deltaY
+      }}
       style={{ position: 'absolute', inset: 0, zIndex: 20, cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
     >
       <div
@@ -80,8 +105,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
         }}
       >
         {showPad
-          ? 'Drag to look · Use the pad to walk'
-          : 'Drag to look · W A S D or arrow keys to walk · Shift to run · Esc to exit'}
+          ? 'Drag to look · Pinch to zoom · Use the pad to walk'
+          : 'Drag to look · W A S D or arrow keys to walk · Shift to run · Scroll to zoom · Esc to exit'}
       </div>
 
       <button
