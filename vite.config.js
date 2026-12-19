@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import serviceWorkerPlugin from './scripts/serviceWorkerPlugin.js'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerPlugin()],
   build: {
     // the 3D library (three.js) is about 900 kB on its own, but it only downloads when 3D is first opened
     chunkSizeWarningLimit: 1000,

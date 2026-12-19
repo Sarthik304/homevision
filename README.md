@@ -25,6 +25,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
+- **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account, sharing and photo import still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
 - **Real doors** — every doorway has a wooden door standing open square to the wall and swung into the room (once per shared doorway, in the same room the 2D plan draws its swing), and in the walkthrough the open door is something you can bump into
@@ -165,6 +166,12 @@ src/
 ├── theme.js                      # Color palette + tokens (light/dark)
 ├── App.jsx                      # Root component — layout shell
 └── main.jsx                     # Entry point
+
+sw/
+└── service-worker.template.js   # The offline service worker; the build fills in its file list and writes it out as /sw.js
+
+scripts/
+└── serviceWorkerPlugin.js       # Vite plugin that produces /sw.js from the template
 
 supabase/
 └── schema.sql                   # `designs` table, row-level security and get_public_design — run in Supabase's SQL editor
