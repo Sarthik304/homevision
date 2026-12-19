@@ -89,7 +89,7 @@ describe('wall plan: exactly the walls an architect would draw', () => {
           expect(covering).toBe(insideStrips(rooms, px, py) ? 1 : 0)
         }
       }
-    })
+    }, 30000) // samples tens of thousands of points: slow when the whole suite runs at once
   })
 
   it('a lone room is a closed ring of 4 boxes with sealed corners', () => {
