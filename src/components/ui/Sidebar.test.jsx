@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
+import { twoRoomState } from '../../test/fixtureRooms'
 import { roundDisplayLength } from '../../utils/units'
 
 const LIVING_ROOM_ID = 1
@@ -11,7 +12,7 @@ const BEDROOM_ID = 2
 const initialState = useHouseStore.getState()
 
 beforeEach(() => {
-  useHouseStore.setState(initialState, true)
+  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
 })
 
 function getRoom(id) {

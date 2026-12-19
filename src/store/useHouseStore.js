@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { DEFAULT_L_WALLS } from '../constants/lshape'
+import { INITIAL_ROOMS, INITIAL_VIEW_CENTER } from '../constants/initialLayout'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
 import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
@@ -7,14 +8,25 @@ import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
+const CLEAR_SUB_SELECTION = { selectedInteriorWallId: null, selectedBoundaryWallKey: null, selectedFurnitureId: null }
+
+// Rooms hold lists of things (doors, windows, pictures, furniture, interior walls), and interior
+// walls hold lists of their own. These apply one change to the right room / wall / list.
+const mapRoom = (rooms, roomId, fn) => rooms.map((room) => (room.id === roomId ? fn(room) : room))
+const editList = (rooms, roomId, key, fn) => mapRoom(rooms, roomId, (room) => ({ ...room, [key]: fn(room[key] ?? []) }))
 // applies fn to one interior wall (by roomId + wallId)
-function mapWall(rooms, roomId, wallId, fn) {
-  return rooms.map((room) =>
-    room.id !== roomId
-      ? room
-      : { ...room, interiorWalls: room.interiorWalls.map((w) => (w.id === wallId ? fn(w) : w)) }
-  )
-}
+const mapWall = (rooms, roomId, wallId, fn) =>
+  editList(rooms, roomId, 'interiorWalls', (walls) => walls.map((w) => (w.id === wallId ? fn(w) : w)))
+const editWallList = (rooms, roomId, wallId, key, fn) =>
+  mapWall(rooms, roomId, wallId, (w) => ({ ...w, [key]: fn(w[key] ?? []) }))
+
+const append = (item) => (list) => [...list, item]
+const patchItem = (id, updates) => (list) => list.map((item) => (item.id === id ? { ...item, ...updates } : item))
+const dropItem = (id) => (list) => list.filter((item) => item.id !== id)
+
+// a fresh door / window in the middle of its wall; boundary-wall ones also get a `wall` key
+const newDoor = () => ({ id: nextId(), offset: 0.5, width: 0.9 })
+const newWindow = () => ({ id: nextId(), offset: 0.5, width: 1.2, height: 1.2 })
 
 const DEFAULT_PICTURE_WIDTH = 0.6 // meters
 const DEFAULT_PICTURE_HEIGHT = 0.4 // meters
@@ -92,6 +104,50 @@ function resyncSharedDoors(rooms, room) {
   return changed ? rooms.map((r) => (r.id === room.id ? { ...r, doors } : r)) : rooms
 }
 
+// ---- undo / redo ----
+// Every change to `rooms` (from any action) is recorded by the subscriber at the bottom of this
+// file. Changes that arrive in a quick burst — dragging a room fires one per mouse move — count as a
+// single step, so one undo reverses the whole drag. Selection, view and unit aren't part of history.
+const HISTORY_LIMIT = 100
+const HISTORY_GROUP_MS = 500
+let past = []
+let future = []
+let lastChangeAt = 0
+let travelling = false // true while undo/redo itself is swapping `rooms`, so it isn't recorded
+
+function clearHistory() {
+  past = []
+  future = []
+  lastChangeAt = 0
+}
+
+// a room's copy gets fresh ids all the way down — two doors sharing an id would be treated as one
+// shared doorway and move together
+function copyRoom(source) {
+  const fresh = (list = []) => list.map((item) => ({ ...item, id: nextId() }))
+  return {
+    ...source,
+    id: nextId(),
+    name: `${source.name} copy`,
+    x: source.x + 1,
+    y: source.y + 1,
+    walls: { ...source.walls },
+    wallColors: { ...(source.wallColors ?? {}) },
+    ...(source.corners ? { corners: Object.fromEntries(Object.entries(source.corners).map(([key, point]) => [key, { ...point }])) } : {}),
+    doors: fresh(source.doors),
+    windows: fresh(source.windows),
+    pictures: fresh(source.pictures),
+    interiorWalls: (source.interiorWalls ?? []).map((wall) => ({
+      ...wall,
+      id: nextId(),
+      doors: fresh(wall.doors),
+      windows: fresh(wall.windows),
+      pictures: fresh(wall.pictures),
+    })),
+    furniture: fresh(source.furniture),
+  }
+}
+
 // shared by addRoom/addFloor: spawns an 8x8 box centered on the current viewport
 function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape }) {
   const width = 8
@@ -119,43 +175,18 @@ function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape })
   }
 }
 
-const useHouseStore = create((set) => ({
-  rooms: [
-    {
-      id: 1,
-      name: 'Living Room',
-      x: 0,
-      y: 0,
-      width: 12,
-      height: 10,
-      wallColor: '#f5f0eb',
-      floorColor: '#c8a882',
-      walls: { ...DEFAULT_WALLS },
-      wallColors: {},
-      doors: [],
-      windows: [],
-      pictures: [],
-      interiorWalls: [],
-      furniture: [],
-    },
-    {
-      id: 2,
-      name: 'Bedroom',
-      x: 12,
-      y: 0,
-      width: 10,
-      height: 10,
-      wallColor: '#e8f0fe',
-      floorColor: '#a0aec0',
-      walls: { ...DEFAULT_WALLS },
-      wallColors: {},
-      doors: [],
-      windows: [],
-      pictures: [],
-      interiorWalls: [],
-      furniture: [],
-    },
-  ],
+// swaps in `rooms` from history without recording it, dropping any selection that no longer exists
+function travelTo(set, get, rooms) {
+  const { selectedRoomIds } = get()
+  const stillThere = selectedRoomIds.filter((id) => rooms.some((room) => room.id === id))
+  travelling = true
+  set({ rooms, selectedRoomIds: stillThere, selectedRoomId: stillThere.length === 1 ? stillThere[0] : null, ...CLEAR_SUB_SELECTION })
+  travelling = false
+  lastChangeAt = 0 // the next edit starts a new step rather than joining this one
+}
+
+const useHouseStore = create((set, get) => ({
+  rooms: INITIAL_ROOMS,
 
   selectedRoomId: null,
   selectedRoomIds: [], // multi-selected room ids in the 2D view (dragging any moves them all)
@@ -164,8 +195,8 @@ const useHouseStore = create((set) => ({
   selectedFurnitureId: null,
   activeView: '2d',
   darkMode: false,
-  unit: 'm', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters
-  viewCenter: { x: 11, y: 5 }, // 2D viewport center; new rooms/floors spawn here
+  unit: 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
+  viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
   toggleDarkMode: () => set((state) => ({ darkMode: !state.darkMode })),
 
@@ -174,14 +205,7 @@ const useHouseStore = create((set) => ({
   setViewCenter: (x, y) => set({ viewCenter: { x, y } }),
 
   // selects one room, clears wall/furniture selection, resets multi-select to just this room
-  selectRoom: (id) =>
-    set({
-      selectedRoomId: id,
-      selectedRoomIds: id ? [id] : [],
-      selectedInteriorWallId: null,
-      selectedBoundaryWallKey: null,
-      selectedFurnitureId: null,
-    }),
+  selectRoom: (id) => set({ selectedRoomId: id, selectedRoomIds: id ? [id] : [], ...CLEAR_SUB_SELECTION }),
 
   // shift-click: add/remove a room from the multi-select set
   toggleRoomSelection: (id) =>
@@ -192,21 +216,13 @@ const useHouseStore = create((set) => ({
       return {
         selectedRoomIds,
         selectedRoomId: selectedRoomIds.length === 1 ? selectedRoomIds[0] : null,
-        selectedInteriorWallId: null,
-        selectedBoundaryWallKey: null,
-        selectedFurnitureId: null,
+        ...CLEAR_SUB_SELECTION,
       }
     }),
 
   // bulk-replace the multi-select set (e.g. after a marquee drag)
   setSelectedRoomIds: (ids) =>
-    set({
-      selectedRoomIds: ids,
-      selectedRoomId: ids.length === 1 ? ids[0] : null,
-      selectedInteriorWallId: null,
-      selectedBoundaryWallKey: null,
-      selectedFurnitureId: null,
-    }),
+    set({ selectedRoomIds: ids, selectedRoomId: ids.length === 1 ? ids[0] : null, ...CLEAR_SUB_SELECTION }),
 
   selectInteriorWall: (wallId) =>
     set({ selectedInteriorWallId: wallId, selectedBoundaryWallKey: null, selectedFurnitureId: null }),
@@ -220,22 +236,37 @@ const useHouseStore = create((set) => ({
   setActiveView: (view) => set({ activeView: view }),
 
   // replaces the whole house with a loaded design, resetting selection
-  loadRooms: (rooms) =>
-    set({
-      rooms,
-      selectedRoomId: null,
-      selectedRoomIds: [],
-      selectedInteriorWallId: null,
-      selectedBoundaryWallKey: null,
-      selectedFurnitureId: null,
+  loadRooms: (rooms) => {
+    set({ rooms, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION })
+    clearHistory() // undoing past a freshly opened design would swap in the house you had before it
+  },
+
+  // steps back / forward through changes to the rooms; returns whether anything changed
+  undo: () => {
+    if (past.length === 0) return false
+    future.push(get().rooms)
+    travelTo(set, get, past.pop())
+    return true
+  },
+
+  redo: () => {
+    if (future.length === 0) return false
+    past.push(get().rooms)
+    travelTo(set, get, future.pop())
+    return true
+  },
+
+  // adds a copy of a room, offset a metre down-right, and selects it
+  duplicateRoom: (id) =>
+    set((state) => {
+      const source = state.rooms.find((room) => room.id === id)
+      if (!source) return {}
+      const copy = copyRoom(source)
+      return { rooms: [...state.rooms, copy], selectedRoomId: copy.id, selectedRoomIds: [copy.id], ...CLEAR_SUB_SELECTION }
     }),
 
   updateRoomColor: (id, type, color) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === id ? { ...room, [type]: color } : room
-      ),
-    })),
+    set((state) => ({ rooms: mapRoom(state.rooms, id, (room) => ({ ...room, [type]: color })) })),
 
   addRoom: (shape = 'rect') =>
     set((state) => ({
@@ -302,17 +333,13 @@ const useHouseStore = create((set) => ({
   // sets one corner of a quad room, reshaping it into a rhombus/trapezoid/kite/parallelogram/any irregular quad
   updateQuadCorner: (roomId, cornerKey, point) =>
     set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId ? { ...room, corners: { ...quadCornersOf(room), [cornerKey]: point } } : room
-      ),
+      rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, corners: { ...quadCornersOf(room), [cornerKey]: point } })),
     })),
 
   // snaps a quad room's corners back to a plain rectangle
   resetQuadShape: (roomId) =>
     set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId ? { ...room, corners: defaultQuadCorners(room.width, room.height) } : room
-      ),
+      rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, corners: defaultQuadCorners(room.width, room.height) })),
     })),
 
   // batched x/y move for dragging a multi-selected group together
@@ -371,11 +398,7 @@ const useHouseStore = create((set) => ({
 
   updateWallColor: (roomId, wallKey, color) =>
     set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, wallColors: { ...(room.wallColors ?? {}), [wallKey]: color } }
-          : room
-      ),
+      rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, wallColors: { ...(room.wallColors ?? {}), [wallKey]: color } })),
     })),
 
   // adds a door, mirroring it into an adjacent room's wall as one shared doorway
@@ -451,185 +474,80 @@ const useHouseStore = create((set) => ({
     }),
 
   addWindow: (roomId, wall) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? {
-              ...room,
-              windows: [...room.windows, { id: nextId(), wall, offset: 0.5, width: 1.2, height: 1.2 }],
-            }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', append({ ...newWindow(), wall })) })),
 
   updateWindow: (roomId, windowId, updates) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? {
-              ...room,
-              windows: room.windows.map((w) => (w.id === windowId ? { ...w, ...updates } : w)),
-            }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', patchItem(windowId, updates)) })),
 
   removeWindow: (roomId, windowId) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, windows: room.windows.filter((w) => w.id !== windowId) }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'windows', dropItem(windowId)) })),
 
   // hangs an uploaded image on a boundary wall as a framed picture
   addPicture: (roomId, wall, src) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, pictures: [...(room.pictures ?? []), createPicture(wall, src)] }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', append(createPicture(wall, src))) })),
 
   updatePicture: (roomId, pictureId, updates) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, pictures: (room.pictures ?? []).map((p) => (p.id === pictureId ? { ...p, ...updates } : p)) }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', patchItem(pictureId, updates)) })),
 
   removePicture: (roomId, pictureId) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, pictures: (room.pictures ?? []).filter((p) => p.id !== pictureId) }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', dropItem(pictureId)) })),
 
   addInteriorWall: (roomId) =>
     set((state) => ({
-      rooms: state.rooms.map((room) => {
-        if (room.id !== roomId) return room
-        return {
-          ...room,
-          interiorWalls: [
-            ...room.interiorWalls,
-            {
-              id: nextId(),
-              x1: room.width * 0.25,
-              y1: room.height / 2,
-              x2: room.width * 0.75,
-              y2: room.height / 2,
-              thickness: INTERIOR_WALL_THICKNESS,
-              doors: [],
-              windows: [],
-              pictures: [],
-            },
-          ],
-        }
-      }),
+      rooms: mapRoom(state.rooms, roomId, (room) => ({
+        ...room,
+        interiorWalls: [
+          ...room.interiorWalls,
+          {
+            id: nextId(),
+            x1: room.width * 0.25,
+            y1: room.height / 2,
+            x2: room.width * 0.75,
+            y2: room.height / 2,
+            thickness: INTERIOR_WALL_THICKNESS,
+            doors: [],
+            windows: [],
+            pictures: [],
+          },
+        ],
+      })),
     })),
 
   updateInteriorWall: (roomId, wallId, updates) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? {
-              ...room,
-              interiorWalls: room.interiorWalls.map((w) =>
-                w.id === wallId ? { ...w, ...updates } : w
-              ),
-            }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: mapWall(state.rooms, roomId, wallId, (w) => ({ ...w, ...updates })) })),
 
   removeInteriorWall: (roomId, wallId) =>
     set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, interiorWalls: room.interiorWalls.filter((w) => w.id !== wallId) }
-          : room
-      ),
+      rooms: editList(state.rooms, roomId, 'interiorWalls', dropItem(wallId)),
       selectedInteriorWallId: state.selectedInteriorWallId === wallId ? null : state.selectedInteriorWallId,
     })),
 
   addInteriorDoor: (roomId, wallId) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        doors: [...w.doors, { id: nextId(), offset: 0.5, width: 0.9 }],
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', append(newDoor())) })),
 
   updateInteriorDoor: (roomId, wallId, doorId, updates) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        doors: w.doors.map((d) => (d.id === doorId ? { ...d, ...updates } : d)),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', patchItem(doorId, updates)) })),
 
   removeInteriorDoor: (roomId, wallId, doorId) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        doors: w.doors.filter((d) => d.id !== doorId),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', dropItem(doorId)) })),
 
   addInteriorWindow: (roomId, wallId) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        windows: [...w.windows, { id: nextId(), offset: 0.5, width: 1.2, height: 1.2 }],
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', append(newWindow())) })),
 
   updateInteriorWindow: (roomId, wallId, windowId, updates) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        windows: w.windows.map((win) => (win.id === windowId ? { ...win, ...updates } : win)),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', patchItem(windowId, updates)) })),
 
   removeInteriorWindow: (roomId, wallId, windowId) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        windows: w.windows.filter((win) => win.id !== windowId),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', dropItem(windowId)) })),
 
   addInteriorPicture: (roomId, wallId, src) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        pictures: [...(w.pictures ?? []), createPicture(undefined, src)],
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', append(createPicture(undefined, src))) })),
 
   updateInteriorPicture: (roomId, wallId, pictureId, updates) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        pictures: (w.pictures ?? []).map((p) => (p.id === pictureId ? { ...p, ...updates } : p)),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', patchItem(pictureId, updates)) })),
 
   removeInteriorPicture: (roomId, wallId, pictureId) =>
-    set((state) => ({
-      rooms: mapWall(state.rooms, roomId, wallId, (w) => ({
-        ...w,
-        pictures: (w.pictures ?? []).filter((p) => p.id !== pictureId),
-      })),
-    })),
+    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', dropItem(pictureId)) })),
 
   // drops a furniture preset in the room — centered by default, or centered on `at` (room-local
   // meters, clamped inside the room) when given, e.g. where the floor was double-clicked in 3D
@@ -655,26 +573,24 @@ const useHouseStore = create((set) => ({
     })),
 
   updateFurniture: (roomId, furnitureId, updates) =>
-    set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? {
-              ...room,
-              furniture: (room.furniture ?? []).map((f) => (f.id === furnitureId ? { ...f, ...updates } : f)),
-            }
-          : room
-      ),
-    })),
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'furniture', patchItem(furnitureId, updates)) })),
 
   removeFurniture: (roomId, furnitureId) =>
     set((state) => ({
-      rooms: state.rooms.map((room) =>
-        room.id === roomId
-          ? { ...room, furniture: (room.furniture ?? []).filter((f) => f.id !== furnitureId) }
-          : room
-      ),
+      rooms: editList(state.rooms, roomId, 'furniture', dropItem(furnitureId)),
       selectedFurnitureId: state.selectedFurnitureId === furnitureId ? null : state.selectedFurnitureId,
     })),
 }))
+
+useHouseStore.subscribe((state, previous) => {
+  if (travelling || state.rooms === previous.rooms) return
+  const now = Date.now()
+  if (past.length === 0 || now - lastChangeAt > HISTORY_GROUP_MS) {
+    past.push(previous.rooms)
+    if (past.length > HISTORY_LIMIT) past.shift()
+  }
+  lastChangeAt = now
+  future = [] // a new edit replaces whatever redo would have brought back
+})
 
 export default useHouseStore

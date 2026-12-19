@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defaultQuadCorners } from '../constants/quad'
 import useHouseStore from './useHouseStore'
+import { twoRoomState } from '../test/fixtureRooms'
 
 // Living Room (id 1) spans x:[0,12], Bedroom (id 2) spans x:[12,22], both y:[0,10] — flush along
 // Living Room's right / Bedroom's left, the adjacency addDoor/updateDoor/resyncSharedDoors relies on.
@@ -10,7 +11,7 @@ const BEDROOM_ID = 2
 const initialState = useHouseStore.getState()
 
 beforeEach(() => {
-  useHouseStore.setState(initialState, true)
+  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
 })
 
 function getRoom(id) {
@@ -18,7 +19,9 @@ function getRoom(id) {
 }
 
 describe('setUnit', () => {
-  it('sets the display unit, defaulting to meters', () => {
+  it('sets the display unit, with the app starting in feet', () => {
+    expect(initialState.unit).toBe('ft') // the starting plan is drawn in feet
+    useHouseStore.getState().setUnit('m')
     expect(useHouseStore.getState().unit).toBe('m')
     useHouseStore.getState().setUnit('ft')
     expect(useHouseStore.getState().unit).toBe('ft')
