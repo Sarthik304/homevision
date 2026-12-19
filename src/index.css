@@ -4,6 +4,17 @@
   padding: 0;
 }
 
+/* How far a phone's notch / rounded corners / home bar reach into the page (viewport-fit=cover lets
+   the page draw under them). Some browsers already inset the page themselves and report the same
+   distance again, which left a wide empty strip down the side — so each is capped at what real
+   hardware needs, and only things that would be covered (buttons, bars) are moved, never the whole page. */
+:root {
+  --safe-top: min(env(safe-area-inset-top, 0px), 50px);
+  --safe-right: min(env(safe-area-inset-right, 0px), 50px);
+  --safe-bottom: min(env(safe-area-inset-bottom, 0px), 24px);
+  --safe-left: min(env(safe-area-inset-left, 0px), 50px);
+}
+
 html, body {
   overscroll-behavior: none;
 }

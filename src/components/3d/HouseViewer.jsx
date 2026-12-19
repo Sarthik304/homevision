@@ -724,7 +724,7 @@ export default function HouseViewer() {
         )
       ) : (
         rooms.length > 0 && (
-          <div style={{ position: 'absolute', left: 12, bottom: 12, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: '#fff' }}>
               🚶 Walk through
             </button>

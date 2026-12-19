@@ -2169,7 +2169,7 @@ export default function FloorPlanEditor() {
         style={{
           position: 'absolute',
           top: 12,
-          right: 12,
+          right: 'calc(12px + var(--safe-right))',
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
@@ -2211,7 +2211,7 @@ export default function FloorPlanEditor() {
           style={{
             position: 'absolute',
             top: 12,
-            left: 12,
+            left: 'calc(12px + var(--safe-left))',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -2246,7 +2246,7 @@ export default function FloorPlanEditor() {
       <div
         style={{
           position: 'absolute',
-          bottom: 12,
+          bottom: 'calc(12px + var(--safe-bottom))',
           left: '50%',
           transform: 'translateX(-50%)',
           maxWidth: 'calc(100% - 24px)',

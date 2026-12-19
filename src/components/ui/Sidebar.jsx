@@ -612,8 +612,8 @@ export default function Sidebar() {
         aria-label="Open room properties"
         style={{
           position: 'fixed',
-          right: 'calc(16px + env(safe-area-inset-right))',
-          bottom: 'calc(16px + env(safe-area-inset-bottom))',
+          right: 'calc(16px + var(--safe-right))',
+          bottom: 'calc(16px + var(--safe-bottom))',
           width: sidePanel ? 44 : 48,
           height: sidePanel ? 44 : 48,
           borderRadius: '50%',
@@ -654,7 +654,7 @@ export default function Sidebar() {
               bottom: 0,
               borderRadius: '16px 0 0 16px',
               borderLeft: `1px solid ${color.border}`,
-              padding: 'calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 16px',
+              padding: 'calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) 16px',
               zIndex: 31,
             }
           : {
@@ -669,7 +669,7 @@ export default function Sidebar() {
               zIndex: isMobile ? 31 : undefined,
               borderLeft: isMobile ? 'none' : `1px solid ${color.border}`,
               borderTop: isMobile ? `1px solid ${color.border}` : 'none',
-              padding: isMobile ? '20px 16px calc(20px + env(safe-area-inset-bottom))' : '20px 16px',
+              padding: isMobile ? '20px 16px calc(20px + var(--safe-bottom))' : '20px 16px',
             }),
         background: color.bg,
         color: color.text,

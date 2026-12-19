@@ -61,8 +61,9 @@ export default function App() {
       style={{
         width: '100%',
         height: '100dvh',
-        // the page extends under a phone's notch and home bar (viewport-fit=cover), so keep the app clear of them
-        padding: 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
+        // the page extends under a phone's notch (viewport-fit=cover); only the top is kept clear here — the
+        // sides and bottom stay full-bleed, and the controls near them move in by hand (see --safe-* in index.css)
+        paddingTop: 'var(--safe-top)',
         display: 'flex',
         flexDirection: 'column',
         background: color.workspace,

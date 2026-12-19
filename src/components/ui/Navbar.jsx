@@ -254,7 +254,7 @@ export default function Navbar() {
           borderBottom: `3px solid ${color.accent}`, // IKEA-style yellow rule under the blue-and-white bar
           display: 'flex',
           alignItems: 'center',
-          padding: isMobile ? '0 12px' : '0 20px',
+          padding: isMobile ? '0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left))' : '0 20px',
           gap: isMobile ? 10 : 16,
         }}
       >
@@ -335,7 +335,7 @@ export default function Navbar() {
           style={{
             position: 'absolute',
             top: '100%',
-            right: 12,
+            right: 'calc(12px + var(--safe-right))',
             marginTop: 6,
             display: 'flex',
             flexDirection: 'column',

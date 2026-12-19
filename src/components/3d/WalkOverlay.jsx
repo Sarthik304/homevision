@@ -104,7 +104,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
         style={{
           position: 'absolute',
           top: 12,
-          right: 12,
+          right: 'calc(12px + var(--safe-right))',
           padding: '7px 16px',
           background: color.accent,
           border: `1px solid ${color.onAccent}`,
@@ -131,8 +131,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
           }}
           style={{
             position: 'absolute',
-            right: 16,
-            bottom: 16,
+            right: 'calc(16px + var(--safe-right))',
+            bottom: 'calc(16px + var(--safe-bottom))',
             padding: '12px 18px',
             background: running ? color.accent : color.bg,
             border: `1.5px solid ${running ? color.onAccent : color.text}`,

@@ -51,8 +51,8 @@ export default function WalkJoystick({ moveInputRef, size, color }) {
       onLostPointerCapture={release}
       style={{
         position: 'absolute',
-        left: 16,
-        bottom: 16,
+        left: 'calc(16px + var(--safe-left))',
+        bottom: 'calc(16px + var(--safe-bottom))',
         width: size,
         height: size,
         borderRadius: '50%',
