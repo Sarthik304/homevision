@@ -1,0 +1,19 @@
+{
+  "name": "HomeVision",
+  "short_name": "HomeVision",
+  "description": "Design your floor plan in 2D, then walk through the same house in 3D.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f7f7",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
