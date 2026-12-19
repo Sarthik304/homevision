@@ -9,6 +9,9 @@
 //     (length + width) square, L-shaped inside it.
 //   'u-left' | 'u-right' — U-shaped: the second flight comes back alongside the first, on that side, the landing
 //     joining the two (2 x width wide). Its footprint is 2 x width across and length + width along.
+//   'spiral-right' | 'spiral-left' — spiral: one turn round a central column, climbing clockwise or anticlockwise
+//     on the plan, `width` across each step (`length` is not used). Its footprint is a square just holding the
+//     circle. `direction` is the way you are heading as you step on, at the foot.
 // Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it
 // starts and ends at — so the drawing, the openings and the walkthrough all work from the same shape.
 // Stairs work in rooms that aren't rotated. Framework-free, for testing.
@@ -23,11 +26,13 @@ export const MIN_STAIR_LENGTH = 1.5
 export const MAX_STAIR_LENGTH = 10
 export const STAIR_DIRECTIONS = ['n', 'e', 's', 'w']
 export const MAX_TURNED_LENGTH = 5 // each flight of an L-shaped stair
-export const STAIR_TURNS = ['left', 'right', 'u-left', 'u-right']
+export const STAIR_TURNS = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left']
+export const SPIRAL_CORE = 0.15 // metres: the radius of the column a spiral stair winds round
 export const DEFAULT_STAIR = { width: 1, length: 4.5, direction: 'n' }
 
 export const stairTurn = (stair) => (STAIR_TURNS.includes(stair.turn) ? stair.turn : null)
 const isU = (turn) => turn === 'u-left' || turn === 'u-right'
+export const isSpiral = (turn) => turn === 'spiral-left' || turn === 'spiral-right'
 const turnsRight = (turn) => turn === 'right' || turn === 'u-right'
 
 // the way each direction points on the plan (y grows downward)
@@ -37,6 +42,10 @@ export const stairHeading = (direction) => HEADING[direction] ?? HEADING.n
 // footprint size on the plan
 export function stairSize(stair) {
   const turn = stairTurn(stair)
+  if (isSpiral(turn)) {
+    const across = 2 * (SPIRAL_CORE + stair.width)
+    return { w: across, h: across }
+  }
   if (turn) {
     const along = stair.length + stair.width
     if (!isU(turn)) return { w: along, h: along }
@@ -69,6 +78,26 @@ const QUARTER_TURN = { n: 'e', e: 's', s: 'w', w: 'n' } // clockwise on the plan
 const MIRROR = { n: 'n', s: 's', e: 'w', w: 'e' }
 const QUARTERS = { n: 0, e: 1, s: 2, w: 3 }
 
+// where a spiral stair's first step starts, as an angle on the plan (y grows downward, so angles run clockwise): the
+// step you step on faces the way you are heading, so heading north you step on from the south
+const SPIRAL_ENTRY = { n: Math.PI / 2, e: Math.PI, s: -Math.PI / 2, w: 0 }
+const SPIRAL_STEP = (2 * Math.PI) / STAIR_STEPS
+
+// A spiral stair is one curved part: a ring from the column out to the edge, one full turn climbing the whole storey. It
+// is drawn and fenced as a ring of STAIR_STEPS straight edges, one for each step's outer edge.
+function spiralPart(stair, turn) {
+  const outer = SPIRAL_CORE + stair.width
+  const dir = turn === 'spiral-right' ? 1 : -1
+  const entry = SPIRAL_ENTRY[STAIR_DIRECTIONS.includes(stair.direction) ? stair.direction : 'n']
+  return { kind: 'spiral', x0: 0, y0: 0, x1: 2 * outer, y1: 2 * outer, cx: outer, cy: outer, r0: SPIRAL_CORE, r1: outer, dir, start: entry - (dir * SPIRAL_STEP) / 2, heading: 'spiral', from: 0, to: 1, steps: STAIR_STEPS }
+}
+
+// a point on a spiral at radius `r` and `step` steps round from where it starts (a fraction is part way along a step)
+const onSpiral = (part, r, step) => {
+  const angle = part.start + part.dir * step * SPIRAL_STEP
+  return { x: part.cx + r * Math.cos(angle), y: part.cy + r * Math.sin(angle) }
+}
+
 // in metres from the footprint's own top-left
 export function stairParts(stair) {
   const { width, length, direction } = stair
@@ -77,6 +106,7 @@ export function stairParts(stair) {
     const { w, h } = stairSize(stair)
     return [{ x0: 0, y0: 0, x1: w, y1: h, heading: direction, from: 0, to: 1, steps: STAIR_STEPS }]
   }
+  if (isSpiral(turn)) return [spiralPart(stair, turn)]
   const half = STAIR_STEPS / 2
   // drawn going north and turning left (west); mirrored and turned from there. `box` is the footprint it is drawn in
   const along = length + width
@@ -111,13 +141,25 @@ export function stairParts(stair) {
 export function stairFlights(room, stair) {
   const dx = room.x + stair.x
   const dy = room.y + stair.y
-  return stairParts(stair).map((part) => ({ ...part, x0: part.x0 + dx, y0: part.y0 + dy, x1: part.x1 + dx, y1: part.y1 + dy }))
+  return stairParts(stair).map((part) => ({ ...part, x0: part.x0 + dx, y0: part.y0 + dy, x1: part.x1 + dx, y1: part.y1 + dy, ...(part.kind === 'spiral' ? { cx: part.cx + dx, cy: part.cy + dy } : {}) }))
 }
 
 export const insideRect = (rect, px, py) => px >= rect.x0 && px <= rect.x1 && py >= rect.y0 && py <= rect.y1
 
+// is a point on a part: in its rectangle, or for a spiral in the ring between its column and its edge
+export function insidePart(part, px, py) {
+  if (part.kind !== 'spiral') return insideRect(part, px, py)
+  const distance = Math.hypot(px - part.cx, py - part.cy)
+  return distance >= part.r0 && distance <= part.r1
+}
+
 // how far along a flight a point is: 0 at its foot, 1 at its head, clamped
 export function partProgress(part, px, py) {
+  if (part.kind === 'spiral') {
+    // how far round the turn the point is, from where the first step starts, in the way it climbs
+    const turned = (part.dir * (Math.atan2(py - part.cy, px - part.cx) - part.start)) % (2 * Math.PI)
+    return (turned < 0 ? turned + 2 * Math.PI : turned) / (2 * Math.PI)
+  }
   const heading = stairHeading(part.heading)
   const length = heading.x !== 0 ? part.x1 - part.x0 : part.y1 - part.y0
   const along = heading.x !== 0 ? (heading.x > 0 ? px - part.x0 : part.x1 - px) : heading.y > 0 ? py - part.y0 : part.y1 - py
@@ -130,7 +172,7 @@ export const stairProgress = (room, stair, px, py) => partProgress(stairFlights(
 // how high above the floor the stair's surface is at (px, py), or null off the stair: a smooth ramp up a
 // flight, flat on a landing — for walking
 export function heightOnFlights(flights, px, py) {
-  const part = flights.find((flight) => insideRect(flight, px, py))
+  const part = flights.find((flight) => insidePart(flight, px, py))
   if (!part) return null
   const climbed = part.heading ? partProgress(part, px, py) * (part.to - part.from) : 0
   return (part.from + climbed) * STOREY_HEIGHT
@@ -150,7 +192,12 @@ export function clampStair(room, stair) {
   const direction = STAIR_DIRECTIONS.includes(stair.direction) ? stair.direction : DEFAULT_STAIR.direction
   const across = direction === 'e' || direction === 'w' ? room.height : room.width
   // a U-shaped stair is two flights wide, and each flight of a turned stair is also held to what its room can take
-  const widest = isU(turn) ? Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, across / 2)) : MAX_STAIR_WIDTH
+  const roomSpan = Math.min(room.width, room.height)
+  const widest = isU(turn)
+    ? Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, across / 2))
+    : isSpiral(turn)
+      ? Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, roomSpan / 2 - SPIRAL_CORE)) // the whole circle has to fit
+      : MAX_STAIR_WIDTH
   const width = Math.max(MIN_STAIR_WIDTH, Math.min(widest, stair.width))
   const maxLength = turn ? maxTurnedLength(room, width, direction, turn) : MAX_STAIR_LENGTH
   const length = Math.max(MIN_STAIR_LENGTH, Math.min(maxLength, stair.length))
@@ -170,6 +217,7 @@ export function clampStair(room, stair) {
 
 // can this room take the stair with that turn (a landing and two flights)? With no turn: a straight one
 export function canTurn(room, stair, turn = 'left') {
+  if (isSpiral(turn)) return 2 * (SPIRAL_CORE + MIN_STAIR_WIDTH) <= Math.min(room.width, room.height)
   const alongX = stair.direction === 'e' || stair.direction === 'w'
   if (isU(turn)) return MIN_STAIR_LENGTH + stair.width <= (alongX ? room.width : room.height) && 2 * stair.width <= (alongX ? room.height : room.width)
   return MIN_STAIR_LENGTH + stair.width <= Math.min(room.width, room.height)
@@ -180,12 +228,14 @@ export function canTurn(room, stair, turn = 'left') {
 export function reshapeStair(room, stair, turn) {
   if (turn === stairTurn(stair)) return {}
   const clamp = (v, max) => Math.max(MIN_STAIR_LENGTH, Math.min(max, v))
+  const wasSpiral = isSpiral(stairTurn(stair))
   if (!turn) {
     const along = stair.direction === 'e' || stair.direction === 'w' ? room.width : room.height
-    return { turn: null, length: clamp(stair.length * 2, Math.min(MAX_STAIR_LENGTH, along)) }
+    return { turn: null, length: clamp(wasSpiral ? DEFAULT_STAIR.length : stair.length * 2, Math.min(MAX_STAIR_LENGTH, along)) }
   }
+  if (isSpiral(turn)) return { turn } // (a spiral has no flights, so its length is left as it was)
   const fits = maxTurnedLength(room, stair.width, stair.direction, turn)
-  return { turn, length: clamp(stairTurn(stair) ? stair.length : stair.length / 2, fits) }
+  return { turn, length: clamp(stairTurn(stair) && !wasSpiral ? stair.length : stair.length / 2, fits) }
 }
 
 // Every stair in the house as { level, room, stair, rect, flights, turn, unturn } — where it starts, its footprint, and
@@ -284,6 +334,27 @@ export function unionOutlines(rects, within = null) {
   return loops.filter((loop) => area(loop) > 0).map(straightened)
 }
 
+// the outline of a spiral stair as a ring of straight edges, one for each step's outer edge: points in the stair's frame
+const spiralOutline = (part) => Array.from({ length: part.steps }, (_, i) => onSpiral(part, part.r1, i))
+const spiralCore = (part) => Array.from({ length: part.steps }, (_, i) => onSpiral(part, part.r0, i))
+
+// The outline(s) of what some parts cover, cut to `within` (rectangles) when given: rectangles are joined
+// into one outline (see unionOutlines), a spiral is its ring of edges, cut to the box round `within`
+function partsOutlines(parts, within = null) {
+  const spiral = parts.find((part) => part.kind === 'spiral')
+  if (!spiral) return unionOutlines(parts, within)
+  const outline = spiralOutline(spiral)
+  if (!within) return [outline]
+  const box = [
+    { x: Math.min(...within.map((r) => r.x0)), y: Math.min(...within.map((r) => r.y0)) },
+    { x: Math.max(...within.map((r) => r.x1)), y: Math.min(...within.map((r) => r.y0)) },
+    { x: Math.max(...within.map((r) => r.x1)), y: Math.max(...within.map((r) => r.y1)) },
+    { x: Math.min(...within.map((r) => r.x0)), y: Math.max(...within.map((r) => r.y1)) },
+  ]
+  const clipped = clipToConvex(outline, box)
+  return clipped.length >= 3 ? [clipped] : []
+}
+
 // the floor of a room as rectangles, in metres from its top-left (an L-shaped room has its top-right corner cut away)
 function floorRects(room) {
   if (room.shape !== 'L') return [{ x0: 0, y0: 0, x1: room.width, y1: room.height }]
@@ -303,7 +374,7 @@ export function stairwellOutlines(rooms, room) {
   const level = levelOf(room)
   if (level === 0) return []
   const below = allStairs(rooms).filter((s) => s.level === level - 1)
-  if (!room.rotation && below.every((s) => !s.room.rotation)) {
+  if (!room.rotation && below.every((s) => !s.room.rotation && !isSpiral(stairTurn(s.stair)))) {
     const rects = below.flatMap((s) => s.flights).map((part) => shifted(part, room.x, room.y))
     return unionOutlines(rects, floorRects(room))
   }
@@ -311,7 +382,7 @@ export function stairwellOutlines(rooms, room) {
   // room's frame, and cut to this room's outline (as a rectangle: a notch in an L-shaped room is not taken out)
   const box = [{ x: 0, y: 0 }, { x: room.width, y: 0 }, { x: room.width, y: room.height }, { x: 0, y: room.height }]
   return below.flatMap((s) =>
-    unionOutlines(stairParts(s.stair)).map((outline) =>
+    partsOutlines(stairParts(s.stair)).map((outline) =>
       clipToConvex(
         outline.map((p) => {
           const house = roomPointToHouse(s.room, s.stair.x + p.x, s.stair.y + p.y)
@@ -351,12 +422,18 @@ function clipToConvex(subject, clip) {
 
 // the openings a room's own stairs make in its ceiling, in metres from its top-left
 export function ceilingOutlines(room) {
-  const rects = (room.stairs ?? []).flatMap((stair) => stairParts(stair).map((part) => shifted(part, -stair.x, -stair.y)))
-  return unionOutlines(rects, floorRects(room))
+  return (room.stairs ?? []).flatMap((stair) => {
+    const parts = stairParts(stair)
+    if (parts[0].kind === 'spiral') {
+      const outline = partsOutlines(parts, floorRects(room).map((r) => shifted(r, stair.x, stair.y))) // the room's floor, in the stair's frame
+      return outline.map((polygon) => polygon.map((p) => ({ x: p.x + stair.x, y: p.y + stair.y })))
+    }
+    return unionOutlines(parts.map((part) => shifted(part, -stair.x, -stair.y)), floorRects(room))
+  })
 }
 
 // one stair's outline, in metres from its own top-left corner (an L-shaped stair's is an L)
-export const stairOutline = (stair) => unionOutlines(stairParts(stair))[0] ?? []
+export const stairOutline = (stair) => partsOutlines(stairParts(stair))[0] ?? []
 
 // ---- drawing: the steps, the way up, and the rails
 // the edge of a part at its foot (far = false) or head (far = true), as a segment
@@ -372,6 +449,7 @@ function endEdge(part, far) {
 // the edges that fence a stair, as segments { ax, az, bx, bz } in house coordinates, named by what they are:
 // where you step on (foot) and off (head) at its two ends, and the rest (sides)
 export function stairEdges(flights) {
+  if (flights[0].kind === 'spiral') return spiralEdges(flights[0])
   const foot = endEdge(flights[0], false)
   const head = endEdge(flights[flights.length - 1], true)
   const eps = 1e-6
@@ -393,6 +471,23 @@ export function stairEdges(flights) {
   const around = outline.map((p, i) => ({ ax: p.x, az: p.y, bx: outline[(i + 1) % outline.length].x, bz: outline[(i + 1) % outline.length].y }))
   const sides = around.flatMap((seg) => [foot, head].reduce((pieces, edge) => pieces.flatMap((piece) => without(piece, edge)), [seg]))
   return { head, foot, sides: [...sides, ...flightDividers(flights)] }
+}
+
+// how many steps' outer edges are left open at each end of a spiral to step on and off by: enough for a person to fit through
+// (a single step's edge can be narrower than they are on a small stair)
+const OPENING_WIDTH = 0.65
+export const spiralOpening = (part) => Math.max(1, Math.min(4, Math.ceil(OPENING_WIDTH / (2 * part.r1 * Math.sin(SPIRAL_STEP / 2)))))
+
+// A spiral's edges: you step on across the outer edges of the first few steps (foot, a list of edges) and off across the
+// last few (head); the rest of its outer edge is fenced, so is the column in the middle, and so is the line where the last
+// step meets the first (they are a whole storey apart there)
+function spiralEdges(part) {
+  const segment = (a, b) => ({ ax: a.x, az: a.y, bx: b.x, bz: b.y })
+  const ring = (points) => points.map((p, i) => segment(p, points[(i + 1) % points.length]))
+  const outer = ring(spiralOutline(part)) // one edge for each step
+  const seam = segment(onSpiral(part, part.r0, 0), onSpiral(part, part.r1, 0))
+  const open = spiralOpening(part)
+  return { foot: outer.slice(0, open), head: outer.slice(-open), sides: [...outer.slice(open, -open), ...ring(spiralCore(part)), seam] }
 }
 
 // the line between two flights that run side by side (a U-shaped stair's): they climb to different heights there,
@@ -420,6 +515,15 @@ function flightDividers(flights) {
 // floor up to its top, and a flat block for a landing
 export function stairSteps(stair) {
   return stairParts(stair).flatMap((part) => {
+    if (part.kind === 'spiral') {
+      // each step is a wedge, as an outline on the plan (`poly`) and the rectangle round it
+      return Array.from({ length: part.steps }, (_, i) => {
+        const poly = [onSpiral(part, part.r0, i), onSpiral(part, part.r1, i), onSpiral(part, part.r1, i + 1), onSpiral(part, part.r0, i + 1)]
+        const xs = poly.map((p) => p.x)
+        const ys = poly.map((p) => p.y)
+        return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), poly, top: (i + 1) * STAIR_RISER }
+      })
+    }
     if (!part.heading) return [{ x0: part.x0, y0: part.y0, x1: part.x1, y1: part.y1, top: part.from * STOREY_HEIGHT }]
     const heading = stairHeading(part.heading)
     const alongX = heading.x !== 0
@@ -435,9 +539,22 @@ export function stairSteps(stair) {
   })
 }
 
+// the post a spiral stair winds round, from the floor to the floor above, in metres from the footprint's top-left (null for the rest)
+export function stairColumn(stair) {
+  const [part] = stairParts(stair)
+  return part.kind === 'spiral' ? { x: part.cx, y: part.cy, radius: part.r0, height: STOREY_HEIGHT } : null
+}
+
 // the lines across a stair that mark its steps (and where a landing starts), as [x0, y0, x1, y1] from the footprint's top-left
 export function stairTreadLines(stair) {
   return stairParts(stair).flatMap((part) => {
+    if (part.kind === 'spiral') {
+      return Array.from({ length: part.steps - 1 }, (_, k) => {
+        const a = onSpiral(part, part.r0, k + 1)
+        const b = onSpiral(part, part.r1, k + 1)
+        return [a.x, a.y, b.x, b.y]
+      })
+    }
     if (!part.heading) return []
     const heading = stairHeading(part.heading)
     const alongX = heading.x !== 0
@@ -456,6 +573,12 @@ export function stairTreadLines(stair) {
 // the line the arrow on a plan follows, from near the foot up the first flight, through the landing, to near the head
 export function stairPath(stair) {
   const parts = stairParts(stair)
+  if (parts[0].kind === 'spiral') {
+    // round the turn at the middle of the steps, from just after it starts to just before it ends
+    const part = parts[0]
+    const middle = (part.r0 + part.r1) / 2
+    return Array.from({ length: 21 }, (_, i) => onSpiral(part, middle, part.steps * (0.06 + (0.88 * i) / 20)))
+  }
   const centre = (part) => ({ x: (part.x0 + part.x1) / 2, y: (part.y0 + part.y1) / 2 })
   const inset = (part, far) => {
     const heading = stairHeading(part.heading)
@@ -481,6 +604,17 @@ export function stairPath(stair) {
 // part meets another, and the ends of the flights, get none.
 export function stairRails(stair, height = 0.9, inset = 0.03) {
   const parts = stairParts(stair)
+  if (parts[0].kind === 'spiral') {
+    // along the outer edge, a bar for each step but the ones you step on and off by
+    const part = parts[0]
+    const open = spiralOpening(part)
+    return Array.from({ length: part.steps - 2 * open }, (_, k) => {
+      const i = k + open
+      const a = onSpiral(part, part.r1 - inset, i)
+      const b = onSpiral(part, part.r1 - inset, i + 1)
+      return { ax: a.x, ay: (i / part.steps) * STOREY_HEIGHT + height, az: a.y, bx: b.x, by: ((i + 1) / part.steps) * STOREY_HEIGHT + height, bz: b.y }
+    })
+  }
   const rails = []
   parts.forEach((part) => {
     const heading = part.heading ? stairHeading(part.heading) : null
@@ -495,7 +629,7 @@ export function stairRails(stair, height = 0.9, inset = 0.03) {
       const mx = (side.ax + side.bx) / 2 + side.nx * 0.02
       const my = (side.ay + side.by) / 2 + side.ny * 0.02
       // meets the landing (or is the landing's side onto a flight): no rail. Two flights side by side keep theirs
-      if (parts.some((other) => other !== part && insideRect(other, mx, my) && (!part.heading || !other.heading))) return
+      if (parts.some((other) => other !== part && insidePart(other, mx, my) && (!part.heading || !other.heading))) return
       const rise = (x, y) => (part.heading ? (part.from + partProgress(part, x, y) * (part.to - part.from)) * STOREY_HEIGHT : part.from * STOREY_HEIGHT) + height
       rails.push({
         ax: side.ax - side.nx * inset,

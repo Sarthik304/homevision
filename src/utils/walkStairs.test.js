@@ -278,3 +278,77 @@ describe('stairs in a turned room', () => {
   })
 })
 
+// a spiral stair, 1 m of tread round a 15 cm post, going north and climbing clockwise: centre (4.15, 4.15), outer radius 1.15
+const spiralGround = { ...ground, stairs: [{ id: 'sp', x: 3, y: 3, width: 1, length: 4.5, direction: 'n', turn: 'spiral-right' }] }
+const spiralRooms = [spiralGround, upper]
+const walkSpiral = walkerIn(spiralRooms)
+const centre = { x: 4.15, z: 4.15 }
+const radians = (degrees) => (degrees * Math.PI) / 180
+const onCircle = (degrees, radius) => ({ x: centre.x + radius * Math.cos(radians(degrees)), z: centre.z + radius * Math.sin(radians(degrees)) })
+
+// walks a path of points, one small step at a time, as the walkthrough does
+function followSpiral(start, points) {
+  let state = start
+  const trail = []
+  points.forEach((point) => {
+    state = walkSpiral(state, { dx: point.x - state.x, dz: point.z - state.z }, 1)[0]
+    trail.push(state)
+  })
+  return trail
+}
+
+describe('spiral stair segments', () => {
+  it('fences the outer edge, the post and the seam, leaving the first steps\' edges open, on the floor it starts from', () => {
+    const segments = buildStairSegments(spiralRooms, 0)
+    expect(segments).toHaveLength(14 + 18 + 1 + 2) // the other outer edges, the post, the seam, and the last two steps' edges (the head)
+  })
+
+  it('fences the same, but leaving the last steps\' edges open to step off, round the opening upstairs', () => {
+    expect(buildStairSegments(spiralRooms, 1)).toHaveLength(14 + 18 + 1 + 2) // ...and the first two steps' edges closed
+  })
+})
+
+describe('walking a spiral stair', () => {
+  // from south of the stair, step on at the south (90 degrees), then round clockwise (increasing angle) most of a turn
+  const climb = () => {
+    const approach = [0, 1, 2, 3, 4, 5].map((i) => ({ x: centre.x, z: centre.z + 3 - i * 0.35 })) // up to the foot, heading north
+    const round = Array.from({ length: 130 }, (_, i) => onCircle(90 + (340 * (i + 1)) / 130, 0.65))
+    const trail = followSpiral({ x: centre.x, z: centre.z + 3, y: 0 }, [...approach, ...round])
+    return { trail, round: trail.slice(approach.length) }
+  }
+
+  it('climbs round the post, rising steadily the whole way', () => {
+    const { round } = climb()
+    round.forEach((p, i) => i > 0 && expect(p.y - round[i - 1].y).toBeLessThan(0.1))
+    expect(round.at(-1).y).toBeGreaterThan(STOREY_HEIGHT - 0.5)
+    expect(Math.hypot(round.at(-1).x - centre.x, round.at(-1).z - centre.z)).toBeGreaterThan(0.45) // and kept to the steps
+  })
+
+  it('steps off over the last step onto the upper floor', () => {
+    const { round } = climb()
+    const end = round.at(-1)
+    const outward = { dx: 0.05 * Math.cos(radians(70)), dz: 0.05 * Math.sin(radians(70)) } // out across the edge of the last step, at 70 degrees
+    const off = walkSpiral(end, outward, 30).at(-1)
+    expect(off.y).toBeCloseTo(STOREY_HEIGHT, 6)
+    expect(Math.hypot(off.x - centre.x, off.z - centre.z)).toBeGreaterThan(1.15)
+    expect(levelAtHeight(off.y, 2)).toBe(1)
+  })
+
+  it('cannot step off the side half way up', () => {
+    const { round } = climb()
+    const half = round[64] // about half way round
+    const out = Math.atan2(half.z - centre.z, half.x - centre.x)
+    const last = walkSpiral(half, { dx: 0.05 * Math.cos(out), dz: 0.05 * Math.sin(out) }, 30).at(-1)
+    expect(Math.hypot(last.x - centre.x, last.z - centre.z)).toBeLessThan(1.15) // stopped by the rail
+    expect(last.y).toBeGreaterThan(1)
+  })
+
+  it('cannot walk into the post', () => {
+    const { round } = climb()
+    const start = round[10]
+    const inward = Math.atan2(centre.z - start.z, centre.x - start.x)
+    const last = walkSpiral(start, { dx: 0.05 * Math.cos(inward), dz: 0.05 * Math.sin(inward) }, 30).at(-1)
+    expect(Math.hypot(last.x - centre.x, last.z - centre.z)).toBeGreaterThan(0.15 + 0.2)
+  })
+})
+

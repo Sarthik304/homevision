@@ -20,6 +20,9 @@ import {
   stairPath,
   stairProgress,
   stairRails,
+  stairColumn,
+  spiralOpening,
+  SPIRAL_CORE,
   stairRampHeight,
   stairRect,
   stairSize,
@@ -452,6 +455,139 @@ describe('U-shaped stairs', () => {
     expect(reshapeStair(r, stair({ length: 4.5 }), 'u-left')).toEqual({ turn: 'u-left', length: 2.25 })
     expect(reshapeStair(r, stair({ length: 2.4, turn: 'left' }), 'u-right')).toEqual({ turn: 'u-right', length: 2.4 })
     expect(reshapeStair(r, stair({ length: 2.4, turn: 'u-left' }), null)).toEqual({ turn: null, length: 4.8 })
+  })
+})
+
+describe('spiral stairs', () => {
+  // 1 m of tread round a 15 cm column: a circle 2.3 m across, going north, climbing clockwise
+  const spiral = (extra = {}) => stair({ width: 1, direction: 'n', turn: 'spiral-right', x: 0, y: 0, ...extra })
+  const R = SPIRAL_CORE + 1
+  const at = (angleDegrees, radius = 0.65) => ({ x: R + radius * Math.cos((angleDegrees * Math.PI) / 180), y: R + radius * Math.sin((angleDegrees * Math.PI) / 180) })
+  const heightAt = (s, angle, radius) => {
+    const p = at(angle, radius)
+    return heightOnFlights(stairFlights(room({ x: 0, y: 0 }), s), p.x, p.y)
+  }
+
+  it('is a square just holding the circle, whichever way it faces', () => {
+    ;['n', 'e', 's', 'w'].forEach((direction) => expect(stairSize(spiral({ direction }))).toEqual({ w: 2 * R, h: 2 * R }))
+    expect(stairSize(spiral({ width: 0.8 })).w).toBeCloseTo(2 * (SPIRAL_CORE + 0.8), 9)
+  })
+
+  it('is one curved part with a flight\'s worth of steps, going the way it is set to climb', () => {
+    const [part] = stairParts(spiral())
+    expect(part).toMatchObject({ kind: 'spiral', dir: 1, steps: STAIR_STEPS, from: 0, to: 1, r0: SPIRAL_CORE })
+    expect(part.r1).toBeCloseTo(R, 9)
+    expect(stairParts(spiral({ turn: 'spiral-left' }))[0].dir).toBe(-1)
+  })
+
+  it('starts the first step where you step on: heading north from the south, east from the west, and so on', () => {
+    // the middle of the first step is half a step (10 degrees) round from where it starts
+    const middleOfFirstStep = (direction) => {
+      const [part] = stairParts(spiral({ direction }))
+      const angle = part.start + part.dir * (Math.PI / 18)
+      return Math.atan2(Math.sin(angle), Math.cos(angle))
+    }
+    expect(middleOfFirstStep('n')).toBeCloseTo(Math.PI / 2, 9) // straight down the page: south
+    expect(Math.abs(middleOfFirstStep('e'))).toBeCloseTo(Math.PI, 9) // west
+    expect(middleOfFirstStep('s')).toBeCloseTo(-Math.PI / 2, 9) // north
+    expect(middleOfFirstStep('w')).toBeCloseTo(0, 9) // east
+  })
+
+  it('climbs a whole storey in one turn, round the way it winds, and is not there off the ring', () => {
+    const s = spiral()
+    const [part] = stairParts(s)
+    const startDegrees = (part.start * 180) / Math.PI
+    expect(heightAt(s, startDegrees + 1)).toBeCloseTo(0, 1)
+    expect(heightAt(s, startDegrees + 180)).toBeCloseTo(STOREY_HEIGHT / 2, 1)
+    expect(heightAt(s, startDegrees + 359)).toBeCloseTo(STOREY_HEIGHT, 1)
+    expect(heightAt(s, 10, 0.05)).toBe(null) // in the column
+    expect(heightAt(s, 10, 1.3)).toBe(null) // past the edge
+    // anticlockwise, it rises the other way round
+    const left = spiral({ turn: 'spiral-left' })
+    const leftStart = (stairParts(left)[0].start * 180) / Math.PI
+    expect(heightAt(left, leftStart - 90)).toBeCloseTo(STOREY_HEIGHT / 4, 1)
+    expect(heightAt(left, leftStart + 90)).toBeCloseTo((STOREY_HEIGHT * 3) / 4, 1)
+  })
+
+  it('has a wedge for each step, each a riser higher than the last, the last level with the floor above', () => {
+    const steps = stairSteps(spiral())
+    expect(steps).toHaveLength(STAIR_STEPS)
+    steps.forEach((step, i) => {
+      expect(step.poly).toHaveLength(4)
+      expect(step.top).toBeCloseTo((i + 1) * STAIR_RISER, 9)
+    })
+    expect(steps.at(-1).top).toBeCloseTo(STOREY_HEIGHT, 9)
+  })
+
+  it('is outlined as a ring of one edge per step, all on the circle', () => {
+    const outline = stairOutline(spiral())
+    expect(outline).toHaveLength(STAIR_STEPS)
+    outline.forEach((p) => expect(Math.hypot(p.x - R, p.y - R)).toBeCloseTo(R, 9))
+  })
+
+  it('opens as many steps as a person needs to step on and off by: more on a smaller stair', () => {
+    expect(spiralOpening(stairParts(spiral())[0])).toBe(2) // 1 m of tread: each step\'s outer edge is 0.4 m
+    expect(spiralOpening(stairParts(spiral({ width: 0.6 }))[0])).toBe(3)
+    expect(spiralOpening(stairParts(spiral({ width: 3 }))[0])).toBe(1)
+  })
+
+  it('is stepped on over the outer edges of the first steps and off over the last ones\', with everything else fenced', () => {
+    const flights = stairFlights(room({ x: 0, y: 0 }), spiral())
+    const { foot, head, sides } = stairEdges(flights)
+    const [part] = flights
+    const outer = (i) => ({ x: part.cx + part.r1 * Math.cos(part.start + i * (Math.PI / 9)), y: part.cy + part.r1 * Math.sin(part.start + i * (Math.PI / 9)) })
+    expect(foot).toHaveLength(2)
+    expect(foot[0].ax).toBeCloseTo(outer(0).x, 9)
+    expect(foot[1].bx).toBeCloseTo(outer(2).x, 9)
+    expect(head).toHaveLength(2)
+    expect(head[0].ax).toBeCloseTo(outer(16).x, 9)
+    expect(head[1].bx).toBeCloseTo(outer(18).x, 9)
+    expect(sides).toHaveLength(14 + STAIR_STEPS + 1) // the other outer edges, the column, and the seam between the last step and the first
+  })
+
+  it('has a rail along most of the outer edge, climbing with it, and a post in the middle', () => {
+    const rails = stairRails(spiral())
+    expect(rails).toHaveLength(STAIR_STEPS - 4) // all but the two steps either end that you step on and off by
+    rails.forEach((r, i) => {
+      expect(r.by).toBeGreaterThan(r.ay) // each bar climbs
+      if (i > 0) expect(r.ay).toBeCloseTo(rails[i - 1].by, 9) // and meets the next
+    })
+    expect(stairColumn(spiral())).toMatchObject({ x: R, y: R, radius: SPIRAL_CORE, height: STOREY_HEIGHT })
+    expect(stairColumn(stair())).toBe(null)
+  })
+
+  it('draws the way up as an arc round the middle of the steps, and a line for each step', () => {
+    const path = stairPath(spiral())
+    expect(path.length).toBeGreaterThan(10)
+    path.forEach((p) => expect(Math.hypot(p.x - R, p.y - R)).toBeCloseTo((SPIRAL_CORE + R) / 2, 9))
+    expect(stairTreadLines(spiral())).toHaveLength(STAIR_STEPS - 1)
+  })
+
+  it('opens the floor above and the ceiling below as the ring', () => {
+    const lower = room({ id: 1, x: 0, y: 0, width: 10, height: 10, stairs: [spiral({ x: 3, y: 3 })] })
+    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 10, height: 10 })
+    const [opening] = stairwellOutlines([lower, above], above)
+    expect(opening).toHaveLength(STAIR_STEPS)
+    const centre = opening.reduce((c, p) => ({ x: c.x + p.x / STAIR_STEPS, y: c.y + p.y / STAIR_STEPS }), { x: 0, y: 0 })
+    expect(centre.x).toBeCloseTo(3 + R, 6)
+    expect(centre.y).toBeCloseTo(3 + R, 6)
+    const [ceiling] = ceilingOutlines(lower)
+    expect(ceiling).toHaveLength(STAIR_STEPS)
+    expect(Math.min(...ceiling.map((p) => p.x))).toBeGreaterThan(3 - 1e-9)
+  })
+
+  it('is fitted to its room: the whole circle has to go in', () => {
+    const small = room({ width: 3, height: 3 })
+    expect(clampStair(small, spiral({ width: 3 })).width).toBeCloseTo(1.5 - SPIRAL_CORE, 9)
+    expect(canTurn(room({ width: 1.4, height: 8 }), stair(), 'spiral-left')).toBe(false)
+    expect(canTurn(room({ width: 4, height: 8 }), stair(), 'spiral-left')).toBe(true)
+  })
+
+  it('is chosen and left again without a length it never had', () => {
+    const r = room({ width: 8, height: 8 })
+    expect(reshapeStair(r, stair({ length: 4.5 }), 'spiral-right')).toEqual({ turn: 'spiral-right' })
+    expect(reshapeStair(r, stair({ length: 4.5, turn: 'spiral-right' }), null).length).toBeCloseTo(4.5, 9)
+    expect(reshapeStair(r, stair({ length: 4.5, turn: 'spiral-right' }), 'left').length).toBeGreaterThanOrEqual(1.5)
   })
 })
 

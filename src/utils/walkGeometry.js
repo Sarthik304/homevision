@@ -180,7 +180,8 @@ export function buildStairSegments(rooms, level) {
   const segments = []
   allStairs(rooms).forEach(({ level: from, flights, turn }) => {
     const { head, foot, sides } = stairEdges(flights)
-    const blocked = from === level ? [...sides, head] : from + 1 === level ? [...sides, foot] : []
+    // (a spiral's foot and head are a few edges each; the others' are one)
+    const blocked = from === level ? [...sides, ...[].concat(head)] : from + 1 === level ? [...sides, ...[].concat(foot)] : []
     blocked.forEach((edge) => {
       // (a stair in a turned room is worked out in the room's own frame, and its edges carried into the house)
       const a = turn ? turn(edge.ax, edge.az) : { x: edge.ax, y: edge.az }
