@@ -33,8 +33,19 @@ export function mergeGeometries(list) {
   return merged
 }
 
-// one box, `w` x `h` x `d`, centred at (x, y, z)
-export const boxAt = ({ x, y, z, w, h, d }) => new BoxGeometry(w, h, d).translate(x, y, z)
+// one box, `w` x `h` x `d`, centred at (x, y, z). With `face` = [from, to] (measured along x from the box's
+// centre) its +z face runs only that far, so the two ends are slanted: the cut of a mitre where two walls meet.
+export function boxAt({ x, y, z, w, h, d, face }) {
+  const box = new BoxGeometry(w, h, d)
+  if (face) {
+    const position = box.attributes.position
+    for (let i = 0; i < position.count; i++) {
+      if (position.getZ(i) > 0) position.setX(i, face[0] + ((position.getX(i) + w / 2) / w) * (face[1] - face[0]))
+    }
+    box.computeVertexNormals() // each face has its own vertices, so this gives every face a flat normal of its own
+  }
+  return box.translate(x, y, z)
+}
 
 // all these boxes as a single geometry (null when there are none)
 export const boxesToGeometry = (boxes) => mergeGeometries(boxes.map(boxAt))

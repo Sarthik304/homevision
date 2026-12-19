@@ -27,10 +27,20 @@ export function splitByFace(layers, insideSign) {
     // depths measured toward the room, so "inside" is always positive
     const from = insideSign > 0 ? layer.d0 : -layer.d1
     const to = insideSign > 0 ? layer.d1 : -layer.d0
+    // a mitred layer's two ends slant, so where it is cut its stretch along the wall is worked out for that depth
+    const stretchAt = (d) => {
+      if (layer.i0 === undefined) return [layer.s0, layer.s1]
+      const t = (d - layer.d0) / (layer.d1 - layer.d0)
+      return [layer.s0 + (layer.i0 - layer.s0) * t, layer.s1 + (layer.i1 - layer.s1) * t]
+    }
     if (to <= EPS) out.push({ ...layer, outside: true })
     else if (from >= -EPS) out.push({ ...layer, outside: false })
     else {
-      const cut = (a, b, outside) => ({ ...layer, d0: Math.min(a, b), d1: Math.max(a, b), outside })
+      const cut = (a, b, outside) => {
+        const [s0, s1] = stretchAt(a)
+        const [i0, i1] = stretchAt(b)
+        return { ...layer, s0, s1, ...(layer.i0 === undefined ? {} : { i0, i1 }), d0: a, d1: b, outside }
+      }
       out.push(cut(layer.d0, 0, insideSign > 0), cut(0, layer.d1, insideSign < 0))
     }
   })

@@ -197,6 +197,17 @@ describe('splitByFace', () => {
     expect(second).toMatchObject({ d0: 0, d1: 0.115, outside: true })
   })
 
+  it('works out where a mitred layer runs at the cut, so each half ends along the same slanted line', () => {
+    // the outer face (depth -0.1) runs 0-6, the room-facing one (depth +0.1) 0.4-5.6: at the centre it must run 0.2-5.8
+    const [outer, inner] = splitByFace([{ s0: 0, s1: 6, d0: -0.1, d1: 0.1, i0: 0.4, i1: 5.6 }], 1)
+    expect(outer).toMatchObject({ s0: 0, s1: 6, d0: -0.1, d1: 0, outside: true })
+    expect(outer.i0).toBeCloseTo(0.2, 9)
+    expect(outer.i1).toBeCloseTo(5.8, 9)
+    expect(inner.s0).toBeCloseTo(0.2, 9)
+    expect(inner.s1).toBeCloseTo(5.8, 9)
+    expect(inner).toMatchObject({ i0: 0.4, i1: 5.6, d0: 0, d1: 0.1, outside: false })
+  })
+
   it('splits what the real plan builds, so a lone room\'s walls have an outer and an inner face', () => {
     const lone = [room(1, 0, 0, 5, 4)]
     const top = buildWallPlan(lone).get(1).find((d) => d.key === 'top')

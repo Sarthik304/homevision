@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BoxGeometry, PlaneGeometry } from 'three'
-import { boxesToGeometry, mergeGeometries } from './mergeGeometries'
+import { boxAt, boxesToGeometry, mergeGeometries } from './mergeGeometries'
 
 describe('mergeGeometries', () => {
   it('has nothing to make from an empty list', () => {
@@ -45,3 +45,57 @@ describe('mergeGeometries', () => {
     expect(merged.attributes.uv.count).toBe(8)
   })
 })
+
+describe('boxAt with a slanted end', () => {
+  // a wall piece 4 long, 3 high and 0.2 deep, whose room-facing (+z) face runs from 0.3 to 3.6 along it, centred at x = 0
+  const slanted = () => boxAt({ x: 0, y: 1.5, z: 0, w: 4, h: 3, d: 0.2, face: [-1.7, 1.6] })
+  const corners = (geometry, side) => {
+    const p = geometry.attributes.position
+    const xs = new Set()
+    for (let i = 0; i < p.count; i++) if (Math.sign(p.getZ(i)) === side) xs.add(+p.getX(i).toFixed(6))
+    return [...xs].sort((a, b) => a - b)
+  }
+
+  it('is an ordinary box when it has no slant', () => {
+    expect(Array.from(boxAt({ x: 0, y: 0, z: 0, w: 4, h: 1, d: 1 }).attributes.position.array)).toEqual(Array.from(new BoxGeometry(4, 1, 1).attributes.position.array))
+  })
+
+  it('keeps the outer face the full length and shortens the room-facing one by the slant', () => {
+    expect(corners(slanted(), -1)).toEqual([-2, 2])
+    expect(corners(slanted(), 1)).toEqual([-1.7, 1.6])
+  })
+
+  it('stays the same height and depth', () => {
+    const geometry = slanted()
+    geometry.computeBoundingBox()
+    expect(geometry.boundingBox.min.y).toBeCloseTo(0, 6)
+    expect(geometry.boundingBox.max.y).toBeCloseTo(3, 6)
+    expect(geometry.boundingBox.min.z).toBeCloseTo(-0.1, 6)
+    expect(geometry.boundingBox.max.z).toBeCloseTo(0.1, 6)
+  })
+
+  it('tilts the normals of the slanted ends to match, and leaves every normal a unit vector', () => {
+    const geometry = slanted()
+    const normals = geometry.attributes.normal
+    const position = geometry.attributes.position
+    let tilted = 0
+    for (let i = 0; i < normals.count; i++) {
+      expect(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i))).toBeCloseTo(1, 6)
+      // vertices on the start end (x about -2 or -1.7): its normal leans along z as well as -x
+      if (position.getX(i) < -1.6 && normals.getX(i) < -0.5 && Math.abs(normals.getZ(i)) > 0.1) tilted++
+    }
+    expect(tilted).toBeGreaterThan(0)
+  })
+
+  it('joins with other boxes like any other', () => {
+    const merged = boxesToGeometry([{ x: 0, y: 1, z: 0, w: 1, h: 2, d: 0.2 }, { x: 5, y: 1.5, z: 0, w: 4, h: 3, d: 0.2, face: [-1.7, 1.6] }])
+    expect(merged.attributes.position.count).toBe(48)
+    expect(Number.isNaN(merged.attributes.normal.array.find(Number.isNaN))).toBe(false)
+  })
+
+  it('survives a face squeezed to a point, with no broken normals', () => {
+    const point = boxAt({ x: 0, y: 1, z: 0, w: 1, h: 2, d: 0.2, face: [0.1, 0.1] })
+    expect(Array.from(point.attributes.normal.array).every(Number.isFinite)).toBe(true)
+  })
+})
+
