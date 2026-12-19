@@ -167,3 +167,14 @@ describe('getWallPlan', () => {
     expect(getWallPlan([{ ...rooms[0], x: 1 }])).not.toBe(first)
   })
 })
+
+describe('performance', () => {
+  it('plans a big house of rooms that do not line up in a fraction of a second', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const rooms = Array.from({ length: 100 }, (_, i) => room(i + 1, random() * 60, random() * 60, 2 + random() * 4, 2 + random() * 4))
+    const started = performance.now()
+    buildWallPlan(rooms)
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+})

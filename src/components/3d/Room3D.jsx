@@ -20,6 +20,7 @@ const WALL_HEIGHT = 3
 const DOOR_HEIGHT = 2.1
 const WINDOW_SILL = 0.9
 const EPS = 0.001
+const INTERIOR_TOP_STEP = 0.003 // meters
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
@@ -426,7 +427,8 @@ function clipSegments(segments, trimStart, trimEnd, length) {
 }
 
 // splits a wall rectangle into solid boxes around its door/window openings
-function buildSolidSegments(length, openings) {
+// (`top` is where the wall ends; interior walls stop a few millimetres short — see Room3D's use of it)
+function buildSolidSegments(length, openings, top = WALL_HEIGHT) {
   const bounds = new Set([0, length])
   openings.forEach((o) => {
     bounds.add(Math.max(0, Math.min(length, o.start)))
@@ -461,8 +463,8 @@ function buildSolidSegments(length, openings) {
       if (b - cursor > EPS) segments.push({ x: xa, w: xb - xa, y: cursor, h: b - cursor })
       cursor = Math.max(cursor, t)
     })
-    if (WALL_HEIGHT - cursor > EPS) {
-      segments.push({ x: xa, w: xb - xa, y: cursor, h: WALL_HEIGHT - cursor })
+    if (top - cursor > EPS) {
+      segments.push({ x: xa, w: xb - xa, y: cursor, h: top - cursor })
     }
   }
   return segments
@@ -646,7 +648,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, color, glassColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, glassColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -654,15 +656,15 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
     [plannedLayers, length, thickness]
   )
   const builtLayers = useMemo(() => {
-    const solid = buildSolidSegments(length, openings)
+    const solid = buildSolidSegments(length, openings, WALL_HEIGHT - topTrim)
     return layers.map((layer) => {
       const boxes = clipSegments(solid, Math.max(0, layer.s0), Math.max(0, length - layer.s1), length)
       // the part of a layer that runs past the wall's ends is plain masonry (a corner), no openings
-      if (layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT })
-      if (layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT })
+      if (layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT - topTrim })
+      if (layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT - topTrim })
       return { ...layer, boxes }
     })
-  }, [length, openings, layers])
+  }, [length, openings, layers, topTrim])
   const depthLow = Math.min(...layers.map((l) => l.d0))
   const depthHigh = Math.max(...layers.map((l) => l.d1))
   const windowOpenings = openings.filter((o) => o.type === 'window')
@@ -841,7 +843,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
           />
         ))}
 
-      {(room.interiorWalls ?? []).map((wall) => {
+      {(room.interiorWalls ?? []).map((wall, index) => {
         const dx = wall.x2 - wall.x1
         const dy = wall.y2 - wall.y1
         const wallLength = Math.hypot(dx, dy)
@@ -856,6 +858,9 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             position={[midX, 0, midZ]}
             rotation={[0, angle, 0]}
             thickness={wall.thickness}
+            // where interior walls cross each other or meet a room wall their tops would sit in exactly the
+            // same plane and flicker; each stops a different couple of millimetres short, which nobody can see
+            topTrim={INTERIOR_TOP_STEP * (index + 1)}
             color={wall.color ?? wallColor}
             glassColor={palette.glass}
             roomId={room.id}

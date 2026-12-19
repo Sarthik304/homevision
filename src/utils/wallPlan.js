@@ -78,6 +78,18 @@ const isEarlier = (a, b) => {
   return false
 }
 
+// index of the first grid line at or after `value` (grid is sorted)
+function firstIndexAtLeast(grid, value) {
+  let lo = 0
+  let hi = grid.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (grid[mid] < value - EPS) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 // sorted, with values closer together than EPS counted as one
 function uniqueSorted(values) {
   const sorted = [...values].sort((a, b) => a - b)
@@ -131,46 +143,57 @@ export function buildWallPlan(rooms) {
   const gridX = uniqueSorted(xs)
   const gridY = uniqueSorted(ys)
 
-  const pieces = new Map() // `${roomIndex}|${edgeIndex}` -> [{ s0, s1, d0, d1 }]
-  for (let i = 0; i < gridX.length - 1; i++) {
-    for (let j = 0; j < gridY.length - 1; j++) {
-      const cell = { x0: gridX[i], x1: gridX[i + 1], y0: gridY[j], y1: gridY[j + 1] }
-      const cx = (cell.x0 + cell.x1) / 2
-      const cy = (cell.y0 + cell.y1) / 2
-
-      const insideIndex = outlines.findIndex((o) => o.contains(cx, cy))
-      let owner = null
-      let ownerRank = null
-      for (const edge of edges) {
-        const { strip } = edge
-        if (cx < strip.x0 || cx > strip.x1 || cy < strip.y0 || cy > strip.y1) continue
-        // the room the cell is inside wins; then horizontal walls (they own corners); then draw order
-        const rank = [edge.roomIndex === insideIndex ? 0 : 1, edge.horizontal ? 0 : 1, edge.roomIndex, edge.edgeIndex]
-        if (!ownerRank || isEarlier(rank, ownerRank)) {
-          owner = edge
-          ownerRank = rank
-        }
+  // only the cells inside some wall strip matter: gather each strip's cells (found by binary search on
+  // the grid) instead of testing every cell against every wall — which would crawl on plans whose
+  // rooms don't line up
+  const candidates = new Map() // `${i}|${j}` -> { i, j, edges: [...] }
+  edges.forEach((edge) => {
+    const { strip } = edge
+    for (let i = firstIndexAtLeast(gridX, strip.x0); i < gridX.length - 1 && gridX[i + 1] <= strip.x1 + EPS; i++) {
+      for (let j = firstIndexAtLeast(gridY, strip.y0); j < gridY.length - 1 && gridY[j + 1] <= strip.y1 + EPS; j++) {
+        const id = `${i}|${j}`
+        if (!candidates.has(id)) candidates.set(id, { i, j, edges: [] })
+        candidates.get(id).edges.push(edge)
       }
-      if (!owner) continue
-
-      // the cell in the owning wall's own terms: along it (s), and across it (d, +ve into the room)
-      const { S, u, n } = owner
-      const lz = { x: -u.y, y: u.x } // the wall group's local +z, as a house-plane direction
-      const sign = lz.x * n.x + lz.y * n.y
-      const corners = [
-        [cell.x0, cell.y0],
-        [cell.x1, cell.y0],
-        [cell.x0, cell.y1],
-        [cell.x1, cell.y1],
-      ]
-      const along = corners.map(([px, py]) => (px - S.x) * u.x + (py - S.y) * u.y)
-      const across = corners.map(([px, py]) => ((px - S.x) * n.x + (py - S.y) * n.y) * sign)
-      const piece = { s0: Math.min(...along), s1: Math.max(...along), d0: Math.min(...across), d1: Math.max(...across) }
-      const id = `${owner.roomIndex}|${owner.edgeIndex}`
-      if (!pieces.has(id)) pieces.set(id, [])
-      pieces.get(id).push(piece)
     }
-  }
+  })
+
+  const pieces = new Map() // `${roomIndex}|${edgeIndex}` -> [{ s0, s1, d0, d1 }]
+  candidates.forEach(({ i, j, edges: touching }) => {
+    const cell = { x0: gridX[i], x1: gridX[i + 1], y0: gridY[j], y1: gridY[j + 1] }
+    const cx = (cell.x0 + cell.x1) / 2
+    const cy = (cell.y0 + cell.y1) / 2
+
+    const insideIndex = outlines.findIndex((o) => o.contains(cx, cy))
+    let owner = null
+    let ownerRank = null
+    for (const edge of touching) {
+      // the room the cell is inside wins; then horizontal walls (they own corners); then draw order
+      const rank = [edge.roomIndex === insideIndex ? 0 : 1, edge.horizontal ? 0 : 1, edge.roomIndex, edge.edgeIndex]
+      if (!ownerRank || isEarlier(rank, ownerRank)) {
+        owner = edge
+        ownerRank = rank
+      }
+    }
+    if (!owner) return
+
+    // the cell in the owning wall's own terms: along it (s), and across it (d, +ve into the room)
+    const { S, u, n } = owner
+    const lz = { x: -u.y, y: u.x } // the wall group's local +z, as a house-plane direction
+    const sign = lz.x * n.x + lz.y * n.y
+    const corners = [
+      [cell.x0, cell.y0],
+      [cell.x1, cell.y0],
+      [cell.x0, cell.y1],
+      [cell.x1, cell.y1],
+    ]
+    const along = corners.map(([px, py]) => (px - S.x) * u.x + (py - S.y) * u.y)
+    const across = corners.map(([px, py]) => ((px - S.x) * n.x + (py - S.y) * n.y) * sign)
+    const piece = { s0: Math.min(...along), s1: Math.max(...along), d0: Math.min(...across), d1: Math.max(...across) }
+    const id = `${owner.roomIndex}|${owner.edgeIndex}`
+    if (!pieces.has(id)) pieces.set(id, [])
+    pieces.get(id).push(piece)
+  })
 
   const plan = new Map()
   outlines.forEach((outline, roomIndex) => {
@@ -197,9 +220,12 @@ export function buildWallPlan(rooms) {
 
 // the plan only depends on these, so edits that don't touch them (furniture, colours, pictures…)
 // reuse the last plan instead of rebuilding it for every room on every frame
+let lastRooms = null
 let lastSignature = null
 let lastPlan = null
 export function getWallPlan(rooms) {
+  if (rooms === lastRooms) return lastPlan // the same list as a moment ago (every room asks once per render)
+  lastRooms = rooms
   const signature = JSON.stringify(
     rooms.map((r) => [r.id, r.x, r.y, r.width, r.height, r.shape, r.notchWidth, r.notchHeight, r.rotation, r.walls, r.wallThickness])
   )
