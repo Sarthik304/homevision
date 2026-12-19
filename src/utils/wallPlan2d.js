@@ -2,6 +2,8 @@
 // a door or window opens. This turns a planned wall (the same boxes the 3D view builds — see wallPlan.js)
 // into flat rectangles for the plan, so the two views always agree.
 
+import { pieceFace } from './wallGeometry'
+
 const EPS = 1e-6
 
 // [a, b] with the stretches in `cuts` ([[start, end], …]) taken out
@@ -50,6 +52,26 @@ export function wallMasonryRects(room, def, openings = []) {
     })
   })
   return rects
+}
+
+// -> [[{ x, y }, …], …] in metres, measured from the room's top-left corner like the rectangles above: the same
+// masonry as outlines, which is what a wall with slanted ends needs (a four-sided room's corners are mitres).
+// Each piece is the outline of one box of the wall between its openings, outer face first.
+export function wallMasonryPolygons(room, def, openings = []) {
+  const [, phi] = def.rotation
+  const cos = Math.cos(phi)
+  const sin = Math.sin(phi)
+  const cuts = openings.map((o) => openingRange(def.length, o))
+  const point = (s, d) => {
+    const along = s - def.length / 2
+    return { x: room.width / 2 + def.position[0] + along * cos + d * sin, y: room.height / 2 + def.position[2] - along * sin + d * cos }
+  }
+  return def.layers.flatMap((layer) =>
+    without(layer.s0, layer.s1, cuts).map(([a, b]) => {
+      const [faceFrom, faceTo] = layer.i0 === undefined ? [a, b] : pieceFace(layer, a, b, def.length)
+      return [point(a, layer.d0), point(b, layer.d0), point(faceTo, layer.d1), point(faceFrom, layer.d1)]
+    })
+  )
 }
 
 // points along a door's swing: a quarter circle from the closed leaf (along the wall) to the open

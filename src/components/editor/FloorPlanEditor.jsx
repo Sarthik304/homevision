@@ -27,11 +27,12 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
-import { getRoomWallLayout } from '../../utils/wallGeometry'
+import { WALL_THICKNESS, getRoomWallLayout } from '../../utils/wallGeometry'
+import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors } from '../../utils/doorLeaf'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
-import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
+import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 
@@ -149,17 +150,26 @@ function StairsDrawing({ room, stair, color, onMove }) {
   )
 }
 
-// each wall's planned masonry (the same boxes the 3D view builds), cut for its doors and windows, in plan pixels
+// each wall's planned masonry (the same boxes the 3D view builds), cut for its doors and windows, in plan pixels.
+// A four-sided room's corners are mitres, so its walls come as outlines (`polygons`) instead of rectangles. `centre`
+// is how far the wall's centre line is inside the room's outline: nothing for walls planned with their neighbours,
+// which are centred on it, half a thickness for the rest, which are built just inside it.
 function plannedMasonry(room, rooms) {
   const openings = [...(room.doors ?? []), ...(room.windows ?? [])]
+  const centre = isPlannable(room) ? 0 : ((room.wallThickness ?? WALL_THICKNESS) / 2) * SCALE
   return Object.fromEntries(
-    getRoomWallLayout(room, rooms).defs.map((def) => [
-      def.key,
-      {
-        rects: wallMasonryRects(room, def, openings.filter((o) => o.wall === def.key)).map((r) => ({ x: r.x * SCALE, y: r.y * SCALE, w: r.w * SCALE, h: r.h * SCALE })),
-        half: def.pictureDepth * SCALE,
-      },
-    ])
+    getRoomWallLayout(room, rooms).defs.map((def) => {
+      const cut = openings.filter((o) => o.wall === def.key)
+      return [
+        def.key,
+        {
+          rects: room.shape === 'quad' ? [] : wallMasonryRects(room, def, cut).map((r) => ({ x: r.x * SCALE, y: r.y * SCALE, w: r.w * SCALE, h: r.h * SCALE })),
+          polygons: room.shape === 'quad' ? wallMasonryPolygons(room, def, cut).map((polygon) => polygon.flatMap((p) => [p.x * SCALE, p.y * SCALE])) : [],
+          half: def.pictureDepth * SCALE,
+          centre,
+        },
+      ]
+    })
   )
 }
 
@@ -216,6 +226,9 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
         {built?.rects.map((r, i) => (
           <Rect key={`masonry-${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={wallFill} stroke={wallFill} strokeWidth={0.4} listening={false} />
         ))}
+        {built?.polygons.map((points, i) => (
+          <Line key={`mitred-${i}`} points={points} closed fill={wallFill} stroke={wallFill} strokeWidth={0.4} lineJoin="round" listening={false} />
+        ))}
 
         {!built && solids.map(([s, e2], i) => {
           const [sx, sy] = toPoint(s)
@@ -267,7 +280,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
             [-1, 0, 1].map((k) => (
               <Line
                 key={`${win.id}-${k}`}
-                points={[sx + nx * k * built.half, sy + ny * k * built.half, ex + nx * k * built.half, ey + ny * k * built.half]}
+                points={[sx + nx * (built.centre + k * built.half), sy + ny * (built.centre + k * built.half), ex + nx * (built.centre + k * built.half), ey + ny * (built.centre + k * built.half)]}
                 stroke={color.window}
                 strokeWidth={k === 0 ? 1.6 : 1}
                 listening={false}
@@ -285,7 +298,9 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
           const [cx, cy] = toPoint(mid)
           if (built) {
             // the leaf, opened square to the wall into the room, and the arc it sweeps
-            const [hx, hy] = toPoint(start)
+            const [edgeX, edgeY] = toPoint(start)
+            const hx = edgeX + nx * built.centre // (from the wall's centre line, which is inside the outline of a room not planned with its neighbours)
+            const hy = edgeY + ny * built.centre
             return (
               <Group key={d.id} listening={false}>
                 <Line points={[hx, hy, hx + nx * w, hy + ny * w]} stroke={color.muted} strokeWidth={1.2} />
@@ -347,14 +362,15 @@ function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected,
   )
 }
 
-function QuadRoomWalls({ room, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
+function QuadRoomWalls({ room, rooms, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
   return (
     <EdgeWalls
       edges={getQuadEdges(pixelCorners)}
       walls={room.walls ?? DEFAULT_WALLS}
-      doors={room.doors ?? []}
+      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
       windows={room.windows ?? []}
       pictures={room.pictures ?? []}
+      masonry={plannedMasonry(room, rooms)}
       isSelected={isSelected}
       color={color}
       selectedWallKey={selectedWallKey}
@@ -1813,6 +1829,7 @@ export default function FloorPlanEditor() {
                 ) : isQuad ? (
                   <QuadRoomWalls
                     room={room}
+                    rooms={rooms}
                     pixelCorners={pixelCorners}
                     isSelected={isSelected}
                     color={color}
