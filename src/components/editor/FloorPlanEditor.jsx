@@ -32,7 +32,7 @@ import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import { roomPointToHouse } from '../../utils/sharedWalls'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
-import { stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
+import { stairColumn, stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -107,6 +107,7 @@ function solidWallStretches(lengthPx, doors) {
 function StairsDrawing({ room, stair, color, onMove }) {
   const { w, h } = stairSize(stair)
   const parts = stairParts(stair)
+  const column = stairColumn(stair)
   const path = stairPath(stair).flatMap((p) => [p.x * SCALE, p.y * SCALE])
   const grab = (e) => {
     e.cancelBubble = true // moving the stairs must not move the room behind them
@@ -131,9 +132,14 @@ function StairsDrawing({ room, stair, color, onMove }) {
       onMouseEnter={(e) => (e.target.getStage().container().style.cursor = 'move')}
       onMouseLeave={(e) => (e.target.getStage().container().style.cursor = 'default')}
     >
-      {parts.map((part, i) => (
-        <Rect key={i} x={part.x0 * SCALE} y={part.y0 * SCALE} width={(part.x1 - part.x0) * SCALE} height={(part.y1 - part.y0) * SCALE} fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
-      ))}
+      {parts.map((part, i) =>
+        part.kind === 'spiral' ? (
+          <Line key={i} points={stairOutline(stair).flatMap((p) => [p.x * SCALE, p.y * SCALE])} closed fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
+        ) : (
+          <Rect key={i} x={part.x0 * SCALE} y={part.y0 * SCALE} width={(part.x1 - part.x0) * SCALE} height={(part.y1 - part.y0) * SCALE} fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
+        )
+      )}
+      {column && <Circle x={column.x * SCALE} y={column.y * SCALE} radius={column.radius * SCALE} fill={color.text} listening={false} />}
       {stairTreadLines(stair).map((line, i) => (
         <Line key={i} points={line.map((v) => v * SCALE)} stroke={color.text} strokeWidth={0.8} opacity={0.7} listening={false} />
       ))}

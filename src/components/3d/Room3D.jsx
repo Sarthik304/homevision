@@ -13,8 +13,8 @@ import DoorLeaf from './DoorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
-import { ceilingOutlines, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
-import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
+import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
+import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
@@ -509,13 +509,17 @@ function buildPolygonShape(points, width, height, flipY, holes = []) {
 // with a handrail along each open side. Built in the stair's own footprint, which sits at its place in the room.
 const RAIL_SIZE = 0.04
 function Stairs({ room, stair, color, railColor }) {
+  // each step is a block (a wedge, for a spiral stair) from the floor up to its top
   const geometry = useMemo(
     () =>
-      boxesToGeometry(
-        stairSteps(stair).map(({ x0, y0, x1, y1, top }) => ({ x: (x0 + x1) / 2, y: top / 2, z: (y0 + y1) / 2, w: x1 - x0, h: top, d: y1 - y0 }))
+      mergeGeometries(
+        stairSteps(stair).map(({ x0, y0, x1, y1, top, poly }) =>
+          poly ? prismAt(poly, top) : boxAt({ x: (x0 + x1) / 2, y: top / 2, z: (y0 + y1) / 2, w: x1 - x0, h: top, d: y1 - y0 })
+        )
       ),
     [stair]
   )
+  const column = useMemo(() => stairColumn(stair), [stair])
   useEffect(() => () => geometry?.dispose(), [geometry])
   const rails = useMemo(
     () =>
@@ -537,6 +541,12 @@ function Stairs({ room, stair, color, railColor }) {
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshStandardMaterial color={color} />
       </mesh>
+      {column && (
+        <mesh position={[column.x, column.height / 2, column.y]} castShadow>
+          <cylinderGeometry args={[column.radius, column.radius, column.height, 20]} />
+          <meshStandardMaterial color={railColor} />
+        </mesh>
+      )}
       {rails.map((rail, i) => (
         <mesh key={i} position={rail.position} rotation={[rail.rotation[0], rail.rotation[1], 0, 'YXZ']} castShadow>
           <boxGeometry args={[RAIL_SIZE, RAIL_SIZE, rail.length]} />

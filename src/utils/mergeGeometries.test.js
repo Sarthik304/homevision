@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BoxGeometry, PlaneGeometry } from 'three'
-import { boxAt, boxesToGeometry, mergeGeometries } from './mergeGeometries'
+import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from './mergeGeometries'
 
 describe('mergeGeometries', () => {
   it('has nothing to make from an empty list', () => {
@@ -96,6 +96,53 @@ describe('boxAt with a slanted end', () => {
   it('survives a face squeezed to a point, with no broken normals', () => {
     const point = boxAt({ x: 0, y: 1, z: 0, w: 1, h: 2, d: 0.2, face: [0.1, 0.1] })
     expect(Array.from(point.attributes.normal.array).every(Number.isFinite)).toBe(true)
+  })
+})
+
+describe('prismAt', () => {
+  const wedge = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1.8, y: 0.6 }, { x: 0.2, y: 0.6 }]
+
+  it('stands from the floor to its height over the outline', () => {
+    const geometry = prismAt(wedge, 1.5)
+    geometry.computeBoundingBox()
+    expect(geometry.boundingBox.min.toArray()).toEqual([0, 0, 0])
+    expect(geometry.boundingBox.max.x).toBeCloseTo(2, 6)
+    expect(geometry.boundingBox.max.y).toBeCloseTo(1.5, 6)
+    expect(geometry.boundingBox.max.z).toBeCloseTo(0.6, 6)
+  })
+
+  it('has a top, a bottom and a side for each edge, each with its own vertices like a box', () => {
+    const geometry = prismAt(wedge, 1)
+    expect(geometry.attributes.position.count).toBe(4 + 4 + 4 * 4)
+    expect(geometry.index.count).toBe((2 + 2 + 4 * 2) * 3)
+    expect(Math.max(...geometry.index.array)).toBe(geometry.attributes.position.count - 1)
+  })
+
+  it('faces every surface outward: up on top, down underneath, and away from the middle at the sides', () => {
+    const geometry = prismAt(wedge, 1)
+    const position = geometry.attributes.position
+    const normal = geometry.attributes.normal
+    const index = geometry.index.array
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [index[t], index[t + 1], index[t + 2]]
+      const u = [position.getX(b) - position.getX(a), position.getY(b) - position.getY(a), position.getZ(b) - position.getZ(a)]
+      const v = [position.getX(c) - position.getX(a), position.getY(c) - position.getY(a), position.getZ(c) - position.getZ(a)]
+      const wound = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] // the way the triangle faces, by its winding
+      const declared = [normal.getX(a), normal.getY(a), normal.getZ(a)]
+      expect(wound[0] * declared[0] + wound[1] * declared[1] + wound[2] * declared[2]).toBeGreaterThan(0)
+    }
+    // the top faces up
+    let up = 0
+    for (let i = 0; i < normal.count; i++) if (normal.getY(i) > 0.99) up++
+    expect(up).toBe(4)
+  })
+
+  it('works whichever way round the outline is given, and merges with boxes', () => {
+    const reversed = prismAt([...wedge].reverse(), 1)
+    reversed.computeBoundingBox()
+    expect(reversed.boundingBox.max.y).toBeCloseTo(1, 6)
+    const merged = mergeGeometries([prismAt(wedge, 1), boxAt({ x: 5, y: 0.5, z: 0, w: 1, h: 1, d: 1 })])
+    expect(merged.attributes.position.count).toBe(24 + 24)
   })
 })
 
