@@ -2,7 +2,9 @@
 // furniture become 2D segments in "house" coordinates — the same x/z space rooms use before
 // HouseViewer recenters the house on the grid — and the player is a circle that gets pushed out
 // of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
-import { INTERIOR_WALL_THICKNESS, getRoomWallLayout } from './wallGeometry'
+import { INTERIOR_WALL_THICKNESS, getRoomWallLayout, wallInwardSign } from './wallGeometry'
+import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
+import { openingRange } from './wallPlan2d'
 
 export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
 export const EYE_HEIGHT = 1.6 // meters
@@ -101,6 +103,20 @@ export function buildWalkSegments(rooms) {
             doors.filter((d) => d.wall === def.key)
           )
         )
+        // each door's leaf stands open square to the wall, so it is something to bump into too
+        ownedDoors(room, rooms)
+          .filter((d) => d.wall === def.key)
+          .forEach((door) => {
+            const [start, end] = openingRange(def.length, door)
+            const inward = rotY(0, wallInwardSign(def.position, def.rotation[1]), def.rotation[1])
+            const along = rotY(start + DOOR_LEAF_HOLD - def.length / 2, 0, def.rotation[1])
+            const hingeX = def.position[0] + along.x + inward.x * def.pictureDepth
+            const hingeZ = def.position[2] + along.z + inward.z * def.pictureDepth
+            const reach = end - start - DOOR_LEAF_HOLD
+            const hinge = roomLocalToHouse(room, hingeX, hingeZ)
+            const tip = roomLocalToHouse(room, hingeX + inward.x * reach, hingeZ + inward.z * reach)
+            segments.push({ ax: hinge.x, az: hinge.z, bx: tip.x, bz: tip.z, r: DOOR_LEAF_THICKNESS / 2 })
+          })
       })
 
     ;(room.interiorWalls ?? []).forEach((wall) => {

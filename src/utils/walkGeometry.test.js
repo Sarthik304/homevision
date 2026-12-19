@@ -38,9 +38,31 @@ describe('buildWalkSegments', () => {
     expect(buildWalkSegments([room])).toHaveLength(1)
   })
 
-  it('splits a wall into two stretches around a door', () => {
+  it('splits a wall into two stretches around a door, and adds the open door itself', () => {
     const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
-    expect(buildWalkSegments([room])).toHaveLength(5)
+    // 3 plain walls + the right wall in two stretches + the door leaf
+    expect(buildWalkSegments([room])).toHaveLength(4 + 2 + 1 - 1)
+  })
+
+  it('stands the door leaf open square to its wall, reaching into the room by the width of the door', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const leaf = buildWalkSegments([room]).find((s) => s.r === 0.02)
+    expect(Math.hypot(leaf.bx - leaf.ax, leaf.bz - leaf.az)).toBeCloseTo(0.9 - 0.02, 3)
+    expect(leaf.az).toBeCloseTo(leaf.bz, 6) // the right wall runs up and down, so the open leaf runs straight across the room
+    expect(leaf.bx).toBeLessThan(leaf.ax) // from the wall toward the room's inside (left of the right wall)
+  })
+
+  it('has one leaf for a doorway two rooms share, not two', () => {
+    const a = makeRoom({ id: 1, x: 0, doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const b = makeRoom({ id: 2, x: a.width, doors: [{ id: 'd', wall: 'left', offset: 0.5, width: 0.9 }] })
+    expect(buildWalkSegments([a, b]).filter((s) => s.r === 0.02)).toHaveLength(1)
+  })
+
+  it('leaves the middle of the doorway clear for the player to walk through', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const segments = buildWalkSegments([room])
+    const doorwayMiddle = { x: room.width, z: room.height / 2 }
+    expect(resolveCollisions(doorwayMiddle, segments)).toEqual(doorwayMiddle)
   })
 
   it('adds 4 edges per furniture item and 1+ per interior wall', () => {

@@ -28,6 +28,7 @@ import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
 import { getRoomWallLayout } from '../../utils/wallGeometry'
+import { ownedDoors } from '../../utils/doorLeaf'
 import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -125,7 +126,7 @@ function RoomWalls({ room, rooms, pixelW, pixelH, isSelected, color, selectedWal
     <EdgeWalls
       edges={edges}
       walls={room.walls ?? DEFAULT_WALLS}
-      doors={room.doors ?? []}
+      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
       windows={room.windows ?? []}
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
@@ -286,7 +287,7 @@ function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected,
     <EdgeWalls
       edges={getLEdges(pixelW, pixelH, pixelNW, pixelNH)}
       walls={room.walls ?? DEFAULT_L_WALLS}
-      doors={room.doors ?? []}
+      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
       windows={room.windows ?? []}
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
