@@ -46,6 +46,7 @@ const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
+  const scene = useThree((s) => s.scene)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
   const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, ground: levelElevation(start.level ?? 0), target: null, targetBest: Infinity, targetStalled: 0 })
   const keys = useRef(new Set())
@@ -56,13 +57,18 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
   const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft })
   latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft }
 
-  // while developing, the walker's state is reachable from the browser console (and from automated tests),
-  // so a test can read where you are and turn you to face something. Not present in the production build.
+  // while developing, the walker's state and the scene are reachable from the browser console (and from
+  // automated tests), so a test can read where you are, turn you to face something, and look at what you see.
+  // Not present in the production build.
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
     window.__homevisionWalk = player.current
-    return () => delete window.__homevisionWalk
-  }, [])
+    window.__homevisionScene = scene
+    return () => {
+      delete window.__homevisionWalk
+      delete window.__homevisionScene
+    }
+  }, [scene])
 
   // tell the scene where you are while you walk (doors swing open as you come near), and that you are gone when you leave
   useEffect(() => {

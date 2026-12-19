@@ -47,7 +47,7 @@ export default function DoorLeaf({ position, width, reach, insideSign, color, on
   return (
     <group position={position}>
       <group ref={doorway} position={[width / 2 - (width - reach), 0, 0]} />
-      <group ref={leaf}>
+      <group ref={leaf} name="door-leaf">
         <mesh position={[reach / 2, DOOR_LEAF_HEIGHT / 2, 0]} castShadow receiveShadow onClick={onClick}>
           <boxGeometry args={[reach, DOOR_LEAF_HEIGHT, DOOR_LEAF_THICKNESS]} />
           <meshStandardMaterial color={color} />
