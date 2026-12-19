@@ -97,6 +97,12 @@ describe('sanitizeRooms', () => {
     expect('stairs' in sanitizeRooms([bare()])[0]).toBe(false)
   })
 
+  it('keeps a stair that turns, and drops a turn it does not know', () => {
+    const [room] = sanitizeRooms([bare({ stairs: [{ id: 's1', x: 0, y: 0, width: 1, length: 2.4, direction: 'n', turn: 'left' }, { id: 's2', x: 0, y: 0, width: 1, length: 4, direction: 'n', turn: 'around' }] })])
+    expect(room.stairs[0].turn).toBe('left')
+    expect('turn' in room.stairs[1]).toBe(false)
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

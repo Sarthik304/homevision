@@ -158,6 +158,25 @@ describe('stairs', () => {
     expect(stairsOf(1)).toEqual([])
   })
 
+  it('turns a stair into an L-shaped one with a landing, and back to a straight one', () => {
+    store().addStairs(1)
+    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { turn: 'left', length: 2.4 })
+    expect(stairsOf(1)[0]).toMatchObject({ turn: 'left', length: 2.4 })
+    store().updateStairs(1, stair.id, { turn: null, length: 4.8 })
+    expect(stairsOf(1)[0]).toMatchObject({ length: 4.8 })
+    expect('turn' in stairsOf(1)[0]).toBe(false)
+  })
+
+  it('keeps an L-shaped stair inside its room, landing and all', () => {
+    store().addStairs(1)
+    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { turn: 'right', length: 2.4, x: 999, y: 999 })
+    const moved = stairsOf(1)[0]
+    expect(moved.x + 3.4).toBeLessThanOrEqual(12 + 1e-9) // a 3.4 m square in the 12 x 10 living room
+    expect(moved.y + 3.4).toBeLessThanOrEqual(10 + 1e-9)
+  })
+
   it('keeps a dragged stair inside its room', () => {
     store().addStairs(1)
     const [stair] = stairsOf(1)

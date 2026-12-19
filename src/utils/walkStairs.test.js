@@ -10,23 +10,26 @@ const base = { x: 0, y: 0, width: 10, height: 10, shape: 'rect', rotation: 0, wa
 const ground = { ...base, id: 1, stairs: [{ id: 's', x: 1, y: 1, width: 1, length: 4.5, direction: 'n' }] }
 const upper = { ...base, id: 2, level: 1, stairs: [] }
 const rooms = [ground, upper]
-const floors = [0, 1].map((level) => buildLevelSegments(rooms, level))
-const stairs = allStairs(rooms)
 
-// a walker who starts at (x, z) with feet at height y and takes steps of (dx, dz), as the walkthrough does
-function walk(start, step, count) {
-  let { x, z, y } = start
-  const trail = []
-  for (let i = 0; i < count; i++) {
-    const level = levelAtHeight(y, 2)
-    const moved = resolveCollisions({ x: x + step.dx, z: z + step.dz }, floors[level])
-    x = moved.x
-    z = moved.z
-    y = groundHeightAt(stairs, x, z, y, 2)
-    trail.push({ x, z, y })
+// a walker in `houseRooms` who starts at (x, z) with feet at height y and takes steps of (dx, dz), as the walkthrough does
+function walkerIn(houseRooms) {
+  const floors = [0, 1].map((level) => buildLevelSegments(houseRooms, level))
+  const stairsIn = allStairs(houseRooms)
+  return (start, step, count) => {
+    let { x, z, y } = start
+    const trail = []
+    for (let i = 0; i < count; i++) {
+      const level = levelAtHeight(y, 2)
+      const moved = resolveCollisions({ x: x + step.dx, z: z + step.dz }, floors[level])
+      x = moved.x
+      z = moved.z
+      y = groundHeightAt(stairsIn, x, z, y, 2)
+      trail.push({ x, z, y })
+    }
+    return trail
   }
-  return trail
 }
+const walk = walkerIn(rooms)
 
 describe('stair segments', () => {
   it('closes the sides and the head on the floor the stairs start from', () => {
@@ -85,5 +88,85 @@ describe('walking up and down', () => {
     const last = walk({ x: 1.5, z: 8, y: STOREY_HEIGHT }, { dx: 0, dz: -0.05 }, 60).at(-1)
     expect(last.z).toBeGreaterThan(5.5 + 0.25) // stopped by the closed foot of the opening
     expect(last.y).toBeCloseTo(STOREY_HEIGHT, 6)
+  })
+})
+
+// the same two floors with an L-shaped stair: 1 m flights of 2.4 m and a landing, going north and turning left,
+// footprint x 4-7.4, y 2-5.4: the first flight is x 6.4-7.4 (foot at the south, y 5.4), the landing x 6.4-7.4 / y 2-3
+// and the second flight x 4-6.4 / y 2-3, rising west to its head at x = 4
+const lGround = { ...ground, stairs: [{ id: 'l', x: 4, y: 2, width: 1, length: 2.4, direction: 'n', turn: 'left' }] }
+const lRooms = [lGround, upper]
+const walkL = walkerIn(lRooms)
+
+describe('L-shaped stair segments', () => {
+  it('fences all round on the floor it starts from, except the foot', () => {
+    const segments = buildStairSegments(lRooms, 0)
+    expect(segments).toHaveLength(5) // the four sides and the head
+    expect(segments.some((s) => s.az === 5.4 && s.bz === 5.4)).toBe(false) // the foot stays open
+    expect(segments.some((s) => s.ax === 4 && s.bx === 4)).toBe(true) // the head, at the west end of the second flight
+  })
+
+  it('fences all round the opening upstairs, except the head', () => {
+    const segments = buildStairSegments(lRooms, 1)
+    expect(segments).toHaveLength(5) // the four sides and the foot
+    expect(segments.some((s) => s.az === 5.4 && s.bz === 5.4)).toBe(true)
+    expect(segments.some((s) => s.ax === 4 && s.bx === 4)).toBe(false)
+  })
+})
+
+describe('walking an L-shaped stair', () => {
+  const up = () => {
+    const first = walkL({ x: 6.9, z: 7, y: 0 }, { dx: 0, dz: -0.05 }, 90) // up the first flight onto the landing
+    const onLanding = first.at(-1)
+    const second = walkL({ x: onLanding.x, z: onLanding.z, y: onLanding.y }, { dx: -0.05, dz: 0 }, 110) // turn left, up the second flight and off
+    return { first, onLanding, second }
+  }
+
+  it('climbs the first flight to the landing, half way up the storey', () => {
+    const { first, onLanding } = up()
+    expect(onLanding.z).toBeLessThan(3) // on the landing
+    expect(onLanding.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
+    first.forEach((p, i) => i > 0 && expect(p.y - first[i - 1].y).toBeLessThan(0.1))
+  })
+
+  it('turns on the landing, climbs the second flight and steps off onto the upper floor', () => {
+    const { second } = up()
+    const last = second.at(-1)
+    expect(last.x).toBeLessThan(4) // came off the head
+    expect(last.y).toBeCloseTo(STOREY_HEIGHT, 6)
+    expect(levelAtHeight(last.y, 2)).toBe(1)
+    second.forEach((p, i) => i > 0 && expect(p.y - second[i - 1].y).toBeLessThan(0.1)) // never a jump
+  })
+
+  it('is level over the landing', () => {
+    const { first } = up()
+    const heights = first.filter((p) => p.z < 3).map((p) => p.y) // those on the landing
+    expect(heights.length).toBeGreaterThan(5)
+    heights.forEach((y) => expect(y).toBeCloseTo(STOREY_HEIGHT / 2, 6))
+  })
+
+  it('comes back down the same way', () => {
+    const across = walkL({ x: 3, z: 2.5, y: STOREY_HEIGHT }, { dx: 0.05, dz: 0 }, 70) // from the upper floor into the head, down the second flight
+    const onLanding = across.at(-1)
+    expect(onLanding.x).toBeGreaterThan(6.4 - 0.05)
+    expect(onLanding.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
+    const down = walkL({ x: onLanding.x, z: onLanding.z, y: onLanding.y }, { dx: 0, dz: 0.05 }, 100)
+    expect(down.at(-1).z).toBeGreaterThan(5.4)
+    expect(down.at(-1).y).toBeCloseTo(0, 6)
+  })
+
+  it('cannot cut across the corner the L leaves empty, from either floor', () => {
+    const below = walkL({ x: 5, z: 4.5, y: 0 }, { dx: 0.05, dz: 0 }, 60).at(-1) // towards the first flight's open side
+    expect(below.x).toBeLessThan(6.4 - 0.25)
+    expect(below.y).toBe(0)
+    const above = walkL({ x: 5, z: 4.5, y: STOREY_HEIGHT }, { dx: 0, dz: -0.05 }, 60).at(-1) // towards the opening upstairs
+    expect(above.z).toBeGreaterThan(3 + 0.25)
+    expect(above.y).toBeCloseTo(STOREY_HEIGHT, 6)
+  })
+
+  it('cannot walk off the landing past its edge', () => {
+    const last = walkL({ x: 6.9, z: 2.6, y: STOREY_HEIGHT / 2 }, { dx: 0, dz: -0.05 }, 40).at(-1)
+    expect(last.z).toBeGreaterThan(2 + 0.25)
+    expect(last.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
   })
 })

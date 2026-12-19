@@ -143,12 +143,13 @@ export function buildWalkSegments(rooms, level = null) {
 const STAIR_RAIL_RADIUS = 0.04
 
 // What a flight of stairs blocks on a given floor, as segments:
-//  - on the floor it starts from: both sides, and its head (nobody walks in from under the floor above);
-//  - on the floor it climbs to: both sides and its foot, leaving the head open — the way on and off.
+//  - on the floor it starts from: its sides, and its head (nobody walks in from under the floor above);
+//  - on the floor it climbs to: its sides and its foot, leaving the head open — the way on and off.
+// (an L-shaped stair's sides run round its landing as well)
 export function buildStairSegments(rooms, level) {
   const segments = []
-  allStairs(rooms).forEach(({ level: from, stair, rect }) => {
-    const { head, foot, sides } = stairEdges(rect, stair.direction)
+  allStairs(rooms).forEach(({ level: from, flights }) => {
+    const { head, foot, sides } = stairEdges(flights)
     const blocked = from === level ? [...sides, head] : from + 1 === level ? [...sides, foot] : []
     blocked.forEach((edge) => segments.push({ ...edge, r: STAIR_RAIL_RADIUS }))
   })

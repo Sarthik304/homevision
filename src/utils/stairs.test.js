@@ -1,5 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_STAIR_LENGTH, MIN_STAIR_WIDTH, STAIR_RISER, STAIR_STEPS, clampStair, insideRect, newStair, stairEdges, stairProgress, stairRampHeight, stairRect, stairSize, stairwellsFor, allStairs, stairwellOutlines } from './stairs'
+import {
+  MAX_STAIR_LENGTH,
+  MAX_TURNED_LENGTH,
+  MIN_STAIR_WIDTH,
+  STAIR_RISER,
+  STAIR_STEPS,
+  allStairs,
+  canTurn,
+  ceilingOutlines,
+  clampStair,
+  heightOnFlights,
+  insideRect,
+  newStair,
+  reshapeStair,
+  stairEdges,
+  stairFlights,
+  stairOutline,
+  stairParts,
+  stairPath,
+  stairProgress,
+  stairRails,
+  stairRampHeight,
+  stairRect,
+  stairSize,
+  stairSteps,
+  stairTreadLines,
+  stairwellOutlines,
+  unionOutlines,
+} from './stairs'
 import { STOREY_HEIGHT } from '../constants/levels'
 
 const room = (extra = {}) => ({ id: 1, x: 2, y: 1, width: 6, height: 8, ...extra })
@@ -70,52 +98,270 @@ describe('climbing', () => {
   })
 })
 
+// an outline as 'x,y x,y ...', starting from its top-left corner, so tests don't depend on where tracing began
+const flat = (outline) => {
+  const first = outline.reduce((best, p, i) => (p.x < outline[best].x || (p.x === outline[best].x && p.y < outline[best].y) ? i : best), 0)
+  return [...outline.slice(first), ...outline.slice(0, first)].map((p) => `${p.x},${p.y}`).join(' ')
+}
+
 describe('stairwells', () => {
   const lower = room({ id: 1, stairs: [stair()] })
   const upper = room({ id: 2, level: 1, x: 0, y: 0, width: 10, height: 10 })
 
   it('opens the floor above where the stairs come up', () => {
-    expect(stairwellsFor([lower, upper], upper)).toEqual([{ x0: 3, y0: 2, x1: 4, y1: 6 }])
+    expect(stairwellOutlines([lower, upper], upper).map(flat)).toEqual(['3,2 4,2 4,6 3,6'])
   })
 
   it('leaves the ground floor and rooms with no stairs below them alone', () => {
-    expect(stairwellsFor([lower, upper], lower)).toEqual([])
-    expect(stairwellsFor([room({ id: 3 }), upper], upper)).toEqual([])
+    expect(stairwellOutlines([lower, upper], lower)).toEqual([])
+    expect(stairwellOutlines([room({ id: 3 }), upper], upper)).toEqual([])
   })
 
   it('cuts the opening to the room above, and drops it when the room is elsewhere', () => {
     const partial = room({ id: 4, level: 1, x: 3.5, y: 0, width: 5, height: 4 }) // covers half the stair
-    expect(stairwellsFor([lower, partial], partial)).toEqual([{ x0: 3.5, y0: 2, x1: 4, y1: 4 }])
+    expect(stairwellOutlines([lower, partial], partial).map(flat)).toEqual(['0,2 0.5,2 0.5,4 0,4'])
     const elsewhere = room({ id: 5, level: 1, x: 20, y: 20, width: 3, height: 3 })
-    expect(stairwellsFor([lower, elsewhere], elsewhere)).toEqual([])
+    expect(stairwellOutlines([lower, elsewhere], elsewhere)).toEqual([])
   })
 
   it('only opens up for stairs one floor down', () => {
     const second = room({ id: 6, level: 2, x: 0, y: 0, width: 10, height: 10 })
-    expect(stairwellsFor([lower, upper, second], second)).toEqual([]) // the stair below it is on floor 0, not floor 1
+    expect(stairwellOutlines([lower, upper, second], second)).toEqual([]) // the stair below it is on floor 0, not floor 1
   })
 
-  it('lists every stair with its floor and footprint', () => {
-    expect(allStairs([lower, upper])).toEqual([{ level: 0, room: lower, stair: lower.stairs[0], rect: { x0: 3, y0: 2, x1: 4, y1: 6 } }])
+  it('lists every stair with its floor, footprint and parts', () => {
+    const [entry] = allStairs([lower, upper])
+    expect(entry).toMatchObject({ level: 0, room: lower, stair: lower.stairs[0], rect: { x0: 3, y0: 2, x1: 4, y1: 6 } })
+    expect(entry.flights).toEqual(stairFlights(lower, lower.stairs[0]))
+  })
+})
+
+describe('stairwellOutlines around an L-shaped room', () => {
+  const lower = room({ id: 1, x: 0, y: 0, width: 12, height: 12, stairs: [stair({ x: 8, y: 1, width: 3, length: 4, direction: 'n' })] }) // opening x 8-11, y 1-5
+
+  it('is a plain rectangle in a plain room', () => {
+    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 12, height: 12 })
+    expect(stairwellOutlines([lower, above], above).map(flat)).toEqual(['8,1 11,1 11,5 8,5'])
+  })
+
+  it('leaves out the part over the notch of an L-shaped room above', () => {
+    // notch: the top-right 4 wide x 2 deep, i.e. x 8-12, y 0-2: it covers the opening's top (y 1-2)
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 4, notchHeight: 2 })
+    expect(stairwellOutlines([lower, above], above).map(flat)).toEqual(['8,2 11,2 11,5 8,5']) // the opening spans the notch's full width, so it simply loses its top strip
+  })
+
+  it('makes an L-shaped opening when the notch takes a corner of it', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 }) // notch x 10-12, y 0-2
+    const outlines = stairwellOutlines([lower, above], above)
+    expect(outlines).toHaveLength(1)
+    expect(outlines[0]).toHaveLength(6)
+    expect(flat(outlines[0])).toBe('8,1 10,1 10,2 11,2 11,5 8,5')
+  })
+
+  it('drops an opening that lies wholly over the notch', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 6, notchHeight: 8 }) // notch x 6-12, y 0-8
+    expect(stairwellOutlines([lower, above], above)).toEqual([])
+  })
+
+  it('leaves an opening clear of the notch alone', () => {
+    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 })
+    const away = { ...lower, stairs: [stair({ x: 1, y: 6, width: 1, length: 3 })] }
+    expect(stairwellOutlines([away, above], above).map(flat)).toEqual(['1,6 2,6 2,9 1,9'])
+  })
+})
+
+describe('unionOutlines', () => {
+  const rect = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 })
+
+  it('outlines a single rectangle by its four corners', () => {
+    expect(unionOutlines([rect(1, 1, 3, 2)]).map(flat)).toEqual(['1,1 3,1 3,2 1,2'])
+  })
+
+  it('merges rectangles that meet into one outline, with no points along straight runs', () => {
+    expect(unionOutlines([rect(0, 0, 1, 3), rect(1, 0, 3, 1)]).map(flat)).toEqual(['0,0 3,0 3,1 1,1 1,3 0,3'])
+    expect(unionOutlines([rect(0, 0, 1, 1), rect(1, 0, 2, 1), rect(2, 0, 3, 1)]).map(flat)).toEqual(['0,0 3,0 3,1 0,1'])
+  })
+
+  it('keeps separate pieces apart', () => {
+    expect(unionOutlines([rect(0, 0, 1, 1), rect(3, 3, 4, 4)])).toHaveLength(2)
+  })
+
+  it('stays inside the area it is limited to', () => {
+    expect(unionOutlines([rect(0, 0, 4, 4)], [rect(1, 1, 2, 9)]).map(flat)).toEqual(['1,1 2,1 2,4 1,4'])
+    expect(unionOutlines([rect(0, 0, 1, 1)], [rect(5, 5, 6, 6)])).toEqual([])
+  })
+
+  it('treats nearly equal edges as the same, so rounding noise leaves no slivers', () => {
+    expect(unionOutlines([rect(0, 0, 1, 3), rect(1 + 1e-12, 0, 3, 1)]).map(flat)).toEqual(['0,0 3,0 3,1 1,1 1,3 0,3'])
+  })
+})
+
+describe('L-shaped stairs', () => {
+  // 1 m wide flights of 2.4 m with a 1 m landing: a 3.4 m square, going north and turning left
+  const turned = (extra = {}) => stair({ width: 1, length: 2.4, direction: 'n', turn: 'left', x: 0, y: 0, ...extra })
+  const box = (part) => [part.x0, part.y0, part.x1, part.y1].map((v) => Math.round(v * 1000) / 1000)
+
+  it('has a square footprint of a flight plus a landing, whichever way it points', () => {
+    ;['n', 'e', 's', 'w'].forEach((direction) => expect(stairSize(turned({ direction }))).toEqual({ w: 3.4, h: 3.4 }))
+    expect(stairSize(stair({ turn: 'sideways' }))).toEqual({ w: 1, h: 4 }) // an unknown turn is a straight stair
+  })
+
+  it('is a flight, a landing and a second flight, going north and turning left', () => {
+    const [first, landing, second] = stairParts(turned())
+    expect(box(first)).toEqual([2.4, 1, 3.4, 3.4])
+    expect(first.heading).toBe('n')
+    expect(box(landing)).toEqual([2.4, 0, 3.4, 1])
+    expect(landing.heading).toBe(null)
+    expect(box(second)).toEqual([0, 0, 2.4, 1])
+    expect(second.heading).toBe('w')
+  })
+
+  it('turns right as the mirror image', () => {
+    const [first, landing, second] = stairParts(turned({ turn: 'right' }))
+    expect(box(first)).toEqual([0, 1, 1, 3.4])
+    expect(box(landing)).toEqual([0, 0, 1, 1])
+    expect(box(second)).toEqual([1, 0, 3.4, 1])
+    expect(second.heading).toBe('e')
+  })
+
+  it('swings round with its direction: going east and turning left ends heading north', () => {
+    const [first, landing, second] = stairParts(turned({ direction: 'e' }))
+    expect(box(first)).toEqual([0, 2.4, 2.4, 3.4])
+    expect(first.heading).toBe('e')
+    expect(box(landing)).toEqual([2.4, 2.4, 3.4, 3.4])
+    expect(box(second)).toEqual([2.4, 0, 3.4, 2.4])
+    expect(second.heading).toBe('n')
+    expect(stairParts(turned({ direction: 's' })).map((p) => p.heading)).toEqual(['s', null, 'e'])
+    expect(stairParts(turned({ direction: 'w' })).map((p) => p.heading)).toEqual(['w', null, 's'])
+  })
+
+  it('never overlaps itself, fills its L exactly and climbs the whole storey in the flights', () => {
+    ;['n', 'e', 's', 'w'].forEach((direction) =>
+      ['left', 'right'].forEach((turn) => {
+        const parts = stairParts(turned({ direction, turn }))
+        const area = parts.reduce((sum, p) => sum + (p.x1 - p.x0) * (p.y1 - p.y0), 0)
+        expect(area).toBeCloseTo(2.4 + 1 + 2.4, 6) // a flight, the landing and a flight
+        expect(unionOutlines(parts)[0]).toHaveLength(6)
+        expect(parts.reduce((sum, p) => sum + p.steps, 0)).toBe(STAIR_STEPS)
+        expect(parts[0].from).toBe(0)
+        expect(parts[1].from).toBe(parts[0].to)
+        expect(parts[2].from).toBe(parts[1].to)
+        expect(parts[2].to).toBe(1)
+      })
+    )
+  })
+
+  it('climbs to the landing, stays level over it, and on to the top', () => {
+    const r = room({ x: 0, y: 0 })
+    const s = turned({ x: 1, y: 1 }) // footprint x 1-4.4, y 1-4.4; flight 1 is x 3.4-4.4, y 2-4.4
+    expect(stairRampHeight(r, s, 3.9, 4.4)).toBe(0)
+    expect(stairRampHeight(r, s, 3.9, 3.2)).toBeCloseTo(STOREY_HEIGHT / 4, 9)
+    expect(stairRampHeight(r, s, 3.9, 2)).toBeCloseTo(STOREY_HEIGHT / 2, 9)
+    expect(stairRampHeight(r, s, 3.9, 1.5)).toBeCloseTo(STOREY_HEIGHT / 2, 9) // the landing
+    expect(stairRampHeight(r, s, 3.4, 1.5)).toBeCloseTo(STOREY_HEIGHT / 2, 9)
+    expect(stairRampHeight(r, s, 2.2, 1.5)).toBeCloseTo((STOREY_HEIGHT * 3) / 4, 9) // half way along the second flight
+    expect(stairRampHeight(r, s, 1, 1.5)).toBeCloseTo(STOREY_HEIGHT, 9)
+  })
+
+  it('is not there in the corner of its square that the L leaves empty', () => {
+    const r = room({ x: 0, y: 0 })
+    const s = turned({ x: 1, y: 1 })
+    expect(stairRampHeight(r, s, 2, 4)).toBe(null) // beside the first flight
+    expect(heightOnFlights(stairFlights(r, s), 2, 4)).toBe(null)
+  })
+
+  it('measures progress along the first flight', () => {
+    const r = room({ x: 0, y: 0 })
+    expect(stairProgress(r, turned({ x: 1, y: 1 }), 3.9, 4.4)).toBe(0)
+    expect(stairProgress(r, turned({ x: 1, y: 1 }), 3.9, 2)).toBe(1)
+  })
+
+  it('builds a block per step, then a flat one for the landing, ending level with the floor above', () => {
+    const steps = stairSteps(turned())
+    expect(steps).toHaveLength(9 + 1 + 9)
+    const flights = steps.filter((_, i) => i !== 9)
+    expect(flights.map((b) => b.top)).toEqual(Array.from({ length: 18 }, (_, i) => (i + 1) * STAIR_RISER).map((v) => expect.closeTo(v, 9)))
+    expect(steps[9].top).toBeCloseTo(STOREY_HEIGHT / 2, 9) // the landing
+    expect(steps[8].top).toBeCloseTo(steps[9].top, 9) // the last step of the first flight is flush with it
+    expect(Math.max(...steps.map((b) => b.top))).toBeCloseTo(STOREY_HEIGHT, 9)
+  })
+
+  it('builds a straight stair as 18 blocks, each one riser higher, going the way it climbs', () => {
+    const steps = stairSteps(stair())
+    expect(steps).toHaveLength(STAIR_STEPS)
+    expect(steps[0]).toMatchObject({ x0: 0, x1: 1, y1: 4, top: STAIR_RISER }) // the foot is at the south end of a stair going north
+    expect(steps[17]).toMatchObject({ y0: 0 })
+    expect(steps[17].top).toBeCloseTo(STOREY_HEIGHT, 9)
+    expect(stairSteps(stair({ direction: 'w' }))[0]).toMatchObject({ x1: 4 }) // going west starts at the east end
+  })
+
+  it('rails the open sides: along each flight on the slope and round the landing, level', () => {
+    const rails = stairRails(turned())
+    expect(rails).toHaveLength(6) // two per flight, and two round the landing
+    const sloped = rails.filter((r) => Math.abs(r.by - r.ay) > 0.01)
+    const level = rails.filter((r) => Math.abs(r.by - r.ay) < 1e-9)
+    expect(sloped).toHaveLength(4)
+    expect(level).toHaveLength(2)
+    level.forEach((r) => expect(r.ay).toBeCloseTo(STOREY_HEIGHT / 2 + 0.9, 9))
+    const lowest = Math.min(...rails.flatMap((r) => [r.ay, r.by]))
+    const highest = Math.max(...rails.flatMap((r) => [r.ay, r.by]))
+    expect(lowest).toBeCloseTo(0.9, 9)
+    expect(highest).toBeCloseTo(STOREY_HEIGHT + 0.9, 9)
+  })
+
+  it('gives a straight stair a rail down each side, as before', () => {
+    const rails = stairRails(stair())
+    expect(rails).toHaveLength(2)
+    rails.forEach((r) => {
+      expect(Math.min(r.ay, r.by)).toBeCloseTo(0.9, 9)
+      expect(Math.max(r.ay, r.by)).toBeCloseTo(STOREY_HEIGHT + 0.9, 9)
+    })
+  })
+
+  it('outlines the whole as an L, and draws the steps of both flights', () => {
+    expect(flat(stairOutline(turned()))).toBe('0,0 3.4,0 3.4,3.4 2.4,3.4 2.4,1 0,1')
+    expect(stairTreadLines(turned())).toHaveLength(8 + 8)
+    expect(stairTreadLines(stair())).toHaveLength(17)
+  })
+
+  it('draws the way up as a line bending round the landing', () => {
+    const path = stairPath(turned())
+    expect(path).toHaveLength(3)
+    expect(path[1]).toEqual({ x: 2.9, y: 0.5 }) // the middle of the landing
+    expect(path[0].x).toBeCloseTo(2.9, 9) // starts in the first flight, near its foot
+    expect(path[0].y).toBeGreaterThan(2.9)
+    expect(path[2].y).toBeCloseTo(0.5, 9) // ends in the second flight, near its head
+    expect(path[2].x).toBeLessThan(0.7)
+    expect(stairPath(stair())).toHaveLength(2)
   })
 })
 
 describe('stairEdges', () => {
-  const rect = { x0: 3, y0: 2, x1: 4, y1: 6 }
+  const flightsOf = (direction) => stairFlights(room(), stair({ direction })) // x 3-4, y 2-6 going north
 
   it('names the head, foot and sides of a stair rising north', () => {
-    const { head, foot, sides } = stairEdges(rect, 'n')
+    const { head, foot, sides } = stairEdges(flightsOf('n'))
     expect(head).toMatchObject({ az: 2, bz: 2 }) // the north edge
     expect(foot).toMatchObject({ az: 6, bz: 6 }) // the south edge
-    expect(sides.map((s) => s.ax)).toEqual([3, 4]) // west and east
+    expect(sides.map((s) => s.ax).sort()).toEqual([3, 4]) // west and east
   })
 
   it('swaps head and foot for the opposite direction, and sides for east-west', () => {
-    expect(stairEdges(rect, 's').head).toMatchObject({ az: 6 })
-    const east = stairEdges(rect, 'e')
-    expect(east.head).toMatchObject({ ax: 4, bx: 4 })
+    expect(stairEdges(flightsOf('s')).head).toMatchObject({ az: 6 })
+    const east = stairEdges(stairFlights(room(), stair({ direction: 'e' }))) // footprint x 3-7, y 2-3
+    expect(east.head).toMatchObject({ ax: 7, bx: 7 })
     expect(east.foot).toMatchObject({ ax: 3, bx: 3 })
-    expect(east.sides.map((s) => s.az)).toEqual([2, 6]) // north and south
+    expect(east.sides.map((s) => s.az).sort()).toEqual([2, 3]) // north and south
+  })
+
+  it('fences an L-shaped stair all the way round, except at its foot and its head', () => {
+    const flights = stairFlights(room({ x: 0, y: 0 }), stair({ width: 1, length: 2.4, direction: 'n', turn: 'left', x: 0, y: 0 }))
+    const { head, foot, sides } = stairEdges(flights)
+    expect(foot).toMatchObject({ ax: 2.4, bx: 3.4, az: 3.4, bz: 3.4 }) // the south end of the first flight
+    expect(head).toMatchObject({ ax: 0, bx: 0, az: 0, bz: 1 }) // the west end of the second flight
+    expect(sides).toHaveLength(4) // 6 corners = 6 edges, less the foot and the head
+    const length = sides.reduce((sum, s) => sum + Math.hypot(s.bx - s.ax, s.bz - s.az), 0)
+    expect(length).toBeCloseTo(3.4 + 3.4 + 2.4 + 2.4, 6) // the L's perimeter, less its two 1 m ends
   })
 })
 
@@ -145,39 +391,73 @@ describe('clampStair', () => {
     expect(turned.x).toBe(2)
     expect(turned.y).toBeCloseTo(7, 9)
   })
+
+  it('keeps a valid turn, and drops one it does not know', () => {
+    expect(clampStair(r, stair({ turn: 'left', length: 2.4, x: 0, y: 0 })).turn).toBe('left')
+    expect('turn' in clampStair(r, stair({ turn: 'sideways' }))).toBe(false)
+    expect('turn' in clampStair(r, stair({ turn: null }))).toBe(false)
+  })
+
+  it('holds each flight of an L-shaped stair to what its room can take, and to a sensible length', () => {
+    const narrow = room({ width: 4, height: 8 }) // a square of 4 m at most: flights of 3 m with a 1 m landing
+    expect(clampStair(narrow, stair({ turn: 'left', length: 5, x: 0, y: 0 })).length).toBeCloseTo(3, 9)
+    const big = room({ width: 20, height: 20 })
+    expect(clampStair(big, stair({ turn: 'left', length: 9, x: 0, y: 0 })).length).toBe(MAX_TURNED_LENGTH)
+  })
+
+  it('keeps a whole L-shaped stair inside its room', () => {
+    const clamped = clampStair(r, stair({ turn: 'right', length: 2.4, x: 50, y: 50 })) // 3.4 m square in a 6 x 8 room
+    expect(clamped.x).toBeCloseTo(2.6, 9)
+    expect(clamped.y).toBeCloseTo(4.6, 9)
+  })
 })
 
-describe('stairwellOutlines', () => {
-  const lower = room({ id: 1, x: 0, y: 0, width: 12, height: 12, stairs: [stair({ x: 8, y: 1, width: 3, length: 4, direction: 'n' })] }) // opening x 8-11, y 1-5
-  const flat = (outline) => outline.map((p) => `${p.x},${p.y}`).join(' ')
+describe('turning a stair', () => {
+  const r = room() // 6 x 8
 
-  it('is a plain rectangle in a plain room', () => {
-    const above = room({ id: 2, level: 1, x: 0, y: 0, width: 12, height: 12 })
-    expect(stairwellOutlines([lower, above], above).map(flat)).toEqual(['8,1 11,1 11,5 8,5'])
+  it('halves the run for each flight when a straight stair turns, and doubles it going back', () => {
+    const patch = reshapeStair(r, stair({ length: 4.5 }), 'left')
+    expect(patch).toEqual({ turn: 'left', length: 2.25 })
+    const back = reshapeStair(r, stair({ length: 2.25, turn: 'left' }), null)
+    expect(back).toEqual({ turn: null, length: 4.5 })
   })
 
-  it('leaves out the part over the notch of an L-shaped room above, making an L', () => {
-    // notch: the top-right 4 wide x 2 deep, i.e. x 8-12, y 0-2: it covers the opening's top (y 1-2)
-    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 4, notchHeight: 2 })
-    const [outline] = stairwellOutlines([lower, above], above)
-    expect(flat(outline)).toBe('8,2 11,2 11,5 8,5') // the opening spans the notch's full width, so it simply loses its top strip
+  it('keeps the length when only the side changes', () => {
+    expect(reshapeStair(r, stair({ length: 2.4, turn: 'left' }), 'right')).toEqual({ turn: 'right', length: 2.4 })
+    expect(reshapeStair(r, stair(), null)).toEqual({})
   })
 
-  it('makes an L-shaped opening when the notch takes a corner of it', () => {
-    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 }) // notch x 10-12, y 0-2
-    const [outline] = stairwellOutlines([lower, above], above)
-    expect(outline).toHaveLength(6)
-    expect(flat(outline)).toBe('8,1 10,1 10,2 11,2 11,5 8,5')
+  it('shrinks the flights to fit a narrow room, and a straight stair back to the room it is in', () => {
+    expect(reshapeStair(room({ width: 3, height: 9 }), stair({ length: 9 }), 'right').length).toBeCloseTo(2, 9) // 3 m - 1 m landing
+    expect(reshapeStair(room({ width: 6, height: 5 }), stair({ length: 4, turn: 'left' }), null).length).toBe(5)
   })
 
-  it('drops an opening that lies wholly over the notch', () => {
-    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 6, notchHeight: 8 }) // notch x 6-12, y 0-8
-    expect(stairwellOutlines([lower, above], above)).toEqual([])
+  it('knows whether a room has space for a landing and two flights', () => {
+    expect(canTurn(room({ width: 6, height: 8 }), stair())).toBe(true)
+    expect(canTurn(room({ width: 2.4, height: 8 }), stair())).toBe(false) // 1.5 m flights + 1 m landing don't fit in 2.4 m
+  })
+})
+
+describe('openings for an L-shaped stair', () => {
+  const lower = room({ id: 1, x: 0, y: 0, width: 12, height: 12, stairs: [stair({ x: 2, y: 3, width: 1, length: 2.4, direction: 'n', turn: 'left' })] }) // footprint x 2-5.4, y 3-6.4
+  const above = (extra = {}) => room({ id: 2, level: 1, x: 0, y: 0, width: 12, height: 12, ...extra })
+
+  it('cuts an L in the floor above', () => {
+    expect(stairwellOutlines([lower, above()], above()).map(flat)).toEqual(['2,3 5.4,3 5.4,6.4 4.4,6.4 4.4,4 2,4'])
   })
 
-  it('leaves an opening clear of the notch alone', () => {
-    const above = room({ id: 3, level: 1, x: 0, y: 0, width: 12, height: 12, shape: 'L', notchWidth: 2, notchHeight: 2 })
-    const away = { ...lower, stairs: [stair({ x: 1, y: 6, width: 1, length: 3 })] }
-    expect(stairwellOutlines([away, above], above).map(flat)).toEqual(['1,6 2,6 2,9 1,9'])
+  it('cuts only the part that the room above has floor over', () => {
+    const partial = above({ x: 3, width: 9 }) // starts 3 m in: loses the west end of the second flight
+    expect(stairwellOutlines([lower, partial], partial).map(flat)).toEqual(['0,3 2.4,3 2.4,6.4 1.4,6.4 1.4,4 0,4'])
+  })
+
+  it('cuts the same L in the ceiling of the room the stair starts in', () => {
+    expect(ceilingOutlines(lower).map(flat)).toEqual(['2,3 5.4,3 5.4,6.4 4.4,6.4 4.4,4 2,4'])
+    expect(ceilingOutlines(room())).toEqual([])
+  })
+
+  it('keeps a ceiling opening off the notch of an L-shaped room', () => {
+    const notched = { ...lower, shape: 'L', notchWidth: 6, notchHeight: 3.5 } // notch x 6-12, y 0-3.5, clear of the stair
+    expect(ceilingOutlines(notched).map(flat)).toEqual(['2,3 5.4,3 5.4,6.4 4.4,6.4 4.4,4 2,4'])
   })
 })

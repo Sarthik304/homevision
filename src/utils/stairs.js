@@ -1,8 +1,14 @@
-// Stairs: a straight flight in a room that climbs to the floor above. A stair is { id, x, y, width, length,
-// direction } — `x`/`y` are where its footprint's top-left corner is, in metres from the room's own top-left,
+// Stairs: a flight in a room that climbs to the floor above. A stair is { id, x, y, width, length, direction,
+// turn? } — `x`/`y` are where its footprint's top-left corner is, in metres from the room's own top-left,
 // `width` is across the flight, `length` along it, and `direction` ('n' | 'e' | 's' | 'w') is the way it
-// RISES (toward the top / right / bottom / left of the plan). The footprint is width x length for n/s and
-// length x width for e/w. Stairs work in rooms that aren't rotated. Framework-free, for testing.
+// RISES (toward the top / right / bottom / left of the plan). A straight stair's footprint is width x length
+// for n/s and length x width for e/w.
+// With `turn` ('left' | 'right') the stair is L-shaped: a first flight of `length` going `direction`, a square
+// landing (width x width) at its head, then a second flight of `length` going off to the side it turns to —
+// half the storey's risers in each. Its footprint is a (length + width) square, L-shaped inside it.
+// Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it
+// starts and ends at — so the drawing, the openings and the walkthrough all work from the same shape.
+// Stairs work in rooms that aren't rotated. Framework-free, for testing.
 import { STOREY_HEIGHT, levelOf } from '../constants/levels'
 
 export const STAIR_STEPS = 18 // risers per flight: about 18 cm each over a 3.2 m storey
@@ -12,7 +18,11 @@ export const MAX_STAIR_WIDTH = 3
 export const MIN_STAIR_LENGTH = 1.5
 export const MAX_STAIR_LENGTH = 10
 export const STAIR_DIRECTIONS = ['n', 'e', 's', 'w']
+export const MAX_TURNED_LENGTH = 5 // each flight of an L-shaped stair
+export const STAIR_TURNS = ['left', 'right']
 export const DEFAULT_STAIR = { width: 1, length: 4.5, direction: 'n' }
+
+export const stairTurn = (stair) => (STAIR_TURNS.includes(stair.turn) ? stair.turn : null)
 
 // the way each direction points on the plan (y grows downward)
 const HEADING = { n: { x: 0, y: -1 }, e: { x: 1, y: 0 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 } }
@@ -20,6 +30,10 @@ export const stairHeading = (direction) => HEADING[direction] ?? HEADING.n
 
 // footprint size on the plan
 export function stairSize(stair) {
+  if (stairTurn(stair)) {
+    const side = stair.length + stair.width
+    return { w: side, h: side }
+  }
   const alongX = stair.direction === 'e' || stair.direction === 'w'
   return { w: alongX ? stair.length : stair.width, h: alongX ? stair.width : stair.length }
 }
@@ -40,25 +54,78 @@ export function stairRect(room, stair) {
   return { x0, y0, x1: x0 + w, y1: y0 + h }
 }
 
-// how far along the flight a point is: 0 at the foot, 1 at the head, clamped (house coordinates)
-export function stairProgress(room, stair, px, py) {
-  const { x0, y0, x1, y1 } = stairRect(room, stair)
-  const heading = stairHeading(stair.direction)
-  const length = heading.x !== 0 ? x1 - x0 : y1 - y0
-  const along = heading.x !== 0 ? (heading.x > 0 ? px - x0 : x1 - px) : heading.y > 0 ? py - y0 : y1 - py
+// ---- the parts of a stair: flights (with a heading) and landings (flat, no heading)
+// Each part is a rectangle { x0, y0, x1, y1 } with `heading`, `from`/`to` (how far up the storey it starts and
+// ends, 0 to 1) and `steps` (risers in it). Straight stairs are one flight.
+const QUARTER_TURN = { n: 'e', e: 's', s: 'w', w: 'n' } // clockwise on the plan
+const MIRROR = { n: 'n', s: 's', e: 'w', w: 'e' }
+const QUARTERS = { n: 0, e: 1, s: 2, w: 3 }
+
+// in metres from the footprint's own top-left
+export function stairParts(stair) {
+  const { width, length, direction } = stair
+  const turn = stairTurn(stair)
+  if (!turn) {
+    const { w, h } = stairSize(stair)
+    return [{ x0: 0, y0: 0, x1: w, y1: h, heading: direction, from: 0, to: 1, steps: STAIR_STEPS }]
+  }
+  const side = length + width
+  const half = STAIR_STEPS / 2
+  // drawn going north and turning left (west); turned and mirrored from there
+  const northLeft = [
+    { x0: side - width, y0: width, x1: side, y1: side, heading: 'n', from: 0, to: 0.5, steps: half },
+    { x0: side - width, y0: 0, x1: side, y1: width, heading: null, from: 0.5, to: 0.5, steps: 0 },
+    { x0: 0, y0: 0, x1: side - width, y1: width, heading: 'w', from: 0.5, to: 1, steps: half },
+  ]
+  const mirrored = (part) => ({ ...part, x0: side - part.x1, x1: side - part.x0, heading: part.heading && MIRROR[part.heading] })
+  const quarterTurned = (part) => ({ ...part, x0: side - part.y1, y0: part.x0, x1: side - part.y0, y1: part.x1, heading: part.heading && QUARTER_TURN[part.heading] })
+  return northLeft.map((part) => {
+    let placed = turn === 'right' ? mirrored(part) : part
+    for (let quarter = 0; quarter < QUARTERS[direction]; quarter++) placed = quarterTurned(placed)
+    return placed
+  })
+}
+
+// the parts in house coordinates
+export function stairFlights(room, stair) {
+  const dx = room.x + stair.x
+  const dy = room.y + stair.y
+  return stairParts(stair).map((part) => ({ ...part, x0: part.x0 + dx, y0: part.y0 + dy, x1: part.x1 + dx, y1: part.y1 + dy }))
+}
+
+export const insideRect = (rect, px, py) => px >= rect.x0 && px <= rect.x1 && py >= rect.y0 && py <= rect.y1
+
+// how far along a flight a point is: 0 at its foot, 1 at its head, clamped
+export function partProgress(part, px, py) {
+  const heading = stairHeading(part.heading)
+  const length = heading.x !== 0 ? part.x1 - part.x0 : part.y1 - part.y0
+  const along = heading.x !== 0 ? (heading.x > 0 ? px - part.x0 : part.x1 - px) : heading.y > 0 ? py - part.y0 : part.y1 - py
   return Math.max(0, Math.min(1, along / length))
 }
 
-// how high above the floor the flight's surface is at (px, py): a smooth ramp, for walking
-export const stairRampHeight = (room, stair, px, py) => stairProgress(room, stair, px, py) * STOREY_HEIGHT
+// how far along a straight stair (or the first flight of a turned one) a point is (house coordinates)
+export const stairProgress = (room, stair, px, py) => partProgress(stairFlights(room, stair)[0], px, py)
+
+// how high above the floor the stair's surface is at (px, py), or null off the stair: a smooth ramp up a
+// flight, flat on a landing — for walking
+export function heightOnFlights(flights, px, py) {
+  const part = flights.find((flight) => insideRect(flight, px, py))
+  if (!part) return null
+  const climbed = part.heading ? partProgress(part, px, py) * (part.to - part.from) : 0
+  return (part.from + climbed) * STOREY_HEIGHT
+}
+export const stairRampHeight = (room, stair, px, py) => heightOnFlights(stairFlights(room, stair), px, py)
 
 // a stair brought back within its limits and inside its room: sizes kept in range, footprint kept in the room
 export function clampStair(room, stair) {
   const width = Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, stair.width))
-  const length = Math.max(MIN_STAIR_LENGTH, Math.min(MAX_STAIR_LENGTH, stair.length))
+  const turn = stairTurn(stair)
+  // each flight of an L-shaped stair is also held to what its room can take, along with the landing
+  const maxLength = turn ? Math.max(MIN_STAIR_LENGTH, Math.min(MAX_TURNED_LENGTH, room.width - width, room.height - width)) : MAX_STAIR_LENGTH
+  const length = Math.max(MIN_STAIR_LENGTH, Math.min(maxLength, stair.length))
   const direction = STAIR_DIRECTIONS.includes(stair.direction) ? stair.direction : DEFAULT_STAIR.direction
-  const { w, h } = stairSize({ width, length, direction })
-  return {
+  const { w, h } = stairSize({ width, length, direction, turn })
+  const clamped = {
     ...stair,
     width,
     length,
@@ -66,64 +133,238 @@ export function clampStair(room, stair) {
     x: Math.max(0, Math.min(room.width - w, stair.x)),
     y: Math.max(0, Math.min(room.height - h, stair.y)),
   }
+  if (turn) clamped.turn = turn
+  else delete clamped.turn
+  return clamped
 }
 
-export const insideRect = (rect, px, py) => px >= rect.x0 && px <= rect.x1 && py >= rect.y0 && py <= rect.y1
+// can this room take an L-shaped version of the stair? (the landing and two flights need a square of room)
+export const canTurn = (room, stair) => MIN_STAIR_LENGTH + stair.width <= Math.min(room.width, room.height)
 
-// Every stair in the house as { level, room, stair, rect } — where it starts, and its footprint.
+// what changes when a stair is made straight or turned (`turn` is 'left', 'right' or null): a turned stair's
+// flights are each about half the straight run, and the other way round
+export function reshapeStair(room, stair, turn) {
+  if (turn === stairTurn(stair)) return {}
+  const clamp = (v, max) => Math.max(MIN_STAIR_LENGTH, Math.min(max, v))
+  if (!turn) {
+    const along = stair.direction === 'e' || stair.direction === 'w' ? room.width : room.height
+    return { turn: null, length: clamp(stair.length * 2, Math.min(MAX_STAIR_LENGTH, along)) }
+  }
+  const fit = Math.min(room.width, room.height) - stair.width
+  return { turn, length: clamp(stairTurn(stair) ? stair.length : stair.length / 2, Math.min(MAX_TURNED_LENGTH, fit)) }
+}
+
+// Every stair in the house as { level, room, stair, rect, flights } — where it starts, its footprint, and its parts.
 export function allStairs(rooms) {
-  return rooms.flatMap((room) => (room.stairs ?? []).map((stair) => ({ level: levelOf(room), room, stair, rect: stairRect(room, stair) })))
+  return rooms.flatMap((room) =>
+    (room.stairs ?? []).map((stair) => ({ level: levelOf(room), room, stair, rect: stairRect(room, stair), flights: stairFlights(room, stair) }))
+  )
 }
 
-// The openings a room on the floor above must leave in its floor: the footprints of the stairs below that
-// come up through it, cut to the room's own outline box. [{ x0, y0, x1, y1 }] in house coordinates.
-export function stairwellsFor(rooms, room) {
-  const level = levelOf(room)
-  if (level === 0) return []
-  const box = { x0: room.x, y0: room.y, x1: room.x + room.width, y1: room.y + room.height }
-  return allStairs(rooms)
-    .filter((s) => s.level === level - 1)
-    .map((s) => ({
-      x0: Math.max(box.x0, s.rect.x0),
-      y0: Math.max(box.y0, s.rect.y0),
-      x1: Math.min(box.x1, s.rect.x1),
-      y1: Math.min(box.y1, s.rect.y1),
-    }))
-    .filter((hole) => hole.x1 - hole.x0 > 0.01 && hole.y1 - hole.y0 > 0.01)
+// ---- openings: the outline of the ground some rectangles cover
+const snap = (v) => Math.round(v * 1e6) / 1e6
+
+// The outline(s) of the ground covered by axis-aligned rectangles { x0, y0, x1, y1 } (only the part inside
+// `within`, if given): lists of {x, y} corner points, one per separate piece. Holes in the middle are dropped.
+export function unionOutlines(rects, within = null) {
+  const all = within ? [...rects, ...within] : rects
+  const unique = (values) => [...new Set(values.map(snap))].sort((a, b) => a - b)
+  const xs = unique(all.flatMap((r) => [r.x0, r.x1]))
+  const ys = unique(all.flatMap((r) => [r.y0, r.y1]))
+  const covers = (list, cx, cy) => list.some((r) => snap(r.x0) < cx && cx < snap(r.x1) && snap(r.y0) < cy && cy < snap(r.y1))
+  const filled = xs.slice(0, -1).map((x, i) => ys.slice(0, -1).map((y, j) => {
+    const cx = (x + xs[i + 1]) / 2
+    const cy = (y + ys[j + 1]) / 2
+    return covers(rects, cx, cy) && (!within || covers(within, cx, cy))
+  }))
+  const at = (i, j) => Boolean(filled[i]?.[j])
+
+  // the edges of the filled cells that face an empty one, all running the same way round
+  const next = new Map() // 'x,y' -> [end points]
+  const key = (x, y) => `${x},${y}`
+  const link = (ax, ay, bx, by) => {
+    const from = key(ax, ay)
+    next.set(from, [...(next.get(from) ?? []), { x: bx, y: by }])
+  }
+  filled.forEach((column, i) =>
+    column.forEach((isFilled, j) => {
+      if (!isFilled) return
+      if (!at(i, j - 1)) link(xs[i], ys[j], xs[i + 1], ys[j])
+      if (!at(i + 1, j)) link(xs[i + 1], ys[j], xs[i + 1], ys[j + 1])
+      if (!at(i, j + 1)) link(xs[i + 1], ys[j + 1], xs[i], ys[j + 1])
+      if (!at(i - 1, j)) link(xs[i], ys[j + 1], xs[i], ys[j])
+    })
+  )
+
+  const loops = []
+  for (const [start, targets] of next) {
+    while (targets.length > 0) {
+      const [sx, sy] = start.split(',').map(Number)
+      const loop = [{ x: sx, y: sy }]
+      let to = targets.shift()
+      while (to && key(to.x, to.y) !== start) {
+        loop.push(to)
+        to = next.get(key(to.x, to.y))?.shift()
+      }
+      loops.push(loop)
+    }
+  }
+
+  const area = (loop) => loop.reduce((sum, p, i) => sum + p.x * loop[(i + 1) % loop.length].y - loop[(i + 1) % loop.length].x * p.y, 0) / 2
+  const straightened = (loop) =>
+    loop.filter((p, i) => {
+      const before = loop[(i + loop.length - 1) % loop.length]
+      const after = loop[(i + 1) % loop.length]
+      return Math.abs((p.x - before.x) * (after.y - p.y) - (p.y - before.y) * (after.x - p.x)) > 1e-9
+    })
+  return loops.filter((loop) => area(loop) > 0).map(straightened)
 }
+
+// the floor of a room as rectangles, in metres from its top-left (an L-shaped room has its top-right corner cut away)
+function floorRects(room) {
+  if (room.shape !== 'L') return [{ x0: 0, y0: 0, x1: room.width, y1: room.height }]
+  const left = room.width - room.notchWidth
+  return [
+    { x0: 0, y0: 0, x1: left, y1: room.height },
+    { x0: left, y0: room.notchHeight, x1: room.width, y1: room.height },
+  ]
+}
+
+const shifted = (rect, dx, dy) => ({ x0: rect.x0 - dx, y0: rect.y0 - dy, x1: rect.x1 - dx, y1: rect.y1 - dy })
 
 // The openings stairs make in the floor of `room`, as outlines (lists of {x, y} points, in metres from the
-// room's top-left) ready to cut out of its floor. Usually a rectangle; where an opening would run into the
-// notch of an L-shaped room — where there is no floor to cut — that part is left out, which can make the
-// outline an L itself, or drop the opening altogether.
+// room's top-left) ready to cut out of it: the stairs of the floor below that come up through it, wherever
+// the room has floor — so an L-shaped room's notch is left alone, and an L-shaped stair's opening is an L.
 export function stairwellOutlines(rooms, room) {
-  const rectPoints = ({ x0, y0, x1, y1 }) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
-  return stairwellsFor(rooms, room).flatMap((hole) => {
-    const local = { x0: hole.x0 - room.x, y0: hole.y0 - room.y, x1: hole.x1 - room.x, y1: hole.y1 - room.y }
-    if (room.shape !== 'L') return [rectPoints(local)]
-    // the L's notch is its top-right corner; the part of the opening inside it is always anchored at the opening's own top-right
-    const cutX = Math.max(local.x0, room.width - room.notchWidth)
-    const cutY = Math.min(local.y1, room.notchHeight)
-    if (cutX >= local.x1 || cutY <= local.y0) return [rectPoints(local)] // clear of the notch
-    const fullWidth = cutX <= local.x0
-    const fullHeight = cutY >= local.y1
-    if (fullWidth && fullHeight) return [] // entirely over the notch: no floor there
-    if (fullWidth) return [rectPoints({ ...local, y0: cutY })]
-    if (fullHeight) return [rectPoints({ ...local, x1: cutX })]
-    return [[{ x: local.x0, y: local.y0 }, { x: cutX, y: local.y0 }, { x: cutX, y: cutY }, { x: local.x1, y: cutY }, { x: local.x1, y: local.y1 }, { x: local.x0, y: local.y1 }]]
+  const level = levelOf(room)
+  if (level === 0) return []
+  const rects = allStairs(rooms)
+    .filter((s) => s.level === level - 1)
+    .flatMap((s) => s.flights)
+    .map((part) => shifted(part, room.x, room.y))
+  return unionOutlines(rects, floorRects(room))
+}
+
+// the openings a room's own stairs make in its ceiling, in metres from its top-left
+export function ceilingOutlines(room) {
+  const rects = (room.stairs ?? []).flatMap((stair) => stairParts(stair).map((part) => shifted(part, -stair.x, -stair.y)))
+  return unionOutlines(rects, floorRects(room))
+}
+
+// one stair's outline, in metres from its own top-left corner (an L-shaped stair's is an L)
+export const stairOutline = (stair) => unionOutlines(stairParts(stair))[0] ?? []
+
+// ---- drawing: the steps, the way up, and the rails
+// the edge of a part at its foot (far = false) or head (far = true), as a segment
+function endEdge(part, far) {
+  const heading = stairHeading(part.heading)
+  const toward = far ? heading : { x: -heading.x, y: -heading.y }
+  const edge = (ax, ay, bx, by) => ({ ax, az: ay, bx, bz: by })
+  if (toward.y < 0) return edge(part.x0, part.y0, part.x1, part.y0)
+  if (toward.y > 0) return edge(part.x0, part.y1, part.x1, part.y1)
+  return toward.x > 0 ? edge(part.x1, part.y0, part.x1, part.y1) : edge(part.x0, part.y0, part.x0, part.y1)
+}
+
+// the edges that fence a stair, as segments { ax, az, bx, bz } in house coordinates, named by what they are:
+// where you step on (foot) and off (head) at its two ends, and the rest (sides)
+export function stairEdges(flights) {
+  const foot = endEdge(flights[0], false)
+  const head = endEdge(flights[flights.length - 1], true)
+  const within = (seg, edge) => {
+    const eps = 1e-6
+    const lo = (a, b) => Math.min(a, b) - eps
+    const hi = (a, b) => Math.max(a, b) + eps
+    return [[seg.ax, seg.az], [seg.bx, seg.bz]].every(([x, z]) => x >= lo(edge.ax, edge.bx) && x <= hi(edge.ax, edge.bx) && z >= lo(edge.az, edge.bz) && z <= hi(edge.az, edge.bz))
+  }
+  const outline = unionOutlines(flights)[0] ?? []
+  const sides = outline
+    .map((p, i) => ({ ax: p.x, az: p.y, bx: outline[(i + 1) % outline.length].x, bz: outline[(i + 1) % outline.length].y }))
+    .filter((seg) => !within(seg, foot) && !within(seg, head))
+  return { head, foot, sides }
+}
+
+// the blocks a stair is built from, in metres from its footprint's top-left: one per step, each from the
+// floor up to its top, and a flat block for a landing
+export function stairSteps(stair) {
+  return stairParts(stair).flatMap((part) => {
+    if (!part.heading) return [{ x0: part.x0, y0: part.y0, x1: part.x1, y1: part.y1, top: part.from * STOREY_HEIGHT }]
+    const heading = stairHeading(part.heading)
+    const alongX = heading.x !== 0
+    const tread = (alongX ? part.x1 - part.x0 : part.y1 - part.y0) / part.steps
+    const risen = Math.round(part.from * STAIR_STEPS)
+    return Array.from({ length: part.steps }, (_, i) => {
+      const a = i * tread
+      const b = (i + 1) * tread
+      const top = (risen + i + 1) * STAIR_RISER
+      if (alongX) return heading.x > 0 ? { x0: part.x0 + a, y0: part.y0, x1: part.x0 + b, y1: part.y1, top } : { x0: part.x1 - b, y0: part.y0, x1: part.x1 - a, y1: part.y1, top }
+      return heading.y > 0 ? { x0: part.x0, y0: part.y0 + a, x1: part.x1, y1: part.y0 + b, top } : { x0: part.x0, y0: part.y1 - b, x1: part.x1, y1: part.y1 - a, top }
+    })
   })
 }
 
-// the four edges of a footprint, as segments, named by what they are on the flight
-export function stairEdges(rect, direction) {
-  const edge = (ax, ay, bx, by) => ({ ax, az: ay, bx, bz: by })
-  const north = edge(rect.x0, rect.y0, rect.x1, rect.y0)
-  const south = edge(rect.x0, rect.y1, rect.x1, rect.y1)
-  const west = edge(rect.x0, rect.y0, rect.x0, rect.y1)
-  const east = edge(rect.x1, rect.y0, rect.x1, rect.y1)
-  const heading = stairHeading(direction)
-  const head = heading.y < 0 ? north : heading.y > 0 ? south : heading.x > 0 ? east : west // where you step off at the top
-  const foot = heading.y < 0 ? south : heading.y > 0 ? north : heading.x > 0 ? west : east // where you step on at the bottom
-  const sides = heading.x !== 0 ? [north, south] : [west, east]
-  return { head, foot, sides }
+// the lines across a stair that mark its steps (and where a landing starts), as [x0, y0, x1, y1] from the footprint's top-left
+export function stairTreadLines(stair) {
+  return stairParts(stair).flatMap((part) => {
+    if (!part.heading) return []
+    const heading = stairHeading(part.heading)
+    const alongX = heading.x !== 0
+    return Array.from({ length: part.steps - 1 }, (_, k) => {
+      const t = (k + 1) / part.steps
+      if (alongX) {
+        const x = heading.x > 0 ? part.x0 + t * (part.x1 - part.x0) : part.x1 - t * (part.x1 - part.x0)
+        return [x, part.y0, x, part.y1]
+      }
+      const y = heading.y > 0 ? part.y0 + t * (part.y1 - part.y0) : part.y1 - t * (part.y1 - part.y0)
+      return [part.x0, y, part.x1, y]
+    })
+  })
+}
+
+// the line the arrow on a plan follows, from near the foot up the first flight, through the landing, to near the head
+export function stairPath(stair) {
+  const parts = stairParts(stair)
+  const centre = (part) => ({ x: (part.x0 + part.x1) / 2, y: (part.y0 + part.y1) / 2 })
+  const inset = (part, far) => {
+    const heading = stairHeading(part.heading)
+    const toward = far ? heading : { x: -heading.x, y: -heading.y }
+    const half = (heading.x !== 0 ? part.x1 - part.x0 : part.y1 - part.y0) / 2
+    const c = centre(part)
+    return { x: c.x + toward.x * half * 0.76, y: c.y + toward.y * half * 0.76 }
+  }
+  const first = parts[0]
+  const last = parts[parts.length - 1]
+  return [inset(first, false), ...parts.filter((part) => !part.heading).map(centre), inset(last, true)]
+}
+
+// The rails along a stair's open sides, as straight bars { ax, ay, az, bx, by, bz } in metres from the
+// footprint's top-left (y is up): they follow a flight's slope and run level over a landing. Sides where one
+// part meets another, and the ends of the flights, get none.
+export function stairRails(stair, height = 0.9, inset = 0.03) {
+  const parts = stairParts(stair)
+  const rails = []
+  parts.forEach((part) => {
+    const heading = part.heading ? stairHeading(part.heading) : null
+    const sides = [
+      { ax: part.x0, ay: part.y0, bx: part.x1, by: part.y0, nx: 0, ny: -1 },
+      { ax: part.x0, ay: part.y1, bx: part.x1, by: part.y1, nx: 0, ny: 1 },
+      { ax: part.x0, ay: part.y0, bx: part.x0, by: part.y1, nx: -1, ny: 0 },
+      { ax: part.x1, ay: part.y0, bx: part.x1, by: part.y1, nx: 1, ny: 0 },
+    ]
+    sides.forEach((side) => {
+      if (heading && side.nx * heading.x + side.ny * heading.y !== 0) return // a flight's foot and head have no rail
+      const mx = (side.ax + side.bx) / 2 + side.nx * 0.02
+      const my = (side.ay + side.by) / 2 + side.ny * 0.02
+      if (parts.some((other) => other !== part && insideRect(other, mx, my))) return // meets another part
+      const rise = (x, y) => (part.heading ? (part.from + partProgress(part, x, y) * (part.to - part.from)) * STOREY_HEIGHT : part.from * STOREY_HEIGHT) + height
+      rails.push({
+        ax: side.ax - side.nx * inset,
+        ay: rise(side.ax, side.ay),
+        az: side.ay - side.ny * inset,
+        bx: side.bx - side.nx * inset,
+        by: rise(side.bx, side.by),
+        bz: side.by - side.ny * inset,
+      })
+    })
+  })
+  return rails
 }
