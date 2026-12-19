@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges } from '../constants/quad'
-import { cornerCut, faceDepthAt, farFaceDepth, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
+import { wallsToDraw, cornerCut, faceDepthAt, farFaceDepth, faceStretch, getLWallDefs, getQuadWallDefs, getRectWallDefs, getRoomWallLayout, mitreInset, pieceFace, wallInwardSign, WALL_THICKNESS } from './wallGeometry'
 
 // Same rotation convention getLWallDefs relies on (three.js's RotationY matrix): every wall's
 // rotation here is an exact multiple of 90° (since L-shape edges are always axis-aligned), so
@@ -442,6 +442,37 @@ describe('cornerCut', () => {
     expect(cornerCut(0.001, 0.23, 0.115, 5)).toBe(0)
     expect(cornerCut(Math.PI, 0.23, 0.23, 5)).toBeLessThanOrEqual(2.25)
     expect(Number.isFinite(cornerCut(3.1, 0.23, 0.115, 5))).toBe(true)
+  })
+})
+
+describe('wallsToDraw', () => {
+  const wall = (key, layers) => ({ key, layers })
+  const built = [{ s0: 0, s1: 5, d0: -0.1, d1: 0.1 }]
+  const defs = [wall('top', built), wall('right', []), wall('bottom', built), wall('left', [])]
+  const allOn = { top: true, right: true, bottom: true, left: true }
+
+  it('draws the walls that are switched on and have masonry of their own', () => {
+    expect(wallsToDraw(defs, allOn, {}).map((d) => d.key)).toEqual(['top', 'bottom'])
+    expect(wallsToDraw(defs, { ...allOn, top: false }, {}).map((d) => d.key)).toEqual(['bottom'])
+  })
+
+  it('also draws a wall with no masonry of its own when a door, a window or a picture hangs on it', () => {
+    expect(wallsToDraw(defs, allOn, { doors: [{ wall: 'right' }] }).map((d) => d.key)).toEqual(['top', 'right', 'bottom'])
+    expect(wallsToDraw(defs, allOn, { windows: [{ wall: 'left' }] }).map((d) => d.key)).toEqual(['top', 'bottom', 'left'])
+    expect(wallsToDraw(defs, allOn, { pictures: [{ wall: 'right' }, { wall: 'left' }] }).map((d) => d.key)).toEqual(['top', 'right', 'bottom', 'left'])
+  })
+
+  it('does not draw a wall that is switched off, whatever hangs on it', () => {
+    expect(wallsToDraw(defs, { ...allOn, right: false }, { pictures: [{ wall: 'right' }] }).map((d) => d.key)).toEqual(['top', 'bottom'])
+  })
+
+  it('keeps pictures on a shared wall in the real layout: a four-sided room beside a plain one', () => {
+    const base = { rotation: 0, walls: allOn, doors: [], windows: [] }
+    const plain = { id: 1, x: 0, y: 0, width: 6, height: 6, shape: 'rect', ...base }
+    const mine = { id: 2, x: 6, y: 0, width: 5, height: 6, shape: 'quad', corners: { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 5, y: 6 }, bl: { x: 0, y: 6 } }, ...base }
+    const { defs: realDefs } = getRoomWallLayout(mine, [plain, mine])
+    expect(wallsToDraw(realDefs, allOn, {}).map((d) => d.key)).not.toContain('left') // the plain room builds the wall between them
+    expect(wallsToDraw(realDefs, allOn, { pictures: [{ wall: 'left' }] }).map((d) => d.key)).toContain('left') // but a picture hung on it is still drawn
   })
 })
 

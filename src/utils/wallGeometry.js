@@ -200,6 +200,14 @@ export function faceDepthAt(layers, s, sign) {
   return layer ? (sign > 0 ? layer.d1 : -layer.d0) : 0
 }
 
+// The walls a room draws, from its wall definitions: the ones switched on that have masonry of their own, or carry
+// something hung on them (a door, a window or a picture). A wall a neighbour builds for both rooms has no masonry of its
+// own here, but what hangs on it is still this room's to draw.
+export function wallsToDraw(defs, enabled, { doors = [], windows = [], pictures = [] }) {
+  const carries = (key) => [...doors, ...windows, ...pictures].some((item) => item.wall === key)
+  return defs.filter((def) => enabled[def.key] && (def.layers.length > 0 || carries(def.key)))
+}
+
 // how far the face on the far side of a wall (away from the room) is from its centre line at `s` along it: half the
 // wall, and where a neighbour's wall shares it, that neighbour's half as well (its face is the wall's far face)
 export function farFaceDepth(def, s) {

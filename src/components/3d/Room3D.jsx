@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign } from '../../utils/wallGeometry'
+import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign, wallsToDraw } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HOLD, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
@@ -680,6 +680,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
   return (
     <>
       <group
+        name="picture-frame"
         position={[centerX, centerY, localZ]}
         rotation={[0, insideSign > 0 ? 0 : Math.PI, 0]}
         onClick={(e) => e.stopPropagation()}
@@ -1025,8 +1026,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
         </mesh>
       )}
 
-      {wallDefs
-        .filter((w) => walls[w.key] && (w.layers.length > 0 || leafDoors.some((d) => d.wall === w.key) || ownedWindows(room, rooms).some((win) => win.wall === w.key))) // (a wall a neighbour builds for both rooms has nothing of its own, but its door or window is still ours to hang)
+      {wallsToDraw(wallDefs, walls, { doors: leafDoors, windows: ownedWindows(room, rooms), pictures })
         .map((w, index) => (
           <WallWithOpenings
             key={w.key}
