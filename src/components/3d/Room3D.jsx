@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
+import { getRoomWallLayout, wallInwardSign, faceStretch, pieceFace } from '../../utils/wallGeometry'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HOLD, ownedDoors } from '../../utils/doorLeaf'
@@ -727,8 +727,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
     return faces.map((layer) => {
       const boxes = clipSegments(solid, Math.max(0, layer.s0), Math.max(0, length - layer.s1), length)
       // the part of a layer that runs past the wall's ends is plain masonry (a corner), no openings
-      if (layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT - topTrim })
-      if (layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT - topTrim })
+      if (layer.i0 === undefined && layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT - topTrim })
+      if (layer.i0 === undefined && layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT - topTrim })
       return { ...layer, boxes }
     })
   }, [length, openings, faces, topTrim])
@@ -740,7 +740,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   // skirting, door and window frames and sills go on each surface that faces a room: a boundary wall has
   // one (the stretches of it that are room-facing), an interior wall has both
   const trims = useMemo(() => {
-    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => [l.s0, l.s1])
+    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => (sign > 0 ? faceStretch(l) : [l.s0, l.s1]))
     const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
     return faces.flatMap(({ sign, extents }) =>
       extents.flatMap((extent) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign })))
@@ -749,7 +749,10 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   // a soft shadow on the floor where it meets each room-facing wall (ambient occlusion, drawn flat): without
   // it walls look pasted onto the floor. Not across doorways.
   const floorShadows = useMemo(() => {
-    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => [Math.max(0, l.s0), Math.min(length, l.s1)])
+    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => {
+      const [from, to] = sign > 0 ? faceStretch(l) : [l.s0, l.s1]
+      return [Math.max(0, from), Math.min(length, to)]
+    })
     const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
     const doorGaps = openings.filter((o) => o.type === 'door').map((o) => [o.start, o.end])
     return faces.flatMap(({ sign, extents }) =>
@@ -763,9 +766,11 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
     const inside = []
     const outside = []
     builtLayers.forEach((layer) =>
-      layer.boxes.forEach((seg) =>
-        (layer.outside ? outside : inside).push({ x: seg.x + seg.w / 2 - length / 2, y: seg.y + seg.h / 2, z: (layer.d0 + layer.d1) / 2, w: seg.w, h: seg.h, d: layer.d1 - layer.d0 })
-      )
+      layer.boxes.forEach((seg) => {
+        // a mitred layer's pieces at the ends of the wall have a room-facing face that stops short of the outer one
+        const face = layer.i0 === undefined ? undefined : pieceFace(layer, seg.x, seg.x + seg.w, length).map((v) => v - (seg.x + seg.w / 2))
+        ;(layer.outside ? outside : inside).push({ x: seg.x + seg.w / 2 - length / 2, y: seg.y + seg.h / 2, z: (layer.d0 + layer.d1) / 2, w: seg.w, h: seg.h, d: layer.d1 - layer.d0, face })
+      })
     )
     return { inside: boxesToGeometry(inside), outside: boxesToGeometry(outside) }
   }, [builtLayers, length])
