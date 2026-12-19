@@ -6,6 +6,10 @@ import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 
+// the sign-in dialog only appears when the app is connected to Supabase; stand in for it so this test
+// passes the same on a machine (or CI run) with no .env.local
+vi.mock('../../lib/supabaseClient', () => ({ supabase: { auth: {} } }))
+
 const SHARED = { id: 'shared-1', name: "Jane's Apartment" }
 
 beforeEach(() => {
