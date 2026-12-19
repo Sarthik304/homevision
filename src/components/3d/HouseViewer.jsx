@@ -15,7 +15,7 @@ import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_T
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
 import { resizeImageFile } from '../../utils/imageResize'
-import { placePopup } from '../../utils/popupPosition'
+import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import useIsMobile from '../../hooks/useIsMobile'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
@@ -308,7 +308,7 @@ export default function HouseViewer() {
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
   const [walkStart, setWalkStart] = useState(null) // { x, z } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
-  const moveInputRef = useRef({ forward: 0, strafe: 0 }) // walk-pad (touch) input, read every frame by FirstPersonControls
+  const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0 }) // look-drag pixels and wheel units since the last frame
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
@@ -392,7 +392,7 @@ export default function HouseViewer() {
   // first-person controls; anything half-open (wall popup, eyedropper, selection) is cleared first
   const startWalking = () => {
     if (rooms.length === 0) return
-    moveInputRef.current = { forward: 0, strafe: 0 }
+    moveInputRef.current = { forward: 0, strafe: 0, run: false }
     lookInputRef.current = { dx: 0, dy: 0, zoom: 0 }
     setLeaving(false)
     setWalkStart(getSpawnPoint(rooms, selectedRoomId, buildWalkSegments(rooms)))
@@ -714,8 +714,7 @@ export default function HouseViewer() {
             left: colorPicker.x,
             top: colorPicker.y,
             width: wallPopupWidth,
-            maxHeight: `calc(100% - ${colorPicker.y + 8}px)`, // never taller than the room left below it
-            overflowY: 'auto',
+            ...scrollablePopupStyle(colorPicker.y),
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
@@ -876,6 +875,7 @@ export default function HouseViewer() {
             left: furniturePicker.x,
             top: furniturePicker.y,
             width: furniturePopupWidth,
+            ...scrollablePopupStyle(furniturePicker.y),
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,

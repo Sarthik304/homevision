@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placePopup } from './popupPosition'
+import { placePopup, scrollablePopupStyle } from './popupPosition'
 
 const container = { width: 800, height: 600 }
 const size = { width: 200, height: 300 }
@@ -23,5 +23,15 @@ describe('placePopup', () => {
 
   it('pins a popup wider than the container to the left', () => {
     expect(placePopup({ x: 40, y: 40 }, { width: 400, height: 100 }, { width: 360, height: 600 })).toEqual({ x: 8, y: 40 })
+  })
+})
+
+describe('scrollablePopupStyle', () => {
+  it('caps the height at the room left below the popup, and scrolls the rest', () => {
+    expect(scrollablePopupStyle(120)).toMatchObject({ maxHeight: 'calc(100% - 128px)', overflowY: 'auto' })
+  })
+
+  it('stops scrolling from carrying on into the page and allows finger scrolling', () => {
+    expect(scrollablePopupStyle(0)).toMatchObject({ overscrollBehavior: 'contain', touchAction: 'pan-y' })
   })
 })

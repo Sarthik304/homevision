@@ -14,3 +14,16 @@ export function placePopup(wanted, size, container) {
     y: fitAxis(wanted.y, size.height, container.height),
   }
 }
+
+// Style that makes a popup scroll instead of being cut off: it may be no taller than the room left
+// below its top edge, and whatever doesn't fit scrolls inside it. `contain` keeps the scroll from
+// carrying on into the page once the end is reached, and `pan-y` lets a finger scroll it even though
+// the plan/3D view behind it turns touch gestures off.
+export function scrollablePopupStyle(top) {
+  return {
+    maxHeight: `calc(100% - ${top + MARGIN}px)`,
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    touchAction: 'pan-y',
+  }
+}

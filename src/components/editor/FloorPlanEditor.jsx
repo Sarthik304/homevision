@@ -21,7 +21,8 @@ import { eventClientXY } from '../../utils/pointerPosition'
 import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
 import useIsMobile from '../../hooks/useIsMobile'
-import { placePopup } from '../../utils/popupPosition'
+import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
+import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
@@ -808,6 +809,7 @@ export default function FloorPlanEditor() {
   stageScaleRef.current = stageScale
   stagePosRef.current = stagePos
   const isMobile = useIsMobile()
+  const landscapePhone = useIsLandscapePhone()
   const dimensionPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : DIMENSION_POPUP_WIDTH
   const wallLengthPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : WALL_LENGTH_POPUP_WIDTH
 
@@ -1958,6 +1960,7 @@ export default function FloorPlanEditor() {
             left: dimensionPopup.x,
             top: dimensionPopup.y,
             width: dimensionPopupWidth,
+            ...scrollablePopupStyle(dimensionPopup.y),
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
@@ -2080,6 +2083,7 @@ export default function FloorPlanEditor() {
             left: wallLengthPopup.x,
             top: wallLengthPopup.y,
             width: wallLengthPopupWidth,
+            ...scrollablePopupStyle(wallLengthPopup.y),
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
@@ -2224,7 +2228,9 @@ export default function FloorPlanEditor() {
           color: color.muted,
         }}
       >
-        {isMobile
+        {landscapePhone
+          ? 'Pinch to zoom · Drag to pan · Tap ⚙ for room options'
+          : isMobile
           ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it'
           : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Shift-click rooms (or shift-drag a box) to multi-select, then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
       </div>
