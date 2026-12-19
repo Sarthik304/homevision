@@ -6,6 +6,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 
 ## What it does right now
 
+- **Starts with a sample home** — a 3-bedroom apartment (living room, open kitchen/dining, three bedrooms, toilets, deck) pre-built from a real floor plan drawn in feet (the app starts in feet; switch units from the navbar), with doors, windows and furniture. The 2D canvas shows just the plan — no room or furniture labels, so there's something to explore straight away. The 2D view opens framed on the whole house, and the ⤢ button re-frames it
 - **2D floor plan editor** — drag rooms to reposition them, resize via edge handles, pan and zoom the canvas
 - **Rectangle & L-shaped rooms** — pick a shape when adding a room; L-shaped rooms get a draggable notch with its own resize handles
 - **Rotation** — spin a room in 45° clicks via its drag handle, or type an exact degree in the sidebar
@@ -17,13 +18,16 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Wall & floor color picker** — click a wall or floor to select it, double-click (or double-tap) a wall in 3D to change just that wall's color, with an eyedropper to sample a color from another wall; the same popup also lets you add, resize, reposition and remove doors and windows on that wall
 - **Furniture** — drop in beds, sofas, tables, chairs, and wardrobes from presets, drag to reposition, resize by dragging a corner, or double-click (double-tap) a piece to type its exact width/depth/height
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
+- **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open floor areas, rename, resize, and delete them from the sidebar (with a confirmation before deleting)
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
+- **Undo, redo and duplicate** — Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
+- **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
-- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), or the on-screen pad on touch screens. Walls, interior walls and furniture block you; doorways let you through and windows don't
+- **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen pad on touch screens. Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Dark mode** — toggle from the navbar, applied across both views
-- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens
+- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen
 - **Switch views** — jump between the 2D plan and 3D view with one click
 - **Crash recovery** — an error boundary catches render crashes instead of showing a blank page, with options to retry or reload
 
@@ -64,7 +68,7 @@ Everything else in the app works with zero setup. Accounts and saved designs are
 [Supabase](https://supabase.com) and only need configuring if you want that feature:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the SQL editor in your project and run [`supabase/schema.sql`](supabase/schema.sql) — it creates the `designs` table and its row-level security policies (each user can only see/edit their own).
+2. Open the SQL editor in your project and run [`supabase/schema.sql`](supabase/schema.sql) — it creates the `designs` table, its row-level security policies (each user can only see/edit their own) and the `get_public_design` function that serves shared links one design at a time. Re-run it after updating the app: older copies let anyone list every public design.
 3. In **Project Settings → API**, copy the **Project URL** and **anon public** key.
 4. Copy `.env.example` to `.env.local` and fill in those two values:
    ```bash
@@ -106,7 +110,9 @@ src/
 ├── lib/
 │   └── supabaseClient.js        # Supabase client (null if VITE_SUPABASE_* env vars aren't set)
 ├── hooks/
-│   └── useIsMobile.js           # Media-query hook driving the mobile layouts above
+│   ├── useIsMobile.js           # Media-query hook driving the mobile layouts above
+│   ├── useDeleteSelectionShortcut.js # Backspace/Delete removes the selection after a confirmation
+│   └── useEditShortcuts.js      # Ctrl/Cmd + Z / Shift+Z / Y / D: undo, redo, duplicate room
 ├── constants/
 │   ├── floorPlan.js             # Shared 2D scale/padding constants (editor <-> store)
 │   ├── lshape.js                # L-shaped room edge/wall-key geometry
@@ -117,16 +123,21 @@ src/
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture
+│   ├── viewFit.js               # Pan/zoom that frames every room in the 2D canvas
+│   ├── popupPosition.js         # Keeps 2D/3D popups inside the view, even on a short phone screen
 │   ├── pointerPosition.js       # Reads clientX/Y from either a mouse or touch event
 │   ├── units.js                 # Meters <-> feet conversion/formatting for display
 │   ├── shareLink.js             # Builds a design's shareable URL
+│   ├── sanitizeRooms.js         # Validates a loaded design (saved or shared) before it reaches the editor
+│   ├── imageResize.js           # Shrinks uploaded pictures/photos in the browser before they're stored or sent
+│   ├── keyboardTarget.js        # Shared checks for keyboard shortcuts: typing in a field, dialog open
 │   └── id.js                    # Unique id generation for rooms/walls/doors/windows/furniture
 ├── theme.js                      # Color palette + tokens (light/dark)
 ├── App.jsx                      # Root component — layout shell
 └── main.jsx                     # Entry point
 
 supabase/
-└── schema.sql                   # `designs` table + row-level security policies — run in Supabase's SQL editor
+└── schema.sql                   # `designs` table, row-level security and get_public_design — run in Supabase's SQL editor
 ```
 
 Most files under `utils/`, `constants/`, and `store/` have a matching `*.test.js` alongside them.
