@@ -450,6 +450,32 @@ function FurnitureRow({ item, onRemove, color }) {
 }
 
 // state selector for useShallow
+// a colour swatch that opens a picker underneath when clicked; `target` is its key in `colorTarget`
+function ColorField({ label, value, target, colorTarget, setColorTarget, onChange, color }) {
+  const open = colorTarget === target
+  return (
+    <div>
+      <label style={getFieldLabel(color)}>{label}</label>
+      <div
+        onClick={() => setColorTarget(open ? null : target)}
+        style={{
+          width: '100%',
+          height: 36,
+          borderRadius: radius.sm,
+          background: value,
+          cursor: 'pointer',
+          border: open ? `2px solid ${color.brand}` : `1px solid ${color.border}`,
+        }}
+      />
+      {open && (
+        <div style={{ marginTop: 8 }}>
+          <HexColorPicker color={value} onChange={onChange} style={{ width: '100%' }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 const selectSidebarState = (s) => ({
   rooms: s.rooms,
   selectedRoomId: s.selectedRoomId,
@@ -463,6 +489,7 @@ const selectSidebarState = (s) => ({
   addRoom: s.addRoom,
   addFloor: s.addFloor,
   removeRoom: s.removeRoom,
+  duplicateRoom: s.duplicateRoom,
   toggleWall: s.toggleWall,
   addDoor: s.addDoor,
   updateDoor: s.updateDoor,
@@ -483,6 +510,7 @@ const selectSidebarState = (s) => ({
   removeFurniture: s.removeFurniture,
   darkMode: s.darkMode,
   unit: s.unit,
+  activeView: s.activeView,
 })
 
 export default function Sidebar() {
@@ -499,6 +527,7 @@ export default function Sidebar() {
     addRoom,
     addFloor,
     removeRoom,
+    duplicateRoom,
     toggleWall,
     addDoor,
     updateDoor,
@@ -519,6 +548,7 @@ export default function Sidebar() {
     removeFurniture,
     darkMode,
     unit,
+    activeView,
   } = useHouseStore(useShallow(selectSidebarState))
 
   const interiorWallActions = {
@@ -546,10 +576,15 @@ export default function Sidebar() {
   const isMobile = useIsMobile()
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  // opens the drawer automatically when a room gets selected on the canvas
+  // opens the drawer automatically when a room gets selected on the 2D plan. Not in 3D: there, double-
+  // tapping a wall selects its room and opens a popup the drawer would cover
   useEffect(() => {
-    if (isMobile && selectedRoomId) setMobileOpen(true)
-  }, [isMobile, selectedRoomId])
+    if (isMobile && selectedRoomId && activeView === '2d') setMobileOpen(true)
+  }, [isMobile, selectedRoomId, activeView])
+
+  useEffect(() => {
+    if (activeView === '3d') setMobileOpen(false)
+  }, [activeView])
 
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
   const availableWalls = selectedRoom ? getWallKeys(selectedRoom).filter((key) => selectedRoom.walls[key]) : []
@@ -572,8 +607,8 @@ export default function Sidebar() {
         aria-label="Open room properties"
         style={{
           position: 'fixed',
-          right: 16,
-          bottom: 16,
+          right: 'calc(16px + env(safe-area-inset-right))',
+          bottom: 'calc(16px + env(safe-area-inset-bottom))',
           width: 48,
           height: 48,
           borderRadius: '50%',
@@ -605,8 +640,8 @@ export default function Sidebar() {
       <div
       style={{
         width: isMobile ? '100%' : 280,
-        height: isMobile ? 'min(75vh, 560px)' : '100%',
-        maxHeight: isMobile ? '75vh' : undefined,
+        height: isMobile ? 'min(75dvh, 560px)' : '100%',
+        maxHeight: isMobile ? '75dvh' : undefined,
         position: isMobile ? 'fixed' : 'static',
         left: isMobile ? 0 : undefined,
         right: isMobile ? 0 : undefined,
@@ -619,7 +654,7 @@ export default function Sidebar() {
         color: color.text,
         display: 'flex',
         flexDirection: 'column',
-        padding: '20px 16px',
+        padding: isMobile ? '20px 16px calc(20px + env(safe-area-inset-bottom))' : '20px 16px',
         gap: 20,
         overflowY: 'auto',
         boxSizing: 'border-box',
@@ -742,59 +777,9 @@ export default function Sidebar() {
             />
           </div>
 
-          <div>
-            <label style={fieldLabel}>Wall colour</label>
-            <div
-              onClick={() => setColorTarget(colorTarget === 'wall' ? null : 'wall')}
-              style={{
-                width: '100%',
-                height: 36,
-                borderRadius: radius.sm,
-                background: selectedRoom.wallColor,
-                cursor: 'pointer',
-                border:
-                  colorTarget === 'wall'
-                    ? `2px solid ${color.brand}`
-                    : `1px solid ${color.border}`,
-              }}
-            />
-            {colorTarget === 'wall' && (
-              <div style={{ marginTop: 8 }}>
-                <HexColorPicker
-                  color={selectedRoom.wallColor}
-                  onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            )}
-          </div>
+          <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} />
 
-          <div>
-            <label style={fieldLabel}>Floor colour</label>
-            <div
-              onClick={() => setColorTarget(colorTarget === 'floor' ? null : 'floor')}
-              style={{
-                width: '100%',
-                height: 36,
-                borderRadius: radius.sm,
-                background: selectedRoom.floorColor,
-                cursor: 'pointer',
-                border:
-                  colorTarget === 'floor'
-                    ? `2px solid ${color.brand}`
-                    : `1px solid ${color.border}`,
-              }}
-            />
-            {colorTarget === 'floor' && (
-              <div style={{ marginTop: 8 }}>
-                <HexColorPicker
-                  color={selectedRoom.floorColor}
-                  onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            )}
-          </div>
+          <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} />
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {['width', 'height'].map((dim) => (
@@ -972,6 +957,10 @@ export default function Sidebar() {
             </div>
           </div>
 
+          <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">
+            Duplicate room
+          </button>
+
           <button
             className="pixel-btn"
             onClick={() => {
@@ -1015,6 +1004,8 @@ export default function Sidebar() {
             <li>Drag a room in 2D to move it, or its edge handles to resize it</li>
             <li>In 3D, double-click a wall to add doors, windows or pictures</li>
             <li>In 3D, double-click the floor to drop in furniture</li>
+            <li>Select anything and press Backspace to delete it</li>
+            <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates a room</li>
           </ul>
         </div>
       )}
