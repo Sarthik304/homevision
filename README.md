@@ -24,6 +24,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit and dark mode), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
+- **Depth in 3D** — skirting boards, door and window frames with sills, and a soft shadow on the floor where it meets each wall, so rooms read as built rather than extruded
 - **Floor finishes** — pick plain, wood planks, tiles or carpet for each room (tinted by its floor colour); the sample plan has tiles in the wet areas and kitchen, wood in the living areas and carpet in the bedrooms
 - **Drawn like an architect's plan** — in 2D, walls are solid masonry at their real thickness (the same walls the 3D view builds, so two rooms share one wall), doors show their swing, and windows are drawn as three thin lines across the gap
 - **Undo, redo and duplicate** — buttons in the top bar, or Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
@@ -132,6 +133,7 @@ src/
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
 │   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
+│   ├── contactShadow.js         # The soft floor shadow strip drawn beside each room-facing wall in 3D
 │   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
 │   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
 │   ├── wallPlan2d.js            # The planned walls as flat rectangles for the 2D plan, plus door-swing arcs

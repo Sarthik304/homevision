@@ -6,7 +6,8 @@ import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
-import { wallTrimPieces } from '../../utils/wallTrim'
+import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
+import { getContactShadowTexture } from '../../utils/contactShadow'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
@@ -24,6 +25,7 @@ const DOOR_HEIGHT = 2.1
 const WINDOW_SILL = 0.9
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
+const FLOOR_SHADOW_DEPTH = 0.4 // meters the soft floor shadow reaches into the room from a wall
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
@@ -683,6 +685,16 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
       extents.flatMap((extent) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign })))
     )
   }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
+  // a soft shadow on the floor where it meets each room-facing wall (ambient occlusion, drawn flat): without
+  // it walls look pasted onto the floor. Not across doorways.
+  const floorShadows = useMemo(() => {
+    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => [Math.max(0, l.s0), Math.min(length, l.s1)])
+    const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
+    const doorGaps = openings.filter((o) => o.type === 'door').map((o) => [o.start, o.end])
+    return faces.flatMap(({ sign, extents }) =>
+      extents.flatMap(([from, to]) => leftOver(from, to, doorGaps).map(([a, b]) => ({ sign, x: a, w: b - a })))
+    )
+  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
   const lastClickRef = useRef(0)
 
   const handleClick = (e) => {
@@ -731,6 +743,19 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         >
           <boxGeometry args={[piece.w, piece.h, piece.proud]} />
           <meshStandardMaterial color={trimColor} />
+        </mesh>
+      ))}
+
+      {floorShadows.map((strip, i) => (
+        <mesh
+          key={`shadow-${i}`}
+          position={[strip.x + strip.w / 2 - length / 2, 0.004, strip.sign * (pictureDepth + FLOOR_SHADOW_DEPTH / 2)]}
+          rotation={[-Math.PI / 2, 0, strip.sign > 0 ? 0 : Math.PI]}
+          raycast={() => null} // purely decoration: clicks go through to the floor
+          renderOrder={1}
+        >
+          <planeGeometry args={[strip.w, FLOOR_SHADOW_DEPTH]} />
+          <meshBasicMaterial map={getContactShadowTexture()} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
       ))}
 

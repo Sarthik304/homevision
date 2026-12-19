@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FRAME_WIDTH, SKIRTING_HEIGHT, wallTrimPieces } from './wallTrim'
+import { FRAME_WIDTH, SKIRTING_HEIGHT, leftOver, wallTrimPieces } from './wallTrim'
 
 const door = { start: 2, end: 2.9, bottom: 0, top: 2.1, type: 'door' }
 const window = { start: 4, end: 5.2, bottom: 0.9, top: 2.1, type: 'window' }
@@ -51,5 +51,20 @@ describe('wallTrimPieces', () => {
   it('keeps a stretch that runs past the wall inside it', () => {
     const [skirting] = ofKind(wallTrimPieces(6, [], [-0.1, 6.1]), 'skirting')
     expect(skirting).toMatchObject({ x: 0, w: 6 })
+  })
+})
+
+describe('leftOver', () => {
+  it('is the part of a stretch that the gaps do not cover', () => {
+    expect(leftOver(0, 10, [[2, 3], [6, 8]])).toEqual([[0, 2], [3, 6], [8, 10]])
+  })
+
+  it('is the whole stretch when there are no gaps, and nothing when a gap covers it', () => {
+    expect(leftOver(1, 4, [])).toEqual([[1, 4]])
+    expect(leftOver(1, 4, [[0, 5]])).toEqual([])
+  })
+
+  it('copes with gaps that overlap or hang over the ends', () => {
+    expect(leftOver(0, 10, [[-1, 2], [1, 4], [9, 12]])).toEqual([[4, 9]])
   })
 })

@@ -13,7 +13,7 @@ export const SILL_HEIGHT = 0.03
 const EPS = 1e-6
 
 // the parts of [from, to] that no gap in `gaps` ([[start, end], ...]) covers
-function leftOver(from, to, gaps) {
+export function leftOver(from, to, gaps) {
   const pieces = []
   let cursor = from
   ;[...gaps]
