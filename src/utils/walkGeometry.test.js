@@ -65,6 +65,38 @@ describe('buildWalkSegments', () => {
     expect(resolveCollisions(doorwayMiddle, segments)).toEqual(doorwayMiddle)
   })
 
+  describe('a door in an interior wall', () => {
+    const wallWithDoor = (x1, y1, x2, y2) => makeRoom({ interiorWalls: [{ id: 'w', x1, y1, x2, y2, thickness: 0.115, doors: [{ id: 'd', wall: 'w', offset: 0.5, width: 1 }] }] })
+    const leafOf = (room) => buildWalkSegments([room]).find((s) => s.r === 0.02)
+
+    it('has an open leaf, hinged at the start of the opening and square to the wall', () => {
+      const leaf = leafOf(wallWithDoor(2, 4, 8, 4)) // the wall runs east; the opening is x 4.5-5.5
+      expect(leaf.ax).toBeCloseTo(4.52, 6) // 2 cm in from the opening's edge
+      expect(leaf.bx).toBeCloseTo(4.52, 6) // square to the wall
+      expect(leaf.az).toBeCloseTo(4 + 0.115 / 2, 6) // on the wall's face
+      expect(Math.hypot(leaf.bx - leaf.ax, leaf.bz - leaf.az)).toBeCloseTo(1 - 0.02, 6)
+    })
+
+    it('swings to the wall\'s left-hand side as drawn (where the plan puts the door), so a wall drawn the other way swings the other way', () => {
+      expect(leafOf(wallWithDoor(2, 4, 8, 4)).bz).toBeGreaterThan(4) // running east, the left-hand side on the plan is down the page
+      const back = leafOf(wallWithDoor(8, 4, 2, 4))
+      expect(back.bz).toBeLessThan(4) // running west, it is up the page
+      expect(back.ax).toBeCloseTo(5.48, 6) // and the hinge is at the other end of the opening
+    })
+
+    it('is something to bump into, but leaves the doorway clear', () => {
+      const room = wallWithDoor(2, 4, 8, 4)
+      const segments = buildWalkSegments([room])
+      expect(resolveCollisions({ x: 4.52, z: 5.1 }, segments).z).toBeGreaterThan(5.1) // pushed out of the open leaf
+      const doorway = { x: 5.1, z: 4 }
+      expect(resolveCollisions(doorway, segments)).toEqual(doorway)
+    })
+
+    it('has no leaf for a wall with no doors', () => {
+      expect(leafOf(makeRoom({ interiorWalls: [{ id: 'w', x1: 2, y1: 4, x2: 8, y2: 4, thickness: 0.115, doors: [] }] }))).toBeUndefined()
+    })
+  })
+
   it('adds 4 edges per furniture item and 1+ per interior wall', () => {
     const room = makeRoom({
       furniture: [{ id: 'f', x: 1, y: 1, width: 1, depth: 1, rotation: 0 }],

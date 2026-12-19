@@ -62,6 +62,20 @@ function wallSegments(room, position, rotationY, length, thickness, doors) {
   })
 }
 
+// A door's leaf standing open, as the segment from its hinge to its tip: hinged at the start of its opening, square
+// to the wall and out to the wall's side `side` (+1 or -1 along its own z), `depth` from the wall's middle.
+function leafSegment(room, position, rotationY, length, depth, side, door) {
+  const [start, end] = openingRange(length, door)
+  const out = rotY(0, side, rotationY)
+  const along = rotY(start + DOOR_LEAF_HOLD - length / 2, 0, rotationY)
+  const hingeX = position[0] + along.x + out.x * depth
+  const hingeZ = position[2] + along.z + out.z * depth
+  const reach = end - start - DOOR_LEAF_HOLD
+  const hinge = roomLocalToHouse(room, hingeX, hingeZ)
+  const tip = roomLocalToHouse(room, hingeX + out.x * reach, hingeZ + out.z * reach)
+  return { ax: hinge.x, az: hinge.z, bx: tip.x, bz: tip.z, r: DOOR_LEAF_THICKNESS / 2 }
+}
+
 // a furniture item's 4 footprint edges (zero-thickness segments), honoring its own rotation
 function furnitureSegments(room, item) {
   const cx = item.x + item.width / 2 - room.width / 2
@@ -110,15 +124,7 @@ export function buildWalkSegments(rooms, level = null) {
         ownedDoors(room, rooms)
           .filter((d) => d.wall === def.key)
           .forEach((door) => {
-            const [start, end] = openingRange(def.length, door)
-            const inward = rotY(0, wallInwardSign(def.position, def.rotation[1]), def.rotation[1])
-            const along = rotY(start + DOOR_LEAF_HOLD - def.length / 2, 0, def.rotation[1])
-            const hingeX = def.position[0] + along.x + inward.x * def.pictureDepth
-            const hingeZ = def.position[2] + along.z + inward.z * def.pictureDepth
-            const reach = end - start - DOOR_LEAF_HOLD
-            const hinge = roomLocalToHouse(room, hingeX, hingeZ)
-            const tip = roomLocalToHouse(room, hingeX + inward.x * reach, hingeZ + inward.z * reach)
-            segments.push({ ax: hinge.x, az: hinge.z, bx: tip.x, bz: tip.z, r: DOOR_LEAF_THICKNESS / 2 })
+            segments.push(leafSegment(room, def.position, def.rotation[1], def.length, def.pictureDepth, wallInwardSign(def.position, def.rotation[1]), door))
           })
       })
 
@@ -128,9 +134,11 @@ export function buildWalkSegments(rooms, level = null) {
       const length = Math.hypot(dx, dy)
       if (length < 0.01) return
       const position = [(wall.x1 + wall.x2) / 2 - room.width / 2, 0, (wall.y1 + wall.y2) / 2 - room.height / 2]
-      segments.push(
-        ...wallSegments(room, position, Math.atan2(-dy, dx), length, wall.thickness ?? INTERIOR_WALL_THICKNESS, wall.doors ?? [])
-      )
+      const rotationY = Math.atan2(-dy, dx)
+      const thickness = wall.thickness ?? INTERIOR_WALL_THICKNESS
+      segments.push(...wallSegments(room, position, rotationY, length, thickness, wall.doors ?? []))
+      // a door in a wall inside the room swings to the wall's left-hand side as drawn, where the plan puts the door
+      ;(wall.doors ?? []).forEach((door) => segments.push(leafSegment(room, position, rotationY, length, thickness / 2, 1, door)))
     })
 
     ;(room.furniture ?? []).forEach((item) => {

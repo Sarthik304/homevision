@@ -839,14 +839,16 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
 
       {leafDoors.map((door) => {
         const [start, end] = openingRange(length, door)
-        // hinged at the start of the opening; swings open into the room (see DoorLeaf)
+        // hinged at the start of the opening; swings open into the room (see DoorLeaf). A wall inside a room
+        // has no "into the room" side, so it swings to the wall's left-hand side as drawn, where the plan puts the door
+        const leafSide = wallKind === 'interior' ? 1 : insideSign
         return (
           <DoorLeaf
             key={`leaf-${door.id}`}
-            position={[start + DOOR_LEAF_HOLD - length / 2, 0, insideSign * pictureDepth]}
+            position={[start + DOOR_LEAF_HOLD - length / 2, 0, leafSide * pictureDepth]}
             width={end - start}
             reach={end - start - DOOR_LEAF_HOLD}
-            insideSign={insideSign}
+            insideSign={leafSide}
             color={doorColor}
             onClick={handleClick}
           />
@@ -1053,6 +1055,8 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             roomId={room.id}
             wallKind="interior"
             wallKey={wall.id}
+            doorColor={palette.door}
+            leafDoors={wall.doors ?? []}
             onClick={onClick}
             onSelectWall={onSelectWall}
             onWallDoubleClick={onWallDoubleClick}
