@@ -11,6 +11,7 @@ import useDeleteSelectionShortcut from './hooks/useDeleteSelectionShortcut'
 import useEditShortcuts from './hooks/useEditShortcuts'
 import installAutosave from './store/installAutosave'
 import { getColors } from './theme'
+import { ENVIRONMENT_FILE } from './constants/environment'
 
 // lazy-load the 3D view — three.js/fiber/drei are ~5MB, only needed once opened
 const HouseViewer = lazy(() => import('./components/3d/HouseViewer'))
@@ -42,7 +43,7 @@ export default function App() {
     const cancelIdle = window.cancelIdleCallback ?? clearTimeout
     const id = idle(() => {
       import('./components/3d/HouseViewer')
-      if (!onPhone) import('@react-three/drei').then(({ useEnvironment }) => useEnvironment.preload({ preset: 'apartment' }))
+      if (!onPhone) import('@react-three/drei').then(({ useEnvironment }) => useEnvironment.preload({ files: ENVIRONMENT_FILE }))
     })
     return () => cancelIdle(id)
   }, [])

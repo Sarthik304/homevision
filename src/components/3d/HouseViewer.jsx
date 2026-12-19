@@ -24,6 +24,7 @@ import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
+import { ENVIRONMENT_FILE } from '../../constants/environment'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -686,7 +687,7 @@ export default function HouseViewer() {
             bounced sky light would, instead of leaving it flat black */}
         <directionalLight position={[-12, 10, -8]} intensity={darkMode ? 0.12 : 0.28} color={darkMode ? '#6d7fff' : '#dbe8ff'} />
 
-        <OptionalEnvironment preset="apartment" environmentIntensity={darkMode ? 0.2 : 0.35} />
+        <OptionalEnvironment files={ENVIRONMENT_FILE} environmentIntensity={darkMode ? 0.2 : 0.35} />
 
         <Grid
           args={[100, 100]}
