@@ -16,7 +16,6 @@ const SHAPES = [
 // above, where it leaves an opening.
 export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloorAbove, color, unit, sectionHeader, fieldLabel, inputStyle, secondaryButton }) {
   const stairs = room.stairs ?? []
-  const turned = Boolean(room.rotation)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -86,16 +85,14 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
         )
       })}
 
-      <button className="pixel-btn" onClick={onAdd} disabled={turned} style={{ ...secondaryButton, opacity: turned ? 0.5 : 1, cursor: turned ? 'default' : 'pointer' }}>
+      <button className="pixel-btn" onClick={onAdd} style={secondaryButton}>
         + Add stairs
       </button>
 
       <div style={{ fontSize: 11, color: color.muted }}>
-        {turned
-          ? 'Stairs need a room that is not rotated.'
-          : hasFloorAbove
-            ? 'Drag the stairs in the 2D view to move them. They climb to the floor above, which gets an opening for them.'
-            : 'Stairs climb to the floor above — add a floor above to see the opening they make.'}
+        {hasFloorAbove
+          ? 'Drag the stairs in the 2D view to move them. They climb to the floor above, which gets an opening for them.'
+          : 'Stairs climb to the floor above — add a floor above to see the opening they make.'}
       </div>
     </div>
   )

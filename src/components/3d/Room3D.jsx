@@ -935,7 +935,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
 
   // where stairs pass through: the floor of a room above them has an opening, and so does the ceiling
   // of the room they start in (both in metres from the room's top-left)
-  const ownStairs = room.rotation ? [] : room.stairs ?? []
+  const ownStairs = room.stairs ?? []
   const floorHoles = stairwellOutlines(rooms, room)
   const ceilingHoles = ownStairs.length > 0 ? ceilingOutlines(room) : []
   const floorUsesShape = Boolean(polygonPoints) || floorHoles.length > 0

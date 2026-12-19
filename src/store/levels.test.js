@@ -203,10 +203,13 @@ describe('stairs', () => {
     expect(stairsOf(1)[0]).toEqual(before)
   })
 
-  it('does not put stairs in a rotated room', () => {
+  it('puts stairs in a rotated room, in the room\'s own frame', () => {
     useHouseStore.setState({ rooms: store().rooms.map((r) => (r.id === 1 ? { ...r, rotation: 45 } : r)) })
     store().addStairs(1)
-    expect(stairsOf(1)).toEqual([])
+    expect(stairsOf(1)).toHaveLength(1)
+    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { x: 999, y: 999 })
+    expect(stairsOf(1)[0].x).toBeLessThanOrEqual(12) // still kept inside the room, measured along the room's own sides
   })
 
   it('is undoable, like any other edit', () => {

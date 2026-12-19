@@ -378,7 +378,7 @@ const useHouseStore = create((set, get) => ({
   addStairs: (roomId) =>
     set((state) => {
       const room = state.rooms.find((r) => r.id === roomId)
-      if (!room || room.rotation) return {}
+      if (!room) return {}
       return { rooms: editList(state.rooms, roomId, 'stairs', append(newStair(room, nextId()))) }
     }),
 

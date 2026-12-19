@@ -30,6 +30,7 @@ import { placePopup } from '../../utils/popupPosition'
 import { WALL_THICKNESS, getRoomWallLayout } from '../../utils/wallGeometry'
 import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
+import { roomPointToHouse } from '../../utils/sharedWalls'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
@@ -1863,10 +1864,9 @@ export default function FloorPlanEditor() {
                   onEndpointEnd={handleInteriorWallEndpointEnd}
                 />
 
-                {!room.rotation &&
-                  (room.stairs ?? []).map((stair) => (
-                    <StairsDrawing key={stair.id} room={room} stair={stair} color={color} onMove={(x, y) => updateStairs(room.id, stair.id, { x, y })} />
-                  ))}
+                {(room.stairs ?? []).map((stair) => (
+                  <StairsDrawing key={stair.id} room={room} stair={stair} color={color} onMove={(x, y) => updateStairs(room.id, stair.id, { x, y })} />
+                ))}
 
                 <RoomFurniture
                   room={room}
@@ -1894,21 +1894,22 @@ export default function FloorPlanEditor() {
 
           {/* where the stairs below come up through this floor, drawn over the rooms so the opening can be left clear */}
           {guideRooms.flatMap((room) =>
-            room.rotation
-              ? []
-              : (room.stairs ?? []).map((stair) => (
-                  <Line
-                    key={`opening-${stair.id}`}
-                    points={stairOutline(stair).flatMap((p) => [(room.x + stair.x + p.x) * SCALE + PADDING, (room.y + stair.y + p.y) * SCALE + PADDING])}
-                    closed
-                    fill={color.brand}
-                    opacity={0.18}
-                    stroke={color.brand}
-                    strokeWidth={1.5}
-                    dash={[5, 4]}
-                    listening={false}
-                  />
-                ))
+            (room.stairs ?? []).map((stair) => (
+              <Line
+                key={`opening-${stair.id}`}
+                points={stairOutline(stair).flatMap((p) => {
+                  const at = roomPointToHouse(room, stair.x + p.x, stair.y + p.y) // (a turned room's stairs are carried into the house)
+                  return [at.x * SCALE + PADDING, at.y * SCALE + PADDING]
+                })}
+                closed
+                fill={color.brand}
+                opacity={0.18}
+                stroke={color.brand}
+                strokeWidth={1.5}
+                dash={[5, 4]}
+                listening={false}
+              />
+            ))
           )}
 
           {rooms
