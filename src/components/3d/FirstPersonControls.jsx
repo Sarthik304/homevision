@@ -56,6 +56,14 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
   const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft })
   latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft }
 
+  // while developing, the walker's state is reachable from the browser console (and from automated tests),
+  // so a test can read where you are and turn you to face something. Not present in the production build.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined
+    window.__homevisionWalk = player.current
+    return () => delete window.__homevisionWalk
+  }, [])
+
   useEffect(() => {
     saved.current = {
       position: camera.position.clone(),
