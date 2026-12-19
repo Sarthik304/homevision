@@ -4,12 +4,14 @@ import { Euler, Quaternion, Raycaster, Vector2 } from 'three'
 import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
 import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walkSteering'
 import { levelElevation } from '../../constants/levels'
+import { groundHeightAt, levelAtHeight } from '../../utils/walkLevels'
 
 // Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
 // cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
 // mouse-look instead.
 const LOOK_SENSITIVITY = 0.004 // radians per dragged pixel
 const LOOK_SMOOTHING = 22 // how fast the view catches up to where you dragged (higher = snappier)
+const GROUND_SMOOTHING = 12 // how quickly your eyes follow the ground up and down a flight
 const MOVE_SMOOTHING = 9 // how fast walking speeds up / slows down (higher = snappier)
 const TURN_SPEED = 1.8 // radians/second for the left/right arrow keys
 const MAX_PITCH = 1.2 // radians, how far up/down you can look
@@ -41,18 +43,18 @@ const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 // mounting/unmounting is the whole enter/exit: it takes the camera over (eye height, wider FOV)
 // and hands it back exactly where the orbit view left it. Looking (drag) and touch movement arrive
 // through the two refs HouseViewer's overlay writes into; keyboard movement is read here directly.
-export default function FirstPersonControls({ start, segments, offset, leaving, onLeft, moveInputRef, lookInputRef }) {
+export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
-  const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, target: null, targetBest: Infinity, targetStalled: 0 })
+  const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, ground: levelElevation(start.level ?? 0), target: null, targetBest: Infinity, targetStalled: 0 })
   const keys = useRef(new Set())
   const saved = useRef(null)
   const enterT = useRef(0)
   const exit = useRef(null)
   const scratch = useRef({ euler: new Euler(0, 0, 0, 'YXZ'), quat: new Quaternion() })
-  const latest = useRef({ segments, offset, leaving, onLeft })
-  latest.current = { segments, offset, leaving, onLeft }
+  const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft })
+  latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft }
 
   useEffect(() => {
     saved.current = {
@@ -156,7 +158,8 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     look.tap = null
     if (tap && !entering) {
       raycaster.setFromCamera(new Vector2(tap.x, tap.y), camera)
-      const hit = floorPointFromRay(raycaster.ray.origin, raycaster.ray.direction)
+      const { origin, direction } = raycaster.ray
+      const hit = floorPointFromRay({ x: origin.x, y: origin.y - p.ground, z: origin.z }, direction)
       if (hit) p.target = { x: hit.x - latest.current.offset[0], z: hit.z - latest.current.offset[1] }
       p.targetBest = Infinity
       p.targetStalled = 0
@@ -191,13 +194,21 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
       const sin = Math.sin(p.viewYaw)
       const cos = Math.cos(p.viewYaw)
       // yaw 0 faces -Z; strafe is the camera's own +X, both turned by yaw
+      // what is solid depends on the floor you are on (part-way up a flight you are still on the lower one)
+      const floors = latest.current.segmentsByLevel
       const next = resolveCollisions(
         { x: p.x + (-sin * p.vForward + cos * p.vStrafe) * dt, z: p.z + (-cos * p.vForward - sin * p.vStrafe) * dt },
-        latest.current.segments
+        floors[levelAtHeight(p.ground, floors.length)]
       )
       p.x = next.x
       p.z = next.z
     }
+
+    // the ground under you: the floor, or the flight of stairs you are on — eased, so climbing glides
+    const floorsCount = latest.current.segmentsByLevel.length
+    const groundTarget = groundHeightAt(latest.current.stairs, p.x, p.z, p.ground, floorsCount)
+    p.ground += (groundTarget - p.ground) * catchUp(GROUND_SMOOTHING, dt)
+    if (Math.abs(groundTarget - p.ground) < 0.001) p.ground = groundTarget
 
     const [offsetX, offsetZ] = latest.current.offset
     euler.set(p.viewPitch, p.viewYaw, 0)
@@ -205,7 +216,7 @@ export default function FirstPersonControls({ start, segments, offset, leaving, 
     const x = p.x + offsetX
     const z = p.z + offsetZ
     const walkFov = verticalFov(p.hfov, camera.aspect)
-    const eyeY = levelElevation(start.level ?? 0) + EYE_HEIGHT // the floor you are on, plus eye height
+    const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
 
     if (entering) {
       const e = smoothstep(enterT.current)

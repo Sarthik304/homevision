@@ -14,7 +14,8 @@ import DimensionInput from '../ui/DimensionInput'
 import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
-import { buildWalkSegments, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
+import { buildLevelSegments, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
+import { allStairs } from '../../utils/stairs'
 import { fitCameraToBox } from '../../utils/cameraFit'
 import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../../constants/levels'
 import { resizeImageFile } from '../../utils/imageResize'
@@ -356,7 +357,8 @@ export default function HouseViewer() {
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
-  const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms, walkStart.level) : []), [walking, rooms, walkStart])
+  const walkSegments = useMemo(() => (walking ? Array.from({ length: levelCount(rooms) }, (_, level) => buildLevelSegments(rooms, level)) : []), [walking, rooms])
+  const walkStairs = useMemo(() => (walking ? allStairs(rooms) : []), [walking, rooms])
 
   // several floors: which are shown (all, or only up to some floor so the ones below can be seen into)
   const levels = levelCount(rooms)
@@ -448,7 +450,7 @@ export default function HouseViewer() {
     setLeaving(false)
     // you walk the floor you are on: the selected room's, else the one being edited in 2D
     const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : Math.min(activeLevel, shownTop)
-    const segments = buildWalkSegments(rooms, level)
+    const segments = buildLevelSegments(rooms, level)
     const spawn = getSpawnPoint(roomsOnLevel(rooms, level), selectedRoomId, segments)
     setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments), level })
     selectRoom(null)
@@ -725,7 +727,8 @@ export default function HouseViewer() {
         {walking && (
           <FirstPersonControls
             start={walkStart}
-            segments={walkSegments}
+            segmentsByLevel={walkSegments}
+            stairs={walkStairs}
             offset={houseOffset}
             leaving={leaving}
             onLeft={finishWalking}

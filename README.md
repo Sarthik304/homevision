@@ -26,6 +26,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
 - **Several floors** — "Floors" in the sidebar: add a floor above (it starts as the outline of the floor below, with no furniture, doors or windows), switch between floors, remove one. The 2D plan edits one floor at a time with the floor below shown as a faint dashed guide; the 3D view stacks all the floors with a slab between them and a "Show" switch to hide the upper floors and look inside the lower ones. Walls, doorways and tidy-up work within each floor, and the walkthrough walks the floor you are on
+- **Stairs** — add a straight flight to a room ("Stairs" in the sidebar): choose which way it climbs and how wide and long it is, and drag it around the room on the 2D plan. It climbs to the floor above, which gets an opening for it (shown as a dashed guide on that floor's plan, and as a real opening in 3D). In the walkthrough you walk up and down the flight between floors; its sides are railed, so you can only get on or off at the ends
 - **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account, sharing and photo import still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
@@ -152,6 +153,8 @@ src/
 │   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps
 │   ├── cameraFit.js             # Where to put the 3D camera so the whole house just fits the screen
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
+│   ├── stairs.js                # Stairs: footprint, how high the flight is at a point, the openings they make, their edges
+│   ├── walkLevels.js            # Walking between floors: which floor you are on and the ground height under you
 │   ├── walkSteering.js          # Tap-to-walk: where a tap lands on the floor, and how to turn and step toward it
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math

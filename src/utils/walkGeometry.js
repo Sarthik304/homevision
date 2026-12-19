@@ -6,6 +6,7 @@ import { INTERIOR_WALL_THICKNESS, getRoomWallLayout, wallInwardSign } from './wa
 import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
 import { openingRange } from './wallPlan2d'
 import { levelOf } from '../constants/levels'
+import { allStairs, stairEdges } from './stairs'
 
 export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
 export const EYE_HEIGHT = 1.6 // meters
@@ -137,6 +138,26 @@ export function buildWalkSegments(rooms, level = null) {
     })
   })
   return segments
+}
+
+const STAIR_RAIL_RADIUS = 0.04
+
+// What a flight of stairs blocks on a given floor, as segments:
+//  - on the floor it starts from: both sides, and its head (nobody walks in from under the floor above);
+//  - on the floor it climbs to: both sides and its foot, leaving the head open — the way on and off.
+export function buildStairSegments(rooms, level) {
+  const segments = []
+  allStairs(rooms).forEach(({ level: from, stair, rect }) => {
+    const { head, foot, sides } = stairEdges(rect, stair.direction)
+    const blocked = from === level ? [...sides, head] : from + 1 === level ? [...sides, foot] : []
+    blocked.forEach((edge) => segments.push({ ...edge, r: STAIR_RAIL_RADIUS }))
+  })
+  return segments
+}
+
+// everything solid on one floor for the walkthrough: its walls, doors, furniture and the stairs' sides
+export function buildLevelSegments(rooms, level) {
+  return [...buildWalkSegments(rooms, level), ...buildStairSegments(rooms, level)]
 }
 
 // pushes a circle at `pos` out of every segment it overlaps; a few passes so being squeezed into a
