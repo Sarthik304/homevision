@@ -27,7 +27,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
 - **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen pad on touch screens. Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Dark mode** — toggle from the navbar, applied across both views
-- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen
+- **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a Run button and a smaller walk pad
 - **Switch views** — jump between the 2D plan and 3D view with one click
 - **Crash recovery** — an error boundary catches render crashes instead of showing a blank page, with options to retry or reload
 
@@ -110,7 +110,9 @@ src/
 ├── lib/
 │   └── supabaseClient.js        # Supabase client (null if VITE_SUPABASE_* env vars aren't set)
 ├── hooks/
-│   ├── useIsMobile.js           # Media-query hook driving the mobile layouts above
+│   ├── useMediaQuery.js         # Live-updating `matchMedia` hook the two below are built on
+│   ├── useIsMobile.js           # True on phones in either orientation — drives the mobile layouts above
+│   ├── useIsLandscapePhone.js   # True on a phone held sideways — side panel, slim bar, compact tips
 │   ├── useDeleteSelectionShortcut.js # Backspace/Delete removes the selection after a confirmation
 │   └── useEditShortcuts.js      # Ctrl/Cmd + Z / Shift+Z / Y / D: undo, redo, duplicate room
 ├── constants/
