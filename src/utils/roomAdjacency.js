@@ -4,6 +4,8 @@
 export const WALL_ADJACENCY = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' }
 export const ADJACENCY_TOLERANCE = 0.05 // meters, max gap to count two boundary walls as flush/shared
 
+import { sameLevel } from '../constants/levels'
+
 // a room with no `shape` at all is a plain rect (the two seed rooms predate the `shape` field)
 export function isPlainRect(room) {
   return (room.shape ?? 'rect') === 'rect'
@@ -15,7 +17,7 @@ export function findAdjacentWall(rooms, room, wallKey) {
   const otherWallKey = WALL_ADJACENCY[wallKey]
   if (!otherWallKey) return null
   const other = rooms.find((r) => {
-    if (r.id === room.id) return false
+    if (r.id === room.id || !sameLevel(r, room)) return false // a room on another floor is never a neighbour
     if (!isPlainRect(r) || r.rotation) return false
     if (!(r.walls ?? { top: true, bottom: true, left: true, right: true })[otherWallKey]) return false
     if (wallKey === 'right' || wallKey === 'left') {

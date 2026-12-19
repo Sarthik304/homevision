@@ -1,6 +1,7 @@
 import { nextId } from './id'
 import { L_WALL_KEYS, RECT_WALL_KEYS } from '../constants/lshape'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
+import { MAX_LEVELS } from '../constants/levels'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -98,6 +99,8 @@ function cleanRoom(room) {
     interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
     furniture: objects(room.furniture).map(cleanFurniture),
   }
+  // a level is a whole number from 0 up; anything else is dropped (the room is then on the ground floor)
+  if (!(Number.isInteger(room.level) && room.level >= 0 && room.level < MAX_LEVELS)) delete cleaned.level
   // an outside colour is optional, so a bad one is dropped rather than replaced
   if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
   return cleaned

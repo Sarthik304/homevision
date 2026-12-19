@@ -81,3 +81,10 @@ describe('tidyRooms', () => {
     expect(byId(rooms, 1).x + byId(rooms, 1).width).toBe(byId(rooms, 2).x)
   })
 })
+
+describe('tidyRooms: floors', () => {
+  it('lines a room up with neighbours on its own floor, not with a room on another floor', () => {
+    const { rooms } = tidyRooms([room(1, 0, 0, 5, 4, { level: 1 }), room(2, 5.06, 0, 4, 4)])
+    expect(byId(rooms, 2).x).toBe(5.06) // the only other room is upstairs, so nothing to snap to
+  })
+})

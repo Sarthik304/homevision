@@ -7,6 +7,7 @@ import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
 import { clearAutosave, readAutosave } from '../utils/autosave'
 import { tidyRooms } from '../utils/tidyRooms'
+import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -59,7 +60,7 @@ function findNearbyRoomAcrossGap(rooms, room, wallKey) {
   let nearest = null
   let bestGap = NEARBY_GAP_TOLERANCE
   rooms.forEach((r) => {
-    if (r.id === room.id || !isPlainRect(r) || r.rotation) return
+    if (r.id === room.id || !sameLevel(r, room) || !isPlainRect(r) || r.rotation) return
     if (wallKey === 'right' || wallKey === 'left') {
       const overlap = Math.min(room.y + room.height, r.y + r.height) - Math.max(room.y, r.y)
       if (overlap <= 0) return
@@ -135,6 +136,29 @@ function clearHistory() {
   syncHistoryFlags()
 }
 
+// a room one floor lower (the ground floor is the absence of a level, as it always was)
+function lowered(room) {
+  const { level, ...rest } = room
+  return level > 1 ? { ...rest, level: level - 1 } : rest
+}
+
+// a room's outline on a new floor: same place, shape, walls and colours, but empty
+function outlineCopy(source, level) {
+  return {
+    ...source,
+    id: nextId(),
+    level,
+    walls: { ...source.walls },
+    wallColors: { ...(source.wallColors ?? {}) },
+    ...(source.corners ? { corners: Object.fromEntries(Object.entries(source.corners).map(([key, point]) => [key, { ...point }])) } : {}),
+    doors: [],
+    windows: [],
+    pictures: [],
+    interiorWalls: [],
+    furniture: [],
+  }
+}
+
 // a room's copy gets fresh ids all the way down — two doors sharing an id would be treated as one
 // shared doorway and move together
 function copyRoom(source) {
@@ -163,7 +187,7 @@ function copyRoom(source) {
 }
 
 // shared by addRoom/addFloor: spawns an 8x8 box centered on the current viewport
-function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape }) {
+function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape, level = 0 }) {
   const width = 8
   const height = 8
   return {
@@ -175,6 +199,7 @@ function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape })
     height,
     shape,
     rotation: 0,
+    ...(level ? { level } : {}),
     ...(shape === 'L' ? { notchWidth: width / 2, notchHeight: height / 2 } : {}),
     ...(shape === 'quad' ? { corners: defaultQuadCorners(width, height) } : {}),
     wallColor: '#ffffff',
@@ -194,7 +219,7 @@ function travelTo(set, get, rooms) {
   const { selectedRoomIds } = get()
   const stillThere = selectedRoomIds.filter((id) => rooms.some((room) => room.id === id))
   travelling = true
-  set({ rooms, selectedRoomIds: stillThere, selectedRoomId: stillThere.length === 1 ? stillThere[0] : null, ...CLEAR_SUB_SELECTION })
+  set({ rooms, activeLevel: Math.min(get().activeLevel, levelCount(rooms) - 1), selectedRoomIds: stillThere, selectedRoomId: stillThere.length === 1 ? stillThere[0] : null, ...CLEAR_SUB_SELECTION })
   travelling = false
   lastChangeAt = 0 // the next edit starts a new step rather than joining this one
 }
@@ -203,6 +228,7 @@ const useHouseStore = create((set, get) => ({
   rooms: saved?.rooms ?? INITIAL_ROOMS,
   canUndo: false, // whether there is a change to step back over / forward again
   canRedo: false,
+  activeLevel: 0, // the floor being edited in 2D (and the one new rooms are added to)
   layoutVersion: 0, // goes up whenever a whole new layout is put in place (opened, started over), so views can re-frame it
 
   selectedRoomId: null,
@@ -222,7 +248,12 @@ const useHouseStore = create((set, get) => ({
   setViewCenter: (x, y) => set({ viewCenter: { x, y } }),
 
   // selects one room, clears wall/furniture selection, resets multi-select to just this room
-  selectRoom: (id) => set({ selectedRoomId: id, selectedRoomIds: id ? [id] : [], ...CLEAR_SUB_SELECTION }),
+  selectRoom: (id) =>
+    set((state) => {
+      const room = state.rooms.find((r) => r.id === id)
+      // picking a room (say, in 3D) brings its floor up in 2D
+      return { selectedRoomId: id, selectedRoomIds: id ? [id] : [], ...CLEAR_SUB_SELECTION, ...(room ? { activeLevel: levelOf(room) } : {}) }
+    }),
 
   // shift-click: add/remove a room from the multi-select set
   toggleRoomSelection: (id) =>
@@ -254,7 +285,7 @@ const useHouseStore = create((set, get) => ({
 
   // replaces the whole house with a loaded design, resetting selection
   loadRooms: (rooms) => {
-    set((state) => ({ rooms, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
+    set((state) => ({ rooms, activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
   },
 
@@ -281,6 +312,34 @@ const useHouseStore = create((set, get) => ({
     syncHistoryFlags()
     return true
   },
+
+  // switches the floor being edited in 2D
+  setActiveLevel: (level) =>
+    set((state) => {
+      const target = Math.max(0, Math.min(level, levelCount(state.rooms) - 1))
+      return target === state.activeLevel ? {} : { activeLevel: target, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }
+    }),
+
+  // adds a floor above the top one, starting from that floor's outline (walls and shape only — no
+  // furniture, doors or windows, which rarely repeat from one floor to the next)
+  addLevel: () =>
+    set((state) => {
+      const count = levelCount(state.rooms)
+      if (count >= MAX_LEVELS) return {}
+      const outline = roomsOnLevel(state.rooms, count - 1).map((room) => outlineCopy(room, count))
+      if (outline.length === 0) return {}
+      return { rooms: [...state.rooms, ...outline], activeLevel: count, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }
+    }),
+
+  // takes a floor out, with all its rooms; the floors above come down one
+  removeLevel: (level) =>
+    set((state) => {
+      if (levelCount(state.rooms) <= 1) return {}
+      const rooms = state.rooms
+        .filter((room) => levelOf(room) !== level)
+        .map((room) => (levelOf(room) > level ? lowered(room) : room))
+      return { rooms, activeLevel: Math.min(state.activeLevel, levelCount(rooms) - 1), selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }
+    }),
 
   // nudges rooms that are a few centimetres off into line with their neighbours (see tidyRooms); shared
   // doorways follow the rooms they sit between. Returns how many rooms moved.
@@ -317,6 +376,7 @@ const useHouseStore = create((set, get) => ({
           floorColor: '#d4c5a9',
           walls: shape === 'L' ? { ...DEFAULT_L_WALLS } : { ...DEFAULT_WALLS },
           shape,
+          level: state.activeLevel,
         }),
       ],
     })),
@@ -329,6 +389,7 @@ const useHouseStore = create((set, get) => ({
           floorColor: '#e2d6c1',
           walls: { top: false, bottom: false, left: false, right: false },
           shape: 'rect',
+          level: state.activeLevel,
         }),
       ],
     })),
@@ -344,6 +405,7 @@ const useHouseStore = create((set, get) => ({
       )
       return {
         rooms,
+        activeLevel: Math.min(state.activeLevel, levelCount(rooms) - 1),
         selectedRoomId: state.selectedRoomId === id ? null : state.selectedRoomId,
         selectedRoomIds: state.selectedRoomIds.filter((rid) => rid !== id),
         selectedInteriorWallId: wallStillExists ? state.selectedInteriorWallId : null,

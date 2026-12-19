@@ -81,6 +81,12 @@ describe('sanitizeRooms', () => {
     expect('exteriorColor' in sanitizeRooms([bare()])[0]).toBe(false)
   })
 
+  it('keeps a whole-number floor and drops anything else, putting the room on the ground floor', () => {
+    expect(sanitizeRooms([bare({ level: 2 })])[0].level).toBe(2)
+    ;[-1, 1.5, 'up', 99, null].forEach((level) => expect('level' in sanitizeRooms([bare({ level })])[0]).toBe(false))
+    expect('level' in sanitizeRooms([bare()])[0]).toBe(false)
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

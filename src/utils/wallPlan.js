@@ -12,6 +12,7 @@
 // boxes as possible. Works for plain and L-shaped rooms that aren't rotated; other rooms keep the
 // simple one-slab-per-wall layout (see getRoomWallLayout).
 import { getLEdges } from '../constants/lshape'
+import { levelOf, roomsOnLevel } from '../constants/levels'
 
 export const DEFAULT_WALL_THICKNESS = 0.23 // matches wallGeometry's WALL_THICKNESS
 const EPS = 1e-6
@@ -150,6 +151,13 @@ function mergePieces(pieces) {
 // may run past either end to close a corner) and depths `d0..d1` across it (0 = the centre line, local +z
 // positive); `pictureDepth` is how far the room-facing surface is from the centre line.
 export function buildWallPlan(rooms) {
+  // each floor of a house is planned on its own: rooms on different levels are never neighbours
+  const plan = new Map()
+  new Set(rooms.map(levelOf)).forEach((level) => planLevel(roomsOnLevel(rooms, level)).forEach((defs, id) => plan.set(id, defs)))
+  return plan
+}
+
+function planLevel(rooms) {
   const outlines = rooms.filter(isPlannable).map(roomOutline)
   const edges = outlines.flatMap((outline, roomIndex) => outline.edges.map((edge, edgeIndex) => ({ ...edge, outline, roomIndex, edgeIndex })))
 
@@ -246,7 +254,7 @@ export function getWallPlan(rooms) {
   if (rooms === lastRooms) return lastPlan // the same list as a moment ago (every room asks once per render)
   lastRooms = rooms
   const signature = JSON.stringify(
-    rooms.map((r) => [r.id, r.x, r.y, r.width, r.height, r.shape, r.notchWidth, r.notchHeight, r.rotation, r.walls, r.wallThickness])
+    rooms.map((r) => [r.id, r.x, r.y, r.width, r.height, r.shape, r.notchWidth, r.notchHeight, r.rotation, r.walls, r.wallThickness, r.level])
   )
   if (signature !== lastSignature) {
     lastPlan = buildWallPlan(rooms)

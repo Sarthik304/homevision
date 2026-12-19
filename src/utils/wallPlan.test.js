@@ -205,3 +205,24 @@ describe('splitByFace', () => {
     expect(faces.some((f) => !f.outside)).toBe(true)
   })
 })
+
+describe('wall plan: floors', () => {
+  it('plans each floor on its own: a room above is never a neighbour of a room beside the one below', () => {
+    const ground = [room(1, 0, 0, 5, 4), room(2, 5, 0, 4, 4)]
+    const upstairs = room(3, 5, 0, 4, 4, { level: 1 }) // directly above room 2, touching nothing on its own floor
+    const plan = buildWallPlan([...ground, upstairs])
+    // upstairs' left wall faces the outdoors on its floor, so it is built full thickness (both sides)
+    const left = plan.get(3).find((d) => d.key === 'left')
+    expect(left.layers.reduce((sum, l) => sum + (l.d1 - l.d0), 0)).toBeCloseTo(2 * H, 6)
+    // and the ground floor's shared wall is unaffected
+    const shared = plan.get(1).find((d) => d.key === 'right')
+    expect(shared.layers.reduce((sum, l) => sum + (l.d1 - l.d0), 0)).toBeCloseTo(H, 6)
+  })
+
+  it('still builds no overlapping boxes on a floor when other floors have rooms in the same place', () => {
+    const rooms = [room(1, 0, 0, 5, 4), room(2, 0, 0, 5, 4, { level: 1 })]
+    const list = boxes(rooms.filter((r) => !r.level))
+    expectNoOverlaps(list)
+    expect(buildWallPlan(rooms).get(2)).toHaveLength(4)
+  })
+})

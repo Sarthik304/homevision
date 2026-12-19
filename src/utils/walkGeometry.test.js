@@ -238,3 +238,18 @@ describe('getSpawnYaw', () => {
     expect(yaw).toBeLessThanOrEqual(Math.PI)
   })
 })
+
+describe('buildWalkSegments: floors', () => {
+  const downstairs = makeRoom({ id: 1 })
+  const upstairs = makeRoom({ id: 2, level: 1, x: 30 })
+
+  it('with no floor named, includes every floor', () => {
+    expect(buildWalkSegments([downstairs, upstairs])).toHaveLength(8)
+  })
+
+  it('only includes what is on the floor being walked', () => {
+    expect(buildWalkSegments([downstairs, upstairs], 0)).toHaveLength(4)
+    expect(buildWalkSegments([downstairs, upstairs], 1)).toHaveLength(4)
+    expect(buildWalkSegments([downstairs, upstairs], 2)).toHaveLength(0)
+  })
+})

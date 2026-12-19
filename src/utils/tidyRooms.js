@@ -3,6 +3,7 @@
 // plan is imported or edited by hand. Rooms are only ever moved, never resized, and only by less than
 // the tolerance, so a deliberate gap is left alone. Framework-free for unit testing.
 import { isPlainRect } from './roomAdjacency'
+import { levelOf } from '../constants/levels'
 
 export const TIDY_TOLERANCE = 0.25 // meters
 const SETTLE = 1e-4 // coordinates are cleaned to a tenth of a millimetre, removing float noise
@@ -47,8 +48,9 @@ export function tidyRooms(rooms, tolerance = TIDY_TOLERANCE) {
 
     if (canMove(room)) {
       // a neighbour counts for sideways moves when it is level with this room (or within the tolerance of it)
-      const beside = placed.filter((o) => Math.min(top + height, o.y + o.height) - Math.max(top, o.y) > -tolerance)
-      const above = placed.filter((o) => Math.min(left + width, o.x + o.width) - Math.max(left, o.x) > -tolerance)
+      const here = placed.filter((o) => o.level === levelOf(room)) // rooms on other floors are not neighbours
+      const beside = here.filter((o) => Math.min(top + height, o.y + o.height) - Math.max(top, o.y) > -tolerance)
+      const above = here.filter((o) => Math.min(left + width, o.x + o.width) - Math.max(left, o.x) > -tolerance)
       x = left + bestShift(left, left + width, beside.map((o) => ({ start: o.x, end: o.x + o.width })), tolerance)
       y = top + bestShift(top, top + height, above.map((o) => ({ start: o.y, end: o.y + o.height })), tolerance)
       x = clean(x)
@@ -59,7 +61,7 @@ export function tidyRooms(rooms, tolerance = TIDY_TOLERANCE) {
     const unchanged = same(x, room.x) && same(y, room.y) && same(width, room.width) && same(height, room.height)
     const tidied = unchanged ? room : { ...room, x, y, width, height }
     if (!unchanged) movedIds.push(room.id)
-    placed.push({ x, y, width, height })
+    placed.push({ x, y, width, height, level: levelOf(room) })
     return tidied
   })
 

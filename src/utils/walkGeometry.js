@@ -5,6 +5,7 @@
 import { INTERIOR_WALL_THICKNESS, getRoomWallLayout, wallInwardSign } from './wallGeometry'
 import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
 import { openingRange } from './wallPlan2d'
+import { levelOf } from '../constants/levels'
 
 export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
 export const EYE_HEIGHT = 1.6 // meters
@@ -83,9 +84,10 @@ function furnitureSegments(room, item) {
 }
 
 // every solid thing you can bump into: boundary walls, interior walls (each minus its doors) and furniture
-export function buildWalkSegments(rooms) {
+export function buildWalkSegments(rooms, level = null) {
   const segments = []
   rooms.forEach((room) => {
+    if (level !== null && levelOf(room) !== level) return // only what is on the floor being walked
     const walls = room.walls ?? DEFAULT_WALLS
     const { defs, thicknessByKey, boundaryThickness } = getRoomWallLayout(room, rooms)
     const doors = room.doors ?? []
