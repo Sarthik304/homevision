@@ -11,8 +11,8 @@ import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HEIGHT, DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from '../../utils/doorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
-import { SLAB_THICKNESS, STOREY_HEIGHT, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
-import { STAIR_RISER, STAIR_STEPS, stairSize, stairwellOutlines } from '../../utils/stairs'
+import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
+import { ceilingOutlines, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
 import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
@@ -504,31 +504,41 @@ function buildPolygonShape(points, width, height, flipY, holes = []) {
   return shape
 }
 
-// the steps of one flight, drawn in the room: solid blocks rising to the floor above, with a handrail down
-// each side. Built facing north (up the plan) around its own centre, then turned to its direction.
-const STAIR_TURN = { n: 0, e: -Math.PI / 2, s: Math.PI, w: Math.PI / 2 }
+// A stair drawn in the room: solid blocks for the steps (and a flat one for a landing) rising to the floor above,
+// with a handrail along each open side. Built in the stair's own footprint, which sits at its place in the room.
+const RAIL_SIZE = 0.04
 function Stairs({ room, stair, color, railColor }) {
-  const { w: footW, h: footH } = stairSize(stair)
-  const { width, length } = stair
-  const tread = length / STAIR_STEPS
   const geometry = useMemo(
     () =>
       boxesToGeometry(
-        Array.from({ length: STAIR_STEPS }, (_, i) => ({ x: 0, y: ((i + 1) * STAIR_RISER) / 2, z: length / 2 - (i + 0.5) * tread, w: width, h: (i + 1) * STAIR_RISER, d: tread }))
+        stairSteps(stair).map(({ x0, y0, x1, y1, top }) => ({ x: (x0 + x1) / 2, y: top / 2, z: (y0 + y1) / 2, w: x1 - x0, h: top, d: y1 - y0 }))
       ),
-    [width, length, tread]
+    [stair]
   )
   useEffect(() => () => geometry?.dispose(), [geometry])
-  const slope = Math.atan2(STOREY_HEIGHT, length)
-  const rail = Math.hypot(STOREY_HEIGHT, length)
+  const rails = useMemo(
+    () =>
+      stairRails(stair).map((rail) => {
+        const dx = rail.bx - rail.ax
+        const dy = rail.by - rail.ay
+        const dz = rail.bz - rail.az
+        const run = Math.hypot(dx, dz)
+        return {
+          position: [(rail.ax + rail.bx) / 2, (rail.ay + rail.by) / 2, (rail.az + rail.bz) / 2],
+          rotation: [-Math.atan2(dy, run), Math.atan2(dx, dz), 0],
+          length: Math.hypot(run, dy),
+        }
+      }),
+    [stair]
+  )
   return (
-    <group position={[stair.x + footW / 2 - room.width / 2, 0, stair.y + footH / 2 - room.height / 2]} rotation={[0, STAIR_TURN[stair.direction] ?? 0, 0]}>
+    <group position={[stair.x - room.width / 2, 0, stair.y - room.height / 2]}>
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshStandardMaterial color={color} />
       </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (width / 2 - 0.03), STOREY_HEIGHT / 2 + 0.9, 0]} rotation={[slope, 0, 0]} castShadow>
-          <boxGeometry args={[0.04, 0.04, rail]} />
+      {rails.map((rail, i) => (
+        <mesh key={i} position={rail.position} rotation={[rail.rotation[0], rail.rotation[1], 0, 'YXZ']} castShadow>
+          <boxGeometry args={[RAIL_SIZE, RAIL_SIZE, rail.length]} />
           <meshStandardMaterial color={railColor} />
         </mesh>
       ))}
@@ -907,10 +917,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
   // of the room they start in (both in metres from the room's top-left)
   const ownStairs = room.rotation ? [] : room.stairs ?? []
   const floorHoles = stairwellOutlines(rooms, room)
-  const ceilingHoles = ownStairs.map((stair) => {
-    const { w, h } = stairSize(stair)
-    return [{ x: stair.x, y: stair.y }, { x: stair.x + w, y: stair.y }, { x: stair.x + w, y: stair.y + h }, { x: stair.x, y: stair.y + h }]
-  })
+  const ceilingHoles = ownStairs.length > 0 ? ceilingOutlines(room) : []
   const floorUsesShape = Boolean(polygonPoints) || floorHoles.length > 0
   const ceilingUsesShape = Boolean(polygonPoints) || ceilingHoles.length > 0
 

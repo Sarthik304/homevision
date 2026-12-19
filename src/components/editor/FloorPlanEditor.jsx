@@ -30,7 +30,7 @@ import { placePopup } from '../../utils/popupPosition'
 import { getRoomWallLayout } from '../../utils/wallGeometry'
 import { ownedDoors } from '../../utils/doorLeaf'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
-import { STAIR_STEPS, stairHeading, stairSize } from '../../utils/stairs'
+import { stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -100,24 +100,12 @@ function solidWallStretches(lengthPx, doors) {
   return solids
 }
 
-// a plain rectangle's four walls, as edges for EdgeWalls: each runs the way its doors/windows are
-// measured along it (left→right on the top and bottom, top→bottom on the sides), and `inward` says
-// which way is into the room
-// One flight of stairs drawn on the plan the way an architect does: the outline, a line for every step and
-// an arrow pointing up the flight. Drag it to move it; it can't leave its room.
+// A stair drawn on the plan the way an architect does: the outline of each flight and landing, a line for every
+// step and an arrow showing the way up (bending round a landing). Drag it to move it; it can't leave its room.
 function StairsDrawing({ room, stair, color, onMove }) {
   const { w, h } = stairSize(stair)
-  const pixelW = w * SCALE
-  const pixelH = h * SCALE
-  const heading = stairHeading(stair.direction)
-  const steps = []
-  for (let i = 1; i < STAIR_STEPS; i++) {
-    const t = i / STAIR_STEPS
-    steps.push(heading.x !== 0 ? [heading.x > 0 ? t * pixelW : pixelW - t * pixelW, 0, heading.x > 0 ? t * pixelW : pixelW - t * pixelW, pixelH] : [0, heading.y > 0 ? t * pixelH : pixelH - t * pixelH, pixelW, heading.y > 0 ? t * pixelH : pixelH - t * pixelH])
-  }
-  const cx = pixelW / 2
-  const cy = pixelH / 2
-  const reach = (heading.x !== 0 ? pixelW : pixelH) * 0.38
+  const parts = stairParts(stair)
+  const path = stairPath(stair).flatMap((p) => [p.x * SCALE, p.y * SCALE])
   const grab = (e) => {
     e.cancelBubble = true // moving the stairs must not move the room behind them
   }
@@ -141,15 +129,18 @@ function StairsDrawing({ room, stair, color, onMove }) {
       onMouseEnter={(e) => (e.target.getStage().container().style.cursor = 'move')}
       onMouseLeave={(e) => (e.target.getStage().container().style.cursor = 'default')}
     >
-      <Rect width={pixelW} height={pixelH} fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
-      {steps.map((points, i) => (
-        <Line key={i} points={points} stroke={color.text} strokeWidth={0.8} opacity={0.7} listening={false} />
+      {parts.map((part, i) => (
+        <Rect key={i} x={part.x0 * SCALE} y={part.y0 * SCALE} width={(part.x1 - part.x0) * SCALE} height={(part.y1 - part.y0) * SCALE} fill={color.bg} opacity={0.55} stroke={color.text} strokeWidth={1.4} />
+      ))}
+      {stairTreadLines(stair).map((line, i) => (
+        <Line key={i} points={line.map((v) => v * SCALE)} stroke={color.text} strokeWidth={0.8} opacity={0.7} listening={false} />
       ))}
       <Arrow
-        points={[cx - heading.x * reach, cy - heading.y * reach, cx + heading.x * reach, cy + heading.y * reach]}
+        points={path}
         stroke={color.brand}
         fill={color.brand}
         strokeWidth={1.6}
+        lineJoin="round"
         pointerLength={7}
         pointerWidth={7}
         listening={false}
@@ -1891,24 +1882,19 @@ export default function FloorPlanEditor() {
           {guideRooms.flatMap((room) =>
             room.rotation
               ? []
-              : (room.stairs ?? []).map((stair) => {
-                  const { w, h } = stairSize(stair)
-                  return (
-                    <Rect
-                      key={`opening-${stair.id}`}
-                      x={(room.x + stair.x) * SCALE + PADDING}
-                      y={(room.y + stair.y) * SCALE + PADDING}
-                      width={w * SCALE}
-                      height={h * SCALE}
-                      fill={color.brand}
-                      opacity={0.18}
-                      stroke={color.brand}
-                      strokeWidth={1.5}
-                      dash={[5, 4]}
-                      listening={false}
-                    />
-                  )
-                })
+              : (room.stairs ?? []).map((stair) => (
+                  <Line
+                    key={`opening-${stair.id}`}
+                    points={stairOutline(stair).flatMap((p) => [(room.x + stair.x + p.x) * SCALE + PADDING, (room.y + stair.y + p.y) * SCALE + PADDING])}
+                    closed
+                    fill={color.brand}
+                    opacity={0.18}
+                    stroke={color.brand}
+                    strokeWidth={1.5}
+                    dash={[5, 4]}
+                    listening={false}
+                  />
+                ))
           )}
 
           {rooms
