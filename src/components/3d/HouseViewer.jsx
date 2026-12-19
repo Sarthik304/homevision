@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
@@ -14,9 +14,16 @@ import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
+import { resizeImageFile } from '../../utils/imageResize'
+import { placePopup } from '../../utils/popupPosition'
+import useIsMobile from '../../hooks/useIsMobile'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
+const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
+const PICTURE_QUALITY = 0.82
 const POPUP_WIDTH = 200
+const MOBILE_POPUP_WIDTH = 270 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
+const overlayButton = { padding: '8px 16px', borderRadius: radius.pill, cursor: 'pointer', fontSize: 12, fontWeight: 700 }
 const POPUP_HEIGHT = 560
 const FURNITURE_POPUP_WIDTH = 220
 const FURNITURE_POPUP_HEIGHT = 330
@@ -50,9 +57,8 @@ function UploadPictureButton({ onFile, label, style }) {
     const file = e.target.files?.[0]
     e.target.value = '' // so choosing the same file again still fires onChange
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => onFile(reader.result)
-    reader.readAsDataURL(file)
+    // shrunk first: a raw phone photo is several MB, which bloats the saved design and the 3D texture
+    resizeImageFile(file, { maxDimension: PICTURE_MAX_DIMENSION, quality: PICTURE_QUALITY }).then(onFile, () => {})
   }
 
   return (
@@ -65,140 +71,109 @@ function UploadPictureButton({ onFile, label, style }) {
   )
 }
 
+const flexRow = { display: 'flex', alignItems: 'center', gap: 6 }
+const dimensionInputStyle = (color, width) => ({
+  width,
+  padding: '4px 6px',
+  fontSize: 12,
+  border: `1px solid ${color.borderInput}`,
+  borderRadius: radius.sm,
+  background: color.bg,
+  color: color.text,
+})
+
+// the shared look of one item row in the wall popup (a picture, door or window)
+function ItemCard({ color, children }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, background: color.surface, borderRadius: radius.sm, padding: '6px 8px' }}>
+      {children}
+    </div>
+  )
+}
+
+// a small "W" / "H" / "Off floor" caption followed by its dimension field
+function DimensionField({ caption, valueMeters, min, width, onCommit, color, unit }) {
+  return (
+    <>
+      <span style={{ color: color.muted, fontSize: 11 }}>{caption}</span>
+      <DimensionInput valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width)} />
+    </>
+  )
+}
+
+function RemoveItemButton({ label, onClick, color }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
+    >
+      ×
+    </button>
+  )
+}
+
+// where along the wall the item sits
+function OffsetSlider({ item, onUpdate, color }) {
+  return (
+    <div style={flexRow}>
+      <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={item.offset}
+        onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
+        style={{ flex: 1, accentColor: color.brand }}
+      />
+      <span style={{ color: color.muted, fontSize: 10 }}>End</span>
+    </div>
+  )
+}
+
 // one uploaded picture already hanging on the wall the popup is currently open for
 function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
+  const field = { color, unit, min: 0.1, width: 40 }
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 5,
-        fontSize: 12,
-        background: color.surface,
-        borderRadius: radius.sm,
-        padding: '6px 8px',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <ItemCard color={color}>
+      <div style={flexRow}>
         <img
           src={item.src}
           alt=""
           style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: radius.sm, border: `1px solid ${color.border}`, flexShrink: 0 }}
         />
-        <span style={{ color: color.muted, fontSize: 11 }}>W</span>
-        <DimensionInput
-          valueMeters={item.width}
-          unit={unit}
-          min={0.1}
-          onCommit={(meters) => onUpdate(item.id, { width: meters })}
-          style={{ width: 40, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text }}
-        />
-        <span style={{ color: color.muted, fontSize: 11 }}>H</span>
-        <DimensionInput
-          valueMeters={item.height}
-          unit={unit}
-          min={0.1}
-          onCommit={(meters) => onUpdate(item.id, { height: meters })}
-          style={{ width: 40, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text }}
-        />
-        <button
-          onClick={() => onRemove(item.id)}
-          aria-label="Remove picture"
-          style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
-        >
-          ×
-        </button>
+        <DimensionField {...field} caption="W" valueMeters={item.width} onCommit={(meters) => onUpdate(item.id, { width: meters })} />
+        <DimensionField {...field} caption="H" valueMeters={item.height} onCommit={(meters) => onUpdate(item.id, { height: meters })} />
+        <RemoveItemButton label="Remove picture" onClick={() => onRemove(item.id)} color={color} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color: color.muted, fontSize: 11 }}>Off floor</span>
-        <DimensionInput
-          valueMeters={item.bottom}
-          unit={unit}
-          min={0}
-          onCommit={(meters) => onUpdate(item.id, { bottom: meters })}
-          style={{ width: 48, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text }}
-        />
+      <div style={flexRow}>
+        <DimensionField {...field} caption="Off floor" min={0} width={48} valueMeters={item.bottom} onCommit={(meters) => onUpdate(item.id, { bottom: meters })} />
         <span style={{ color: color.muted, fontSize: 10 }}>{unit}</span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={item.offset}
-          onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-          style={{ flex: 1, accentColor: color.brand }}
-        />
-        <span style={{ color: color.muted, fontSize: 10 }}>End</span>
-      </div>
-    </div>
+      <OffsetSlider item={item} onUpdate={onUpdate} color={color} />
+    </ItemCard>
   )
 }
 
 // one door or window already cut into the wall the popup is currently open for; windows also
 // get a height (`minHeight`), doors don't
 function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, color, unit }) {
-  const inputStyle = { width: 44, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text }
+  const field = { color, unit, width: 44 }
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 5,
-        fontSize: 12,
-        background: color.surface,
-        borderRadius: radius.sm,
-        padding: '6px 8px',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color: color.muted, fontSize: 11 }}>W</span>
-        <DimensionInput
-          valueMeters={item.width}
-          unit={unit}
-          min={minWidth}
-          onCommit={(meters) => onUpdate(item.id, { width: meters })}
-          style={inputStyle}
-        />
+    <ItemCard color={color}>
+      <div style={flexRow}>
+        <DimensionField {...field} caption="W" min={minWidth} valueMeters={item.width} onCommit={(meters) => onUpdate(item.id, { width: meters })} />
         {minHeight != null && (
-          <>
-            <span style={{ color: color.muted, fontSize: 11 }}>H</span>
-            <DimensionInput
-              valueMeters={item.height}
-              unit={unit}
-              min={minHeight}
-              onCommit={(meters) => onUpdate(item.id, { height: meters })}
-              style={inputStyle}
-            />
-          </>
+          <DimensionField {...field} caption="H" min={minHeight} valueMeters={item.height} onCommit={(meters) => onUpdate(item.id, { height: meters })} />
         )}
-        <button
-          onClick={() => onRemove(item.id)}
-          aria-label={`Remove ${label}`}
-          style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
-        >
-          ×
-        </button>
+        <RemoveItemButton label={`Remove ${label}`} onClick={() => onRemove(item.id)} color={color} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={item.offset}
-          onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-          style={{ flex: 1, accentColor: color.brand }}
-        />
-        <span style={{ color: color.muted, fontSize: 10 }}>End</span>
-      </div>
-    </div>
+      <OffsetSlider item={item} onUpdate={onUpdate} color={color} />
+    </ItemCard>
   )
 }
 
@@ -230,22 +205,30 @@ function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWid
       {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {items.map((item) => (
-            <OpeningItemRow
-              key={item.id}
-              item={item}
-              label={label}
-              onUpdate={onUpdate}
-              onRemove={onRemove}
-              minWidth={minWidth}
-              minHeight={minHeight}
-              color={color}
-              unit={unit}
-            />
+            <OpeningItemRow key={item.id} {...{ item, label, onUpdate, onRemove, minWidth, minHeight, color, unit }} />
           ))}
         </div>
       )}
     </>
   )
+}
+
+// hands the page a function that renders the current view once and returns it as a PNG data URL
+// (rendering right before reading is what lets this work without keeping the canvas's drawing buffer)
+function ScreenshotBridge({ captureRef }) {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    captureRef.current = () => {
+      gl.render(scene, camera)
+      return gl.domElement.toDataURL('image/png')
+    }
+    return () => {
+      captureRef.current = null
+    }
+  }, [gl, scene, camera, captureRef])
+  return null
 }
 
 // state selector for useShallow
@@ -315,6 +298,9 @@ export default function HouseViewer() {
   } = useHouseStore(useShallow(selectHouseViewerState))
   const color = getColors(darkMode)
   const containerRef = useRef(null)
+  const isMobile = useIsMobile()
+  const wallPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : POPUP_WIDTH
+  const furniturePopupWidth = isMobile ? MOBILE_POPUP_WIDTH : FURNITURE_POPUP_WIDTH
   const [colorPicker, setColorPicker] = useState(null) // { roomId, kind, key, x, y }
   const [furniturePicker, setFurniturePicker] = useState(null) // { roomId, atX, atY, x, y } — atX/atY are room-local meters, x/y are screen position
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
@@ -323,7 +309,7 @@ export default function HouseViewer() {
   const [walkStart, setWalkStart] = useState(null) // { x, z } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0 }) // walk-pad (touch) input, read every frame by FirstPersonControls
-  const lookInputRef = useRef({ dx: 0, dy: 0 }) // look-drag pixels since the last frame
+  const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0 }) // look-drag pixels and wheel units since the last frame
   const walking = walkStart !== null
   // solid walls/furniture to bump into — only worth building while someone is actually walking
   const walkSegments = useMemo(() => (walking ? buildWalkSegments(rooms) : []), [walking, rooms])
@@ -348,8 +334,7 @@ export default function HouseViewer() {
       roomId,
       kind,
       key,
-      x: Math.min(Math.max(8, rawX), rect.width - POPUP_WIDTH - 8),
-      y: Math.min(Math.max(8, rawY), rect.height - POPUP_HEIGHT - 8),
+      ...placePopup({ x: rawX, y: rawY }, { width: wallPopupWidth, height: POPUP_HEIGHT }, rect),
     })
   }
 
@@ -371,11 +356,7 @@ export default function HouseViewer() {
     const x = drag.originX + e.clientX - drag.startX
     const y = drag.originY + e.clientY - drag.startY
     setColorPicker((p) =>
-      p && {
-        ...p,
-        x: Math.min(Math.max(8, x), Math.max(8, rect.width - POPUP_WIDTH - 8)),
-        y: Math.min(Math.max(8, y), Math.max(8, rect.height - popupHeight - 8)),
-      }
+      p && { ...p, ...placePopup({ x, y }, { width: wallPopupWidth, height: popupHeight }, rect) }
     )
   }
 
@@ -397,8 +378,7 @@ export default function HouseViewer() {
       roomId,
       atX,
       atY,
-      x: Math.min(Math.max(8, rawX), rect.width - FURNITURE_POPUP_WIDTH - 8),
-      y: Math.min(Math.max(8, rawY), rect.height - FURNITURE_POPUP_HEIGHT - 8),
+      ...placePopup({ x: rawX, y: rawY }, { width: furniturePopupWidth, height: FURNITURE_POPUP_HEIGHT }, rect),
     })
   }
 
@@ -413,7 +393,7 @@ export default function HouseViewer() {
   const startWalking = () => {
     if (rooms.length === 0) return
     moveInputRef.current = { forward: 0, strafe: 0 }
-    lookInputRef.current = { dx: 0, dy: 0 }
+    lookInputRef.current = { dx: 0, dy: 0, zoom: 0 }
     setLeaving(false)
     setWalkStart(getSpawnPoint(rooms, selectedRoomId, buildWalkSegments(rooms)))
     selectRoom(null)
@@ -422,6 +402,16 @@ export default function HouseViewer() {
   }
 
   // starts the glide back out; FirstPersonControls calls finishWalking once the camera is home
+  const captureRef = useRef(null)
+  const saveImage = () => {
+    const url = captureRef.current?.()
+    if (!url) return
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'homevision-3d.png'
+    link.click()
+  }
+
   const stopWalking = () => setLeaving(true)
   const finishWalking = () => {
     setWalkStart(null)
@@ -585,6 +575,7 @@ export default function HouseViewer() {
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative', cursor: pickMode ? 'crosshair' : 'default' }}>
       <Canvas camera={INITIAL_CAMERA} shadows resize={RESIZE_OPTIONS}>
+        <ScreenshotBridge captureRef={captureRef} />
         <color attach="background" args={[color.workspace]} />
 
         {/* sky-to-ground ambient instead of a flat fill, so unlit surfaces still read as
@@ -681,27 +672,14 @@ export default function HouseViewer() {
         )
       ) : (
         rooms.length > 0 && (
-          <button
-            className="pixel-btn"
-            onClick={startWalking}
-            title="Walk through the house in first person"
-            style={{
-              position: 'absolute',
-              left: 12,
-              bottom: 12,
-              zIndex: 10,
-              padding: '8px 16px',
-              background: color.brand,
-              border: `1px solid ${color.brand}`,
-              borderRadius: radius.pill,
-              color: '#fff',
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-          >
-            🚶 Walk through
-          </button>
+          <div style={{ position: 'absolute', left: 12, bottom: 12, zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: '#fff' }}>
+              🚶 Walk through
+            </button>
+            <button className="pixel-btn" onClick={saveImage} title="Save this view as a picture" style={{ ...overlayButton, background: color.bg, border: `1px solid ${color.text}`, color: color.text }}>
+              📷 Save image
+            </button>
+          </div>
         )
       )}
 
@@ -735,8 +713,8 @@ export default function HouseViewer() {
             position: 'absolute',
             left: colorPicker.x,
             top: colorPicker.y,
-            width: POPUP_WIDTH,
-            maxHeight: '80vh',
+            width: wallPopupWidth,
+            maxHeight: `calc(100% - ${colorPicker.y + 8}px)`, // never taller than the room left below it
             overflowY: 'auto',
             background: color.bg,
             border: `1.5px solid ${color.text}`,
@@ -897,7 +875,7 @@ export default function HouseViewer() {
             position: 'absolute',
             left: furniturePicker.x,
             top: furniturePicker.y,
-            width: FURNITURE_POPUP_WIDTH,
+            width: furniturePopupWidth,
             background: color.bg,
             border: `1.5px solid ${color.text}`,
             borderRadius: radius.md,
