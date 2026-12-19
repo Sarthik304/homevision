@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Konva from 'konva'
 import { Stage, Layer, Rect, Group, Line, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
@@ -23,6 +24,12 @@ import DimensionInput from '../ui/DimensionInput'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
+
+// phones report a pixel ratio of 3, which makes every redraw push nine times the pixels of a plain
+// screen; 2 still looks sharp at phone size and redraws far faster
+if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+  Konva.pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+}
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
@@ -1600,25 +1607,36 @@ export default function FloorPlanEditor() {
 
       const last = pinchRef.current
       if (!last) {
-        pinchRef.current = { center, dist }
+        pinchRef.current = { center, dist, scale: stageScaleRef.current, pos: stagePosRef.current, moved: false }
         return
       }
 
-      const oldScale = stageScaleRef.current
-      const oldPos = stagePosRef.current
+      // the pinch keeps its own running scale/position and moves the stage directly: going through
+      // React state on every touch move would re-render the whole editor dozens of times a second
+      const oldScale = last.scale
+      const oldPos = last.pos
       const focus = { x: (center.x - oldPos.x) / oldScale, y: (center.y - oldPos.y) / oldScale }
       const newScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldScale * (dist / last.dist)))
 
-      setStageScale(newScale)
-      setStagePos({
+      const newPos = {
         x: center.x - focus.x * newScale + (center.x - last.center.x),
         y: center.y - focus.y * newScale + (center.y - last.center.y),
-      })
-      pinchRef.current = { center, dist }
+      }
+      const stage = stageRef.current
+      stage?.scale({ x: newScale, y: newScale })
+      stage?.position(newPos)
+      stage?.batchDraw()
+      pinchRef.current = { center, dist, scale: newScale, pos: newPos, moved: true }
     }
 
+    // fingers lifted: let React catch up with where the pinch ended (zoom %, popups, the next pan…)
     function onTouchEnd(e) {
-      if (e.touches.length < 2) pinchRef.current = null
+      if (e.touches.length >= 2) return
+      const done = pinchRef.current
+      pinchRef.current = null
+      if (!done?.moved) return
+      setStageScale(done.scale)
+      setStagePos(done.pos)
     }
 
     el.addEventListener('touchstart', onTouchStart, { capture: true })

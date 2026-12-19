@@ -27,13 +27,18 @@ export default function App() {
     return useAuthStore.getState().init()
   }, [])
 
-  // preloads the 3D chunk + environment HDRI during idle time so the first 3D open is already warm
+  // preloads the 3D chunk + environment HDRI during idle time so the first 3D open is already warm.
+  // On a phone the HDRI (about a megabyte and a half) is left until 3D is opened, and nothing is
+  // fetched ahead on a data-saver connection: that background download and decode is what makes
+  // a phone feel sluggish right after it opens the page.
   useEffect(() => {
+    if (navigator.connection?.saveData) return
+    const onPhone = window.matchMedia?.('(pointer: coarse)').matches
     const idle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 200))
     const cancelIdle = window.cancelIdleCallback ?? clearTimeout
     const id = idle(() => {
       import('./components/3d/HouseViewer')
-      import('@react-three/drei').then(({ useEnvironment }) => useEnvironment.preload({ preset: 'apartment' }))
+      if (!onPhone) import('@react-three/drei').then(({ useEnvironment }) => useEnvironment.preload({ preset: 'apartment' }))
     })
     return () => cancelIdle(id)
   }, [])

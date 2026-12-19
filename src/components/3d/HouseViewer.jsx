@@ -21,6 +21,14 @@ import useIsMobile from '../../hooks/useIsMobile'
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
 const PICTURE_QUALITY = 0.82
+// Phones have far fewer pixels to spare than their screens suggest: they report a pixel ratio of 3,
+// which asks the GPU for nine times the pixels of a plain screen. Capping it, shrinking the shadow
+// map and only drawing frames when something changed keeps the view smooth and the phone cool.
+const DESKTOP_DPR = [1, 2]
+const MOBILE_DPR = [1, 1.5]
+const DESKTOP_SHADOW_MAP = [2048, 2048]
+const MOBILE_SHADOW_MAP = [1024, 1024]
+const GL_OPTIONS = { powerPreference: 'high-performance' }
 const POPUP_WIDTH = 200
 const MOBILE_POPUP_WIDTH = 270 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
 const overlayButton = { padding: '8px 16px', borderRadius: radius.pill, cursor: 'pointer', fontSize: 12, fontWeight: 700 }
@@ -574,7 +582,16 @@ export default function HouseViewer() {
 
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative', cursor: pickMode ? 'crosshair' : 'default' }}>
-      <Canvas camera={INITIAL_CAMERA} shadows resize={RESIZE_OPTIONS}>
+      <Canvas
+        camera={INITIAL_CAMERA}
+        shadows
+        resize={RESIZE_OPTIONS}
+        dpr={isMobile ? MOBILE_DPR : DESKTOP_DPR}
+        gl={GL_OPTIONS}
+        // on a phone, a still view draws nothing: frames are only made when something changes (orbiting,
+        // an edit…), and continuously while walking, which animates every frame
+        frameloop={isMobile && !walking ? 'demand' : 'always'}
+      >
         <ScreenshotBridge captureRef={captureRef} />
         <color attach="background" args={[color.workspace]} />
 
@@ -592,7 +609,7 @@ export default function HouseViewer() {
           intensity={darkMode ? 0.55 : 1.2}
           color={darkMode ? '#aebbff' : '#fff3e0'}
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={isMobile ? MOBILE_SHADOW_MAP : DESKTOP_SHADOW_MAP}
           shadow-camera-left={-30}
           shadow-camera-right={30}
           shadow-camera-top={30}
