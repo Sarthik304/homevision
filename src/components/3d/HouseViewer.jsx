@@ -17,6 +17,8 @@ import { buildWalkSegments, getSpawnPoint } from '../../utils/walkGeometry'
 import { fitCameraToBox } from '../../utils/cameraFit'
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
+import { PopupCard, PopupHeader } from '../ui/PopupParts'
+import { popupCardStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
@@ -767,11 +769,7 @@ export default function HouseViewer() {
             top: colorPicker.y,
             width: wallPopupWidth,
             ...scrollablePopupStyle(colorPicker.y),
-            background: color.bg,
-            border: `1.5px solid ${color.text}`,
-            borderRadius: radius.md,
-            '--pixel-shadow-color': color.text,
-            padding: 10,
+            ...popupCardStyle(color),
             zIndex: 10,
           }}
         >
@@ -920,42 +918,10 @@ export default function HouseViewer() {
       )}
 
       {furniturePicker && (
-        <div
-          className="pixel-shadow"
-          style={{
-            position: 'absolute',
-            left: furniturePicker.x,
-            top: furniturePicker.y,
-            width: furniturePopupWidth,
-            ...scrollablePopupStyle(furniturePicker.y),
-            background: color.bg,
-            border: `1.5px solid ${color.text}`,
-            borderRadius: radius.md,
-            '--pixel-shadow-color': color.text,
-            padding: 10,
-            zIndex: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: color.text }}>Add furniture</span>
-            <button
-              onClick={closeFurniturePicker}
-              aria-label="Close"
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: color.muted,
-                cursor: 'pointer',
-                fontSize: 15,
-                lineHeight: 1,
-                padding: '2px 4px',
-              }}
-            >
-              ×
-            </button>
-          </div>
+        <PopupCard x={furniturePicker.x} y={furniturePicker.y} width={furniturePopupWidth} color={color} zIndex={10}>
+          <PopupHeader title="Add furniture" onClose={closeFurniturePicker} color={color} />
           <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} />
-        </div>
+        </PopupCard>
       )}
     </div>
   )

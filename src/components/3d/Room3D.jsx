@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plane, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
 import { Edges, Html, Line } from '@react-three/drei'
 import useHouseStore from '../../store/useHouseStore'
-import { getColors, radius } from '../../theme'
+import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign, WALL_THICKNESS } from '../../utils/wallGeometry'
-import { MIN_FURNITURE_SIZE } from '../../utils/furnitureGeometry'
-import DimensionInput from '../ui/DimensionInput'
+import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
+import { popupCardStyle } from '../ui/uiStyles'
 import {
   movePictureToPoint,
   pictureCenterX,
@@ -366,112 +366,16 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
           <div
             onPointerDown={(e) => e.stopPropagation()}
             className="pixel-shadow"
-            style={{
-              width: 180,
-              background: color.bg,
-              border: `1.5px solid ${color.text}`,
-              borderRadius: radius.md,
-              '--pixel-shadow-color': color.text,
-              padding: 10,
-              cursor: 'default',
-            }}
+            style={{ width: 180, ...popupCardStyle(color), cursor: 'default' }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-                gap: 6,
-              }}
-            >
-              <span style={{ fontSize: 12, fontWeight: 700, color: color.text }}>{item.label} size</span>
-              <button
-                onClick={() => setShowDimensionPopup(false)}
-                aria-label="Close"
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: color.muted,
-                  cursor: 'pointer',
-                  fontSize: 15,
-                  lineHeight: 1,
-                  padding: '2px 4px',
-                }}
-              >
-                ×
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[
-                ['width', 'Width'],
-                ['depth', 'Depth'],
-                ['height', 'Height'],
-              ].map(([key, label]) => (
-                <div key={key}>
-                  <label style={{ fontSize: 11, color: color.muted, display: 'block', marginBottom: 4 }}>
-                    {label} ({unit})
-                  </label>
-                  <DimensionInput
-                    valueMeters={item[key]}
-                    unit={unit}
-                    min={MIN_FURNITURE_SIZE}
-                    onCommit={(meters) => updateFurniture(room.id, item.id, { [key]: meters })}
-                    style={{
-                      width: '100%',
-                      padding: '6px 8px',
-                      fontSize: 12,
-                      border: `1px solid ${color.borderInput}`,
-                      borderRadius: radius.sm,
-                      background: color.surface,
-                      color: color.text,
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              ))}
-
-              <div>
-                <label style={{ fontSize: 11, color: color.muted, display: 'block', marginBottom: 4 }}>Rotation (°)</label>
-                <input
-                  type="number"
-                  step={1}
-                  value={Math.round(item.rotation ?? 0)}
-                  onChange={(e) => {
-                    const deg = Number(e.target.value)
-                    if (Number.isFinite(deg)) updateFurniture(room.id, item.id, { rotation: ((deg % 360) + 360) % 360 })
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '6px 8px',
-                    fontSize: 12,
-                    border: `1px solid ${color.borderInput}`,
-                    borderRadius: radius.sm,
-                    background: color.surface,
-                    color: color.text,
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <button
-                className="pixel-btn"
-                onClick={() => removeFurniture(room.id, item.id)}
-                style={{
-                  padding: '7px 0',
-                  borderRadius: radius.sm,
-                  border: `1px solid ${color.danger}`,
-                  background: 'transparent',
-                  color: color.danger,
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                Delete {item.label}
-              </button>
-            </div>
+            <PopupHeader title={`${item.label} size`} onClose={() => setShowDimensionPopup(false)} color={color} />
+            <FurnitureSizeForm
+              item={item}
+              unit={unit}
+              color={color}
+              onChange={(updates) => updateFurniture(room.id, item.id, updates)}
+              onDelete={() => removeFurniture(room.id, item.id)}
+            />
           </div>
         </Html>
       )}
