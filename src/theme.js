@@ -12,6 +12,7 @@
   accent: '#FFDB00', // IKEA yellow, used sparingly next to the blue
   onAccent: '#111111',
   ceiling: '#FAFAFA',
+  trim: '#F6F4F0', // skirting boards and door/window frames in 3D
   gridCell: '#E8E8E8',
   gridSection: '#D4D4D4',
   window: '#8ecae6',
@@ -33,6 +34,7 @@ export const darkColors = {
   accent: '#FFDB00',
   onAccent: '#111111',
   ceiling: '#2A2A30',
+  trim: '#D9D9DE',
   gridCell: '#26262B',
   gridSection: '#38383F',
   window: '#5fb4dd',

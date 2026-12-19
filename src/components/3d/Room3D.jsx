@@ -6,6 +6,7 @@ import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { getRoomWallLayout, wallInwardSign } from '../../utils/wallGeometry'
+import { wallTrimPieces } from '../../utils/wallTrim'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -648,7 +649,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, glassColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, glassColor, trimColor, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -671,6 +672,15 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
+  // skirting, door and window frames and sills go on each surface that faces a room: a boundary wall has
+  // one (the stretches of it that are room-facing), an interior wall has both
+  const trims = useMemo(() => {
+    const facing = (sign) => layers.filter((l) => Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS).map((l) => [l.s0, l.s1])
+    const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
+    return faces.flatMap(({ sign, extents }) =>
+      extents.flatMap((extent) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign })))
+    )
+  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings])
   const lastClickRef = useRef(0)
 
   const handleClick = (e) => {
@@ -709,6 +719,18 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           </mesh>
         ))
       )}
+
+      {trims.map((piece, i) => (
+        <mesh
+          key={`trim-${i}`}
+          position={[piece.x + piece.w / 2 - length / 2, piece.y + piece.h / 2, piece.sign * (pictureDepth + piece.proud / 2)]}
+          receiveShadow
+          onClick={handleClick}
+        >
+          <boxGeometry args={[piece.w, piece.h, piece.proud]} />
+          <meshStandardMaterial color={trimColor} />
+        </mesh>
+      ))}
 
       {windowOpenings.map((win, i) => (
         <mesh
@@ -828,6 +850,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             layers={w.layers}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
+            trimColor={palette.trim}
             roomId={room.id}
             wallKind="boundary"
             wallKey={w.key}
@@ -863,6 +886,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             topTrim={INTERIOR_TOP_STEP * (index + 1)}
             color={wall.color ?? wallColor}
             glassColor={palette.glass}
+            trimColor={palette.trim}
             roomId={room.id}
             wallKind="interior"
             wallKey={wall.id}
