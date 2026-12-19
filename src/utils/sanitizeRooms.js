@@ -1,0 +1,105 @@
+import { nextId } from './id'
+import { L_WALL_KEYS, RECT_WALL_KEYS } from '../constants/lshape'
+
+// Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
+// row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
+// whose "src" is a web address would make every viewer's browser fetch it. This keeps what is
+// valid exactly as it is and replaces only what would break something.
+const MAX_ROOMS = 200
+const MAX_NAME_LENGTH = 80
+const MIN_SIZE = 0.5 // meters
+const MAX_SIZE = 500
+const MAX_COORD = 5000
+const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
+// only images embedded in the design itself — never an address the viewer's browser would go and fetch
+const EMBEDDED_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
+const objects = (value) => (Array.isArray(value) ? value.filter(isObject) : [])
+
+const numberIn = (value, min, max, fallback) => (isNumber(value) ? Math.min(max, Math.max(min, value)) : fallback)
+const colorOr = (value, fallback) => (typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback)
+const idOr = (value) => (typeof value === 'string' || isNumber(value) ? value : nextId())
+const wallOr = (value, keys) => (keys.includes(value) ? value : 'top')
+
+// shared by doors, windows, pictures and furniture-like items that sit along a wall
+function cleanOpening(item, { height = false } = {}) {
+  return {
+    ...item,
+    id: idOr(item.id),
+    offset: numberIn(item.offset, 0, 1, 0.5),
+    width: numberIn(item.width, 0.1, MAX_SIZE, 0.9),
+    ...(height ? { height: numberIn(item.height, 0.1, MAX_SIZE, 1.2) } : {}),
+  }
+}
+
+function cleanPictures(list, { wallKeys }) {
+  return objects(list)
+    .filter((p) => typeof p.src === 'string' && EMBEDDED_IMAGE.test(p.src))
+    .map((p) => ({
+      ...cleanOpening(p, { height: true }),
+      ...(wallKeys ? { wall: wallOr(p.wall, wallKeys) } : {}),
+      bottom: numberIn(p.bottom, 0, MAX_SIZE, 1.2),
+    }))
+}
+
+function cleanInteriorWall(wall) {
+  return {
+    ...wall,
+    id: idOr(wall.id),
+    x1: numberIn(wall.x1, -MAX_COORD, MAX_COORD, 0),
+    y1: numberIn(wall.y1, -MAX_COORD, MAX_COORD, 0),
+    x2: numberIn(wall.x2, -MAX_COORD, MAX_COORD, 1),
+    y2: numberIn(wall.y2, -MAX_COORD, MAX_COORD, 0),
+    thickness: numberIn(wall.thickness, 0.02, 1, 0.1),
+    doors: objects(wall.doors).map((d) => cleanOpening(d)),
+    windows: objects(wall.windows).map((w) => cleanOpening(w, { height: true })),
+    pictures: cleanPictures(wall.pictures, {}),
+  }
+}
+
+function cleanFurniture(item) {
+  return {
+    ...item,
+    id: idOr(item.id),
+    x: numberIn(item.x, -MAX_COORD, MAX_COORD, 0),
+    y: numberIn(item.y, -MAX_COORD, MAX_COORD, 0),
+    width: numberIn(item.width, 0.05, MAX_SIZE, 1),
+    depth: numberIn(item.depth, 0.05, MAX_SIZE, 1),
+    height: numberIn(item.height, 0.05, MAX_SIZE, 1),
+    rotation: numberIn(item.rotation, -3600, 3600, 0),
+  }
+}
+
+function cleanRoom(room) {
+  const width = numberIn(room.width, MIN_SIZE, MAX_SIZE, 4)
+  const height = numberIn(room.height, MIN_SIZE, MAX_SIZE, 4)
+  const wallKeys = room.shape === 'L' ? L_WALL_KEYS : RECT_WALL_KEYS // an L room has six walls
+  const walls = isObject(room.walls) ? room.walls : {}
+  return {
+    ...room,
+    id: idOr(room.id),
+    name: typeof room.name === 'string' ? room.name.slice(0, MAX_NAME_LENGTH) : 'Room',
+    x: numberIn(room.x, -MAX_COORD, MAX_COORD, 0),
+    y: numberIn(room.y, -MAX_COORD, MAX_COORD, 0),
+    width,
+    height,
+    ...(room.rotation !== undefined ? { rotation: numberIn(room.rotation, -3600, 3600, 0) } : {}),
+    wallColor: colorOr(room.wallColor, '#ffffff'),
+    floorColor: colorOr(room.floorColor, '#d4c5a9'),
+    walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
+    wallColors: isObject(room.wallColors) ? room.wallColors : {},
+    doors: objects(room.doors).map((d) => ({ ...cleanOpening(d), wall: wallOr(d.wall, wallKeys) })),
+    windows: objects(room.windows).map((w) => ({ ...cleanOpening(w, { height: true }), wall: wallOr(w.wall, wallKeys) })),
+    pictures: cleanPictures(room.pictures, { wallKeys }),
+    interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
+    furniture: objects(room.furniture).map(cleanFurniture),
+  }
+}
+
+// returns the rooms safe to load, or null when `rooms` isn't a list of rooms at all
+export function sanitizeRooms(rooms) {
+  if (!Array.isArray(rooms)) return null
+  return objects(rooms).slice(0, MAX_ROOMS).map(cleanRoom)
+}

@@ -8,8 +8,8 @@ create table if not exists public.designs (
   user_id uuid not null references auth.users (id) on delete cascade,
   name text not null default 'Untitled design',
   rooms jsonb not null,
-  -- shareable-link support: a public design can be read by anyone (including
-  -- signed-out visitors) via its id, but never written to by anyone but its owner
+  -- shareable-link support: a public design can be opened by anyone (including
+  -- signed-out visitors) who has its id, but never written to by anyone but its owner
   is_public boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -27,12 +27,26 @@ create policy "Users can view their own designs"
   on public.designs for select
   using (auth.uid() = user_id);
 
--- anyone (including signed-out visitors) can read a design its owner marked public —
--- this is what makes a shareable link work without requiring the viewer to sign in
+-- A shared link has to work for signed-out visitors, but they must not be able to LIST everyone's
+-- public designs (the old "is_public = true" select policy allowed exactly that). Instead, a
+-- public design is handed out one at a time, by id, through get_public_design below. Public
+-- designs can only be fetched by someone who already has the link's id.
 drop policy if exists "Anyone can view public designs" on public.designs;
-create policy "Anyone can view public designs"
-  on public.designs for select
-  using (is_public = true);
+
+create or replace function public.get_public_design(design_id uuid)
+returns table (id uuid, name text, rooms jsonb)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select d.id, d.name, d.rooms
+  from public.designs d
+  where d.id = design_id and d.is_public = true;
+$$;
+
+revoke all on function public.get_public_design(uuid) from public;
+grant execute on function public.get_public_design(uuid) to anon, authenticated;
 
 drop policy if exists "Users can insert their own designs" on public.designs;
 create policy "Users can insert their own designs"

@@ -26,7 +26,7 @@ close. The overall arrangement must match the photo's real layout and topology a
 - Set "hasWalls" to false for a space that is open/unenclosed in the photo — a lobby, entryway, \
 hallway, or open-plan area with no wall separating it from what's next to it. Set it to true for a \
 normal enclosed room.
-- Look carefully for any printed or handwritten dimension text on the plan (e.g. "10'-0\" x 12'-6\"", \
+- Look carefully for any printed or handwritten dimension text on the plan (e.g. "10'-0" x 12'-6"", \
 "3.5m x 4m", numbers running along a wall or inside a room). Treat these as ground truth: parse them, \
 convert to meters (1 ft = 0.3048 m), and use them as that room's exact width/height.
 - Only when no dimension text is visible anywhere on the plan should you fall back to estimating \
@@ -90,9 +90,29 @@ function extractLayoutJson(text) {
   return Array.isArray(parsed) ? { rooms: parsed } : parsed
 }
 
+// Only signed-in users may call this (each call spends the Gemini quota). The browser sends its
+// Supabase access token; Supabase itself says whether the token is real and still valid.
+async function isSignedIn(req) {
+  const token = /^Bearer (.+)$/.exec(req.headers?.authorization ?? '')?.[1]
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+  if (!token || !url || !anonKey) return false
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: anonKey } })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' })
+    return
+  }
+
+  if (!(await isSignedIn(req))) {
+    res.status(401).json({ error: 'Sign in to import a floor plan from a photo.' })
     return
   }
 

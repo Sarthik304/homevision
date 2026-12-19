@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
 import useHouseStore from './useHouseStore'
+import { sanitizeRooms } from '../utils/sanitizeRooms'
+
+const DAMAGED_DESIGN = "This design's data couldn't be read."
+// PostgREST's code for "no such function" — the database hasn't had supabase/schema.sql re-run yet
+const FUNCTION_MISSING = 'PGRST202'
 
 // Saved-designs CRUD against Supabase, plus which design is currently loaded/being edited.
 const useDesignsStore = create((set, get) => ({
@@ -69,7 +74,12 @@ const useDesignsStore = create((set, get) => ({
       set({ designsError: error.message })
       return false
     }
-    useHouseStore.getState().loadRooms(data.rooms)
+    const rooms = sanitizeRooms(data.rooms)
+    if (!rooms) {
+      set({ designsError: DAMAGED_DESIGN })
+      return false
+    }
+    useHouseStore.getState().loadRooms(rooms)
     set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null })
     return true
   },
@@ -88,16 +98,19 @@ const useDesignsStore = create((set, get) => ({
   loadPublicDesign: async (designId) => {
     if (!supabase) return false
     set({ sharedDesignError: null })
-    const { data, error } = await supabase
-      .from('designs')
-      .select('id, name, rooms')
-      .eq('id', designId)
-      .single()
-    if (error) {
+    // The database hands out one public design per id lookup (get_public_design), instead of letting
+    // anyone list every public design. The plain table read is the fallback for a database that
+    // hasn't been updated with supabase/schema.sql yet.
+    let { data, error } = await supabase.rpc('get_public_design', { design_id: designId }).single()
+    if (error?.code === FUNCTION_MISSING) {
+      ;({ data, error } = await supabase.from('designs').select('id, name, rooms').eq('id', designId).single())
+    }
+    const rooms = error ? null : sanitizeRooms(data?.rooms)
+    if (!rooms) {
       set({ sharedDesignError: "This design isn't available — it may have been unshared or deleted." })
       return false
     }
-    useHouseStore.getState().loadRooms(data.rooms)
+    useHouseStore.getState().loadRooms(rooms)
     set({ activeDesignId: null, activeDesignName: null, sharedDesign: { id: data.id, name: data.name } })
     return true
   },

@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { sanitizeRooms } from './sanitizeRooms'
+import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { twoRoomState } from '../test/fixtureRooms'
+
+const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+const bare = (overrides = {}) => ({ id: 'r1', name: 'Room', x: 0, y: 0, width: 4, height: 3, ...overrides })
+
+describe('sanitizeRooms', () => {
+  it('leaves the built-in layout exactly as it is', () => {
+    expect(sanitizeRooms(INITIAL_ROOMS)).toEqual(INITIAL_ROOMS)
+  })
+
+  it('leaves the two-room fixture exactly as it is', () => {
+    const { rooms } = twoRoomState()
+    expect(sanitizeRooms(rooms)).toEqual(rooms)
+  })
+
+  it('rejects anything that is not a list', () => {
+    expect(sanitizeRooms(null)).toBeNull()
+    expect(sanitizeRooms({ rooms: [] })).toBeNull()
+    expect(sanitizeRooms('rooms')).toBeNull()
+  })
+
+  it('drops entries that are not rooms', () => {
+    expect(sanitizeRooms([null, 5, 'x', bare()])).toHaveLength(1)
+  })
+
+  it('fills in the lists a room needs so nothing downstream hits undefined', () => {
+    const [room] = sanitizeRooms([bare()])
+    expect(room).toMatchObject({ doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [] })
+    expect(room.walls).toEqual({ top: true, bottom: true, left: true, right: true })
+  })
+
+  it('replaces sizes that are missing, not numbers, or absurd', () => {
+    const [room] = sanitizeRooms([bare({ width: 'wide', height: NaN, x: Infinity })])
+    expect(room.width).toBe(4)
+    expect(room.height).toBe(4)
+    expect(room.x).toBe(0)
+    expect(sanitizeRooms([bare({ width: 1e9, height: -3 })])[0]).toMatchObject({ width: 500, height: 0.5 })
+  })
+
+  it('keeps door and window offsets within the wall', () => {
+    const [room] = sanitizeRooms([bare({ doors: [{ id: 'd', wall: 'top', offset: 7, width: 0.9 }], windows: [{ id: 'w', wall: 'nowhere', offset: -2 }] })])
+    expect(room.doors[0].offset).toBe(1)
+    expect(room.windows[0]).toMatchObject({ offset: 0, wall: 'top' })
+    expect(room.windows[0].width).toBeGreaterThan(0)
+  })
+
+  it('only keeps pictures embedded in the design, not web addresses', () => {
+    const [room] = sanitizeRooms([
+      bare({
+        pictures: [
+          { id: 'a', wall: 'top', src: PIXEL, offset: 0.5, width: 0.6, height: 0.4, bottom: 1 },
+          { id: 'b', wall: 'top', src: 'https://tracker.example/pixel.png' },
+          { id: 'c', wall: 'top', src: 'javascript:alert(1)' },
+        ],
+        interiorWalls: [{ id: 'iw', x1: 0, y1: 0, x2: 2, y2: 0, pictures: [{ id: 'd', src: 'http://x/y.png' }] }],
+      }),
+    ])
+    expect(room.pictures.map((p) => p.id)).toEqual(['a'])
+    expect(room.interiorWalls[0].pictures).toEqual([])
+  })
+
+  it('swaps invalid colours for defaults and trims long names', () => {
+    const [room] = sanitizeRooms([bare({ wallColor: 'url(javascript:x)', floorColor: '#abc', name: 'x'.repeat(500) })])
+    expect(room.wallColor).toBe('#ffffff')
+    expect(room.floorColor).toBe('#abc')
+    expect(room.name).toHaveLength(80)
+  })
+
+  it('caps how many rooms load', () => {
+    const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
+    expect(sanitizeRooms(many)).toHaveLength(200)
+  })
+})

@@ -18,16 +18,19 @@ function chainable(result) {
 }
 
 const mockFrom = vi.fn()
+const mockRpc = vi.fn()
 vi.mock('../lib/supabaseClient', () => ({
-  supabase: { from: (...args) => mockFrom(...args) },
+  supabase: { from: (...args) => mockFrom(...args), rpc: (...args) => mockRpc(...args) },
 }))
 
 const { default: useDesignsStore } = await import('./useDesignsStore')
 
 const USER_ID = 'user-1'
+const validRoom = (id, name) => ({ id, name, x: 0, y: 0, width: 4, height: 4 })
 
 beforeEach(() => {
   mockFrom.mockReset()
+  mockRpc.mockReset()
   useDesignsStore.setState({
     designs: [],
     loadingDesigns: false,
@@ -90,13 +93,13 @@ describe('saveDesign', () => {
 
 describe('loadDesign', () => {
   it('replaces the house rooms and marks the design active', async () => {
-    const rooms = [{ id: 42, name: 'Loaded' }]
+    const rooms = [validRoom(42, 'Loaded')]
     mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms }, error: null }))
 
     const ok = await useDesignsStore.getState().loadDesign('d1')
 
     expect(ok).toBe(true)
-    expect(useHouseStore.getState().rooms).toBe(rooms)
+    expect(useHouseStore.getState().rooms.map((r) => r.name)).toEqual(['Loaded'])
     expect(useDesignsStore.getState().activeDesignId).toBe('d1')
   })
 
@@ -109,6 +112,27 @@ describe('loadDesign', () => {
     expect(ok).toBe(false)
     expect(useDesignsStore.getState().designsError).toBe('not found')
     expect(useHouseStore.getState().rooms).toBe(before)
+  })
+})
+
+describe('loadDesign with damaged data', () => {
+  it('refuses a design whose rooms are not a list and leaves the house untouched', async () => {
+    const before = useHouseStore.getState().rooms
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Broken', rooms: { oops: true } }, error: null }))
+
+    const ok = await useDesignsStore.getState().loadDesign('d1')
+
+    expect(ok).toBe(false)
+    expect(useDesignsStore.getState().designsError).toMatch(/couldn't be read/)
+    expect(useHouseStore.getState().rooms).toBe(before)
+  })
+
+  it('repairs a room that is missing its lists instead of crashing later', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Old', rooms: [{ id: 1, name: 'Bare', x: 0, y: 0, width: 4, height: 4 }] }, error: null }))
+
+    await useDesignsStore.getState().loadDesign('d1')
+
+    expect(useHouseStore.getState().rooms[0]).toMatchObject({ doors: [], windows: [], furniture: [], interiorWalls: [] })
   })
 })
 
@@ -141,13 +165,14 @@ describe('setDesignPublic', () => {
 
 describe('loadPublicDesign', () => {
   it('loads the shared rooms, marks sharedDesign, and does not claim ownership', async () => {
-    const rooms = [{ id: 7, name: "Someone else's room" }]
-    mockFrom.mockReturnValue(chainable({ data: { id: 'shared-1', name: "Jane's Apartment", rooms }, error: null }))
+    const rooms = [validRoom(7, "Someone else's room")]
+    mockRpc.mockReturnValue(chainable({ data: { id: 'shared-1', name: "Jane's Apartment", rooms }, error: null }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('shared-1')
 
     expect(ok).toBe(true)
-    expect(useHouseStore.getState().rooms).toBe(rooms)
+    expect(mockRpc).toHaveBeenCalledWith('get_public_design', { design_id: 'shared-1' })
+    expect(useHouseStore.getState().rooms.map((r) => r.name)).toEqual(["Someone else's room"])
     expect(useDesignsStore.getState().sharedDesign).toEqual({ id: 'shared-1', name: "Jane's Apartment" })
     // must stay null — otherwise a later saveDesign would try to overwrite someone else's row
     expect(useDesignsStore.getState().activeDesignId).toBeNull()
@@ -155,7 +180,7 @@ describe('loadPublicDesign', () => {
 
   it('surfaces a friendly error and leaves the house untouched when the design is missing/private', async () => {
     const before = useHouseStore.getState().rooms
-    mockFrom.mockReturnValue(chainable({ data: null, error: { message: 'no rows' } }))
+    mockRpc.mockReturnValue(chainable({ data: null, error: { message: 'no rows' } }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('missing')
 
@@ -163,6 +188,34 @@ describe('loadPublicDesign', () => {
     expect(useDesignsStore.getState().sharedDesignError).toMatch(/isn't available/)
     expect(useDesignsStore.getState().designsError).toBeNull() // distinct field — see SharedDesignBanner
     expect(useHouseStore.getState().rooms).toBe(before)
+  })
+})
+
+describe('loadPublicDesign on a database without get_public_design', () => {
+  it('falls back to reading the design from the table', async () => {
+    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST202', message: 'function not found' } }))
+    mockFrom.mockReturnValue(chainable({ data: { id: 'shared-1', name: 'Old setup', rooms: [validRoom(3, 'Hall')] }, error: null }))
+
+    const ok = await useDesignsStore.getState().loadPublicDesign('shared-1')
+
+    expect(ok).toBe(true)
+    expect(useHouseStore.getState().rooms[0].name).toBe('Hall')
+  })
+
+  it('does not fall back when the function exists but the design is unavailable', async () => {
+    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
+
+    const ok = await useDesignsStore.getState().loadPublicDesign('private-1')
+
+    expect(ok).toBe(false)
+    expect(mockFrom).not.toHaveBeenCalled()
+  })
+
+  it('refuses a shared design whose data is damaged', async () => {
+    mockRpc.mockReturnValue(chainable({ data: { id: 's', name: 'Broken', rooms: 'nope' }, error: null }))
+
+    expect(await useDesignsStore.getState().loadPublicDesign('s')).toBe(false)
+    expect(useDesignsStore.getState().sharedDesign).toBeNull()
   })
 })
 

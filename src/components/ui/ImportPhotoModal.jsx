@@ -3,31 +3,11 @@ import useHouseStore from '../../store/useHouseStore'
 import Modal from './Modal'
 import { radius } from '../../theme'
 import { importedLayoutToHouseRooms } from '../../utils/importLayout'
+import { resizeImageFile } from '../../utils/imageResize'
+import { supabase } from '../../lib/supabaseClient'
 
 const MAX_DIMENSION = 1800 // px — big enough to keep printed dimension labels on the plan legible
 const JPEG_QUALITY = 0.85
-
-// downsizes the photo client-side via canvas before it's sent to the API
-function resizeImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Could not read that file.'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('Could not read that image.'))
-      img.onload = () => {
-        const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', JPEG_QUALITY))
-      }
-      img.src = reader.result
-    }
-    reader.readAsDataURL(file)
-  })
-}
 
 export default function ImportPhotoModal({ onClose, color }) {
   const loadRooms = useHouseStore((s) => s.loadRooms)
@@ -42,7 +22,7 @@ export default function ImportPhotoModal({ onClose, color }) {
     if (!file) return
     setError(null)
     try {
-      setPreview(await resizeImageFile(file))
+      setPreview(await resizeImageFile(file, { maxDimension: MAX_DIMENSION, quality: JPEG_QUALITY }))
     } catch (err) {
       setError(err.message || 'Could not read that image.')
     }
@@ -53,9 +33,12 @@ export default function ImportPhotoModal({ onClose, color }) {
     setLoading(true)
     setError(null)
     try {
+      // the endpoint only answers signed-in users, so it can't be used to burn the AI quota anonymously
+      const { data: sessionData } = (await supabase?.auth.getSession()) ?? {}
+      const token = sessionData?.session?.access_token
       const res = await fetch('/api/analyze-layout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ image: preview }),
       })
       const data = await res.json().catch(() => null)
