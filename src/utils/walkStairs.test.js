@@ -170,3 +170,71 @@ describe('walking an L-shaped stair', () => {
     expect(last.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
   })
 })
+
+// a U-shaped stair: 1 m flights of 2.4 m and a landing, going north and coming back on the left; footprint x 4-6, y 2-5.4.
+// The first flight is x 5-6 (foot at the south, y 5.4) up to the landing (x 4-6, y 2-3); the second flight is x 4-5,
+// coming back south, its head at y = 5.4 beside the foot
+const uGround = { ...ground, stairs: [{ id: 'u', x: 4, y: 2, width: 1, length: 2.4, direction: 'n', turn: 'u-left' }] }
+const uRooms = [uGround, upper]
+const walkU = walkerIn(uRooms)
+
+describe('U-shaped stair segments', () => {
+  it('fences all round and between the flights, except the foot, on the floor it starts from', () => {
+    const segments = buildStairSegments(uRooms, 0)
+    expect(segments).toHaveLength(5) // three outer sides, the line between the flights, and the head
+    expect(segments.some((s) => s.ax === 5 && s.bx === 5)).toBe(true) // the divider, at x = 5
+    expect(segments.filter((s) => s.az === 5.4 && s.bz === 5.4)).toHaveLength(1) // the head; the foot (x 5-6) stays open
+  })
+
+  it('fences all round and between the flights, except the head, round the opening upstairs', () => {
+    const segments = buildStairSegments(uRooms, 1)
+    expect(segments).toHaveLength(5)
+    expect(segments.some((s) => s.ax === 5 && s.bx === 5)).toBe(true)
+    const southSide = segments.filter((s) => s.az === 5.4 && s.bz === 5.4)
+    expect(southSide).toHaveLength(1)
+    expect(Math.min(southSide[0].ax, southSide[0].bx)).toBe(5) // the foot (x 5-6) is closed; the head (x 4-5) is open to step off
+  })
+})
+
+describe('walking a U-shaped stair', () => {
+  const climb = () => {
+    const up = walkU({ x: 5.5, z: 7, y: 0 }, { dx: 0, dz: -0.05 }, 90) // up the first flight onto the landing
+    const onLanding = up.at(-1)
+    const across = walkU(onLanding, { dx: -0.05, dz: 0 }, 20) // across the landing to the second flight
+    const over = across.at(-1)
+    const down = walkU(over, { dx: 0, dz: 0.05 }, 90) // and back along the second flight, off its head
+    return { up, onLanding, over, down }
+  }
+
+  it('climbs the first flight to the landing, half way up the storey', () => {
+    const { onLanding } = climb()
+    expect(onLanding.z).toBeLessThan(3)
+    expect(onLanding.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
+  })
+
+  it('crosses the landing and climbs the second flight the opposite way, stepping off onto the upper floor beside the foot', () => {
+    const { over, down } = climb()
+    expect(over.x).toBeLessThan(5) // over the second flight
+    expect(over.y).toBeCloseTo(STOREY_HEIGHT / 2, 6)
+    const last = down.at(-1)
+    expect(last.z).toBeGreaterThan(5.4) // came off the head, at the south end
+    expect(last.y).toBeCloseTo(STOREY_HEIGHT, 6)
+    expect(levelAtHeight(last.y, 2)).toBe(1)
+    down.forEach((p, i) => i > 0 && expect(p.y - down[i - 1].y).toBeLessThan(0.1))
+  })
+
+  it('cannot step from one flight to the other: they are at different heights', () => {
+    const last = walkU({ x: 5.5, z: 4.4, y: (1 / 2.4) * (STOREY_HEIGHT / 2) }, { dx: -0.05, dz: 0 }, 30).at(-1) // on the first flight, heading for the second
+    expect(last.x).toBeGreaterThan(5.25)
+    expect(last.y).toBeLessThan(STOREY_HEIGHT / 2)
+  })
+
+  it('lets you step down onto the head from the upper floor, but not into the foot beside it', () => {
+    const atHead = walkU({ x: 4.5, z: 7, y: STOREY_HEIGHT }, { dx: 0, dz: -0.05 }, 60).at(-1) // north along the second flight's centre line, from its head
+    expect(atHead.z).toBeLessThan(5)
+    expect(atHead.y).toBeLessThan(STOREY_HEIGHT - 0.5)
+    const atFoot = walkU({ x: 5.5, z: 7, y: STOREY_HEIGHT }, { dx: 0, dz: -0.05 }, 60).at(-1) // the same, along the first flight's
+    expect(atFoot.z).toBeGreaterThan(5.4 + 0.25) // stopped by the closed foot of the opening
+    expect(atFoot.y).toBeCloseTo(STOREY_HEIGHT, 6)
+  })
+})
