@@ -43,7 +43,14 @@ const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 // mounting/unmounting is the whole enter/exit: it takes the camera over (eye height, wider FOV)
 // and hands it back exactly where the orbit view left it. Looking (drag) and touch movement arrive
 // through the two refs HouseViewer's overlay writes into; keyboard movement is read here directly.
-export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef }) {
+// In dark mode the lights are set for looking at the house from outside, and the ceilings shut them out of the
+// rooms: walking inside would be nearly black. So, in dark mode only, a soft warm lamp goes with you.
+const LAMP_COLOR = '#ffe2b8'
+const LAMP_INTENSITY = 5
+const LAMP_REACH = 12 // metres
+const LAMP_HEIGHT = 0.4 // metres above the eyes: it lights the ceiling and walls, not just what is in front of you
+
+export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, darkMode = false }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const scene = useThree((s) => s.scene)
@@ -54,6 +61,7 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
   const enterT = useRef(0)
   const exit = useRef(null)
   const scratch = useRef({ euler: new Euler(0, 0, 0, 'YXZ'), quat: new Quaternion() })
+  const lamp = useRef(null)
   const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft })
   latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft }
 
@@ -240,6 +248,7 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     const walkFov = verticalFov(p.hfov, camera.aspect)
     const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
     Object.assign(presenceRef.current, { active: true, x, y: p.ground, z })
+    lamp.current?.position.set(x, eyeY + LAMP_HEIGHT, z)
 
     if (entering) {
       const e = smoothstep(enterT.current)
@@ -262,5 +271,5 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     }
   })
 
-  return null
+  return darkMode ? <pointLight ref={lamp} color={LAMP_COLOR} intensity={LAMP_INTENSITY} distance={LAMP_REACH} decay={1.5} /> : null
 }

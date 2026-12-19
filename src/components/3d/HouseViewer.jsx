@@ -739,6 +739,7 @@ export default function HouseViewer() {
             moveInputRef={moveInputRef}
             lookInputRef={lookInputRef}
             presenceRef={presenceRef}
+            darkMode={darkMode}
           />
         )}
       </Canvas>
