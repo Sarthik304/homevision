@@ -2,6 +2,10 @@
 // structured output and returns a simplified rectangular room layout as JSON. The Gemini API key
 // never reaches the browser — this endpoint is the only thing that calls Google.
 import { GoogleGenAI } from '@google/genai'
+import { createRateLimiter } from './_rateLimit.js'
+
+// at most this many photo imports per person per hour (each one spends the Gemini quota)
+const limiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 })
 
 // Vercel Node function config — vision + structured-output calls can take a while
 export const config = {
@@ -90,18 +94,18 @@ function extractLayoutJson(text) {
   return Array.isArray(parsed) ? { rooms: parsed } : parsed
 }
 
-// Only signed-in users may call this (each call spends the Gemini quota). The browser sends its
+// Only signed-in users may call this (and only so often: see the limiter above) (each call spends the Gemini quota). The browser sends its
 // Supabase access token; Supabase itself says whether the token is real and still valid.
-async function isSignedIn(req) {
+async function signedInUserId(req) {
   const token = /^Bearer (.+)$/.exec(req.headers?.authorization ?? '')?.[1]
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
   const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
-  if (!token || !url || !anonKey) return false
+  if (!token || !url || !anonKey) return null
   try {
     const res = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: anonKey } })
-    return res.ok
+    return res.ok ? ((await res.json()).id ?? null) : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -111,8 +115,16 @@ export default async function handler(req, res) {
     return
   }
 
-  if (!(await isSignedIn(req))) {
+  const userId = await signedInUserId(req)
+  if (!userId) {
     res.status(401).json({ error: 'Sign in to import a floor plan from a photo.' })
+    return
+  }
+
+  const turn = limiter.check(userId)
+  if (!turn.allowed) {
+    res.setHeader('Retry-After', String(turn.retryAfterSeconds))
+    res.status(429).json({ error: `You've imported a lot of photos — try again in ${Math.ceil(turn.retryAfterSeconds / 60)} minutes.` })
     return
   }
 
