@@ -1,26 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  feetToMeters,
-  formatLength,
-  fromDisplayLength,
-  metersToFeet,
-  roundDisplayLength,
-  toDisplayLength,
-} from './units'
-
-describe('metersToFeet / feetToMeters', () => {
-  it('round-trips', () => {
-    expect(feetToMeters(metersToFeet(12))).toBeCloseTo(12)
-  })
-
-  it('1 meter is ~3.28 feet', () => {
-    expect(metersToFeet(1)).toBeCloseTo(3.2808, 3)
-  })
-
-  it('1 foot is exactly 0.3048 meters', () => {
-    expect(feetToMeters(1)).toBeCloseTo(0.3048)
-  })
-})
+import { formatLength, fromDisplayLength, roundDisplayLength, toDisplayLength } from './units'
 
 describe('toDisplayLength / fromDisplayLength', () => {
   it("unit 'm' passes the value through unchanged", () => {

@@ -44,9 +44,3 @@ export function findAdjacentWalls(rooms, room, wallKey) {
       return { room: r, wallKey: otherWallKey, lo: (from - origin) / length, hi: (to - origin) / length, length }
     })
 }
-
-// finds the neighboring room whose wall sits flush against room's wallKey edge (rect rooms only): the first of them
-export function findAdjacentWall(rooms, room, wallKey) {
-  const first = findAdjacentWalls(rooms, room, wallKey)[0]
-  return first ? { room: first.room, wallKey: first.wallKey } : null
-}

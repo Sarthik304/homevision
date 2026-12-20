@@ -19,11 +19,6 @@ export function leafPlacement(start, end, hinge = NO_HINGE) {
     : { edge: start + DOOR_LEAF_HOLD + hinge.inset, reach, along: 1 }
 }
 
-// the id of the room that owns door `doorId`, or undefined when no room lists it
-export function doorOwnerId(rooms, doorId) {
-  return rooms.find((room) => (room.doors ?? []).some((d) => d.id === doorId))?.id
-}
-
 // The doors of `room` that it draws (every door, when it isn't one of `rooms`). A doorway two rooms share is one
 // door: by default the first room that lists it draws it, swinging into itself. One set to open the other way is
 // drawn by the other room instead, as an ordinary swing into that room, so the leaf always lies in the room it

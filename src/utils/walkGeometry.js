@@ -272,11 +272,11 @@ function furnitureSegments(room, item) {
   })
 }
 
-// every solid thing you can bump into: boundary walls, interior walls (each minus its doors) and furniture
-// `openDoors` is the set of ids of the doors that are open: the rest are shut, and block their doorway (null: all are open)
+// every solid thing you can bump into: boundary walls, interior walls (each minus its doors), furniture, and each door:
+// its leaf standing open square to the wall, or across its doorway when shut. `openDoors` is the set of ids of the
+// doors that are open (null: all are).
 export function buildWalkSegments(rooms, level = null, { leaves = true, furniture = true, openDoors = null } = {}) {
   const segments = []
-  const hinges = leaves ? doorHinges(rooms) : null
   rooms.forEach((room) => {
     if (level !== null && levelOf(room) !== level) return // only what is on the floor being walked
     const walls = room.walls ?? DEFAULT_WALLS
@@ -298,18 +298,6 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
             isPlannable(room) ? null : def.layers.map((l) => [Math.max(0, l.s0), Math.min(def.length, l.s1)])
           )
         )
-        // each door's leaf stands open square to the wall, so it is something to bump into too
-        ;(leaves ? ownedDoors(room, rooms) : [])
-          .filter((d) => d.wall === def.key)
-          .forEach((door) => {
-            // a door set to open the other way hangs on the far face of the wall and swings out of the room
-            const home = wallInwardSign(def.position, def.rotation[1])
-            const side = door.flip ? -home : home
-            const [start, end] = openingRange(def.length, door)
-            const middle = (start + end) / 2
-            const depth = door.flip ? farFaceDepth(def, middle) : faceDepthAt(def.layers, middle, side) // (less where a neighbour shares the wall)
-            segments.push(!openDoors || openDoors.has(door.id) ? leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door, hinges[door.id]) : shutSegment(room, def.position, def.rotation[1], def.length, door))
-          })
       })
 
     ;(room.interiorWalls ?? []).forEach((wall) => {
@@ -318,11 +306,7 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
       const length = Math.hypot(dx, dy)
       if (length < 0.01) return
       const position = [(wall.x1 + wall.x2) / 2 - room.width / 2, 0, (wall.y1 + wall.y2) / 2 - room.height / 2]
-      const rotationY = Math.atan2(-dy, dx)
-      const thickness = wall.thickness ?? INTERIOR_WALL_THICKNESS
-      segments.push(...wallSegments(room, position, rotationY, length, thickness, wall.doors ?? []))
-      // a door in a wall inside the room swings to the wall's left-hand side as drawn, where the plan puts the door
-      if (leaves) (wall.doors ?? []).forEach((door) => segments.push(!openDoors || openDoors.has(door.id) ? leafSegment(room, position, rotationY, length, thickness / 2, door.flip ? -1 : 1, door, hinges[door.id]) : shutSegment(room, position, rotationY, length, door)))
+      segments.push(...wallSegments(room, position, Math.atan2(-dy, dx), length, wall.thickness ?? INTERIOR_WALL_THICKNESS, wall.doors ?? []))
     })
 
     if (furniture) {
@@ -331,6 +315,13 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
       })
     }
   })
+  if (leaves) {
+    const hinges = doorHinges(rooms)
+    const floors = level === null ? [...new Set(rooms.map(levelOf))] : [level]
+    floors.forEach((floor) =>
+      leafSites(rooms, floor).forEach(({ door, leaf, shut }) => segments.push(!openDoors || openDoors.has(door.id) ? leaf(hinges[door.id]) : shut()))
+    )
+  }
   return segments
 }
 

@@ -1,14 +1,6 @@
 // Display-only length conversion — geometry is always stored in meters (see useHouseStore).
 export const METERS_PER_FOOT = 0.3048
 
-export function metersToFeet(meters) {
-  return meters / METERS_PER_FOOT
-}
-
-export function feetToMeters(feet) {
-  return feet * METERS_PER_FOOT
-}
-
 // every selectable display unit: how many meters make up one of it, and how many decimals to show
 export const UNIT_OPTIONS = [
   { key: 'm', label: 'Meters', metersPerUnit: 1, decimals: 1 },
