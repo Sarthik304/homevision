@@ -30,6 +30,7 @@ import { placePopup } from '../../utils/popupPosition'
 import { WALL_THICKNESS, getRoomWallLayout } from '../../utils/wallGeometry'
 import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
+import { doorHinges, withHinges } from '../../utils/walkGeometry'
 import { roomPointToHouse } from '../../utils/sharedWalls'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { placeStair, snapBoxes, stairColumn, stairOutline, stairParts, stairPath, stairTreadLines, stairsReachOutside } from '../../utils/stairs'
@@ -74,6 +75,15 @@ const WALL_LENGTH_POPUP_HEIGHT = 100
 const DOUBLE_CLICK_MS = 350
 
 // true if two rooms' bounding boxes are within margin meters of each other (approximate, for rotation-snap gating)
+// A door's leaf on the plan, in pixels: where its hinge is along the wall, how long the leaf is, and the way the shut leaf runs
+// from the hinge (`u`: along the wall). The same hanging the 3D view uses (see leafPlacement), without the small gap at the hinge.
+function planLeaf(start, width, lengthPx, hinge, u) {
+  const inset = (hinge?.inset ?? 0) * SCALE
+  const reach = Math.max(0, width - inset)
+  if (hinge?.end) return { edge: Math.min(lengthPx, start + width) - inset, reach, shut: [-u[0], -u[1]] }
+  return { edge: start + inset, reach, shut: u }
+}
+
 function roomsAreNear(a, b, margin) {
   const within1D = (aMin, aMax, bMin, bMax) => aMin - margin <= bMax && bMin - margin <= aMax
   return (
@@ -196,7 +206,7 @@ function RoomWalls({ room, rooms, pixelW, pixelH, isSelected, color, selectedWal
     <EdgeWalls
       edges={edges}
       walls={room.walls ?? DEFAULT_WALLS}
-      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
+      doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
       windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
@@ -310,14 +320,15 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
           const [cx, cy] = toPoint(mid)
           if (built) {
             // the leaf, opened square to the wall into the room, and the arc it sweeps
-            const [edgeX, edgeY] = toPoint(start)
+            const { edge, reach, shut } = planLeaf(start, w, lengthPx, d.hinge, [ux, uy]) // (hung further in, or at the far end, when the near one is up against a wall)
+            const [edgeX, edgeY] = toPoint(edge)
             const hx = edgeX + nx * built.centre // (from the wall's centre line, which is inside the outline of a room not planned with its neighbours)
             const hy = edgeY + ny * built.centre
             const swing = d.flip ? -1 : 1 // a door set to open the other way swings out of the room
             return (
               <Group key={d.id} listening={false}>
-                <Line points={[hx, hy, hx + nx * swing * w, hy + ny * swing * w]} stroke={color.muted} strokeWidth={1.2} />
-                <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx * swing, ny * swing], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+                <Line points={[hx, hy, hx + nx * swing * reach, hy + ny * swing * reach]} stroke={color.muted} strokeWidth={1.2} />
+                <Line points={doorSwingPoints([hx, hy], shut, [nx * swing, ny * swing], reach)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
               </Group>
             )
           }
@@ -363,7 +374,7 @@ function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected,
     <EdgeWalls
       edges={getLEdges(pixelW, pixelH, pixelNW, pixelNH)}
       walls={room.walls ?? DEFAULT_L_WALLS}
-      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
+      doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
       windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
@@ -380,7 +391,7 @@ function QuadRoomWalls({ room, rooms, pixelCorners, isSelected, color, selectedW
     <EdgeWalls
       edges={getQuadEdges(pixelCorners)}
       walls={room.walls ?? DEFAULT_WALLS}
-      doors={ownedDoors(room, rooms)} // a shared doorway swings once, in the room that owns it
+      doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
       windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
@@ -393,7 +404,7 @@ function QuadRoomWalls({ room, rooms, pixelCorners, isSelected, color, selectedW
 }
 
 // freeform two-endpoint interior partition walls (not tied to a room's boundary edges)
-function InteriorWalls({ room, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointMove, onEndpointEnd }) {
+function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointMove, onEndpointEnd }) {
   const wallsList = room.interiorWalls ?? []
 
   return wallsList.map((wall) => {
@@ -461,12 +472,13 @@ function InteriorWalls({ room, selectedWallId, color, onSelectWall, onBodyStart,
         {doors.map((d) => {
           // the leaf opened square to the wall, to its left-hand side, and the arc it sweeps (as in the 3D view)
           const w = Math.min(d.width * SCALE, lengthPx)
-          const [hx, hy] = toPoint(Math.max(0, d.offset * lengthPx - w / 2))
+          const { edge, reach, shut } = planLeaf(Math.max(0, d.offset * lengthPx - w / 2), w, lengthPx, hinges[d.id], [ux, uy]) // (hung further in, or at the far end, when the near one is up against a wall)
+          const [hx, hy] = toPoint(edge)
           const swing = d.flip ? -1 : 1
           return (
             <Group key={d.id} listening={false}>
-              <Line points={[hx, hy, hx + nx * swing * w, hy + ny * swing * w]} stroke={color.muted} strokeWidth={1.2} />
-              <Line points={doorSwingPoints([hx, hy], [ux, uy], [nx * swing, ny * swing], w)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
+              <Line points={[hx, hy, hx + nx * swing * reach, hy + ny * swing * reach]} stroke={color.muted} strokeWidth={1.2} />
+              <Line points={doorSwingPoints([hx, hy], shut, [nx * swing, ny * swing], reach)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
             </Group>
           )
         })}
@@ -1872,6 +1884,7 @@ export default function FloorPlanEditor() {
 
                 <InteriorWalls
                   room={room}
+                  hinges={doorHinges(rooms)}
                   selectedWallId={selectedInteriorWallId}
                   color={color}
                   onSelectWall={(wallId, nativeEvent) => handleInteriorWallClick(room.id, wallId, nativeEvent)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAYER_RADIUS, buildWalkSegments, getSpawnPoint, getSpawnYaw, resolveCollisions } from './walkGeometry'
+import { PLAYER_RADIUS, buildWalkSegments, doorHinges, getSpawnPoint, getSpawnYaw, resolveCollisions, withHinges } from './walkGeometry'
 
 function makeRoom(overrides = {}) {
   return {
@@ -324,5 +324,103 @@ describe('buildWalkSegments: floors', () => {
     expect(buildWalkSegments([downstairs, upstairs], 0)).toHaveLength(4)
     expect(buildWalkSegments([downstairs, upstairs], 1)).toHaveLength(4)
     expect(buildWalkSegments([downstairs, upstairs], 2)).toHaveLength(0)
+  })
+})
+
+describe('where a door is hinged', () => {
+  // a 10 x 8 room; `at` is how far from the wall's start the doorway's start is, `from` which wall
+  const LENGTH = { top: 10, bottom: 10, left: 8, right: 8 }
+  const doorNear = (wall, startOfOpening, width = 0.9) => ({ id: `${wall}-${startOfOpening}`, wall, offset: (startOfOpening + width / 2) / LENGTH[wall], width })
+  const walls = ['top', 'bottom', 'left', 'right']
+
+  // the smallest gap between the open leaf and any wall that runs the way it does (the walls it could be lying in or against)
+  const gapToSideWalls = (rooms) => {
+    const all = buildWalkSegments(rooms)
+    const leaf = all.find((seg) => seg.r === 0.02)
+    const others = buildWalkSegments(rooms.map((r) => ({ ...r, doors: [] }))).filter((seg) => seg.r !== 0.02) // (everything but door leaves)
+    const dx = leaf.bx - leaf.ax
+    const dz = leaf.bz - leaf.az
+    const long = Math.hypot(dx, dz)
+    let least = Infinity
+    others.forEach((wall) => {
+      const wx = wall.bx - wall.ax
+      const wz = wall.bz - wall.az
+      const wl = Math.hypot(wx, wz)
+      if (Math.abs((dx * wz - dz * wx) / (long * wl)) > 0.02) return // only the walls that run the way the leaf does
+      for (let t = 0; t <= 1; t += 0.1) {
+        const px = leaf.ax + dx * t
+        const pz = leaf.az + dz * t
+        const along = Math.max(0, Math.min(1, ((px - wall.ax) * wx + (pz - wall.az) * wz) / (wl * wl)))
+        least = Math.min(least, Math.hypot(px - (wall.ax + wx * along), pz - (wall.az + wz * along)) - wall.r - leaf.r)
+      }
+    })
+    return least
+  }
+
+  it.each(walls.flatMap((wall) => [[wall, 0.05], [wall, LENGTH[wall] - 0.95]]))('stands an open door in the %s wall clear of the wall beside it (doorway starting %s m along)', (wall, start) => {
+    const room = makeRoom({ doors: [doorNear(wall, start)] })
+    expect(gapToSideWalls([room])).toBeGreaterThan(0.005)
+  })
+
+  it('moves the hinge in from a blocked end, so the open leaf rests against the wall instead of in it', () => {
+    const room = makeRoom({ doors: [doorNear('top', 0.05)] })
+    const hinge = doorHinges([room])[room.doors[0].id]
+    expect(hinge.end).toBe(false)
+    expect(hinge.inset).toBeGreaterThan(0.05)
+    expect(hinge.inset).toBeLessThanOrEqual(0.2)
+    const gap = gapToSideWalls([room])
+    expect(gap).toBeGreaterThan(0.005) // not in the wall...
+    expect(gap).toBeLessThan(0.05) // ...but right up against it, not standing off in the room
+  })
+
+  it('makes the leaf as much shorter as its hinge is moved in', () => {
+    const room = makeRoom({ doors: [doorNear('top', 0.05)] })
+    const { inset } = doorHinges([room])[room.doors[0].id]
+    const leaf = buildWalkSegments([room]).find((seg) => seg.r === 0.02)
+    expect(Math.hypot(leaf.bx - leaf.ax, leaf.bz - leaf.az)).toBeCloseTo(0.9 - 0.02 - inset, 6)
+  })
+
+  it('leaves a door whose start is clear, wherever it is on the wall, hung where it always was', () => {
+    expect(doorHinges([makeRoom({ doors: [doorNear('top', 4.5)] })])).toEqual({})
+    expect(doorHinges([makeRoom({ doors: [doorNear('top', 10 - 0.95)] })])).toEqual({}) // the far end is against the wall: the start end is the clear one
+    expect(doorHinges([makeRoom({ doors: [doorNear('top', 1)] })])).toEqual({})
+  })
+
+  it('hinges a door at its other end when the hinge would have to move in too far (a very thick wall beside it)', () => {
+    const room = makeRoom({ wallThickness: 0.6, doors: [doorNear('top', 0.05)] })
+    const hinge = doorHinges([room])[room.doors[0].id]
+    expect(hinge.end).toBe(true)
+    expect(gapToSideWalls([room])).toBeGreaterThan(0.005)
+    const leaf = buildWalkSegments([room]).find((seg) => seg.r === 0.02)
+    expect(leaf.ax).toBeCloseTo(0.05 + 0.9 - 0.02 - hinge.inset, 6) // at the far end of the doorway, 2 cm in
+  })
+
+  it('does the same for a door in an interior wall that runs into a room wall', () => {
+    // a wall down the middle of the room, from the top wall to the bottom one, with a doorway starting 5 cm below the top wall
+    const room = makeRoom({ interiorWalls: [{ id: 'w', x1: 5, y1: 0, x2: 5, y2: 8, thickness: 0.115, doors: [{ id: 'wd', offset: (0.05 + 0.45) / 8, width: 0.9 }] }] })
+    expect(doorHinges([room]).wd.inset).toBeGreaterThan(0)
+    expect(gapToSideWalls([room])).toBeGreaterThan(0.005)
+  })
+
+  it('works out the door of a shared doorway once', () => {
+    const a = makeRoom({ id: 1, x: 0, doors: [{ ...doorNear('right', 0.05), id: 'd' }] })
+    const b = makeRoom({ id: 2, x: a.width, doors: [{ ...doorNear('left', 0.05), id: 'd' }] })
+    expect(buildWalkSegments([a, b]).filter((seg) => seg.r === 0.02)).toHaveLength(1)
+    expect(Object.keys(doorHinges([a, b])).filter((id) => id === 'd').length).toBeLessThanOrEqual(1)
+  })
+
+  it('gives the same answer for the same rooms, without working it out again', () => {
+    const rooms = [makeRoom({ doors: [doorNear('top', 0.05)] })]
+    expect(doorHinges(rooms)).toBe(doorHinges(rooms))
+  })
+
+  it('marks only the doors that are not hung as usual', () => {
+    const hinge = { end: false, inset: 0.05 }
+    expect(withHinges([{ id: 'a' }, { id: 'b' }], { b: hinge })).toEqual([{ id: 'a' }, { id: 'b', hinge }])
+  })
+
+  it('does not count the doorway\'s own wall, nor a furnished room\'s furniture', () => {
+    const room = makeRoom({ doors: [doorNear('top', 3)], furniture: [{ id: 'f', x: 3, y: 0.2, width: 1, depth: 1, rotation: 0 }] })
+    expect(doorHinges([room])).toEqual({})
   })
 })

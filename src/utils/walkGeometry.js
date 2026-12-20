@@ -4,7 +4,7 @@
 // of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
 import { INTERIOR_WALL_THICKNESS, faceDepthAt, farFaceDepth, getRoomWallLayout, wallInwardSign } from './wallGeometry'
 import { isPlannable } from './wallPlan'
-import { DOOR_LEAF_HOLD, DOOR_LEAF_THICKNESS, ownedDoors } from './doorLeaf'
+import { DOOR_LEAF_THICKNESS, NO_HINGE, leafPlacement, ownedDoors } from './doorLeaf'
 import { openingRange } from './wallPlan2d'
 import { levelOf } from '../constants/levels'
 import { allStairs, stairEdges } from './stairs'
@@ -76,19 +76,132 @@ function wallSegments(room, position, rotationY, length, thickness, doors, built
   })
 }
 
-// A door's leaf standing open, as the segment from its hinge to its tip: hinged at the start of its opening, square
-// to the wall and out to the wall's side `side` (+1 or -1 along its own z), `depth` from the wall's middle.
-function leafSegment(room, position, rotationY, length, depth, side, door) {
+// A door's leaf standing open, as the segment from its hinge to its tip: hung as `hinge` says (see leafPlacement), square to
+// the wall and out to the wall's side `side` (+1 or -1 along its own z), `depth` from the wall's middle.
+function leafSegment(room, position, rotationY, length, depth, side, door, hinge = NO_HINGE) {
   const [start, end] = openingRange(length, door)
+  const { edge, reach } = leafPlacement(start, end, hinge)
   const out = rotY(0, side, rotationY)
-  const along = rotY(start + DOOR_LEAF_HOLD - length / 2, 0, rotationY)
+  const along = rotY(edge - length / 2, 0, rotationY)
   const hingeX = position[0] + along.x + out.x * depth
   const hingeZ = position[2] + along.z + out.z * depth
-  const reach = end - start - DOOR_LEAF_HOLD
-  const hinge = roomLocalToHouse(room, hingeX, hingeZ)
+  const at = roomLocalToHouse(room, hingeX, hingeZ)
   const tip = roomLocalToHouse(room, hingeX + out.x * reach, hingeZ + out.z * reach)
-  return { ax: hinge.x, az: hinge.z, bx: tip.x, bz: tip.z, r: DOOR_LEAF_THICKNESS / 2 }
+  return { ax: at.x, az: at.z, bx: tip.x, bz: tip.z, r: DOOR_LEAF_THICKNESS / 2 }
 }
+
+// ---- where a door's leaf is hinged
+// A door is hinged at the start of its opening and stands open square to the wall. Where that end is right up against
+// the wall it meets (a doorway at the very end of a wall, in a corner) the open leaf would stand inside that wall, or
+// flat against it with no gap. So the hinge is moved in from that end, as far as it takes for the open leaf to rest
+// against the wall with a little room to spare — as a real door opens flat against the wall beside it. A door that
+// would need to go in further than that is hinged at its other end instead, if that is clear.
+const HINGE_SAMPLES = 16
+const CLEAR_ENOUGH = 0.01 // metres: an open leaf has to stand at least this far clear of every wall
+const INSET_STEP = 0.01
+const INSET_MAX = 0.2 // metres: the most the hinge is moved in from the end of the opening (the wall it meets is under 0.6 thick)
+
+// the leaf's segment for each hinge, for every door of the floor `level`: { door, leaf(hinge), wall: the unit direction of its wall }
+function leafSites(rooms, level) {
+  const sites = []
+  rooms.forEach((room) => {
+    if (levelOf(room) !== level) return
+    const walls = room.walls ?? DEFAULT_WALLS
+    const { defs } = getRoomWallLayout(room, rooms)
+    const turn = -((room.rotation ?? 0) * Math.PI) / 180
+    defs
+      .filter((def) => walls[def.key])
+      .forEach((def) => {
+        ownedDoors(room, rooms)
+          .filter((d) => d.wall === def.key)
+          .forEach((door) => {
+            // a door set to open the other way hangs on the far face of the wall and swings out of the room
+            const home = wallInwardSign(def.position, def.rotation[1])
+            const side = door.flip ? -home : home
+            const [start, end] = openingRange(def.length, door)
+            const middle = (start + end) / 2
+            const depth = door.flip ? farFaceDepth(def, middle) : faceDepthAt(def.layers, middle, side) // (less where a neighbour shares the wall)
+            const direction = rotY(1, 0, def.rotation[1])
+            const house = rotY(direction.x, direction.z, turn)
+            sites.push({ door, wall: house, leaf: (hinge) => leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door, hinge) })
+          })
+      })
+    ;(room.interiorWalls ?? []).forEach((wall) => {
+      const dx = wall.x2 - wall.x1
+      const dy = wall.y2 - wall.y1
+      const length = Math.hypot(dx, dy)
+      if (length < 0.01) return
+      const position = [(wall.x1 + wall.x2) / 2 - room.width / 2, 0, (wall.y1 + wall.y2) / 2 - room.height / 2]
+      const rotationY = Math.atan2(-dy, dx)
+      const thickness = wall.thickness ?? INTERIOR_WALL_THICKNESS
+      const direction = rotY(1, 0, rotationY)
+      const house = rotY(direction.x, direction.z, turn)
+      // a door in a wall inside the room swings to the wall's left-hand side as drawn, where the plan puts the door
+      ;(wall.doors ?? []).forEach((door) =>
+        sites.push({ door, wall: house, leaf: (hinge) => leafSegment(room, position, rotationY, length, thickness / 2, door.flip ? -1 : 1, door, hinge) })
+      )
+    })
+  })
+  return sites
+}
+
+// how far an open leaf reaches into any wall it is not part of, in metres (negative: the gap it keeps clear of them);
+// the walls on the leaf's own line — the one the door is in, and a neighbour's along it — are not counted
+function leafOverlap(leaf, walls, wallDirection) {
+  let worst = -Infinity
+  for (let k = 1; k <= HINGE_SAMPLES; k++) {
+    const t = k / HINGE_SAMPLES
+    const x = leaf.ax + (leaf.bx - leaf.ax) * t
+    const z = leaf.az + (leaf.bz - leaf.az) * t
+    for (const wall of walls) {
+      const dx = wall.bx - wall.ax
+      const dz = wall.bz - wall.az
+      const long = Math.hypot(dx, dz) || 1
+      const parallel = Math.abs((dx / long) * wallDirection.z - (dz / long) * wallDirection.x) < 0.02
+      const offLine = Math.abs(((leaf.ax - wall.ax) * dz - (leaf.az - wall.az) * dx) / long)
+      if (parallel && offLine < 0.35) continue
+      worst = Math.max(worst, leaf.r - gapToSegment(x, z, wall))
+    }
+  }
+  return worst
+}
+
+// the smallest `inset` at this end for which the open leaf stands clear, or null when no inset up to INSET_MAX does
+function clearInset(leafAt, end, walls, wallDirection) {
+  for (let inset = 0; inset <= INSET_MAX + 1e-9; inset += INSET_STEP) {
+    if (leafOverlap(leafAt({ end, inset }), walls, wallDirection) <= -CLEAR_ENOUGH) return Math.round(inset * 1000) / 1000
+  }
+  return null
+}
+
+const hingeCache = new WeakMap() // rooms -> { doorId -> hinge }
+
+// How each door of the house that needs it is hung (see leafPlacement), as { doorId: { end, inset } }; a door not listed
+// hangs as usual. Worked out once for each version of the rooms.
+export function doorHinges(rooms) {
+  const known = hingeCache.get(rooms)
+  if (known) return known
+  const hinges = {}
+  const levels = [...new Set(rooms.map(levelOf))]
+  levels.forEach((level) => {
+    const walls = buildWalkSegments(rooms, level, { leaves: false, furniture: false })
+    leafSites(rooms, level).forEach(({ door, wall, leaf }) => {
+      const nearEnd = clearInset(leaf, false, walls, wall)
+      if (nearEnd === 0) return // clear as it is
+      if (nearEnd !== null) {
+        hinges[door.id] = { end: false, inset: nearEnd }
+        return
+      }
+      const farEnd = clearInset(leaf, true, walls, wall)
+      if (farEnd !== null) hinges[door.id] = { end: true, inset: farEnd }
+    })
+  })
+  hingeCache.set(rooms, hinges)
+  return hinges
+}
+
+// `doors` with their `hinge` set on the ones that are not hung as usual
+export const withHinges = (doors, hinges) => doors.map((door) => (hinges[door.id] ? { ...door, hinge: hinges[door.id] } : door))
 
 // a furniture item's 4 footprint edges (zero-thickness segments), honoring its own rotation
 function furnitureSegments(room, item) {
@@ -113,8 +226,9 @@ function furnitureSegments(room, item) {
 }
 
 // every solid thing you can bump into: boundary walls, interior walls (each minus its doors) and furniture
-export function buildWalkSegments(rooms, level = null) {
+export function buildWalkSegments(rooms, level = null, { leaves = true, furniture = true } = {}) {
   const segments = []
+  const hinges = leaves ? doorHinges(rooms) : null
   rooms.forEach((room) => {
     if (level !== null && levelOf(room) !== level) return // only what is on the floor being walked
     const walls = room.walls ?? DEFAULT_WALLS
@@ -137,7 +251,7 @@ export function buildWalkSegments(rooms, level = null) {
           )
         )
         // each door's leaf stands open square to the wall, so it is something to bump into too
-        ownedDoors(room, rooms)
+        ;(leaves ? ownedDoors(room, rooms) : [])
           .filter((d) => d.wall === def.key)
           .forEach((door) => {
             // a door set to open the other way hangs on the far face of the wall and swings out of the room
@@ -146,7 +260,7 @@ export function buildWalkSegments(rooms, level = null) {
             const [start, end] = openingRange(def.length, door)
             const middle = (start + end) / 2
             const depth = door.flip ? farFaceDepth(def, middle) : faceDepthAt(def.layers, middle, side) // (less where a neighbour shares the wall)
-            segments.push(leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door))
+            segments.push(leafSegment(room, def.position, def.rotation[1], def.length, depth, side, door, hinges[door.id]))
           })
       })
 
@@ -160,12 +274,14 @@ export function buildWalkSegments(rooms, level = null) {
       const thickness = wall.thickness ?? INTERIOR_WALL_THICKNESS
       segments.push(...wallSegments(room, position, rotationY, length, thickness, wall.doors ?? []))
       // a door in a wall inside the room swings to the wall's left-hand side as drawn, where the plan puts the door
-      ;(wall.doors ?? []).forEach((door) => segments.push(leafSegment(room, position, rotationY, length, thickness / 2, door.flip ? -1 : 1, door)))
+      if (leaves) (wall.doors ?? []).forEach((door) => segments.push(leafSegment(room, position, rotationY, length, thickness / 2, door.flip ? -1 : 1, door, hinges[door.id])))
     })
 
-    ;(room.furniture ?? []).forEach((item) => {
-      segments.push(...furnitureSegments(room, item))
-    })
+    if (furniture) {
+      ;(room.furniture ?? []).forEach((item) => {
+        segments.push(...furnitureSegments(room, item))
+      })
+    }
   })
   return segments
 }

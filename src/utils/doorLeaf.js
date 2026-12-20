@@ -6,6 +6,19 @@ export const DOOR_LEAF_THICKNESS = 0.04 // meters
 export const DOOR_LEAF_HEIGHT = 2.06 // a hair under the 2.1 m opening
 export const DOOR_LEAF_HOLD = 0.02 // how far the leaf's hinge edge sits in from the opening's edge: clear of the frame
 
+// Where a door's leaf hangs. It is hinged at the start of its opening and shuts along it; `hinge` says otherwise for a door
+// at the very end of a wall, where the open leaf would stand inside the wall it meets: { end: true } hinges it at the
+// far end instead, and `inset` moves the hinge that far in from the end it is at (the leaf is that much shorter), so the
+// open leaf rests against the wall with a little room to spare instead of in it.
+export const NO_HINGE = { end: false, inset: 0 }
+// -> { edge: where the hinge is along the wall, reach: the leaf's length, along: which way the shut leaf runs from it (1 or -1) }
+export function leafPlacement(start, end, hinge = NO_HINGE) {
+  const reach = end - start - DOOR_LEAF_HOLD - hinge.inset
+  return hinge.end
+    ? { edge: end - DOOR_LEAF_HOLD - hinge.inset, reach, along: -1 }
+    : { edge: start + DOOR_LEAF_HOLD + hinge.inset, reach, along: 1 }
+}
+
 // the id of the room that owns door `doorId`, or undefined when no room lists it
 export function doorOwnerId(rooms, doorId) {
   return rooms.find((room) => (room.doors ?? []).some((d) => d.id === doorId))?.id

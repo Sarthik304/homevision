@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doorOwnerId, ownedDoors, ownedWindows } from './doorLeaf'
+import { DOOR_LEAF_HOLD, NO_HINGE, doorOwnerId, leafPlacement, ownedDoors, ownedWindows } from './doorLeaf'
 
 const a = { id: 1, doors: [{ id: 'shared', wall: 'right' }, { id: 'a-only', wall: 'top' }] }
 const b = { id: 2, doors: [{ id: 'shared', wall: 'left' }, { id: 'b-only', wall: 'bottom' }] }
@@ -67,3 +67,28 @@ describe('window ownership', () => {
   })
 })
 
+
+describe('leafPlacement', () => {
+  it('hangs a door at the start of its opening, 2 cm in, with the leaf running the rest of the way', () => {
+    const { edge, reach, along } = leafPlacement(2, 2.9)
+    expect(edge).toBeCloseTo(2 + DOOR_LEAF_HOLD, 9)
+    expect(reach).toBeCloseTo(0.9 - DOOR_LEAF_HOLD, 9)
+    expect(along).toBe(1)
+    expect(leafPlacement(2, 2.9, NO_HINGE)).toEqual(leafPlacement(2, 2.9))
+  })
+
+  it('moves the hinge in from the start, and makes the leaf that much shorter', () => {
+    const { edge, reach, along } = leafPlacement(2, 2.9, { end: false, inset: 0.08 })
+    expect(edge).toBeCloseTo(2 + DOOR_LEAF_HOLD + 0.08, 9)
+    expect(reach).toBeCloseTo(0.9 - DOOR_LEAF_HOLD - 0.08, 9)
+    expect(along).toBe(1)
+  })
+
+  it('hinges at the far end when asked, the shut leaf running back along the doorway', () => {
+    const { edge, reach, along } = leafPlacement(2, 2.9, { end: true, inset: 0 })
+    expect(edge).toBeCloseTo(2.9 - DOOR_LEAF_HOLD, 9)
+    expect(reach).toBeCloseTo(0.9 - DOOR_LEAF_HOLD, 9)
+    expect(along).toBe(-1)
+    expect(leafPlacement(2, 2.9, { end: true, inset: 0.05 }).edge).toBeCloseTo(2.9 - DOOR_LEAF_HOLD - 0.05, 9)
+  })
+})
