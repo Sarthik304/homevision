@@ -19,7 +19,8 @@ function hasTouchScreen() {
 // how far the view zooms per pixel two fingers move apart or together (the wheel's units, see FirstPersonControls)
 const PINCH_ZOOM_PER_PX = 4
 
-export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color }) {
+// `door` is the doorway you are at, if any: { open, toggle } — offered as a button, which is how a touch screen (with no E key) opens it
+export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door = null, color }) {
   const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the joystick or Run button)
   const pinchDistance = useRef(null) // gap between two fingers while pinching
   const tapCandidate = useRef(null) // the one pointer that might turn out to be a tap: { id, time, travelled }
@@ -105,9 +106,34 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, color 
         }}
       >
         {showStick
-          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Use the joystick to walk'
-          : 'Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · Scroll to zoom · Esc to exit'}
+          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Use the joystick to walk · Tap the door button to open a door'
+          : 'Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · Esc to exit'}
       </div>
+
+      {door && (
+        <button
+          className="pixel-btn"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={door.toggle}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            bottom: showStick ? 'calc(24px + var(--safe-bottom))' : 'calc(40px + var(--safe-bottom))',
+            transform: 'translateX(-50%)',
+            padding: showStick ? '14px 22px' : '9px 18px',
+            background: color.brand,
+            border: `1px solid ${color.brand}`,
+            borderRadius: radius.pill,
+            color: color.onBrand,
+            cursor: 'pointer',
+            fontSize: showStick ? 15 : 13,
+            fontWeight: 700,
+            boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
+          }}
+        >
+          {showStick ? (door.open ? 'Shut the door' : 'Open the door') : `${door.open ? 'Shut' : 'Open'} the door (E)`}
+        </button>
+      )}
 
       <button
         className="pixel-btn"

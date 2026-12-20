@@ -1,26 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOOR_CLOSE_GAP, DOOR_FLUSH, doorReach, doorWantsOpen, leafAngle, leafSink, swingToward } from './doorSwing'
-
-describe('when a door opens', () => {
-  it('opens for someone who comes within reach of the doorway, and not before', () => {
-    const width = 0.9
-    expect(doorWantsOpen(false, doorReach(width) - 0.05, width)).toBe(true)
-    expect(doorWantsOpen(false, doorReach(width) + 0.05, width)).toBe(false)
-  })
-
-  it('reaches further for a wider doorway, so the whole swing of the leaf is covered', () => {
-    expect(doorReach(2)).toBeGreaterThan(doorReach(0.9))
-    ;[0.6, 0.9, 1.5, 3].forEach((width) => expect(doorReach(width)).toBeGreaterThan(Math.hypot(width / 2, width))) // farther than the leaf's tip is from the middle
-  })
-
-  it('stays open a little farther out than it opened, so it does not flutter at the edge', () => {
-    const width = 0.9
-    const between = doorReach(width) + DOOR_CLOSE_GAP / 2
-    expect(doorWantsOpen(false, between, width)).toBe(false) // a shut door does not open here...
-    expect(doorWantsOpen(true, between, width)).toBe(true) // ...but an open one does not shut yet
-    expect(doorWantsOpen(true, doorReach(width) + DOOR_CLOSE_GAP + 0.01, width)).toBe(false)
-  })
-})
+import { DOOR_FLUSH, leafAngle, leafSink, swingToward } from './doorSwing'
 
 describe('swinging', () => {
   it('eases toward where it is going, and gets there', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAYER_RADIUS, buildWalkSegments, doorHinges, getSpawnPoint, getSpawnYaw, resolveCollisions, withHinges } from './walkGeometry'
+import { PLAYER_RADIUS, buildLevelSegments, buildWalkSegments, doorHinges, doorSpots, getSpawnPoint, getSpawnYaw, resolveCollisions, withHinges } from './walkGeometry'
 
 function makeRoom(overrides = {}) {
   return {
@@ -422,5 +422,78 @@ describe('where a door is hinged', () => {
   it('does not count the doorway\'s own wall, nor a furnished room\'s furniture', () => {
     const room = makeRoom({ doors: [doorNear('top', 3)], furniture: [{ id: 'f', x: 3, y: 0.2, width: 1, depth: 1, rotation: 0 }] })
     expect(doorHinges([room])).toEqual({})
+  })
+})
+
+describe('doors you open yourself', () => {
+  const withDoor = (extra = {}) => makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }], ...extra })
+  const shutLeaf = (rooms) => buildWalkSegments(rooms, null, { openDoors: new Set() }).find((seg) => seg.r === 0.02)
+  const doorway = () => ({ x: 10, z: 4 }) // the middle of the right wall's doorway in a 10 x 8 room
+  const from = (x, z) => ({ x, z })
+
+  it('lists every doorway with where it is, how wide it is and which floor it is on', () => {
+    const [spot] = doorSpots([withDoor()])
+    expect(spot).toMatchObject({ id: 'd', level: 0, y: 0 })
+    expect(spot.width).toBeCloseTo(0.9, 9)
+    expect(spot.x).toBeCloseTo(doorway().x, 6)
+    expect(spot.z).toBeCloseTo(doorway().z, 6)
+  })
+
+  it('lists a doorway two rooms share once, and one in an interior wall too', () => {
+    const a = makeRoom({ id: 1, x: 0, doors: [{ id: 'shared', wall: 'right', offset: 0.5, width: 0.9 }] })
+    const b = makeRoom({ id: 2, x: a.width, doors: [{ id: 'shared', wall: 'left', offset: 0.5, width: 0.9 }], interiorWalls: [{ id: 'w', x1: 2, y1: 4, x2: 8, y2: 4, thickness: 0.115, doors: [{ id: 'inner', offset: 0.5, width: 0.8 }] }] })
+    expect(doorSpots([a, b]).map((s) => s.id).sort()).toEqual(['inner', 'shared'])
+    expect(doorSpots([a, b]).find((s) => s.id === 'inner').z).toBeCloseTo(4, 6)
+  })
+
+  it('gives a doorway on an upper floor the height of that floor', () => {
+    const upstairs = makeRoom({ id: 2, level: 1, doors: [{ id: 'up', wall: 'right', offset: 0.5, width: 0.9 }] })
+    expect(doorSpots([makeRoom(), upstairs]).find((s) => s.id === 'up')).toMatchObject({ level: 1 })
+    expect(doorSpots([makeRoom(), upstairs]).find((s) => s.id === 'up').y).toBeGreaterThan(2)
+  })
+
+  it('blocks a doorway with the shut door, stretching from one side of the opening to the other', () => {
+    const leaf = shutLeaf([withDoor()])
+    expect(Math.hypot(leaf.bx - leaf.ax, leaf.bz - leaf.az)).toBeCloseTo(0.9, 6) // across the whole opening
+    expect(leaf.ax).toBeCloseTo(10, 6) // along the right wall's middle line
+    expect(leaf.bx).toBeCloseTo(10, 6)
+  })
+
+  it('stops someone walking through a shut door, and lets them through once it is open', () => {
+    const rooms = [withDoor()]
+    const shut = buildWalkSegments(rooms, null, { openDoors: new Set() })
+    const open = buildWalkSegments(rooms, null, { openDoors: new Set(['d']) })
+    const walkOut = (segments) => {
+      let pos = from(8, 4)
+      for (let i = 0; i < 80; i++) pos = resolveCollisions({ x: pos.x + 0.05, z: pos.z }, segments)
+      return pos
+    }
+    expect(walkOut(shut).x).toBeLessThan(10) // stopped at the door
+    expect(walkOut(open).x).toBeGreaterThan(11) // out through the doorway
+  })
+
+  it('treats every door as open when no set is given, as before', () => {
+    const rooms = [withDoor()]
+    expect(buildWalkSegments(rooms)).toEqual(buildWalkSegments(rooms, null, { openDoors: new Set(['d']) }))
+  })
+
+  it('blocks a door in an interior wall when it is shut, too', () => {
+    const room = makeRoom({ interiorWalls: [{ id: 'w', x1: 2, y1: 4, x2: 8, y2: 4, thickness: 0.115, doors: [{ id: 'inner', offset: 0.5, width: 0.9 }] }] })
+    const shut = buildWalkSegments([room], null, { openDoors: new Set() })
+    let pos = from(5, 3)
+    for (let i = 0; i < 40; i++) pos = resolveCollisions({ x: pos.x, z: pos.z + 0.05 }, shut)
+    expect(pos.z).toBeLessThan(4)
+    const open = buildWalkSegments([room], null, { openDoors: new Set(['inner']) })
+    pos = from(5, 3)
+    for (let i = 0; i < 40; i++) pos = resolveCollisions({ x: pos.x - 0.0, z: pos.z + 0.05 }, open)
+    expect(pos.z).toBeGreaterThan(4.5) // (through the doorway; the open leaf stands off to one side)
+  })
+
+  it('passes the open doors on to the floor\'s segments', () => {
+    const rooms = [withDoor()]
+    const shutSegments = buildLevelSegments(rooms, 0, new Set())
+    const openSegments = buildLevelSegments(rooms, 0, new Set(['d']))
+    expect(shutSegments).toHaveLength(openSegments.length)
+    expect(shutSegments).not.toEqual(openSegments)
   })
 })

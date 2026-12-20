@@ -873,8 +873,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         return (
           <DoorLeaf
             key={`leaf-${door.id}`}
+            doorId={door.id}
             position={[edge - length / 2, 0, leafSide * hingeDepth]}
-            width={end - start}
             reach={reach}
             insideSign={leafSide}
             hingeEnd={hinge.end}

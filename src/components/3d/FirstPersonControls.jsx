@@ -5,6 +5,7 @@ import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../util
 import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walkSteering'
 import { levelElevation } from '../../constants/levels'
 import { groundHeightAt, levelAtHeight } from '../../utils/walkLevels'
+import { pickDoor } from '../../utils/doorInteraction'
 
 // Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
 // cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
@@ -50,7 +51,7 @@ const LAMP_INTENSITY = 5
 const LAMP_REACH = 12 // metres
 const LAMP_HEIGHT = 0.4 // metres above the eyes: it lights the ceiling and walls, not just what is in front of you
 
-export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, darkMode = false, lampColor = DEFAULT_LAMP_COLOR }) {
+export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, doorSpots = [], onNearDoor, onToggleDoor, darkMode = false, lampColor = DEFAULT_LAMP_COLOR }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const scene = useThree((s) => s.scene)
@@ -62,8 +63,9 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
   const exit = useRef(null)
   const scratch = useRef({ euler: new Euler(0, 0, 0, 'YXZ'), quat: new Quaternion() })
   const lamp = useRef(null)
-  const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft })
-  latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft }
+  const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor })
+  latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor }
+  const nearDoor = useRef(null) // the id of the doorway E would open or shut right now
 
   // while developing, the walker's state and the scene are reachable from the browser console (and from
   // automated tests), so a test can read where you are, turn you to face something, and look at what you see.
@@ -97,7 +99,14 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
 
     const isTyping = (target) => target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
     const onKeyDown = (e) => {
-      if (isTyping(e.target) || !HANDLED_KEYS.has(e.code)) return
+      if (isTyping(e.target)) return
+      if (e.code === 'KeyE') {
+        // opens or shuts the door you are at (a held key does it once, not over and over)
+        if (!e.repeat && !latest.current.leaving && nearDoor.current) latest.current.onToggleDoor?.(nearDoor.current)
+        e.preventDefault()
+        return
+      }
+      if (!HANDLED_KEYS.has(e.code)) return
       e.preventDefault()
       keys.current.add(e.code)
     }
@@ -248,6 +257,13 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     const walkFov = verticalFov(p.hfov, camera.aspect)
     const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
     Object.assign(presenceRef.current, { active: true, x, y: p.ground, z })
+
+    // the doorway E would work, so the screen can offer it (only reported when it changes)
+    const atDoor = entering || latest.current.leaving ? null : pickDoor(latest.current.doorSpots, { x: p.x, z: p.z, yaw: p.viewYaw, ground: p.ground })?.id ?? null
+    if (atDoor !== nearDoor.current) {
+      nearDoor.current = atDoor
+      latest.current.onNearDoor?.(atDoor)
+    }
     lamp.current?.position.set(x, eyeY + LAMP_HEIGHT, z)
 
     if (entering) {

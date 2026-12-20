@@ -160,8 +160,10 @@ await step('walkthrough starts, moves with W and turns with the arrow keys', asy
   const before = await snap()
   await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW')
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight')
+  await page.keyboard.press('KeyE'); await page.waitForTimeout(300) // (opens a door if one is in front of you; nothing happens, and nothing breaks, if not)
   const after = await snap()
-  return before !== after && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
+  const hintsAtDoors = (await page.getByText(/E to open or shut a door/).count()) > 0 // the walk tells you how doors open
+  return before !== after && hintsAtDoors && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
 })
 await step('walkthrough exits with Escape back to the orbit view', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 }); return true })
 

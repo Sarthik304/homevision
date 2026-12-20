@@ -5,7 +5,7 @@ import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
 import FirstPersonControls from './FirstPersonControls'
-import { WalkerPresence } from './walkerPresence'
+import { DoorStates, WalkerPresence } from './walkerPresence'
 import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import useHouseStore from '../../store/useHouseStore'
@@ -15,7 +15,7 @@ import DimensionInput from '../ui/DimensionInput'
 import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
-import { buildLevelSegments, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
+import { buildLevelSegments, doorSpots, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
 import { allStairs } from '../../utils/stairs'
 import { fitCameraToBox } from '../../utils/cameraFit'
 import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../../constants/levels'
@@ -372,8 +372,19 @@ export default function HouseViewer() {
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
+  const [openDoors, setOpenDoors] = useState(() => new Set()) // the doors opened so far in this walk: every door starts shut
+  const [nearDoor, setNearDoor] = useState(null) // the id of the doorway E would work right now, else null
+  const doorStates = useMemo(() => ({ open: openDoors }), [openDoors])
+  const toggleDoor = (id) =>
+    setOpenDoors((previous) => {
+      const next = new Set(previous)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   // solid walls/furniture to bump into — only worth building while someone is actually walking
-  const walkSegments = useMemo(() => (walking ? Array.from({ length: levelCount(rooms) }, (_, level) => buildLevelSegments(rooms, level)) : []), [walking, rooms])
+  // (a shut door blocks its doorway, an open one stands in the room: both are solid, see buildWalkSegments)
+  const walkSegments = useMemo(() => (walking ? Array.from({ length: levelCount(rooms) }, (_, level) => buildLevelSegments(rooms, level, openDoors)) : []), [walking, rooms, openDoors])
+  const walkDoorSpots = useMemo(() => (walking ? doorSpots(rooms) : []), [walking, rooms])
   const walkStairs = useMemo(() => (walking ? allStairs(rooms) : []), [walking, rooms])
 
   // several floors: which are shown (all, or only up to some floor so the ones below can be seen into)
@@ -466,7 +477,9 @@ export default function HouseViewer() {
     setLeaving(false)
     // you walk the floor you are on: the selected room's, else the one being edited in 2D
     const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : Math.min(activeLevel, shownTop)
-    const segments = buildLevelSegments(rooms, level)
+    setOpenDoors(new Set()) // every door starts shut
+    setNearDoor(null)
+    const segments = buildLevelSegments(rooms, level, new Set())
     const spawn = getSpawnPoint(roomsOnLevel(rooms, level), selectedRoomId, segments)
     setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments), level })
     selectRoom(null)
@@ -489,6 +502,7 @@ export default function HouseViewer() {
   const finishWalking = () => {
     setWalkStart(null)
     setLeaving(false)
+    setNearDoor(null)
   }
 
   useEffect(() => {
@@ -697,6 +711,7 @@ export default function HouseViewer() {
         />
 
         <WalkerPresence.Provider value={presenceRef}>
+          <DoorStates.Provider value={doorStates}>
           <group position={[houseOffset[0], 0, houseOffset[1]]}>
             {visibleRooms.map((room) => (
               <Room3D
@@ -715,6 +730,7 @@ export default function HouseViewer() {
               />
             ))}
           </group>
+          </DoorStates.Provider>
         </WalkerPresence.Provider>
 
         <mesh
@@ -747,6 +763,9 @@ export default function HouseViewer() {
             moveInputRef={moveInputRef}
             lookInputRef={lookInputRef}
             presenceRef={presenceRef}
+            doorSpots={walkDoorSpots}
+            onNearDoor={setNearDoor}
+            onToggleDoor={toggleDoor}
             darkMode={darkMode}
             lampColor={light.lamp}
           />
@@ -755,7 +774,7 @@ export default function HouseViewer() {
 
       {walking ? (
         !leaving && (
-          <WalkOverlay onExit={stopWalking} moveInputRef={moveInputRef} lookInputRef={lookInputRef} color={color} />
+          <WalkOverlay onExit={stopWalking} moveInputRef={moveInputRef} lookInputRef={lookInputRef} door={nearDoor === null ? null : { open: openDoors.has(nearDoor), toggle: () => toggleDoor(nearDoor) }} color={color} />
         )
       ) : (
         rooms.length > 0 && (
