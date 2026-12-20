@@ -32,3 +32,21 @@ jobs:
           node-version: 22
       - run: npm audit --omit=dev --audit-level=high
 
+  # a real browser walks through the built app (see e2e/smoke.mjs). Kept from failing the build for now: it is new,
+  # and drawing 3D in a browser with no graphics card is slow enough to make a test run long and occasionally flaky
+  browser:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          npm run e2e
+
