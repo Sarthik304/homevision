@@ -8,6 +8,7 @@ import DesignsPanel from '../auth/DesignsPanel'
 import OpenDesignModal from './OpenDesignModal'
 import Modal from './Modal'
 import { getColors, radius } from '../../theme'
+import { smallSolidButtonStyle } from './uiStyles'
 import { shareLinkFor } from '../../utils/shareLink'
 import { UNIT_OPTIONS } from '../../utils/units'
 import { LIGHT_TONES } from '../../utils/lighting'
@@ -37,6 +38,30 @@ const menuItemStyle = (color, active) => ({
   textAlign: 'left',
   whiteSpace: 'nowrap',
 })
+
+// the small panel under a navbar button that lists its choices; in the phone's overflow menu (`inFlow`) it sits in the
+// menu instead of floating over it
+function MenuPanel({ color, inFlow, minWidth, children }) {
+  return (
+    <div
+      className="pixel-shadow"
+      style={{
+        ...(inFlow ? { marginTop: 6 } : { position: 'absolute', top: '100%', left: 0, marginTop: 6, zIndex: 50 }),
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        background: color.bg,
+        border: `1.5px solid ${color.text}`,
+        '--pixel-shadow-color': color.text,
+        borderRadius: radius.md,
+        padding: 6,
+        minWidth,
+      }}
+    >
+      {children}
+    </div>
+  )
+}
 
 export default function Navbar() {
   const { activeView, setActiveView, darkMode, toggleDarkMode, lightTone, setLightTone, unit, setUnit, canUndo, canRedo, undo, redo } = useHouseStore(
@@ -132,53 +157,21 @@ export default function Navbar() {
         </button>
 
         {unitMenuOpen && (
-          <div
-            className="pixel-shadow"
-            style={{
-              position: 'absolute',
-              top: '100%',
-              left: 0,
-              marginTop: 6,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              background: color.bg,
-              border: `1.5px solid ${color.text}`,
-              '--pixel-shadow-color': color.text,
-              borderRadius: radius.md,
-              padding: 6,
-              minWidth: 150,
-              zIndex: 50,
-            }}
-          >
-            {UNIT_OPTIONS.map((opt) => {
-              const active = opt.key === unit
-              return (
-                <button
-                  key={opt.key}
-                  className="pixel-btn"
-                  onClick={() => {
-                    setUnit(opt.key)
-                    setUnitMenuOpen(false)
-                  }}
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: radius.sm,
-                    border: 'none',
-                    background: active ? color.brandTint : 'transparent',
-                    color: active ? color.brand : color.text,
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: active ? 700 : 500,
-                    textAlign: 'left',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {opt.label} ({opt.key})
-                </button>
-              )
-            })}
-          </div>
+          <MenuPanel color={color} inFlow={isMobile} minWidth={150}>
+            {UNIT_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                className="pixel-btn"
+                onClick={() => {
+                  setUnit(opt.key)
+                  setUnitMenuOpen(false)
+                }}
+                style={menuItemStyle(color, opt.key === unit)}
+              >
+                {opt.label} ({opt.key})
+              </button>
+            ))}
+          </MenuPanel>
         )}
       </div>
 
@@ -199,21 +192,7 @@ export default function Navbar() {
         </button>
 
         {lightMenuOpen && (
-          <div
-            className="pixel-shadow"
-            style={{
-              ...(isMobile ? { marginTop: 6 } : { position: 'absolute', top: '100%', left: 0, marginTop: 6, zIndex: 50 }),
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              background: color.bg,
-              border: `1.5px solid ${color.text}`,
-              '--pixel-shadow-color': color.text,
-              borderRadius: radius.md,
-              padding: 6,
-              minWidth: 190,
-            }}
-          >
+          <MenuPanel color={color} inFlow={isMobile} minWidth={190}>
             <div style={{ fontSize: 11, color: color.muted, padding: '2px 10px 4px' }}>Colour of the light in 3D</div>
             {LIGHT_TONES.map((tone) => {
               const active = tone.key === lightTone
@@ -235,7 +214,7 @@ export default function Navbar() {
             <button className="pixel-btn" aria-pressed={darkMode} onClick={toggleDarkMode} style={menuItemStyle(color, darkMode)}>
               {darkMode ? '✓ ' : ''}Dark mode
             </button>
-          </div>
+          </MenuPanel>
         )}
       </div>
 
@@ -339,16 +318,7 @@ export default function Navbar() {
             <button
               className="pixel-btn"
               onClick={() => openModalFromMenu('auth')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: radius.sm,
-                border: `1px solid ${color.brand}`,
-                background: color.brand,
-                color: color.onBrand,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 700,
-              }}
+              style={{ ...smallSolidButtonStyle(color, '6px 14px'), whiteSpace: 'normal' }}
             >
               Sign in
             </button>

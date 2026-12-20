@@ -291,6 +291,43 @@ describe('doors that open the other way', () => {
   })
 })
 
+describe('openings in the sidebar', () => {
+  beforeEach(() => {
+    useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
+  })
+
+  it('gives a window a width and a height, and no position slider (a doorway has the slider)', () => {
+    render(<Sidebar />)
+    fireEvent.click(within(screen.getByText('Windows').parentElement).getByRole('button', { name: '+ Add' }))
+    expect(screen.getByRole('spinbutton', { name: 'Width' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Height' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Position along the wall')).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
+    expect(screen.getAllByLabelText('Position along the wall')).toHaveLength(1)
+  })
+
+  it('names the wall each one is on, and shows the unit', () => {
+    render(<Sidebar />)
+    fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
+    const row = screen.getByRole('button', { name: 'Remove doorways' }).parentElement
+    expect(within(row).getByText('Top')).toBeInTheDocument()
+    expect(within(row).getByText('m')).toBeInTheDocument()
+  })
+
+  it('shows doors and windows on an interior wall with a position slider each, and a flip checkbox for the door', () => {
+    useHouseStore.getState().addInteriorWall(LIVING_ROOM_ID)
+    const wall = getRoom(LIVING_ROOM_ID).interiorWalls.at(-1)
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, wall.id)
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, wall.id)
+    render(<Sidebar />)
+    expect(screen.getAllByLabelText('Position along the wall')).toHaveLength(2)
+    expect(screen.getAllByLabelText('Opens the other way')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove door' }))
+    expect(getRoom(LIVING_ROOM_ID).interiorWalls.at(-1).doors).toHaveLength(0)
+    expect(screen.getAllByLabelText('Position along the wall')).toHaveLength(1)
+  })
+})
+
 describe('Stairs', () => {
   const addStairsTo = (roomName) => {
     render(<Sidebar />)

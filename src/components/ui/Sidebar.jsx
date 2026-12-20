@@ -12,9 +12,10 @@ import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
-import { textInputStyle } from './uiStyles'
+import { choiceButtonStyle, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
+import { OpeningItemRow } from './OpeningRows'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 
 const getSectionHeader = (color) => ({
@@ -152,90 +153,6 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
   )
 }
 
-function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, showPosition, flippable, color, unit, removeLabel }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 5,
-        fontSize: 12,
-        background: color.surface,
-        borderRadius: radius.sm,
-        padding: '6px 8px',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {label != null && <span style={{ flex: 1, color: color.text }}>{label}</span>}
-        <span style={{ color: color.muted, fontSize: 11 }}>W</span>
-        <DimensionInput
-          label="Width"
-          valueMeters={item.width}
-          unit={unit}
-          min={minWidth}
-          onCommit={(meters) => onUpdate(item.id, { width: meters })}
-          style={{ width: 48, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text, flex: label == null ? 1 : undefined }}
-        />
-        {minHeight != null && (
-          <>
-            <span style={{ color: color.muted, fontSize: 11 }}>H</span>
-            <DimensionInput
-              label="Height"
-              valueMeters={item.height}
-              unit={unit}
-              min={minHeight}
-              onCommit={(meters) => onUpdate(item.id, { height: meters })}
-              style={{ width: 48, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.bg, color: color.text }}
-            />
-          </>
-        )}
-        <span style={{ color: color.muted }}>{unit}</span>
-        <button
-          onClick={() => onRemove(item.id)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: color.danger,
-            cursor: 'pointer',
-            fontSize: 14,
-            lineHeight: 1,
-            padding: '2px 4px',
-            minWidth: 28,
-            minHeight: 28,
-          }}
-          aria-label={removeLabel}
-        >
-          ×
-        </button>
-      </div>
-
-      {flippable && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
-          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand, width: 18, height: 18 }} />
-          Opens the other way
-        </label>
-      )}
-
-      {showPosition && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
-          <input
-            type="range"
-            aria-label="Position along the wall"
-            min={0}
-            max={1}
-            step={0.01}
-            value={item.offset}
-            onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-            style={{ flex: 1, accentColor: color.brand, height: 24 }}
-          />
-          <span style={{ color: color.muted, fontSize: 10 }}>End</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
   const fieldLabel = getFieldLabel(color)
   const inputStyle = textInputStyle(color)
@@ -261,17 +178,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
           <button
             className="pixel-btn"
             onClick={() => onAdd(wallChoice)}
-            style={{
-              padding: '0 12px',
-              background: color.brand,
-              border: `1px solid ${color.brand}`,
-              borderRadius: radius.sm,
-              color: color.onBrand,
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-            }}
+            style={smallSolidButtonStyle(color, '0 12px')}
           >
             + Add
           </button>
@@ -286,7 +193,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
             <OpeningItemRow
               key={item.id}
               item={item}
-              label={WALL_LABELS[item.wall]}
+              title={WALL_LABELS[item.wall]}
               onUpdate={onUpdate}
               onRemove={onRemove}
               minWidth={minWidth}
@@ -380,10 +287,10 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
       )}
 
       <div style={{ display: 'flex', gap: 6 }}>
-        <button className="pixel-btn" onClick={() => actions.addInteriorDoor(room.id, wall.id)} style={addButtonStyle}>
+        <button className="pixel-btn" onClick={() => actions.addDoor(room.id, wall.id)} style={addButtonStyle}>
           + Add door
         </button>
-        <button className="pixel-btn" onClick={() => actions.addInteriorWindow(room.id, wall.id)} style={addButtonStyle}>
+        <button className="pixel-btn" onClick={() => actions.addWindow(room.id, wall.id)} style={addButtonStyle}>
           + Add window
         </button>
       </div>
@@ -395,15 +302,14 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
             <OpeningItemRow
               key={door.id}
               item={door}
-              label={null}
               minWidth={0.3}
               showPosition
               flippable
               color={color}
               unit={unit}
               removeLabel="Remove door"
-              onUpdate={(id, updates) => actions.updateInteriorDoor(room.id, wall.id, id, updates)}
-              onRemove={(id) => actions.removeInteriorDoor(room.id, wall.id, id)}
+              onUpdate={(id, updates) => actions.updateDoor(room.id, id, updates)}
+              onRemove={(id) => actions.removeDoor(room.id, id)}
             />
           ))}
         </div>
@@ -416,15 +322,14 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
             <OpeningItemRow
               key={win.id}
               item={win}
-              label={null}
               minWidth={0.2}
               minHeight={0.2}
               showPosition
               color={color}
               unit={unit}
               removeLabel="Remove window"
-              onUpdate={(id, updates) => actions.updateInteriorWindow(room.id, wall.id, id, updates)}
-              onRemove={(id) => actions.removeInteriorWindow(room.id, wall.id, id)}
+              onUpdate={(id, updates) => actions.updateWindow(room.id, id, updates)}
+              onRemove={(id) => actions.removeWindow(room.id, id)}
             />
           ))}
         </div>
@@ -494,104 +399,24 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
 const selectSidebarState = (s) => ({
   rooms: s.rooms,
   selectedRoomId: s.selectedRoomId,
-  selectRoom: s.selectRoom,
   selectedBoundaryWallKey: s.selectedBoundaryWallKey,
   selectedInteriorWallId: s.selectedInteriorWallId,
-  updateRoomColor: s.updateRoomColor,
-  updateRoom: s.updateRoom,
-  resetQuadShape: s.resetQuadShape,
-  updateWallColor: s.updateWallColor,
-  addRoom: s.addRoom,
-  addFloor: s.addFloor,
-  removeRoom: s.removeRoom,
-  duplicateRoom: s.duplicateRoom,
   activeLevel: s.activeLevel,
-  setActiveLevel: s.setActiveLevel,
-  addLevel: s.addLevel,
-  removeLevel: s.removeLevel,
-  addStairs: s.addStairs,
-  updateStairs: s.updateStairs,
-  removeStairs: s.removeStairs,
-  tidyUp: s.tidyUp,
-  toggleWall: s.toggleWall,
-  addDoor: s.addDoor,
-  updateDoor: s.updateDoor,
-  removeDoor: s.removeDoor,
-  addWindow: s.addWindow,
-  updateWindow: s.updateWindow,
-  removeWindow: s.removeWindow,
-  addInteriorWall: s.addInteriorWall,
-  updateInteriorWall: s.updateInteriorWall,
-  removeInteriorWall: s.removeInteriorWall,
-  addInteriorDoor: s.addInteriorDoor,
-  updateInteriorDoor: s.updateInteriorDoor,
-  removeInteriorDoor: s.removeInteriorDoor,
-  addInteriorWindow: s.addInteriorWindow,
-  updateInteriorWindow: s.updateInteriorWindow,
-  removeInteriorWindow: s.removeInteriorWindow,
-  addFurniture: s.addFurniture,
-  removeFurniture: s.removeFurniture,
   darkMode: s.darkMode,
   unit: s.unit,
   activeView: s.activeView,
 })
 
 export default function Sidebar() {
+  const { rooms, selectedRoomId, selectedBoundaryWallKey, selectedInteriorWallId, activeLevel, darkMode, unit, activeView } = useHouseStore(useShallow(selectSidebarState))
+  // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    rooms,
-    selectedRoomId,
-    selectRoom,
-    selectedBoundaryWallKey,
-    selectedInteriorWallId,
-    updateRoomColor,
-    updateRoom,
-    resetQuadShape,
-    updateWallColor,
-    addRoom,
-    addFloor,
-    removeRoom,
-    duplicateRoom,
-    activeLevel,
-    setActiveLevel,
-    addLevel,
-    removeLevel,
-    addStairs,
-    updateStairs,
-    removeStairs,
-    tidyUp,
-    toggleWall,
-    addDoor,
-    updateDoor,
-    removeDoor,
-    addWindow,
-    updateWindow,
-    removeWindow,
-    addInteriorWall,
-    updateInteriorWall,
-    removeInteriorWall,
-    addInteriorDoor,
-    updateInteriorDoor,
-    removeInteriorDoor,
-    addInteriorWindow,
-    updateInteriorWindow,
-    removeInteriorWindow,
-    addFurniture,
-    removeFurniture,
-    darkMode,
-    unit,
-    activeView,
-  } = useHouseStore(useShallow(selectSidebarState))
-
-  const interiorWallActions = {
-    updateInteriorWall,
-    removeInteriorWall,
-    addInteriorDoor,
-    updateInteriorDoor,
-    removeInteriorDoor,
-    addInteriorWindow,
-    updateInteriorWindow,
-    removeInteriorWindow,
-  }
+    selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
+    duplicateRoom, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
+    addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
+    removeInteriorWall, addFurniture, removeFurniture,
+  } = useHouseStore.getState()
+  const interiorWallActions = { updateInteriorWall, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
   const color = getColors(darkMode)
   const sectionHeader = getSectionHeader(color)
@@ -750,16 +575,7 @@ export default function Sidebar() {
                 className="pixel-btn"
                 aria-pressed={active}
                 onClick={() => setActiveLevel(level)}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: radius.sm,
-                  border: `1px solid ${active ? color.brand : color.border}`,
-                  background: active ? color.brandTint : color.bg,
-                  color: active ? color.brand : color.muted,
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: active ? 700 : 500,
-                }}
+                style={choiceButtonStyle(color, active, '6px 10px')}
               >
                 {levelName(level)}
               </button>
@@ -855,16 +671,7 @@ export default function Sidebar() {
                   key={key}
                   className="pixel-btn"
                   onClick={() => setNewRoomShape(key)}
-                  style={{
-                    padding: '7px 0',
-                    borderRadius: radius.sm,
-                    border: `1px solid ${active ? color.brand : color.border}`,
-                    background: active ? color.brandTint : color.bg,
-                    color: active ? color.brand : color.muted,
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: active ? 700 : 500,
-                  }}
+                  style={choiceButtonStyle(color, active, '7px 0')}
                 >
                   {label}
                 </button>

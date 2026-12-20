@@ -2,6 +2,9 @@ import { radius } from '../../theme'
 
 // styles the pop-up panels share (PopupParts.jsx has the components built on them)
 
+// a row of small controls, vertically centred
+export const flexRow = { display: 'flex', alignItems: 'center', gap: 6 }
+
 export const popupFieldLabel = (color) => ({ fontSize: 11, color: color.muted, display: 'block', marginBottom: 4 })
 
 export const popupInputStyle = (color) => ({
@@ -48,4 +51,35 @@ export const solidButtonStyle = (color, busy = false) => ({
   opacity: busy ? 0.7 : 1,
   fontSize: 13,
   fontWeight: 700,
+})
+
+// a small filled action button ("+ Add"); `padding` is the part that differs between the places it sits
+export const smallSolidButtonStyle = (color, padding = '4px 10px') => ({ ...solidButtonStyle(color), padding, borderRadius: radius.sm, fontSize: 12, whiteSpace: 'nowrap' })
+
+// one of a row of choices (a floor, a room shape, sign in / sign up): outlined in the brand colour while it is the one chosen
+export const choiceButtonStyle = (color, active, padding) => ({
+  padding,
+  borderRadius: radius.sm,
+  border: `1px solid ${active ? color.brand : color.border}`,
+  background: active ? color.brandTint : color.bg,
+  color: active ? color.brand : color.muted,
+  cursor: 'pointer',
+  fontSize: 12,
+  fontWeight: active ? 700 : 500,
+})
+
+// a small caption floating at the top of the 3D view
+export const hintPillStyle = (color) => ({
+  position: 'absolute',
+  top: 12,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  background: color.bg,
+  border: `1px solid ${color.border}`,
+  borderRadius: radius.pill,
+  padding: '6px 14px',
+  fontSize: 12,
+  color: color.text,
+  boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+  pointerEvents: 'none',
 })

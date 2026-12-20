@@ -150,7 +150,7 @@ describe('duplicateRoom', () => {
     store().addFurniture(1, { type: 'bed', label: 'Bed', width: 1.6, depth: 2, height: 0.6, color: '#8ecae6' })
     store().addInteriorWall(1)
     const wallId = getRoom(1).interiorWalls[0].id
-    store().addInteriorDoor(1, wallId)
+    store().addDoor(1, wallId)
   }
 
   it('adds an offset copy with its own name and selects it', () => {

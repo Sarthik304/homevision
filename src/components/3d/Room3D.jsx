@@ -592,10 +592,9 @@ const PICTURE_HANDLE_RADIUS = 0.05
 // itself to reposition it, or one of its 4 corners to resize it (keeping the opposite corner
 // fixed) — same conventions furniture's own move/corner-resize already use, just projected into
 // the wall's own plane instead of the floor plane.
-function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, roomId, wallKind, wallKey, onDragChange }) {
+function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, roomId, onDragChange }) {
   const texture = usePictureTexture(picture.src)
   const updatePicture = useHouseStore((s) => s.updatePicture)
-  const updateInteriorPicture = useHouseStore((s) => s.updateInteriorPicture)
   const resizeRef = useRef(null)
   const moveRef = useRef(null)
 
@@ -604,10 +603,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
   const localZ = insideSign * (thickness / 2 + PICTURE_FRAME_DEPTH / 2)
   const handleZ = insideSign * (thickness / 2 + PICTURE_FRAME_DEPTH + 0.02)
 
-  const commitUpdate = (updates) => {
-    if (wallKind === 'boundary') updatePicture(roomId, picture.id, updates)
-    else updateInteriorPicture(roomId, wallKey, picture.id, updates)
-  }
+  const commitUpdate = (updates) => updatePicture(roomId, picture.id, updates)
 
   // the wall's own plane in world space, used to turn pointer rays into points on it
   const wallPlane = () => {
@@ -904,8 +900,6 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
           insideSign={insideSign}
           wallGroupRef={wallGroupRef}
           roomId={roomId}
-          wallKind={wallKind}
-          wallKey={wallKey}
           onDragChange={onPictureDragChange}
         />
       ))}

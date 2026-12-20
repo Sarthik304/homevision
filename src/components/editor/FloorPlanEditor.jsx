@@ -112,6 +112,16 @@ function solidWallStretches(lengthPx, doors) {
   return solids
 }
 
+// the mouse pointer's shape while it is over a shape on the plan: spread it onto the shape (`{...hoverCursor('move')}`)
+const hoverCursor = (cursor) => ({
+  onMouseEnter: (e) => {
+    e.target.getStage().container().style.cursor = cursor
+  },
+  onMouseLeave: (e) => {
+    e.target.getStage().container().style.cursor = 'default'
+  },
+})
+
 // A stair drawn on the plan the way an architect does: the outline of each flight and landing, a line for every
 // step and an arrow showing the way up (bending round a landing). Drag it to move it — anywhere: into the next room or
 // outside the house — and it settles flush against any wall on the floor that it is brought up to. It stays with its room.
@@ -144,8 +154,7 @@ function StairsDrawing({ room, stair, color, snapTo, onMove, onSelect }) {
         onMove(at.x, at.y)
         onSelect() // so the panel shows the room these stairs belong to, wherever they were put
       }}
-      onMouseEnter={(e) => (e.target.getStage().container().style.cursor = 'move')}
-      onMouseLeave={(e) => (e.target.getStage().container().style.cursor = 'default')}
+      {...hoverCursor('move')}
     >
       {parts.map((part, i) =>
         part.kind === 'spiral' ? (
@@ -195,17 +204,24 @@ function plannedMasonry(room, rooms) {
   )
 }
 
-function RoomWalls({ room, rooms, pixelW, pixelH, isSelected, color, selectedWallKey, onSelectWall }) {
-  const edges = [
-    { key: 'top', from: { x: 0, y: 0 }, to: { x: pixelW, y: 0 }, inward: 1 },
-    { key: 'bottom', from: { x: 0, y: pixelH }, to: { x: pixelW, y: pixelH }, inward: -1 },
-    { key: 'left', from: { x: 0, y: 0 }, to: { x: 0, y: pixelH }, inward: -1 },
-    { key: 'right', from: { x: pixelW, y: 0 }, to: { x: pixelW, y: pixelH }, inward: 1 },
-  ]
+// a room's walls, doors and windows on the plan, whatever its shape: the edges of a rectangle, of an L (`pixelNW` x
+// `pixelNH` notch) or of a four-sided room (`pixelCorners`)
+function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
+  const edges =
+    room.shape === 'L'
+      ? getLEdges(pixelW, pixelH, pixelNW, pixelNH)
+      : room.shape === 'quad'
+        ? getQuadEdges(pixelCorners)
+        : [
+            { key: 'top', from: { x: 0, y: 0 }, to: { x: pixelW, y: 0 }, inward: 1 },
+            { key: 'bottom', from: { x: 0, y: pixelH }, to: { x: pixelW, y: pixelH }, inward: -1 },
+            { key: 'left', from: { x: 0, y: 0 }, to: { x: 0, y: pixelH }, inward: -1 },
+            { key: 'right', from: { x: pixelW, y: 0 }, to: { x: pixelW, y: pixelH }, inward: 1 },
+          ]
   return (
     <EdgeWalls
       edges={edges}
-      walls={room.walls ?? DEFAULT_WALLS}
+      walls={room.walls ?? (room.shape === 'L' ? DEFAULT_L_WALLS : DEFAULT_WALLS)}
       doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
       windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
@@ -283,12 +299,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
             e.cancelBubble = true
             onSelectWall(edge.key, e.evt)
           }}
-          onMouseEnter={(e) => {
-            e.target.getStage().container().style.cursor = 'pointer'
-          }}
-          onMouseLeave={(e) => {
-            e.target.getStage().container().style.cursor = 'default'
-          }}
+          {...hoverCursor('pointer')}
         />
 
         {wallWindows.map((win) => {
@@ -369,41 +380,6 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
   })
 }
 
-function LRoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, isSelected, color, selectedWallKey, onSelectWall }) {
-  return (
-    <EdgeWalls
-      edges={getLEdges(pixelW, pixelH, pixelNW, pixelNH)}
-      walls={room.walls ?? DEFAULT_L_WALLS}
-      doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
-      windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
-      pictures={room.pictures ?? []}
-      masonry={plannedMasonry(room, rooms)}
-      isSelected={isSelected}
-      color={color}
-      selectedWallKey={selectedWallKey}
-      onSelectWall={onSelectWall}
-    />
-  )
-}
-
-function QuadRoomWalls({ room, rooms, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
-  return (
-    <EdgeWalls
-      edges={getQuadEdges(pixelCorners)}
-      walls={room.walls ?? DEFAULT_WALLS}
-      doors={withHinges(ownedDoors(room, rooms), doorHinges(rooms))} // a shared doorway swings once, in the room that owns it
-      windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
-      pictures={room.pictures ?? []}
-      masonry={plannedMasonry(room, rooms)}
-      isSelected={isSelected}
-      color={color}
-      selectedWallKey={selectedWallKey}
-      onSelectWall={onSelectWall}
-    />
-  )
-}
-
-// freeform two-endpoint interior partition walls (not tied to a room's boundary edges)
 function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointMove, onEndpointEnd }) {
   const wallsList = room.interiorWalls ?? []
 
@@ -517,12 +493,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
           onDragStart={() => onBodyStart(room.id, wall.id)}
           onDragMove={(e) => onBodyMove(e, room.id, wall.id)}
           onDragEnd={(e) => onBodyEnd(e, room.id, wall.id)}
-          onMouseEnter={(e) => {
-            e.target.getStage().container().style.cursor = 'move'
-          }}
-          onMouseLeave={(e) => {
-            e.target.getStage().container().style.cursor = 'default'
-          }}
+          {...hoverCursor('move')}
         />
 
         {wallSelected &&
@@ -542,12 +513,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
               hitStrokeWidth={20}
               onDragMove={(e) => onEndpointMove(e, room.id, wall.id, endpoint)}
               onDragEnd={(e) => onEndpointEnd(e, room.id, wall.id, endpoint)}
-              onMouseEnter={(e) => {
-                e.target.getStage().container().style.cursor = 'crosshair'
-              }}
-              onMouseLeave={(e) => {
-                e.target.getStage().container().style.cursor = 'default'
-              }}
+              {...hoverCursor('crosshair')}
             />
           ))}
       </Group>
@@ -630,12 +596,7 @@ function RoomFurniture({
             const { x, y } = clampToRoom(e)
             updateFurniture(room.id, item.id, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 })
           }}
-          onMouseEnter={(e) => {
-            e.target.getStage().container().style.cursor = 'move'
-          }}
-          onMouseLeave={(e) => {
-            e.target.getStage().container().style.cursor = 'default'
-          }}
+          {...hoverCursor('move')}
         />
 
         {isSelected &&
@@ -657,12 +618,7 @@ function RoomFurniture({
                 hitStrokeWidth={6}
                 onDragMove={(e) => onResizeMove(e, room.id, item.id, corner)}
                 onDragEnd={(e) => onResizeEnd(e, room.id, item.id, corner)}
-                onMouseEnter={(e) => {
-                  e.target.getStage().container().style.cursor = FURNITURE_CORNER_CURSORS[corner]
-                }}
-                onMouseLeave={(e) => {
-                  e.target.getStage().container().style.cursor = 'default'
-                }}
+                {...hoverCursor(FURNITURE_CORNER_CURSORS[corner])}
               />
             )
           })}
@@ -689,12 +645,7 @@ function RoomFurniture({
               hitStrokeWidth={16}
               onDragMove={(e) => onRotateMove(e, room.id, item.id)}
               onDragEnd={(e) => onRotateEnd(e, room.id, item.id)}
-              onMouseEnter={(e) => {
-                e.target.getStage().container().style.cursor = 'grab'
-              }}
-              onMouseLeave={(e) => {
-                e.target.getStage().container().style.cursor = 'default'
-              }}
+              {...hoverCursor('grab')}
             />
           </>
         )}
@@ -729,12 +680,7 @@ function ResizeHandle({ roomId, edge, x, y, cursor, color, onResizeMove, onResiz
         e.cancelBubble = true
         onSelectWall(edge, e.evt)
       }}
-      onMouseEnter={(e) => {
-        e.target.getStage().container().style.cursor = cursor
-      }}
-      onMouseLeave={(e) => {
-        e.target.getStage().container().style.cursor = 'default'
-      }}
+      {...hoverCursor(cursor)}
     />
   )
 }
@@ -762,12 +708,7 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
       hitStrokeWidth={30}
       onMouseDown={start}
       onTouchStart={start}
-      onMouseEnter={(e) => {
-        e.target.getStage().container().style.cursor = 'crosshair'
-      }}
-      onMouseLeave={(e) => {
-        e.target.getStage().container().style.cursor = 'default'
-      }}
+      {...hoverCursor('crosshair')}
     />
   )
 }
@@ -801,56 +742,24 @@ function ZoomButton({ children, onClick, title, color }) {
 // state selector for useShallow
 const selectFloorPlanState = (s) => ({
   allRooms: s.rooms,
-  updateStairs: s.updateStairs,
   activeLevel: s.activeLevel,
   selectedRoomId: s.selectedRoomId,
-  selectRoom: s.selectRoom,
-  updateRoom: s.updateRoom,
-  moveRoomsTo: s.moveRoomsTo,
   selectedRoomIds: s.selectedRoomIds,
-  toggleRoomSelection: s.toggleRoomSelection,
-  setSelectedRoomIds: s.setSelectedRoomIds,
   selectedInteriorWallId: s.selectedInteriorWallId,
-  selectInteriorWall: s.selectInteriorWall,
-  updateInteriorWall: s.updateInteriorWall,
   selectedBoundaryWallKey: s.selectedBoundaryWallKey,
-  selectBoundaryWall: s.selectBoundaryWall,
   selectedFurnitureId: s.selectedFurnitureId,
-  selectFurniture: s.selectFurniture,
-  updateFurniture: s.updateFurniture,
-  removeFurniture: s.removeFurniture,
-  updateQuadCorner: s.updateQuadCorner,
   darkMode: s.darkMode,
   unit: s.unit,
-  setViewCenter: s.setViewCenter,
 })
 
 export default function FloorPlanEditor() {
+  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit } = useHouseStore(useShallow(selectFloorPlanState))
+  // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    allRooms,
-    updateStairs,
-    activeLevel,
-    selectedRoomId,
-    selectRoom,
-    updateRoom,
-    moveRoomsTo,
-    selectedRoomIds,
-    toggleRoomSelection,
-    setSelectedRoomIds,
-    selectedInteriorWallId,
-    selectInteriorWall,
-    updateInteriorWall,
-    selectedBoundaryWallKey,
-    selectBoundaryWall,
-    selectedFurnitureId,
-    selectFurniture,
-    updateFurniture,
-    removeFurniture,
-    updateQuadCorner,
-    darkMode,
-    unit,
+    updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
+    updateInteriorWall, selectBoundaryWall, selectFurniture, updateFurniture, removeFurniture, updateQuadCorner,
     setViewCenter,
-  } = useHouseStore(useShallow(selectFloorPlanState))
+  } = useHouseStore.getState()
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
   const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
@@ -1846,41 +1755,19 @@ export default function FloorPlanEditor() {
                   />
                 )}
 
-                {isL ? (
-                  <LRoomWalls
-                    room={room}
-                    rooms={rooms}
-                    pixelW={pixelW}
-                    pixelH={pixelH}
-                    pixelNW={pixelNW}
-                    pixelNH={pixelNH}
-                    isSelected={isSelected}
-                    color={color}
-                    selectedWallKey={selectedBoundaryWallKey}
-                    onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
-                  />
-                ) : isQuad ? (
-                  <QuadRoomWalls
-                    room={room}
-                    rooms={rooms}
-                    pixelCorners={pixelCorners}
-                    isSelected={isSelected}
-                    color={color}
-                    selectedWallKey={selectedBoundaryWallKey}
-                    onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
-                  />
-                ) : (
-                  <RoomWalls
-                    room={room}
-                    rooms={rooms}
-                    pixelW={pixelW}
-                    pixelH={pixelH}
-                    isSelected={isSelected}
-                    color={color}
-                    selectedWallKey={selectedBoundaryWallKey}
-                    onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
-                  />
-                )}
+                <RoomWalls
+                  room={room}
+                  rooms={rooms}
+                  pixelW={pixelW}
+                  pixelH={pixelH}
+                  pixelNW={pixelNW}
+                  pixelNH={pixelNH}
+                  pixelCorners={pixelCorners}
+                  isSelected={isSelected}
+                  color={color}
+                  selectedWallKey={selectedBoundaryWallKey}
+                  onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
+                />
 
                 <InteriorWalls
                   room={room}
@@ -2045,12 +1932,7 @@ export default function FloorPlanEditor() {
                     hitStrokeWidth={16}
                     onDragMove={(e) => handleRotateMove(e, room.id)}
                     onDragEnd={(e) => handleRotateEnd(e, room.id)}
-                    onMouseEnter={(e) => {
-                      e.target.getStage().container().style.cursor = 'grab'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.getStage().container().style.cursor = 'default'
-                    }}
+                    {...hoverCursor('grab')}
                   />
                 </Group>
               )

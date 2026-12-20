@@ -3,6 +3,7 @@ import { radius } from '../../theme'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import WalkJoystick from './WalkJoystick'
 import { isTap } from '../../utils/walkSteering'
+import { hintPillStyle, solidButtonStyle } from '../ui/uiStyles'
 
 // the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
 // the controls, offers an Exit button, and — on touch screens — a joystick for walking. Sitting
@@ -88,22 +89,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
       style={{ position: 'absolute', inset: 0, zIndex: 20, cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
     >
       <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          maxWidth: 'calc(100% - 120px)',
-          textAlign: 'center',
-          background: color.bg,
-          border: `1px solid ${color.border}`,
-          borderRadius: radius.pill,
-          padding: '6px 14px',
-          fontSize: 12,
-          color: color.text,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-          pointerEvents: 'none',
-        }}
+        style={{ ...hintPillStyle(color), maxWidth: 'calc(100% - 120px)', textAlign: 'center' }}
       >
         {showStick
           ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Use the joystick to walk · Tap the door button to open a door'
@@ -116,18 +102,13 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
           onPointerDown={(e) => e.stopPropagation()}
           onClick={door.toggle}
           style={{
+            ...solidButtonStyle(color),
             position: 'absolute',
             left: '50%',
             bottom: showStick ? 'calc(24px + var(--safe-bottom))' : 'calc(40px + var(--safe-bottom))',
             transform: 'translateX(-50%)',
             padding: showStick ? '14px 22px' : '9px 18px',
-            background: color.brand,
-            border: `1px solid ${color.brand}`,
-            borderRadius: radius.pill,
-            color: color.onBrand,
-            cursor: 'pointer',
             fontSize: showStick ? 15 : 13,
-            fontWeight: 700,
             boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
           }}
         >

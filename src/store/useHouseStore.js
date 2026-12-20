@@ -33,20 +33,46 @@ const append = (item) => (list) => [...list, item]
 const patchItem = (id, updates) => (list) => list.map((item) => (item.id === id ? { ...item, ...updates } : item))
 const dropItem = (id) => (list) => list.filter((item) => item.id !== id)
 
-// a fresh door / window in the middle of its wall; boundary-wall ones also get a `wall` key
+// a fresh door / window in the middle of its wall
 const newDoor = () => ({ id: nextId(), offset: 0.5, width: 0.9 })
 const newWindow = () => ({ id: nextId(), offset: 0.5, width: 1.2, height: 1.2 })
+
+// Doors, windows and pictures go on a wall that is either one of a room's boundary walls (named by its key, 'top'…) or an
+// interior wall (named by its id), and are found again by their own id alone. A boundary wall's are kept in the room's own
+// lists — a door or window on a wall two rooms share is one opening through both, see sharedOpenings.js — an interior wall
+// keeps its own.
+const SHARED_KINDS = ['doors', 'windows']
+const interiorWallWith = (room, key, id) => (room?.interiorWalls ?? []).find((w) => (w[key] ?? []).some((i) => i.id === id))
+
+function addToWall(rooms, roomId, wall, key, item) {
+  const room = rooms.find((r) => r.id === roomId)
+  if ((room?.interiorWalls ?? []).some((w) => w.id === wall)) return editWallList(rooms, roomId, wall, key, append(item))
+  return SHARED_KINDS.includes(key) ? withSharedOpening(rooms, roomId, wall, key, item) : editList(rooms, roomId, key, append({ ...item, wall }))
+}
+
+function changeOnWall(rooms, roomId, key, id, updates) {
+  const interior = interiorWallWith(rooms.find((r) => r.id === roomId), key, id)
+  if (interior) return editWallList(rooms, roomId, interior.id, key, patchItem(id, updates))
+  return SHARED_KINDS.includes(key) ? updateSharedOpening(rooms, roomId, key, id, updates) : editList(rooms, roomId, key, patchItem(id, updates))
+}
+
+// (the rooms as they were when the room has no such item)
+function takeOffWall(rooms, roomId, key, id) {
+  const room = rooms.find((r) => r.id === roomId)
+  const interior = interiorWallWith(room, key, id)
+  if (interior) return editWallList(rooms, roomId, interior.id, key, dropItem(id))
+  if (!(room?.[key] ?? []).some((i) => i.id === id)) return rooms
+  return SHARED_KINDS.includes(key) ? withoutOpening(rooms, key, id) : editList(rooms, roomId, key, dropItem(id))
+}
 
 const DEFAULT_PICTURE_WIDTH = 0.6 // meters
 const DEFAULT_PICTURE_HEIGHT = 0.4 // meters
 const DEFAULT_PICTURE_BOTTOM = 1.2 // meters off the floor to the frame's bottom edge
 
-// a framed picture hung on a wall from an uploaded image; `wall` is only set for boundary walls —
-// an interior wall's pictures live in its own `pictures` array, same as its doors/windows
-function createPicture(wall, src) {
+// a framed picture hung on a wall from an uploaded image
+function createPicture(src) {
   return {
     id: nextId(),
-    ...(wall !== undefined ? { wall } : {}),
     offset: 0.5,
     width: DEFAULT_PICTURE_WIDTH,
     height: DEFAULT_PICTURE_HEIGHT,
@@ -507,42 +533,20 @@ const useHouseStore = create((set, get) => ({
       rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, wallColors: { ...(room.wallColors ?? {}), [wallKey]: color } })),
     })),
 
-  // adds a door, mirroring it into an adjacent room's wall as one shared doorway
-  addDoor: (roomId, wall) =>
-    set((state) => ({ rooms: withSharedOpening(state.rooms, roomId, wall, 'doors', { id: nextId(), offset: 0.5, width: 0.9 }) })),
+  // doors, windows and pictures: `wall` is a boundary wall's key or an interior wall's id (see addToWall). A door or window on
+  // a wall two rooms share is one opening through both halves of it, added, changed and removed together
+  addDoor: (roomId, wall) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'doors', newDoor()) })),
+  updateDoor: (roomId, doorId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'doors', doorId, updates) })),
+  removeDoor: (roomId, doorId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'doors', doorId) })),
 
-  // updates a door, syncing its shared doorway's other half (see addDoor)
-  updateDoor: (roomId, doorId, updates) => set((state) => ({ rooms: updateSharedOpening(state.rooms, roomId, 'doors', doorId, updates) })),
+  addWindow: (roomId, wall) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'windows', newWindow()) })),
+  updateWindow: (roomId, windowId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'windows', windowId, updates) })),
+  removeWindow: (roomId, windowId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'windows', windowId) })),
 
-  // removes a door by id plan-wide, clearing a shared doorway's other half too
-  removeDoor: (roomId, doorId) =>
-    set((state) => {
-      const room = state.rooms.find((r) => r.id === roomId)
-      if (!room?.doors.some((d) => d.id === doorId)) return {}
-      return { rooms: withoutOpening(state.rooms, 'doors', doorId) }
-    }),
-
-  // windows work the same way: in a wall two rooms share, a window is one opening through both halves of it
-  addWindow: (roomId, wall) => set((state) => ({ rooms: withSharedOpening(state.rooms, roomId, wall, 'windows', newWindow()) })),
-
-  updateWindow: (roomId, windowId, updates) => set((state) => ({ rooms: updateSharedOpening(state.rooms, roomId, 'windows', windowId, updates) })),
-
-  removeWindow: (roomId, windowId) =>
-    set((state) => {
-      const room = state.rooms.find((r) => r.id === roomId)
-      if (!room?.windows?.some((w) => w.id === windowId)) return {}
-      return { rooms: withoutOpening(state.rooms, 'windows', windowId) }
-    }),
-
-  // hangs an uploaded image on a boundary wall as a framed picture
-  addPicture: (roomId, wall, src) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', append(createPicture(wall, src))) })),
-
-  updatePicture: (roomId, pictureId, updates) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', patchItem(pictureId, updates)) })),
-
-  removePicture: (roomId, pictureId) =>
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'pictures', dropItem(pictureId)) })),
+  // hangs an uploaded image on a wall as a framed picture
+  addPicture: (roomId, wall, src) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'pictures', createPicture(src)) })),
+  updatePicture: (roomId, pictureId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'pictures', pictureId, updates) })),
+  removePicture: (roomId, pictureId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'pictures', pictureId) })),
 
   addInteriorWall: (roomId) =>
     set((state) => ({
@@ -573,33 +577,6 @@ const useHouseStore = create((set, get) => ({
       rooms: editList(state.rooms, roomId, 'interiorWalls', dropItem(wallId)),
       selectedInteriorWallId: state.selectedInteriorWallId === wallId ? null : state.selectedInteriorWallId,
     })),
-
-  addInteriorDoor: (roomId, wallId) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', append(newDoor())) })),
-
-  updateInteriorDoor: (roomId, wallId, doorId, updates) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', patchItem(doorId, updates)) })),
-
-  removeInteriorDoor: (roomId, wallId, doorId) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'doors', dropItem(doorId)) })),
-
-  addInteriorWindow: (roomId, wallId) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', append(newWindow())) })),
-
-  updateInteriorWindow: (roomId, wallId, windowId, updates) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', patchItem(windowId, updates)) })),
-
-  removeInteriorWindow: (roomId, wallId, windowId) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'windows', dropItem(windowId)) })),
-
-  addInteriorPicture: (roomId, wallId, src) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', append(createPicture(undefined, src))) })),
-
-  updateInteriorPicture: (roomId, wallId, pictureId, updates) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', patchItem(pictureId, updates)) })),
-
-  removeInteriorPicture: (roomId, wallId, pictureId) =>
-    set((state) => ({ rooms: editWallList(state.rooms, roomId, wallId, 'pictures', dropItem(pictureId)) })),
 
   // drops a furniture preset in the room — centered by default, or centered on `at` (room-local
   // meters, clamped inside the room) when given, e.g. where the floor was double-clicked in 3D

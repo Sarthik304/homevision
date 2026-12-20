@@ -3,8 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import useAuthStore from '../../store/useAuthStore'
 import { supabase } from '../../lib/supabaseClient'
 import Modal from '../ui/Modal'
-import { radius } from '../../theme'
-import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
+import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
 export default function AuthModal({ onClose, color }) {
   const { signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
@@ -74,17 +73,7 @@ export default function AuthModal({ onClose, color }) {
               key={key}
               className="pixel-btn"
               onClick={() => switchMode(key)}
-              style={{
-                flex: 1,
-                padding: '7px 0',
-                borderRadius: radius.sm,
-                border: `1px solid ${active ? color.brand : color.border}`,
-                background: active ? color.brandTint : color.bg,
-                color: active ? color.brand : color.muted,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: active ? 700 : 500,
-              }}
+              style={{ flex: 1, ...choiceButtonStyle(color, active, '7px 0') }}
             >
               {label}
             </button>

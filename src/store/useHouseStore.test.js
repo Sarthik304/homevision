@@ -568,3 +568,62 @@ describe('windows in a wall two rooms share', () => {
   })
 })
 
+describe('doors, windows and pictures on a wall', () => {
+  const picture = 'data:image/png;base64,AAAA'
+  const interiorWall = () => {
+    useHouseStore.getState().addInteriorWall(LIVING_ROOM_ID)
+    return getRoom(LIVING_ROOM_ID).interiorWalls.at(-1)
+  }
+  const wallOf = (id) => getRoom(LIVING_ROOM_ID).interiorWalls.find((w) => w.id === id)
+
+  it('puts them on an interior wall when it is named by its id, and changes and removes them by their own id', () => {
+    const wall = interiorWall()
+    const { addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addPicture, updatePicture, removePicture } = useHouseStore.getState()
+    addDoor(LIVING_ROOM_ID, wall.id)
+    addWindow(LIVING_ROOM_ID, wall.id)
+    addPicture(LIVING_ROOM_ID, wall.id, picture)
+    expect(wallOf(wall.id)).toMatchObject({ doors: [{ width: 0.9 }], windows: [{ height: 1.2 }], pictures: [{ src: picture }] })
+    expect(getRoom(LIVING_ROOM_ID).doors.some((d) => d.wall === wall.id)).toBe(false) // none of them in the room's own lists
+
+    const [door] = wallOf(wall.id).doors
+    const [win] = wallOf(wall.id).windows
+    const [pic] = wallOf(wall.id).pictures
+    updateDoor(LIVING_ROOM_ID, door.id, { width: 1.1 })
+    updateWindow(LIVING_ROOM_ID, win.id, { height: 0.8 })
+    updatePicture(LIVING_ROOM_ID, pic.id, { width: 0.7 })
+    expect(wallOf(wall.id)).toMatchObject({ doors: [{ width: 1.1 }], windows: [{ height: 0.8 }], pictures: [{ width: 0.7 }] })
+
+    removeDoor(LIVING_ROOM_ID, door.id)
+    removeWindow(LIVING_ROOM_ID, win.id)
+    removePicture(LIVING_ROOM_ID, pic.id)
+    expect(wallOf(wall.id)).toMatchObject({ doors: [], windows: [], pictures: [] })
+  })
+
+  it('puts them in the room\'s own lists when the wall is named by its key, a picture noting which wall it hangs on', () => {
+    useHouseStore.getState().addPicture(LIVING_ROOM_ID, 'top', picture)
+    expect(getRoom(LIVING_ROOM_ID).pictures).toMatchObject([{ wall: 'top', src: picture }])
+    const [pic] = getRoom(LIVING_ROOM_ID).pictures
+    useHouseStore.getState().updatePicture(LIVING_ROOM_ID, pic.id, { bottom: 0.5 })
+    expect(getRoom(LIVING_ROOM_ID).pictures[0].bottom).toBe(0.5)
+    useHouseStore.getState().removePicture(LIVING_ROOM_ID, pic.id)
+    expect(getRoom(LIVING_ROOM_ID).pictures).toEqual([])
+  })
+
+  it('keeps a boundary doorway through two rooms as one opening, whichever room it is changed or removed from', () => {
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
+    const { id } = getRoom(LIVING_ROOM_ID).doors.at(-1)
+    expect(getRoom(BEDROOM_ID).doors.some((d) => d.id === id)).toBe(true)
+    useHouseStore.getState().updateDoor(BEDROOM_ID, id, { width: 1.3 })
+    expect(getRoom(LIVING_ROOM_ID).doors.find((d) => d.id === id).width).toBe(1.3)
+    useHouseStore.getState().removeDoor(BEDROOM_ID, id)
+    expect(getRoom(LIVING_ROOM_ID).doors.some((d) => d.id === id)).toBe(false)
+  })
+
+  it('leaves the house exactly as it was when asked to remove something that is not there', () => {
+    const before = useHouseStore.getState().rooms
+    useHouseStore.getState().removeDoor(LIVING_ROOM_ID, 'nothing')
+    useHouseStore.getState().removeWindow(LIVING_ROOM_ID, 'nothing')
+    useHouseStore.getState().removePicture(LIVING_ROOM_ID, 'nothing')
+    expect(useHouseStore.getState().rooms).toBe(before)
+  })
+})

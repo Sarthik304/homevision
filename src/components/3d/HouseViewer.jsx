@@ -22,7 +22,8 @@ import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnL
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
-import { popupCardStyle } from '../ui/uiStyles'
+import { DimensionField, ItemCard, OffsetSlider, OpeningItemRow, RemoveItemButton } from '../ui/OpeningRows'
+import { flexRow, hintPillStyle, popupCardStyle, smallSolidButtonStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import { ENVIRONMENT_FILE } from '../../constants/environment'
 import { lightingFor } from '../../utils/lighting'
@@ -89,68 +90,6 @@ function UploadPictureButton({ onFile, label, style }) {
   )
 }
 
-const flexRow = { display: 'flex', alignItems: 'center', gap: 6 }
-const dimensionInputStyle = (color, width) => ({
-  width,
-  padding: '4px 6px',
-  fontSize: 12,
-  border: `1px solid ${color.borderInput}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  color: color.text,
-})
-
-// the shared look of one item row in the wall popup (a picture, door or window)
-function ItemCard({ color, children }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, background: color.surface, borderRadius: radius.sm, padding: '6px 8px' }}>
-      {children}
-    </div>
-  )
-}
-
-// a small "W" / "H" / "Off floor" caption followed by its dimension field
-function DimensionField({ caption, valueMeters, min, width, onCommit, color, unit }) {
-  return (
-    <>
-      <span style={{ color: color.muted, fontSize: 11 }}>{caption}</span>
-      <DimensionInput label={caption} valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width)} />
-    </>
-  )
-}
-
-function RemoveItemButton({ label, onClick, color }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px', minWidth: 28, minHeight: 28 }}
-    >
-      ×
-    </button>
-  )
-}
-
-// where along the wall the item sits
-function OffsetSlider({ item, onUpdate, color }) {
-  return (
-    <div style={flexRow}>
-      <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
-      <input
-        type="range"
-        aria-label="Position along the wall"
-        min={0}
-        max={1}
-        step={0.01}
-        value={item.offset}
-        onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-        style={{ flex: 1, accentColor: color.brand, height: 24 }}
-      />
-      <span style={{ color: color.muted, fontSize: 10 }}>End</span>
-    </div>
-  )
-}
-
 // one uploaded picture already hanging on the wall the popup is currently open for
 function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
   const field = { color, unit, min: 0.1, width: 40 }
@@ -177,32 +116,6 @@ function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
   )
 }
 
-// one door or window already cut into the wall the popup is currently open for; windows also
-// get a height (`minHeight`), doors don't
-function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
-  const field = { color, unit, width: 44 }
-  return (
-    <ItemCard color={color}>
-      <div style={flexRow}>
-        <DimensionField {...field} caption="W" min={minWidth} valueMeters={item.width} onCommit={(meters) => onUpdate(item.id, { width: meters })} />
-        {minHeight != null && (
-          <DimensionField {...field} caption="H" min={minHeight} valueMeters={item.height} onCommit={(meters) => onUpdate(item.id, { height: meters })} />
-        )}
-        <RemoveItemButton label={`Remove ${label}`} onClick={() => onRemove(item.id)} color={color} />
-      </div>
-
-      {flippable && (
-        <label style={{ ...flexRow, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
-          <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand, width: 18, height: 18 }} />
-          Opens the other way
-        </label>
-      )}
-
-      <OffsetSlider item={item} onUpdate={onUpdate} color={color} />
-    </ItemCard>
-  )
-}
-
 // "Doors" / "Windows" header with a + Add button, then a row per opening on this wall
 function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
   return (
@@ -213,17 +126,7 @@ function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWid
         <button
           className="pixel-btn"
           onClick={onAdd}
-          style={{
-            padding: '4px 10px',
-            background: color.brand,
-            border: `1px solid ${color.brand}`,
-            borderRadius: radius.sm,
-            color: color.onBrand,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-          }}
+          style={smallSolidButtonStyle(color)}
         >
           + Add
         </button>
@@ -231,7 +134,7 @@ function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWid
       {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {items.map((item) => (
-            <OpeningItemRow key={item.id} {...{ item, label, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }} />
+            <OpeningItemRow key={item.id} compact showPosition removeLabel={`Remove ${label}`} {...{ item, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }} />
           ))}
         </div>
       )}
@@ -290,70 +193,18 @@ const selectHouseViewerState = (s) => ({
   rooms: s.rooms,
   selectedRoomId: s.selectedRoomId,
   activeLevel: s.activeLevel,
-  selectRoom: s.selectRoom,
-  selectBoundaryWall: s.selectBoundaryWall,
-  selectInteriorWall: s.selectInteriorWall,
-  updateWallColor: s.updateWallColor,
-  updateInteriorWall: s.updateInteriorWall,
-  updateRoom: s.updateRoom,
-  addFurniture: s.addFurniture,
-  addPicture: s.addPicture,
-  updatePicture: s.updatePicture,
-  removePicture: s.removePicture,
-  addInteriorPicture: s.addInteriorPicture,
-  updateInteriorPicture: s.updateInteriorPicture,
-  removeInteriorPicture: s.removeInteriorPicture,
-  addDoor: s.addDoor,
-  updateDoor: s.updateDoor,
-  removeDoor: s.removeDoor,
-  addWindow: s.addWindow,
-  updateWindow: s.updateWindow,
-  removeWindow: s.removeWindow,
-  addInteriorDoor: s.addInteriorDoor,
-  updateInteriorDoor: s.updateInteriorDoor,
-  removeInteriorDoor: s.removeInteriorDoor,
-  addInteriorWindow: s.addInteriorWindow,
-  updateInteriorWindow: s.updateInteriorWindow,
-  removeInteriorWindow: s.removeInteriorWindow,
   darkMode: s.darkMode,
   lightTone: s.lightTone,
   unit: s.unit,
 })
 
 export default function HouseViewer() {
+  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit } = useHouseStore(useShallow(selectHouseViewerState))
+  // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    rooms,
-    selectedRoomId,
-    activeLevel,
-    selectRoom,
-    selectBoundaryWall,
-    selectInteriorWall,
-    updateWallColor,
-    updateInteriorWall,
-    updateRoom,
-    addFurniture,
-    addPicture,
-    updatePicture,
-    removePicture,
-    addInteriorPicture,
-    updateInteriorPicture,
-    removeInteriorPicture,
-    addDoor,
-    updateDoor,
-    removeDoor,
-    addWindow,
-    updateWindow,
-    removeWindow,
-    addInteriorDoor,
-    updateInteriorDoor,
-    removeInteriorDoor,
-    addInteriorWindow,
-    updateInteriorWindow,
-    removeInteriorWindow,
-    darkMode,
-    lightTone,
-    unit,
-  } = useHouseStore(useShallow(selectHouseViewerState))
+    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, updateRoom, addFurniture,
+    addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow,
+  } = useHouseStore.getState()
   const color = getColors(darkMode)
   const light = lightingFor(lightTone, darkMode)
   const containerRef = useRef(null)
@@ -598,61 +449,17 @@ export default function HouseViewer() {
     setPickMode(false)
   }
 
-  const handleUploadPicture = (src) => {
-    if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') addPicture(colorPicker.roomId, colorPicker.key, src)
-    else addInteriorPicture(colorPicker.roomId, colorPicker.key, src)
-  }
-
-  const handleUpdatePicture = (pictureId, updates) => {
-    if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') updatePicture(colorPicker.roomId, pictureId, updates)
-    else updateInteriorPicture(colorPicker.roomId, colorPicker.key, pictureId, updates)
-  }
-
-  const handleRemovePicture = (pictureId) => {
-    if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') removePicture(colorPicker.roomId, pictureId)
-    else removeInteriorPicture(colorPicker.roomId, colorPicker.key, pictureId)
-  }
-
-  const isBoundary = colorPicker?.kind === 'boundary'
-
-  const handleAddDoor = () => {
-    if (!colorPicker) return
-    if (isBoundary) addDoor(colorPicker.roomId, colorPicker.key)
-    else addInteriorDoor(colorPicker.roomId, colorPicker.key)
-  }
-
-  const handleUpdateDoor = (doorId, updates) => {
-    if (!colorPicker) return
-    if (isBoundary) updateDoor(colorPicker.roomId, doorId, updates)
-    else updateInteriorDoor(colorPicker.roomId, colorPicker.key, doorId, updates)
-  }
-
-  const handleRemoveDoor = (doorId) => {
-    if (!colorPicker) return
-    if (isBoundary) removeDoor(colorPicker.roomId, doorId)
-    else removeInteriorDoor(colorPicker.roomId, colorPicker.key, doorId)
-  }
-
-  const handleAddWindow = () => {
-    if (!colorPicker) return
-    if (isBoundary) addWindow(colorPicker.roomId, colorPicker.key)
-    else addInteriorWindow(colorPicker.roomId, colorPicker.key)
-  }
-
-  const handleUpdateWindow = (windowId, updates) => {
-    if (!colorPicker) return
-    if (isBoundary) updateWindow(colorPicker.roomId, windowId, updates)
-    else updateInteriorWindow(colorPicker.roomId, colorPicker.key, windowId, updates)
-  }
-
-  const handleRemoveWindow = (windowId) => {
-    if (!colorPicker) return
-    if (isBoundary) removeWindow(colorPicker.roomId, windowId)
-    else removeInteriorWindow(colorPicker.roomId, colorPicker.key, windowId)
-  }
+  // what the popup does to the wall it is open on — the store finds the wall (a room's boundary wall or an interior one) itself
+  const onWall = colorPicker ? { roomId: colorPicker.roomId, wall: colorPicker.key } : null
+  const handleUploadPicture = (src) => onWall && addPicture(onWall.roomId, onWall.wall, src)
+  const handleUpdatePicture = (pictureId, updates) => onWall && updatePicture(onWall.roomId, pictureId, updates)
+  const handleRemovePicture = (pictureId) => onWall && removePicture(onWall.roomId, pictureId)
+  const handleAddDoor = () => onWall && addDoor(onWall.roomId, onWall.wall)
+  const handleUpdateDoor = (doorId, updates) => onWall && updateDoor(onWall.roomId, doorId, updates)
+  const handleRemoveDoor = (doorId) => onWall && removeDoor(onWall.roomId, doorId)
+  const handleAddWindow = () => onWall && addWindow(onWall.roomId, onWall.wall)
+  const handleUpdateWindow = (windowId, updates) => onWall && updateWindow(onWall.roomId, windowId, updates)
+  const handleRemoveWindow = (windowId) => onWall && removeWindow(onWall.roomId, windowId)
 
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative', cursor: pickMode ? 'crosshair' : 'default' }}>
@@ -812,21 +619,7 @@ export default function HouseViewer() {
 
       {pickMode && (
         <div
-          style={{
-            position: 'absolute',
-            top: 12,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: color.bg,
-            border: `1px solid ${color.border}`,
-            borderRadius: radius.pill,
-            padding: '6px 14px',
-            fontSize: 12,
-            color: color.text,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-            zIndex: 20,
-            pointerEvents: 'none',
-          }}
+          style={{ ...hintPillStyle(color), zIndex: 20 }}
         >
           Click a wall to sample its colour · Esc to cancel
         </div>
@@ -934,17 +727,7 @@ export default function HouseViewer() {
             <UploadPictureButton
               onFile={handleUploadPicture}
               label="+ Upload"
-              style={{
-                padding: '4px 10px',
-                background: color.brand,
-                border: `1px solid ${color.brand}`,
-                borderRadius: radius.sm,
-                color: color.onBrand,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
+              style={smallSolidButtonStyle(color)}
             />
           </div>
 
