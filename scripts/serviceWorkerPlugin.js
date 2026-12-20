@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 // files that live in /public rather than in the build's own output, but belong in the offline copy
-const PUBLIC_FILES = ['manifest.webmanifest', 'favicon.svg']
+export const PUBLIC_FILES = ['manifest.webmanifest', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'logo-small.png']
 
 // the service worker's source with its two placeholders filled in: a version that changes whenever the
 // set of built files does (so the old saved copy is replaced), and the list of files to save

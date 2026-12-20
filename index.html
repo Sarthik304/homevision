@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- lets a phone add HomeVision to the home screen and open it like an app, without the browser bars -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
@@ -11,6 +12,16 @@
     <meta name="apple-mobile-web-app-title" content="HomeVision" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HomeVision</title>
+    <meta name="description" content="Design your floor plan in 2D, then walk through the same house in 3D. Free, in your browser, works offline." />
+    <!-- what a shared link looks like in chat apps and social posts -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HomeVision" />
+    <meta property="og:title" content="HomeVision: design a floor plan, then walk through it" />
+    <meta property="og:description" content="Design your floor plan in 2D, then walk through the same house in 3D." />
+    <meta property="og:image" content="https://homevision-beta.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>

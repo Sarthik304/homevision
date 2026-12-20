@@ -284,7 +284,7 @@ export default function Navbar() {
             marginRight: isMobile ? 0 : 12,
           }}
         >
-          <img src="/favicon.svg" alt="" width={28} height={28} style={{ display: 'block', objectFit: 'contain' }} />
+          <img src="/logo-small.png" alt="" width={28} height={28} style={{ display: 'block', objectFit: 'contain' }} />
           {!isMobile && (
             <span style={{ fontSize: 16, fontWeight: 700, color: color.text, letterSpacing: -0.2 }}>HomeVision</span>
           )}

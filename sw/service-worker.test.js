@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { renderServiceWorker } from '../scripts/serviceWorkerPlugin'
+import { PUBLIC_FILES, renderServiceWorker } from '../scripts/serviceWorkerPlugin'
 
 const ORIGIN = 'https://app.test'
 const template = readFileSync(new URL('./service-worker.template.js', import.meta.url), 'utf8')
@@ -69,12 +69,12 @@ const textOf = (response) => response.text()
 
 describe('install', () => {
   it('saves the page and every built file, then takes over at once', async () => {
-    Object.assign(network, { '/': page('index'), '/assets/app-1.js': page('js'), '/assets/app-1.css': page('css'), '/manifest.webmanifest': page('m'), '/favicon.svg': page('f') })
+    Object.assign(network, { '/': page('index'), '/assets/app-1.js': page('js'), '/assets/app-1.css': page('css'), '/manifest.webmanifest': page('m'), ...Object.fromEntries(PUBLIC_FILES.map((file) => [`/${file}`, page(file)])) })
     const caches = fakeCaches()
     const { self, settle } = loadWorker(caches)
     await settle('install')
     const saved = [...caches.stores.values()][0]
-    expect([...saved.keys()].sort()).toEqual(['/', '/assets/app-1.css', '/assets/app-1.js', '/favicon.svg', '/manifest.webmanifest'].map(abs).sort())
+    expect([...saved.keys()].sort()).toEqual(['/', '/assets/app-1.css', '/assets/app-1.js', ...PUBLIC_FILES.map((file) => `/${file}`)].map(abs).sort())
     expect(self.skipWaiting).toHaveBeenCalled()
   })
 
