@@ -11,7 +11,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node e2e/smoke.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",
@@ -36,6 +37,7 @@
     "bidi-js": "^1.0.3",
     "jsdom": "^29.1.1",
     "oxlint": "^1.98.0",
+    "playwright-core": "^1.66.1",
     "vite": "^8.4.4",
     "vitest": "^4.1.10"
   }

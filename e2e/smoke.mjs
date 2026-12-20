@@ -1,0 +1,164 @@
+import { chromium } from 'playwright-core'
+// A browser walk through the whole app, run against a built copy of it: `npm run build && npm run preview`, then `npm run e2e`.
+// It uses the Chrome installed on the machine (GitHub's Ubuntu runners have one); E2E_URL points it at another address.
+// The 3D lighting file is blocked on purpose: it makes no difference to what is checked, and a computer without a graphics
+// card (as in CI) is very slow at drawing with it.
+const BASE = process.env.E2E_URL ?? 'http://localhost:4173/'
+const results = []
+const errors = []
+const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
+const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 160)) } }
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const context = await browser.newContext({ viewport: { width: 1000, height: 650 } })
+await context.route('**/env/*.hdr', (r) => r.abort())
+const page = await context.newPage()
+page.setDefaultTimeout(90000) // drawing in 3D without a graphics card can be slow: wait for things rather than guess how long they take
+page.on('pageerror', (e) => { if (!/\.hdr/.test(e.message)) errors.push('pageerror: ' + e.message.slice(0, 200)) }) // (the lighting file is blocked on purpose)
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|favicon/i.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)) })
+await page.addInitScript(() => { localStorage.setItem('homevision:welcome-dismissed', '1'); window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' blocked ' + (e.blockedURI || 'inline'))) })
+
+const stage = () => page.locator('canvas').first()
+const snap = async () => (await page.screenshot()).length
+const pickShape = async (value) => { await page.getByLabel('Stair shape').selectOption(value); await page.waitForTimeout(500) }
+
+await step('app loads with no errors and a 2D plan canvas', async () => { await page.goto(BASE); await page.waitForTimeout(2500); return (await stage().count()) > 0 })
+await step('starts with the default rooms listed', async () => (await page.getByText('Living Room').count()) + (await page.locator('text=/Room|Bedroom|Hall|Kitchen/').count()) > 0)
+
+// ---- editing: rooms, floors
+await step('select a room from the list opens its editor', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return (await page.getByText('Room name').count()) > 0 })
+await step('add a floor above makes a second floor with copied outlines', async () => { await page.getByRole('button', { name: '+ Add a floor above' }).click(); await page.waitForTimeout(600); return (await page.getByRole('button', { name: 'Level 1' }).count()) > 0 })
+await step('switch back to the ground floor', async () => { await page.getByRole('button', { name: 'Ground floor' }).first().click(); await page.waitForTimeout(400); return (await page.getByRole('button', { name: 'Ground floor' }).first().getAttribute('aria-pressed')) === 'true' })
+await step('select the living room again', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
+
+// ---- stairs: every shape
+await step('add stairs to the room', async () => { await page.getByRole('button', { name: '+ Add stairs' }).click(); await page.waitForTimeout(600); return (await page.getByLabel('Stair shape').count()) > 0 })
+const shapes = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left', '']
+const sizes = []
+for (const shape of shapes) {
+  await step(`stairs shape "${shape || 'straight'}" draws on the plan`, async () => { await pickShape(shape); sizes.push(await snap()); return (await page.getByLabel('Stair shape').inputValue()) === shape })
+}
+await step('the plan actually changes between stair shapes', async () => new Set(sizes).size >= 5, `${new Set(sizes).size} distinct pictures out of ${sizes.length}`)
+await step('a straight stair has a length field; a spiral has none', async () => {
+  const straightHasLength = (await page.getByText(/^Length \(/).count()) > 0
+  await pickShape('spiral-right')
+  const spiralHasLength = (await page.getByText(/^Length \(/).count()) > 0
+  await pickShape('')
+  return straightHasLength && !spiralHasLength
+})
+
+// ---- doors, windows
+await step('add a doorway and tick "Opens the other way"', async () => {
+  const doorways = page.getByText('Doorways', { exact: true }).first()
+  await doorways.scrollIntoViewIfNeeded()
+  await doorways.locator('xpath=..').getByRole('button', { name: '+ Add' }).click()
+  await page.waitForTimeout(500)
+  const box = page.getByLabel('Opens the other way').first()
+  await box.check()
+  return await box.isChecked()
+})
+await step('add a window (no "opens the other way" on windows)', async () => {
+  const windows = page.getByText('Windows', { exact: true }).first()
+  await windows.scrollIntoViewIfNeeded()
+  const before = await page.getByLabel('Opens the other way').count()
+  await windows.locator('xpath=..').getByRole('button', { name: '+ Add' }).click()
+  await page.waitForTimeout(500)
+  return (await page.getByLabel('Opens the other way').count()) === before
+})
+
+// ---- undo / redo
+await step('undo removes the last edit and redo brings it back', async () => {
+  const windowsBefore = await page.getByRole('button', { name: 'Remove windows' }).count()
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(700)
+  const afterUndo = await page.getByRole('button', { name: 'Remove windows' }).count()
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(700)
+  const afterRedo = await page.getByRole('button', { name: 'Remove windows' }).count()
+  return afterUndo < windowsBefore && afterRedo === windowsBefore
+})
+
+// ---- printing (the sheet now prints from the app, not from a script inside it)
+await step('the print button opens the sheet and asks the browser to print it', async () => {
+  await page.evaluate(() => { const open = window.open; window.__printCalls = 0; window.open = (...a) => { const w = open.apply(window, a); if (w) w.print = () => { window.__printCalls++ }; return w } })
+  const popupPromise = page.waitForEvent('popup', { timeout: 8000 })
+  await page.getByTitle(/Print the plan/i).click()
+  const popup = await popupPromise
+  await popup.waitForLoadState('load'); await page.waitForTimeout(1200)
+  const hasPlan = await popup.evaluate(() => !!document.querySelector('img[alt="Floor plan"]') && document.querySelectorAll('tbody tr').length > 0)
+  const printed = await page.evaluate(() => window.__printCalls)
+  await popup.close()
+  return hasPlan && printed === 1
+})
+
+// ---- 3D
+await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')
+await step('hide the upper floor, then show all again', async () => { await page.mouse.click(143, 84); await page.waitForTimeout(800); await page.getByRole('button', { name: 'All', exact: true }).click(); await page.waitForTimeout(800); return true })
+for (const shape of ['u-left', 'spiral-right', 'left', '']) {
+  await step(`3D draws the "${shape || 'straight'}" stair without errors`, async () => { await page.getByRole('button', { name: '2D Plan' }).click(); await page.waitForTimeout(500); await page.locator('text=/Living Room/').first().click(); await pickShape(shape); await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(3500); return (await snap()) > 20000 })
+}
+
+// ---- walkthrough (production build: keyboard only)
+await step('walkthrough starts, moves with W and turns with the arrow keys', async () => {
+  await page.getByRole('button', { name: /walk through/i }).click(); await page.waitForTimeout(3500)
+  const before = await snap()
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW')
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight')
+  const after = await snap()
+  return before !== after && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
+})
+await step('walkthrough exits with Escape back to the orbit view', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 }); return true })
+
+// ---- dark mode
+await step('dark mode switches the whole app and back', async () => {
+  const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await page.getByRole('button', { name: /dark mode/i }).click(); await page.waitForTimeout(800)
+  const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await snap()
+  await page.getByRole('button', { name: /light mode/i }).click(); await page.waitForTimeout(600)
+  return lightBg !== darkBg
+})
+
+// ---- persistence
+await step('the design is autosaved and comes back after a reload', async () => {
+  await page.getByRole('button', { name: '2D Plan' }).click(); await page.waitForTimeout(500)
+  await page.waitForTimeout(1500)
+  await page.reload(); await page.waitForTimeout(2500)
+  return (await page.getByRole('button', { name: 'Level 1' }).count()) > 0
+})
+
+// ---- service worker / offline
+await step('the service worker registers and the app reloads with no network', async () => {
+  await page.waitForTimeout(2500)
+  const registered = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length > 0)
+  await context.setOffline(true)
+  await page.reload(); await page.waitForTimeout(3000)
+  const loaded = (await stage().count()) > 0
+  await context.setOffline(false)
+  return registered && loaded
+})
+
+// ---- phone
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+await phone.route('**/env/*.hdr', (r) => r.abort())
+const mobile = await phone.newPage()
+mobile.setDefaultTimeout(90000)
+mobile.on('pageerror', (e) => { if (!/\.hdr/.test(e.message)) errors.push('phone pageerror: ' + e.message.slice(0, 200)) })
+await mobile.route('**/*.hdr', (r) => r.abort())
+await mobile.addInitScript(() => { localStorage.setItem('homevision:welcome-dismissed', '1') })
+await step('phone: loads, opens the settings sheet, switches to 3D and into the walkthrough', async () => {
+  await mobile.goto(BASE); await mobile.waitForTimeout(2500)
+  await mobile.touchscreen.tap(345, 799); await mobile.waitForTimeout(800)
+  const sheet = (await mobile.getByText('Room shape').count()) > 0
+  await mobile.touchscreen.tap(195, 120); await mobile.waitForTimeout(400)
+  await mobile.getByRole('button', { name: '3D', exact: true }).tap(); await mobile.waitForTimeout(5000)
+  await mobile.getByRole('button', { name: /walk through/i }).tap(); await mobile.waitForTimeout(3000)
+  const joystick = (await mobile.getByText(/joystick/i).count()) > 0
+    return sheet && joystick
+})
+
+const violations = await page.evaluate(() => window.__csp ?? []).catch(() => [])
+console.log('CSP violations seen on the main page:', violations.length ? violations.join(' | ') : 'none')
+await browser.close()
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length}/${results.length} browser checks passed`)
+console.log(errors.length ? `PAGE ERRORS (${errors.length}):\n` + [...new Set(errors)].join('\n') : 'no page errors or console errors during the whole run')
+process.exit(failed.length || errors.length ? 1 : 0)
