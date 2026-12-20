@@ -144,6 +144,5 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
     <tbody>${rows}</tbody>
     <tfoot><tr><td colspan="2">Total</td><td>${escapeHtml(summary.total)}</td></tr></tfoot>
   </table>
-  <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300))</script>
 </body></html>`
 }

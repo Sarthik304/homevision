@@ -1689,6 +1689,9 @@ export default function FloorPlanEditor() {
         text: color.text,
       })
     )
+    // the sheet prints itself once its picture is in (done from here, not by a script inside the page, which a
+    // strict Content-Security-Policy would not allow)
+    sheet.addEventListener('load', () => setTimeout(() => sheet.print(), 300))
     sheet.document.close()
   }
 

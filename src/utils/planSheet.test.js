@@ -82,10 +82,14 @@ describe('sheetHtml', () => {
     expect(html).toContain('<title>My &lt;flat&gt;</title>')
   })
 
-  it('holds the picture, the table and the total, and prints itself', () => {
+  it('holds the picture, the table and the total', () => {
     expect(html).toContain('<img src="data:image/png;base64,AAAA"')
     expect(html).toContain('12.0 m²')
-    expect(html).toContain('window.print()')
+  })
+
+  it('has no script in it: the page that opens it prints it, so a strict Content-Security-Policy can stay strict', () => {
+    expect(html).not.toMatch(/<script/i)
+    expect(html).not.toContain('window.print()')
   })
 })
 
