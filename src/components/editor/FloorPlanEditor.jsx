@@ -21,6 +21,7 @@ import { getRoomWallAngles, snapQuadCorner, snapToOtherRooms } from '../../utils
 import { MIN_BOUNDARY_WALL_LENGTH, getBoundaryWallLength, resizeQuadWall, resizeRectOrLWall } from '../../utils/boundaryWallGeometry'
 import { resizeFurnitureCorner } from '../../utils/furnitureGeometry'
 import { eventClientXY } from '../../utils/pointerPosition'
+import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
 import useIsMobile from '../../hooks/useIsMobile'
@@ -781,6 +782,11 @@ export default function FloorPlanEditor() {
   const wallClickRef = useRef({ id: null, time: 0 }) // last interior wall click, for double-click detection
   const boundaryWallClickRef = useRef({ id: null, time: 0 }) // last boundary wall click, for double-click detection
   const pinchRef = useRef(null) // two-finger pinch-zoom start snapshot (see the touchmove listener below)
+  const lastEmptyTapRef = useRef(null) // the last tap on empty canvas, { time, x, y }: a second one soon after starts a selection box
+  const boxSelectRef = useRef(null) // the selection box being dragged out by double-tap-and-drag (see beginBoxSelect), else null
+  const ignoreClicksUntilRef = useRef(0) // a box just dragged out ends in a click on the canvas, which must not clear what it selected
+  const shiftHeldRef = useRef(false)
+  shiftHeldRef.current = isShiftHeld
   const stageRef = useRef(null)
   const stageScaleRef = useRef(stageScale) // mirrors state for the native touch listeners' stable closures
   const stagePosRef = useRef(stagePos)
@@ -811,6 +817,8 @@ export default function FloorPlanEditor() {
       window.removeEventListener('keyup', handleKeyUp)
     }
   }, [setSelectedRoomIds, dimensionPopup, wallLengthPopup])
+
+  useEffect(() => () => boxSelectRef.current?.stop(), []) // (a selection box still being dragged when the editor goes away)
 
   // syncs viewCenter so new rooms spawn where the user is looking
   useEffect(() => {
@@ -945,26 +953,82 @@ export default function FloorPlanEditor() {
   }
 
   function handleStageMouseMove(e) {
-    if (!marquee) return
+    if (!marquee || boxSelectRef.current) return
     const world = stagePointerToWorld(e.target.getStage())
     if (!world) return
     setMarquee((m) => (m ? { ...m, x2: world.x, y2: world.y } : m))
   }
 
   function handleStageMouseUp() {
-    if (!marquee) return
+    if (!marquee || boxSelectRef.current) return
     const dragDist = Math.hypot(marquee.x2 - marquee.x1, marquee.y2 - marquee.y1)
     if (dragDist > 3) setSelectedRoomIds(roomsInMarquee(rooms, marquee, SCALE, PADDING))
     setMarquee(null)
   }
 
-  // plain click on empty canvas clears the selection
+  // plain click on empty canvas clears the selection (and is remembered, in case a second one follows: see handleStagePointerDown)
   function handleStageClick(e) {
-    if (isShiftHeld) return
-    if (e.target !== e.target.getStage()) return
+    if (isShiftHeld || performance.now() < ignoreClicksUntilRef.current) return
+    const stage = e.target.getStage()
+    if (e.target !== stage) return
+    const pointer = stage.getPointerPosition()
+    if (pointer) lastEmptyTapRef.current = { time: e.evt.timeStamp, x: pointer.x, y: pointer.y } // (when it happened, not when this ran: a slow frame must not make two taps look far apart)
     selectRoom(null)
     setDimensionPopup(null)
     setWallLengthPopup(null)
+  }
+
+  // Double-tap (or double-click) on empty canvas, then drag: a selection box without the Shift key, which a touch screen
+  // doesn't have. Pressed the second time and dragged, it stretches a box and selects the rooms the box touches; lifted
+  // again without being dragged, the double-tap selects every room on the floor.
+  function handleStagePointerDown(e) {
+    const stage = e.target.getStage()
+    const press = e.evt
+    if (e.target !== stage || isShiftHeld || !press.isPrimary || press.button !== 0) return
+    const pointer = stage.getPointerPosition()
+    if (!pointer) return
+    if (!isDoubleTap(lastEmptyTapRef.current, { time: press.timeStamp, x: pointer.x, y: pointer.y })) return
+    lastEmptyTapRef.current = null
+    beginBoxSelect(stage, press)
+  }
+
+  function beginBoxSelect(stage, press) {
+    const toWorld = (ev) => {
+      const rect = stage.container().getBoundingClientRect()
+      return { x: (ev.clientX - rect.left - stage.x()) / stage.scaleX(), y: (ev.clientY - rect.top - stage.y()) / stage.scaleY() }
+    }
+    const start = toWorld(press)
+    const box = { pointerId: press.pointerId, x1: start.x, y1: start.y, x2: start.x, y2: start.y, moved: false }
+    // the press is for selecting now, so the plan must not pan under the finger (it is given back when the press ends)
+    stage.draggable(false)
+    const onMove = (ev) => {
+      if (ev.pointerId !== box.pointerId) return
+      const at = toWorld(ev)
+      box.x2 = at.x
+      box.y2 = at.y
+      if (!box.moved && Math.hypot(ev.clientX - press.clientX, ev.clientY - press.clientY) > DRAG_STARTS_AFTER) box.moved = true
+      if (box.moved) setMarquee({ x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 })
+    }
+    const onUp = (ev) => ev.pointerId === box.pointerId && endBoxSelect(false)
+    const onCancel = (ev) => ev.pointerId === box.pointerId && endBoxSelect(true)
+    const onOtherPointer = (ev) => ev.pointerId !== box.pointerId && endBoxSelect(true) // a second finger: that is a pinch
+    const onGiveUp = (ev) => (ev.type === 'blur' || ev.key === 'Escape') && endBoxSelect(true) // (the window lost focus, or Escape)
+    const listeners = { pointermove: onMove, pointerup: onUp, pointercancel: onCancel, pointerdown: onOtherPointer, keydown: onGiveUp, blur: onGiveUp }
+    Object.entries(listeners).forEach(([type, listener]) => window.addEventListener(type, listener))
+    box.stop = () => Object.entries(listeners).forEach(([type, listener]) => window.removeEventListener(type, listener))
+    box.rooms = rooms
+    boxSelectRef.current = box
+  }
+
+  function endBoxSelect(cancelled) {
+    const box = boxSelectRef.current
+    if (!box) return
+    box.stop()
+    boxSelectRef.current = null
+    stageRef.current?.draggable(!shiftHeldRef.current)
+    setMarquee(null)
+    ignoreClicksUntilRef.current = performance.now() + 400
+    if (!cancelled) setSelectedRoomIds(box.moved ? roomsInMarquee(box.rooms, box, SCALE, PADDING) : box.rooms.map((room) => room.id))
   }
 
   // selects furniture; two clicks on the same item within DOUBLE_CLICK_MS open the dimensions popup
@@ -1680,6 +1744,7 @@ export default function FloorPlanEditor() {
           setStagePos({ x: e.target.x(), y: e.target.y() })
         }}
         onWheel={handleWheel}
+        onPointerDown={handleStagePointerDown}
         onMouseDown={handleStageMouseDown}
         onMouseMove={handleStageMouseMove}
         onMouseUp={handleStageMouseUp}
@@ -2085,8 +2150,8 @@ export default function FloorPlanEditor() {
         {landscapePhone
           ? 'Pinch to zoom · Drag to pan · Tap ⚙ for room options'
           : isMobile
-          ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it'
-          : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Shift-click rooms (or shift-drag a box) to multi-select, then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
+          ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-tap empty space to select every room, or double-tap and drag a box over some'
+          : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-click empty space to select every room, or double-click and drag a box over some (Shift-click and shift-drag work too), then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
       </div>
     </div>
   )

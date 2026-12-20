@@ -10,7 +10,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **2D floor plan editor** — drag rooms to reposition them, resize via edge handles, pan and zoom the canvas
 - **Rectangle, L-shaped and four-sided rooms** — pick a shape when adding a room; L-shaped rooms get a draggable notch with its own resize handles, and four-sided ("Quad") rooms let you drag each of the four corners anywhere. Their walls meet in clean mitred corners at any angle, and where such a room sits flush against a neighbour (even a rotated one) the two share one wall instead of doubling it
 - **Rotation** — spin a room in 45° clicks via its drag handle, or type an exact degree in the sidebar
-- **Multi-select** — shift-click rooms or shift-drag a marquee box to select several, then drag any one to move the whole group together
+- **Multi-select** — double-click (on a touch screen, double-tap) empty space to select every room on the floor, or double-click and drag a box over some rooms to select just those; shift-click rooms and shift-drag a box work too. Then drag any one of them to move the whole group together
 - **Smart snapping** — drag a room near another and it snaps flush edge-to-edge, or corner-to-corner when the two just touch diagonally, so walls line up straight
 - **New rooms spawn where you're looking** — adding a room or floor drops it at the center of your current 2D view instead of a fixed corner
 - **Interior walls** — add walls inside a room, drag their endpoints to rotate/stretch them, place doors and windows on them

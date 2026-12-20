@@ -25,6 +25,35 @@ const pickShape = async (value) => { await page.getByLabel('Stair shape').select
 await step('app loads with no errors and a 2D plan canvas', async () => { await page.goto(BASE); await page.waitForTimeout(2500); return (await stage().count()) > 0 })
 await step('starts with the default rooms listed', async () => (await page.getByText('Living Room').count()) + (await page.locator('text=/Room|Bedroom|Hall|Kitchen/').count()) > 0)
 
+// ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some
+// (the plan's top-left corner is empty: the house is framed with a margin round it)
+const roomsSelected = async () => {
+  const text = await page.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
+  return text ? Number(text.match(/(\d+) rooms selected/)[1]) : 0
+}
+let wholeFloor = 0
+await step('double-clicking empty space selects every room on the floor', async () => {
+  const canvas = await stage().boundingBox()
+  const empty = { x: canvas.x + 14, y: canvas.y + 14 }
+  await page.mouse.dblclick(empty.x, empty.y); await page.waitForTimeout(500)
+  wholeFloor = await roomsSelected()
+  await page.mouse.click(empty.x, empty.y); await page.waitForTimeout(400) // a single click on empty space clears it again
+  return wholeFloor >= 8 && (await roomsSelected()) === 0 ? `${wholeFloor} rooms` : false
+})
+await step('double-click and drag over some rooms selects just those', async () => {
+  const canvas = await stage().boundingBox()
+  const empty = { x: canvas.x + 14, y: canvas.y + 14 }
+  const house = await page.evaluate(() => { const r = window.Konva.stages[0].find('Layer')[0].getClientRect(); const b = window.Konva.stages[0].container().getBoundingClientRect(); return { x: b.left + r.x, y: b.top + r.y, w: r.width, h: r.height } })
+  await page.mouse.click(empty.x, empty.y)
+  await page.mouse.move(empty.x, empty.y); await page.mouse.down()
+  await page.mouse.move(house.x + house.w * 0.2, house.y + house.h * 0.2, { steps: 6 })
+  await page.mouse.move(house.x + house.w * 0.4, house.y + house.h * 0.4, { steps: 6 })
+  await page.mouse.up(); await page.waitForTimeout(500)
+  const some = await roomsSelected()
+  await page.mouse.click(empty.x, empty.y); await page.waitForTimeout(400)
+  return some >= 2 && some < wholeFloor ? `${some} of ${wholeFloor} rooms` : false
+})
+
 // ---- editing: rooms, floors
 await step('select a room from the list opens its editor', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return (await page.getByText('Room name').count()) > 0 })
 await step('add a floor above makes a second floor with copied outlines', async () => { await page.getByRole('button', { name: '+ Add a floor above' }).click(); await page.waitForTimeout(600); return (await page.getByRole('button', { name: 'Level 1' }).count()) > 0 })
@@ -227,6 +256,36 @@ mobile.setDefaultTimeout(90000)
 mobile.on('pageerror', (e) => { if (!/\.hdr/.test(e.message)) errors.push('phone pageerror: ' + e.message.slice(0, 200)) })
 await mobile.route('**/*.hdr', (r) => r.abort())
 await mobile.addInitScript(() => { localStorage.setItem('homevision:welcome-dismissed', '1') })
+// a finger on a touch screen, played back through the browser's own touch input
+const fingers = await phone.newCDPSession(mobile)
+const touch = (type, points) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+const phonePlan = () => mobile.evaluate(() => { const s = window.Konva.stages[0]; return { x: s.x(), y: s.y(), draggable: s.draggable() } })
+await step('phone: one finger drags the plan, and double-tap-and-drag selects rooms', async () => {
+  await mobile.goto(BASE); await mobile.waitForTimeout(3000)
+  const empty = [200, 130] // above the house, which is framed in the middle of a tall screen
+  const before = await phonePlan()
+  await touch('touchStart', [empty]); await mobile.waitForTimeout(40)
+  for (let k = 1; k <= 8; k++) { await touch('touchMove', [[empty[0] + k * 8, empty[1] + k * 5]]); await mobile.waitForTimeout(30) }
+  await touch('touchEnd', []); await mobile.waitForTimeout(500)
+  const panned = await phonePlan()
+  const dragged = Math.abs(panned.x - before.x) > 30 && Math.abs(panned.y - before.y) > 15
+  // a tap, then a second press that is dragged down over the house
+  const from = [40, 130]
+  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(120)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(40)
+  for (let k = 1; k <= 10; k++) { await touch('touchMove', [[from[0] + k * 30, from[1] + k * 44]]); await mobile.waitForTimeout(30) }
+  await touch('touchEnd', []); await mobile.waitForTimeout(600)
+  const afterBox = await phonePlan()
+  const chip = await mobile.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
+  // a double-tap alone selects everything
+  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(1000)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(100)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(600)
+  const all = await mobile.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
+  const planStayed = afterBox.x === panned.x && afterBox.y === panned.y && afterBox.draggable // the box did not pan the plan, and panning is back
+  if (!(dragged && chip && planStayed && all)) throw new Error(JSON.stringify({ dragged, chip, planStayed, all })) // (so a failure says which part)
+  return `${chip.match(/\d+/)[0]} rooms in the box, ${all.match(/\d+/)[0]} on a double-tap`
+})
 await step('phone: loads, opens the settings sheet, switches to 3D and into the walkthrough', async () => {
   await mobile.goto(BASE); await mobile.waitForTimeout(2500)
   await mobile.touchscreen.tap(345, 799); await mobile.waitForTimeout(800)
