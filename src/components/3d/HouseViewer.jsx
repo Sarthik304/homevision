@@ -112,7 +112,7 @@ function DimensionField({ caption, valueMeters, min, width, onCommit, color, uni
   return (
     <>
       <span style={{ color: color.muted, fontSize: 11 }}>{caption}</span>
-      <DimensionInput valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width)} />
+      <DimensionInput label={caption} valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width)} />
     </>
   )
 }
@@ -122,7 +122,7 @@ function RemoveItemButton({ label, onClick, color }) {
     <button
       onClick={onClick}
       aria-label={label}
-      style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
+      style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px', minWidth: 28, minHeight: 28 }}
     >
       ×
     </button>
@@ -136,12 +136,13 @@ function OffsetSlider({ item, onUpdate, color }) {
       <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
       <input
         type="range"
+        aria-label="Position along the wall"
         min={0}
         max={1}
         step={0.01}
         value={item.offset}
         onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-        style={{ flex: 1, accentColor: color.brand }}
+        style={{ flex: 1, accentColor: color.brand, height: 24 }}
       />
       <span style={{ color: color.muted, fontSize: 10 }}>End</span>
     </div>
@@ -215,7 +216,7 @@ function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWid
             background: color.brand,
             border: `1px solid ${color.brand}`,
             borderRadius: radius.sm,
-            color: '#fff',
+            color: color.onBrand,
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: 700,
@@ -645,6 +646,8 @@ export default function HouseViewer() {
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative', cursor: pickMode ? 'crosshair' : 'default' }}>
       <Canvas
+        role="img"
+        aria-label={walking ? 'First-person walkthrough of the house. Move with W A S D or the arrow keys, look by dragging, press Escape to leave.' : '3D view of the house. Drag to look around and scroll to zoom. Rooms can be chosen and edited from the list in the side panel.'}
         camera={INITIAL_CAMERA}
         shadows
         resize={RESIZE_OPTIONS}
@@ -759,7 +762,7 @@ export default function HouseViewer() {
       ) : (
         rooms.length > 0 && (
           <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: '#fff' }}>
+            <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
               🚶 Walk through
             </button>
             <button className="pixel-btn" onClick={saveImage} title="Save this view as a picture" style={{ ...overlayButton, background: color.bg, border: `1px solid ${color.text}`, color: color.text }}>
@@ -919,7 +922,7 @@ export default function HouseViewer() {
                 background: color.brand,
                 border: `1px solid ${color.brand}`,
                 borderRadius: radius.sm,
-                color: '#fff',
+                color: color.onBrand,
                 cursor: 'pointer',
                 fontSize: 12,
                 fontWeight: 700,

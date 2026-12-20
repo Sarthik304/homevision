@@ -5,8 +5,9 @@
   border: '#DFDFDF',
   borderInput: '#767676',
   text: '#111111',
-  muted: '#767676',
+  muted: '#6B6B6B',
   brand: '#0058A3',
+  onBrand: '#FFFFFF', // text on the brand colour
   brandTint: '#F0F5FA',
   danger: '#E00751',
   accent: '#FFDB00', // IKEA yellow, used sparingly next to the blue
@@ -26,10 +27,11 @@ export const darkColors = {
   workspace: '#121214',
   surface: '#26262B',
   border: '#33333A',
-  borderInput: '#55555C',
+  borderInput: '#70707A',
   text: '#F2F2F2',
   muted: '#9A9AA2',
   brand: '#4C9AE8',
+  onBrand: '#0B1520', // the lighter blue needs dark text: white on it is only 2.9:1
   brandTint: '#1E2A38',
   danger: '#FF6B8B',
   accent: '#FFDB00',

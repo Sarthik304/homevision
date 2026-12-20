@@ -351,3 +351,34 @@ describe('Stairs', () => {
     expect(within(screen.getByLabelText('Stair shape')).getByRole('option', { name: 'L-shaped, turns left' })).toBeDisabled()
   })
 })
+
+describe('accessible names', () => {
+  it('names the room fields, so each can be found by what it is', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    expect(screen.getByRole('textbox', { name: 'Room name' })).toHaveValue('Living Room')
+    expect(screen.getByRole('combobox', { name: 'Floor finish' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Room width' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Room depth' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Rotation in degrees' })).toBeInTheDocument()
+  })
+
+  it('names a doorway\'s width and position, and the wall to put the next one on', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
+    expect(screen.getByRole('combobox', { name: 'Wall for the new doorways' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Width' })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Position along the wall' })).toBeInTheDocument()
+  })
+
+  it('makes the colour swatches real buttons, which a keyboard can reach and which say whether they are open', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    const swatch = screen.getByRole('button', { name: 'Wall colour: choose a colour' })
+    expect(swatch).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(swatch)
+    expect(screen.getByRole('button', { name: 'Wall colour: choose a colour' })).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+

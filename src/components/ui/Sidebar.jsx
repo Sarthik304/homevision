@@ -169,6 +169,7 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
         {label != null && <span style={{ flex: 1, color: color.text }}>{label}</span>}
         <span style={{ color: color.muted, fontSize: 11 }}>W</span>
         <DimensionInput
+          label="Width"
           valueMeters={item.width}
           unit={unit}
           min={minWidth}
@@ -179,6 +180,7 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
           <>
             <span style={{ color: color.muted, fontSize: 11 }}>H</span>
             <DimensionInput
+              label="Height"
               valueMeters={item.height}
               unit={unit}
               min={minHeight}
@@ -198,6 +200,8 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
             fontSize: 14,
             lineHeight: 1,
             padding: '2px 4px',
+            minWidth: 28,
+            minHeight: 28,
           }}
           aria-label={removeLabel}
         >
@@ -217,12 +221,13 @@ function OpeningItemRow({ item, label, onUpdate, onRemove, minWidth, minHeight, 
           <span style={{ color: color.muted, fontSize: 10 }}>Start</span>
           <input
             type="range"
+            aria-label="Position along the wall"
             min={0}
             max={1}
             step={0.01}
             value={item.offset}
             onChange={(e) => onUpdate(item.id, { offset: parseFloat(e.target.value) })}
-            style={{ flex: 1, accentColor: color.brand }}
+            style={{ flex: 1, accentColor: color.brand, height: 24 }}
           />
           <span style={{ color: color.muted, fontSize: 10 }}>End</span>
         </div>
@@ -242,6 +247,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
       {availableWalls.length > 0 ? (
         <div style={{ display: 'flex', gap: 6 }}>
           <select
+            aria-label={`Wall for the new ${title.toLowerCase()}`}
             value={wallChoice}
             onChange={(e) => setWallChoice(e.target.value)}
             style={{ ...inputStyle, flex: 1 }}
@@ -260,7 +266,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
               background: color.brand,
               border: `1px solid ${color.brand}`,
               borderRadius: radius.sm,
-              color: '#fff',
+              color: color.onBrand,
               cursor: 'pointer',
               fontSize: 12,
               fontWeight: 700,
@@ -346,6 +352,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
         />
         <span style={{ color: color.muted, fontSize: 11 }}>Thickness</span>
         <DimensionInput
+          label="Wall thickness"
           valueMeters={wall.thickness}
           unit={unit}
           min={MIN_WALL_THICKNESS}
@@ -459,9 +466,14 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
   return (
     <div>
       <label style={getFieldLabel(color)}>{label}</label>
-      <div
+      <button
+        type="button"
+        aria-label={`${label}: choose a colour`}
+        aria-expanded={open}
         onClick={() => setColorTarget(open ? null : target)}
         style={{
+          display: 'block',
+          padding: 0,
           width: '100%',
           height: 36,
           borderRadius: radius.sm,
@@ -646,7 +658,7 @@ export default function Sidebar() {
           borderRadius: '50%',
           border: `1.5px solid ${color.text}`,
           background: color.brand,
-          color: '#fff',
+          color: color.onBrand,
           fontSize: 20,
           cursor: 'pointer',
           display: 'flex',
@@ -896,6 +908,7 @@ export default function Sidebar() {
           <div>
             <label style={fieldLabel}>Room name</label>
             <input
+              aria-label="Room name"
               value={selectedRoom.name}
               onChange={(e) => updateRoom(selectedRoom.id, { name: e.target.value })}
               style={inputStyle}
@@ -920,6 +933,7 @@ export default function Sidebar() {
           <div>
             <label style={fieldLabel}>Floor finish</label>
             <select
+              aria-label="Floor finish"
               value={selectedRoom.floorMaterial ?? 'plain'}
               onChange={(e) => updateRoom(selectedRoom.id, { floorMaterial: e.target.value })}
               style={inputStyle}
@@ -941,6 +955,7 @@ export default function Sidebar() {
                   {dim === 'width' ? `Width (${unit})` : `Depth (${unit})`}
                 </label>
                 <DimensionInput
+                  label={dim === 'width' ? 'Room width' : 'Room depth'}
                   valueMeters={selectedRoom[dim]}
                   unit={unit}
                   min={MIN_ROOM_SIZE}
@@ -996,6 +1011,7 @@ export default function Sidebar() {
             <label style={fieldLabel}>Rotation (°)</label>
             <input
               type="number"
+              aria-label="Rotation in degrees"
               value={selectedRoom.rotation ?? 0}
               step={45}
               onChange={(e) => {

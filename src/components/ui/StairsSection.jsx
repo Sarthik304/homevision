@@ -34,7 +34,7 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
                 className="pixel-btn"
                 aria-label="Remove stairs"
                 onClick={() => onRemove(stair.id)}
-                style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '2px 6px' }}
+                style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '2px 6px', minWidth: 28, minHeight: 28 }}
               >
                 ×
               </button>
@@ -70,12 +70,13 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
             <div style={{ display: 'grid', gridTemplateColumns: spiral ? '1fr' : '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={fieldLabel}>{spiral ? `Width of each step (${unit})` : `Width (${unit})`}</label>
-                <DimensionInput valueMeters={stair.width} unit={unit} min={MIN_STAIR_WIDTH} max={MAX_STAIR_WIDTH} onCommit={(meters) => onUpdate(stair.id, { width: meters })} style={inputStyle} />
+                <DimensionInput label="Stair width" valueMeters={stair.width} unit={unit} min={MIN_STAIR_WIDTH} max={MAX_STAIR_WIDTH} onCommit={(meters) => onUpdate(stair.id, { width: meters })} style={inputStyle} />
               </div>
               {!spiral && (
                 <div>
                   <label style={fieldLabel}>{turn ? `Each flight (${unit})` : `Length (${unit})`}</label>
                   <DimensionInput
+                    label={turn ? 'Length of each flight' : 'Stair length'}
                     valueMeters={stair.length}
                     unit={unit}
                     min={MIN_STAIR_LENGTH}

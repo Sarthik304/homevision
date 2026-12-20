@@ -249,7 +249,7 @@ export default function Navbar() {
                 borderRadius: radius.sm,
                 border: `1px solid ${color.brand}`,
                 background: color.brand,
-                color: '#fff',
+                color: color.onBrand,
                 cursor: 'pointer',
                 fontSize: 12,
                 fontWeight: 700,

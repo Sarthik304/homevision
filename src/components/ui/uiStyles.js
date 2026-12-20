@@ -43,7 +43,7 @@ export const solidButtonStyle = (color, busy = false) => ({
   background: color.brand,
   border: `1px solid ${color.brand}`,
   borderRadius: radius.pill,
-  color: '#fff',
+  color: color.onBrand,
   cursor: busy ? 'default' : 'pointer',
   opacity: busy ? 0.7 : 1,
   fontSize: 13,

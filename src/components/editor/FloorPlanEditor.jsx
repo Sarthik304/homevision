@@ -1738,6 +1738,8 @@ export default function FloorPlanEditor() {
     >
       <Stage
         ref={stageRef}
+        role="img"
+        title={`Floor plan with ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}. Rooms can be chosen and edited from the list in the side panel.`}
         width={stageSize.width}
         height={stageSize.height}
         scaleX={stageScale}

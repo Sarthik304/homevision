@@ -4,7 +4,7 @@ import { fromDisplayLength, roundDisplayLength } from '../../utils/units'
 // Number input that only clamps to [min, max] on blur, so mid-typing isn't overwritten.
 // `decimals` overrides the unit's usual display precision — see roundDisplayLength — for a field
 // (like wall thickness) whose values would otherwise get rounded away to nothing.
-export default function DimensionInput({ valueMeters, unit, min, max, onCommit, style, step = 0.1, decimals }) {
+export default function DimensionInput({ valueMeters, unit, min, max, onCommit, style, step = 0.1, decimals, label }) {
   const [text, setText] = useState(() => String(roundDisplayLength(valueMeters, unit, decimals)))
   const [focused, setFocused] = useState(false)
 
@@ -15,6 +15,7 @@ export default function DimensionInput({ valueMeters, unit, min, max, onCommit, 
   return (
     <input
       type="number"
+      aria-label={label}
       value={text}
       min={roundDisplayLength(min, unit, decimals)}
       max={max != null ? roundDisplayLength(max, unit, decimals) : undefined}
