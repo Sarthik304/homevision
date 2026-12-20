@@ -345,10 +345,18 @@ describe('Stairs', () => {
     expect(screen.getByText(/^Length \(/)).toBeInTheDocument()
   })
 
-  it('offers no L-shaped version in a room too narrow for the landing and two flights', () => {
+  it('offers every shape whatever the size of the room, since stairs may stand outside it', () => {
     useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 2.2 } : r)) })
     addStairsTo('Bedroom')
-    expect(within(screen.getByLabelText('Stair shape')).getByRole('option', { name: 'L-shaped, turns left' })).toBeDisabled()
+    const shapes = within(screen.getByLabelText('Stair shape')).getAllByRole('option')
+    expect(shapes.length).toBeGreaterThanOrEqual(7)
+    shapes.forEach((option) => expect(option).not.toBeDisabled())
+  })
+
+  it('says stairs can be dragged outside the house, and stay with their room', () => {
+    addStairsTo('Bedroom')
+    expect(screen.getByText(/outside the house/)).toBeInTheDocument()
+    expect(screen.getByText(/They stay with this room/)).toBeInTheDocument()
   })
 })
 

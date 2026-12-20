@@ -14,8 +14,10 @@
 //     circle. `direction` is the way you are heading as you step on, at the foot.
 // Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it
 // starts and ends at — so the drawing, the openings and the walkthrough all work from the same shape.
-// Stairs work in rooms that aren't rotated. Framework-free, for testing.
-import { STOREY_HEIGHT, levelOf } from '../constants/levels'
+// A stair belongs to a room — its position is measured from the room's corner and it moves with the room — but it is not
+// held inside it: it can stand against the house outside, or in the next room along. Its sizes have limits of their own.
+// Framework-free, for testing.
+import { STOREY_HEIGHT, levelOf, sameLevel } from '../constants/levels'
 import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
 
 export const STAIR_STEPS = 18 // risers per flight: about 18 cm each over a 3.2 m storey
@@ -29,6 +31,8 @@ export const MAX_TURNED_LENGTH = 5 // each flight of an L-shaped stair
 export const STAIR_TURNS = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left']
 export const SPIRAL_CORE = 0.15 // metres: the radius of the column a spiral stair winds round
 export const DEFAULT_STAIR = { width: 1, length: 4.5, direction: 'n' }
+export const STAIR_REACH = 30 // metres: how far past its room's edges a stair may be put (a limit against nonsense, not a rule of the plan)
+export const STAIR_SNAP = 0.2 // metres: how near a wall a dragged stair has to come to settle flush against it
 
 export const stairTurn = (stair) => (STAIR_TURNS.includes(stair.turn) ? stair.turn : null)
 const isU = (turn) => turn === 'u-left' || turn === 'u-right'
@@ -179,63 +183,70 @@ export function heightOnFlights(flights, px, py) {
 }
 export const stairRampHeight = (room, stair, px, py) => heightOnFlights(stairFlights(room, stair), px, py)
 
-// how long each flight of a turned stair may be in `room`: what fits along the way it climbs
-function maxTurnedLength(room, width, direction, turn) {
-  const alongX = direction === 'e' || direction === 'w'
-  const roomAlong = isU(turn) ? (alongX ? room.width : room.height) : Math.min(room.width, room.height)
-  return Math.max(MIN_STAIR_LENGTH, Math.min(MAX_TURNED_LENGTH, roomAlong - width))
-}
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
-// a stair brought back within its limits and inside its room: sizes kept in range, footprint kept in the room
+// a stair brought back within its limits: sizes kept in range and an unknown direction or turn dropped. It may stand
+// anywhere — inside its room, outside the house or in the next room — as far as STAIR_REACH from the room's edges
 export function clampStair(room, stair) {
   const turn = stairTurn(stair)
   const direction = STAIR_DIRECTIONS.includes(stair.direction) ? stair.direction : DEFAULT_STAIR.direction
-  const across = direction === 'e' || direction === 'w' ? room.height : room.width
-  // a U-shaped stair is two flights wide, and each flight of a turned stair is also held to what its room can take
-  const roomSpan = Math.min(room.width, room.height)
-  const widest = isU(turn)
-    ? Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, across / 2))
-    : isSpiral(turn)
-      ? Math.max(MIN_STAIR_WIDTH, Math.min(MAX_STAIR_WIDTH, roomSpan / 2 - SPIRAL_CORE)) // the whole circle has to fit
-      : MAX_STAIR_WIDTH
-  const width = Math.max(MIN_STAIR_WIDTH, Math.min(widest, stair.width))
-  const maxLength = turn ? maxTurnedLength(room, width, direction, turn) : MAX_STAIR_LENGTH
-  const length = Math.max(MIN_STAIR_LENGTH, Math.min(maxLength, stair.length))
+  const width = clamp(stair.width, MIN_STAIR_WIDTH, MAX_STAIR_WIDTH)
+  const length = clamp(stair.length, MIN_STAIR_LENGTH, turn ? MAX_TURNED_LENGTH : MAX_STAIR_LENGTH)
   const { w, h } = stairSize({ width, length, direction, turn })
   const clamped = {
     ...stair,
     width,
     length,
     direction,
-    x: Math.max(0, Math.min(room.width - w, stair.x)),
-    y: Math.max(0, Math.min(room.height - h, stair.y)),
+    x: clamp(stair.x, -w - STAIR_REACH, room.width + STAIR_REACH),
+    y: clamp(stair.y, -h - STAIR_REACH, room.height + STAIR_REACH),
   }
   if (turn) clamped.turn = turn
   else delete clamped.turn
   return clamped
 }
 
-// can this room take the stair with that turn (a landing and two flights)? With no turn: a straight one
-export function canTurn(room, stair, turn = 'left') {
-  if (isSpiral(turn)) return 2 * (SPIRAL_CORE + MIN_STAIR_WIDTH) <= Math.min(room.width, room.height)
-  const alongX = stair.direction === 'e' || stair.direction === 'w'
-  if (isU(turn)) return MIN_STAIR_LENGTH + stair.width <= (alongX ? room.width : room.height) && 2 * stair.width <= (alongX ? room.height : room.width)
-  return MIN_STAIR_LENGTH + stair.width <= Math.min(room.width, room.height)
+// the walls a dragged stair settles against, as boxes { x0, y0, x1, y1 } in its room's own frame: its own room's, and those of
+// the other rooms on the same floor — so a stair can be put flat against the house wherever the wall is, whichever room the
+// stair belongs to. (A turned room's frame is not the house's, so a stair in one settles against its own room's walls only.)
+export function snapBoxes(room, rooms = []) {
+  const own = { x0: 0, y0: 0, x1: room.width, y1: room.height }
+  if (room.rotation) return [own]
+  const others = rooms.filter((other) => other.id !== room.id && !other.rotation && sameLevel(other, room))
+  return [own, ...others.map((other) => ({ x0: other.x - room.x, y0: other.y - room.y, x1: other.x + other.width - room.x, y1: other.y + other.height - room.y }))]
 }
+
+// where a stair dragged to (x, y) settles: to 5 cm, or — within `threshold` of a wall (one of `boxes`, its own room's by
+// default) — flush against it, inside the room or outside it, so a stair put against the house sits right up to the wall
+export function placeStair(room, stair, x, y, { boxes = snapBoxes(room), threshold = STAIR_SNAP } = {}) {
+  const { w, h } = stairSize(stair)
+  const settle = (value, size, edges) => {
+    let best = null
+    for (const [lo, hi] of edges) {
+      for (const target of [lo, hi - size, lo - size, hi]) {
+        if (Math.abs(value - target) <= threshold && (best === null || Math.abs(value - target) < Math.abs(value - best))) best = target
+      }
+    }
+    return best ?? Math.round(value * 20) / 20
+  }
+  return { x: settle(x, w, boxes.map((b) => [b.x0, b.x1])), y: settle(y, h, boxes.map((b) => [b.y0, b.y1])) }
+}
+
+// does any of the room's stairs stand even partly outside the room?
+export const stairsReachOutside = (room) =>
+  (room.stairs ?? []).some((stair) => {
+    const { w, h } = stairSize(stair)
+    return stair.x < 0 || stair.y < 0 || stair.x + w > room.width || stair.y + h > room.height
+  })
 
 // what changes when a stair is made straight or turned (`turn` is one of STAIR_TURNS or null): a turned stair's
 // flights are each about half the straight run, and the other way round
-export function reshapeStair(room, stair, turn) {
+export function reshapeStair(stair, turn) {
   if (turn === stairTurn(stair)) return {}
-  const clamp = (v, max) => Math.max(MIN_STAIR_LENGTH, Math.min(max, v))
   const wasSpiral = isSpiral(stairTurn(stair))
-  if (!turn) {
-    const along = stair.direction === 'e' || stair.direction === 'w' ? room.width : room.height
-    return { turn: null, length: clamp(wasSpiral ? DEFAULT_STAIR.length : stair.length * 2, Math.min(MAX_STAIR_LENGTH, along)) }
-  }
+  if (!turn) return { turn: null, length: clamp(wasSpiral ? DEFAULT_STAIR.length : stair.length * 2, MIN_STAIR_LENGTH, MAX_STAIR_LENGTH) }
   if (isSpiral(turn)) return { turn } // (a spiral has no flights, so its length is left as it was)
-  const fits = maxTurnedLength(room, stair.width, stair.direction, turn)
-  return { turn, length: clamp(stairTurn(stair) && !wasSpiral ? stair.length : stair.length / 2, fits) }
+  return { turn, length: clamp(stairTurn(stair) && !wasSpiral ? stair.length : stair.length / 2, MIN_STAIR_LENGTH, MAX_TURNED_LENGTH) }
 }
 
 // Every stair in the house as { level, room, stair, rect, flights, turn, unturn } — where it starts, its footprint, and

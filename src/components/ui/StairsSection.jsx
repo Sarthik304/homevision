@@ -1,6 +1,6 @@
 import DimensionInput from './DimensionInput'
 import { radius } from '../../theme'
-import { MAX_STAIR_LENGTH, MAX_STAIR_WIDTH, MAX_TURNED_LENGTH, MIN_STAIR_LENGTH, MIN_STAIR_WIDTH, STAIR_DIRECTIONS, canTurn, isSpiral, reshapeStair, stairTurn } from '../../utils/stairs'
+import { MAX_STAIR_LENGTH, MAX_STAIR_WIDTH, MAX_TURNED_LENGTH, MIN_STAIR_LENGTH, MIN_STAIR_WIDTH, STAIR_DIRECTIONS, isSpiral, reshapeStair, stairTurn } from '../../utils/stairs'
 
 const DIRECTION_LABEL = { n: 'Top of the plan', e: 'Right of the plan', s: 'Bottom of the plan', w: 'Left of the plan' }
 const SHAPES = [
@@ -13,9 +13,9 @@ const SHAPES = [
   { value: 'spiral-left', label: 'Spiral, climbs anticlockwise' },
 ]
 
-// The stairs in one room: add a stair, say which way it climbs, whether it is straight or turns at a landing,
-// and how wide and long it is (drag it in the 2D plan to move it), or take it out. A stair climbs to the floor
-// above, where it leaves an opening.
+// The stairs of one room: add a stair, say which way it climbs, whether it is straight or turns at a landing,
+// and how wide and long it is (drag it in the 2D plan to move it — anywhere, outside the house too), or take it
+// out. A stair climbs to the floor above, where it leaves an opening. It belongs to this room: it moves with it.
 export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloorAbove, color, unit, sectionHeader, fieldLabel, inputStyle, secondaryButton }) {
   const stairs = room.stairs ?? []
 
@@ -45,11 +45,11 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
               <select
                 aria-label="Stair shape"
                 value={turn ?? ''}
-                onChange={(e) => onUpdate(stair.id, reshapeStair(room, stair, e.target.value || null))}
+                onChange={(e) => onUpdate(stair.id, reshapeStair(stair, e.target.value || null))}
                 style={inputStyle}
               >
                 {SHAPES.map(({ value, label }) => (
-                  <option key={value} value={value} disabled={value !== '' && !canTurn(room, stair, value)}>
+                  <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
@@ -95,10 +95,15 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
         + Add stairs
       </button>
 
-      <div style={{ fontSize: 11, color: color.muted }}>
-        {hasFloorAbove
-          ? 'Drag the stairs in the 2D view to move them. They climb to the floor above, which gets an opening for them.'
-          : 'Stairs climb to the floor above — add a floor above to see the opening they make.'}
+      <div style={{ fontSize: 11, color: color.muted, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span>
+          Drag the stairs in the 2D view to move them — into another room, or outside the house, where they settle against the wall. They stay with this room: they move with it, and go if it is removed.
+        </span>
+        <span>
+          {hasFloorAbove
+            ? 'They climb to the floor above, which gets an opening wherever they come up through it.'
+            : 'Stairs climb to the floor above — add a floor above to see the opening they make.'}
+        </span>
       </div>
     </div>
   )

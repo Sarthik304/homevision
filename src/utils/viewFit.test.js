@@ -45,4 +45,15 @@ describe('fitView', () => {
     const view = fitView([{ x: 0, y: 0, width: 500, height: 500 }], { width: 800, height: 600 }, OPTIONS)
     expect(view.scale).toBe(0.25)
   })
+
+  it('frames a stair that stands outside the house as well', () => {
+    const room = { id: 1, x: 0, y: 0, width: 10, height: 8, stairs: [{ id: 's', x: 10, y: 1, width: 1, length: 4, direction: 'n' }] } // 1 m out from the right wall
+    const size = { width: 600, height: 500 }
+    const view = fitView([room], size, OPTIONS)
+    const stairRight = toScreen(view, 11 * 20 + 40, 3 * 20 + 40) // the stair's far edge on the plan
+    expect(stairRight.x).toBeLessThanOrEqual(size.width - 40 + 1e-6)
+    expect(stairRight.x).toBeGreaterThan(0)
+    const withoutStair = fitView([{ ...room, stairs: [] }], size, OPTIONS)
+    expect(view.scale).toBeLessThan(withoutStair.scale) // a wider area to frame: zoomed out a little more
+  })
 })

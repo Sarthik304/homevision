@@ -32,7 +32,7 @@ import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import { roomPointToHouse } from '../../utils/sharedWalls'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
-import { stairColumn, stairOutline, stairParts, stairPath, stairSize, stairTreadLines } from '../../utils/stairs'
+import { placeStair, snapBoxes, stairColumn, stairOutline, stairParts, stairPath, stairTreadLines, stairsReachOutside } from '../../utils/stairs'
 import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
@@ -103,17 +103,19 @@ function solidWallStretches(lengthPx, doors) {
 }
 
 // A stair drawn on the plan the way an architect does: the outline of each flight and landing, a line for every
-// step and an arrow showing the way up (bending round a landing). Drag it to move it; it can't leave its room.
-function StairsDrawing({ room, stair, color, onMove }) {
-  const { w, h } = stairSize(stair)
+// step and an arrow showing the way up (bending round a landing). Drag it to move it — anywhere: into the next room or
+// outside the house — and it settles flush against any wall on the floor that it is brought up to. It stays with its room.
+function StairsDrawing({ room, stair, color, snapTo, onMove, onSelect }) {
   const parts = stairParts(stair)
   const column = stairColumn(stair)
   const path = stairPath(stair).flatMap((p) => [p.x * SCALE, p.y * SCALE])
   const grab = (e) => {
     e.cancelBubble = true // moving the stairs must not move the room behind them
   }
+  const settled = (e) => placeStair(room, stair, e.target.x() / SCALE, e.target.y() / SCALE, { boxes: snapTo })
   return (
     <Group
+      name="stairs"
       x={stair.x * SCALE}
       y={stair.y * SCALE}
       draggable
@@ -122,12 +124,15 @@ function StairsDrawing({ room, stair, color, onMove }) {
       onDragStart={grab}
       onDragMove={(e) => {
         e.cancelBubble = true
-        e.target.x(Math.max(0, Math.min((room.width - w) * SCALE, e.target.x())))
-        e.target.y(Math.max(0, Math.min((room.height - h) * SCALE, e.target.y())))
+        const at = settled(e)
+        e.target.x(at.x * SCALE)
+        e.target.y(at.y * SCALE)
       }}
       onDragEnd={(e) => {
         e.cancelBubble = true
-        onMove(Math.round((e.target.x() / SCALE) * 20) / 20, Math.round((e.target.y() / SCALE) * 20) / 20) // to 5 cm
+        const at = settled(e)
+        onMove(at.x, at.y)
+        onSelect() // so the panel shows the room these stairs belong to, wherever they were put
       }}
       onMouseEnter={(e) => (e.target.getStage().container().style.cursor = 'move')}
       onMouseLeave={(e) => (e.target.getStage().container().style.cursor = 'default')}
@@ -837,6 +842,8 @@ export default function FloorPlanEditor() {
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
   const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
+  // rooms whose stairs reach outside them are drawn last, so those stairs are not hidden under a neighbouring room
+  const drawOrder = useMemo(() => [...rooms].sort((a, b) => Number(stairsReachOutside(a)) - Number(stairsReachOutside(b))), [rooms])
   const guideRooms = useMemo(() => (activeLevel > 0 ? roomsOnLevel(allRooms, activeLevel - 1) : []), [allRooms, activeLevel])
   const color = getColors(darkMode)
   const containerRef = useRef(null)
@@ -1769,7 +1776,7 @@ export default function FloorPlanEditor() {
             )
           })}
 
-          {rooms.map((room) => {
+          {drawOrder.map((room) => {
             const isSelected = selectedRoomIds.includes(room.id)
             const pixelX = room.x * SCALE + PADDING
             const pixelY = room.y * SCALE + PADDING
@@ -1876,7 +1883,7 @@ export default function FloorPlanEditor() {
                 />
 
                 {(room.stairs ?? []).map((stair) => (
-                  <StairsDrawing key={stair.id} room={room} stair={stair} color={color} onMove={(x, y) => updateStairs(room.id, stair.id, { x, y })} />
+                  <StairsDrawing key={stair.id} room={room} stair={stair} color={color} snapTo={snapBoxes(room, rooms)} onMove={(x, y) => updateStairs(room.id, stair.id, { x, y })} onSelect={() => selectRoom(room.id)} />
                 ))}
 
                 <RoomFurniture

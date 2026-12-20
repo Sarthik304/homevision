@@ -97,6 +97,12 @@ describe('sanitizeRooms', () => {
     expect('stairs' in sanitizeRooms([bare()])[0]).toBe(false)
   })
 
+  it('keeps a stair that stands outside its room where it is, and brings an absurd position back to the limit', () => {
+    const [room] = sanitizeRooms([bare({ stairs: [{ id: 's1', x: -2.5, y: 9, width: 1, length: 4, direction: 'n' }, { id: 's2', x: 1e6, y: 1, width: 1, length: 4, direction: 'n' }] })])
+    expect(room.stairs[0]).toMatchObject({ x: -2.5, y: 9 })
+    expect(room.stairs[1].x).toBeLessThan(100)
+  })
+
   it('keeps a stair that turns, and drops a turn it does not know', () => {
     const [room] = sanitizeRooms([bare({ stairs: [{ id: 's1', x: 0, y: 0, width: 1, length: 2.4, direction: 'n', turn: 'left' }, { id: 's2', x: 0, y: 0, width: 1, length: 4, direction: 'n', turn: 'around' }] })])
     expect(room.stairs[0].turn).toBe('left')

@@ -26,6 +26,7 @@ import { popupCardStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import { ENVIRONMENT_FILE } from '../../constants/environment'
 import { lightingFor } from '../../utils/lighting'
+import { houseBounds } from '../../utils/houseBounds'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -519,22 +520,14 @@ export default function HouseViewer() {
   }, [pickMode])
 
   // the house's footprint: where to recentre it on the grid, and how big it is (for framing the camera)
-  const [houseOffset, houseSize] = (() => {
-    if (rooms.length === 0) return [[0, 0], [0, 0]]
-    const bounds = rooms.reduce(
-      (acc, r) => ({
-        minX: Math.min(acc.minX, r.x),
-        maxX: Math.max(acc.maxX, r.x + r.width),
-        minY: Math.min(acc.minY, r.y),
-        maxY: Math.max(acc.maxY, r.y + r.height),
-      }),
-      { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-    )
+  const [houseOffset, houseSize] = useMemo(() => {
+    const bounds = houseBounds(rooms) // (stairs standing outside the house count)
+    if (!bounds) return [[0, 0], [0, 0]]
     return [
       [-(bounds.minX + bounds.maxX) / 2, -(bounds.minY + bounds.maxY) / 2],
       [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY],
     ]
-  })()
+  }, [rooms])
 
   const activeRoom = colorPicker ? rooms.find((r) => r.id === colorPicker.roomId) : null
   const activeColor = activeRoom ? getWallColor(activeRoom, colorPicker.kind, colorPicker.key) : '#ffffff'

@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_STAIR_LENGTH,
+  MAX_STAIR_WIDTH,
   MAX_TURNED_LENGTH,
   MIN_STAIR_WIDTH,
   STAIR_RISER,
   STAIR_STEPS,
   allStairs,
-  canTurn,
   ceilingOutlines,
   clampStair,
   heightOnFlights,
   insideRect,
   newStair,
+  placeStair,
+  snapBoxes,
   reshapeStair,
   stairEdges,
   stairFlights,
@@ -28,6 +30,8 @@ import {
   stairSize,
   stairSteps,
   stairTreadLines,
+  STAIR_REACH,
+  stairsReachOutside,
   stairwellOutlines,
   unionOutlines,
 } from './stairs'
@@ -433,28 +437,19 @@ describe('U-shaped stairs', () => {
     expect(path[3].y).toBeGreaterThan(path[2].y)
   })
 
-  it('is fitted to its room: two flights wide, a flight and a landing long', () => {
+  it('is limited by its own size, not by the room it is in', () => {
     const narrow = room({ width: 3, height: 9 })
-    expect(clampStair(narrow, u({ width: 2 })).width).toBe(1.5) // two flights of 2 m will not fit in 3 m
+    expect(clampStair(narrow, u({ width: 2 })).width).toBe(2) // two flights of 2 m, which then stand out past the room's walls
+    expect(clampStair(narrow, u({ width: 9 })).width).toBe(MAX_STAIR_WIDTH)
     const short = room({ width: 9, height: 4 })
-    expect(clampStair(short, u({ length: 5 })).length).toBeCloseTo(3, 9) // flight + 1 m landing in 4 m
-    const eastWest = room({ width: 5, height: 9 })
-    expect(clampStair(eastWest, u({ direction: 'e', length: 5 })).length).toBeCloseTo(4, 9) // along the 5 m width
-  })
-
-  it('knows which rooms can take which shape', () => {
-    expect(canTurn(room({ width: 6, height: 8 }), stair(), 'u-left')).toBe(true)
-    expect(canTurn(room({ width: 1.8, height: 8 }), stair(), 'u-left')).toBe(false) // two 1 m flights won't go in 1.8 m
-    // a narrow, tall room takes a U going north (2 m across, 2.5 m up) but not an L (which needs a 2.5 m square)
-    expect(canTurn(room({ width: 2.2, height: 8 }), stair(), 'u-right')).toBe(true)
-    expect(canTurn(room({ width: 2.2, height: 8 }), stair(), 'left')).toBe(false)
+    expect(clampStair(short, u({ length: 5 })).length).toBe(5)
+    expect(clampStair(short, u({ length: 9 })).length).toBe(MAX_TURNED_LENGTH)
   })
 
   it('reshapes between L, U and straight, keeping each flight\'s length when going between turned shapes', () => {
-    const r = room({ width: 8, height: 8 })
-    expect(reshapeStair(r, stair({ length: 4.5 }), 'u-left')).toEqual({ turn: 'u-left', length: 2.25 })
-    expect(reshapeStair(r, stair({ length: 2.4, turn: 'left' }), 'u-right')).toEqual({ turn: 'u-right', length: 2.4 })
-    expect(reshapeStair(r, stair({ length: 2.4, turn: 'u-left' }), null)).toEqual({ turn: null, length: 4.8 })
+    expect(reshapeStair(stair({ length: 4.5 }), 'u-left')).toEqual({ turn: 'u-left', length: 2.25 })
+    expect(reshapeStair(stair({ length: 2.4, turn: 'left' }), 'u-right')).toEqual({ turn: 'u-right', length: 2.4 })
+    expect(reshapeStair(stair({ length: 2.4, turn: 'u-left' }), null)).toEqual({ turn: null, length: 4.8 })
   })
 })
 
@@ -576,18 +571,16 @@ describe('spiral stairs', () => {
     expect(Math.min(...ceiling.map((p) => p.x))).toBeGreaterThan(3 - 1e-9)
   })
 
-  it('is fitted to its room: the whole circle has to go in', () => {
+  it('has a width limit of its own, whatever the room', () => {
     const small = room({ width: 3, height: 3 })
-    expect(clampStair(small, spiral({ width: 3 })).width).toBeCloseTo(1.5 - SPIRAL_CORE, 9)
-    expect(canTurn(room({ width: 1.4, height: 8 }), stair(), 'spiral-left')).toBe(false)
-    expect(canTurn(room({ width: 4, height: 8 }), stair(), 'spiral-left')).toBe(true)
+    expect(clampStair(small, spiral({ width: 3 })).width).toBe(3) // a circle bigger than the room, which then stands out past its walls
+    expect(clampStair(small, spiral({ width: 9 })).width).toBe(MAX_STAIR_WIDTH)
   })
 
   it('is chosen and left again without a length it never had', () => {
-    const r = room({ width: 8, height: 8 })
-    expect(reshapeStair(r, stair({ length: 4.5 }), 'spiral-right')).toEqual({ turn: 'spiral-right' })
-    expect(reshapeStair(r, stair({ length: 4.5, turn: 'spiral-right' }), null).length).toBeCloseTo(4.5, 9)
-    expect(reshapeStair(r, stair({ length: 4.5, turn: 'spiral-right' }), 'left').length).toBeGreaterThanOrEqual(1.5)
+    expect(reshapeStair(stair({ length: 4.5 }), 'spiral-right')).toEqual({ turn: 'spiral-right' })
+    expect(reshapeStair(stair({ length: 4.5, turn: 'spiral-right' }), null).length).toBeCloseTo(4.5, 9)
+    expect(reshapeStair(stair({ length: 4.5, turn: 'spiral-right' }), 'left').length).toBeGreaterThanOrEqual(1.5)
   })
 })
 
@@ -714,17 +707,24 @@ describe('clampStair', () => {
     expect(clamped.direction).toBe('n')
   })
 
-  it('keeps the footprint inside the room, however it is dragged', () => {
-    const farRight = clampStair(r, stair({ x: 50, y: 50 })) // footprint 1 x 4 in a 6 x 8 room
-    expect(farRight).toMatchObject({ x: 5, y: 4 })
-    const farLeft = clampStair(r, stair({ x: -9, y: -9 }))
-    expect(farLeft).toMatchObject({ x: 0, y: 0 })
+  it('lets the stair stand outside its room, or in the next one', () => {
+    expect(clampStair(r, stair({ x: -3, y: 2 }))).toMatchObject({ x: -3, y: 2 }) // out past the left wall
+    expect(clampStair(r, stair({ x: 6, y: 9 }))).toMatchObject({ x: 6, y: 9 }) // against the right wall and below the room
+    expect(clampStair(r, stair({ x: 14, y: 1 }))).toMatchObject({ x: 14, y: 1 }) // in a room along from this one
   })
 
-  it('moves a stair back inside when turning it makes it stick out', () => {
-    const turned = clampStair(r, stair({ x: 5, y: 7.5, direction: 'e' })) // now 4 wide x 1 deep
-    expect(turned.x).toBe(2)
-    expect(turned.y).toBeCloseTo(7, 9)
+  it('still stops a stair being put absurdly far away', () => {
+    const farRight = clampStair(r, stair({ x: 5000, y: 5000 }))
+    expect(farRight.x).toBe(6 + STAIR_REACH)
+    expect(farRight.y).toBe(8 + STAIR_REACH)
+    const farLeft = clampStair(r, stair({ x: -5000, y: -5000 })) // footprint 1 x 4
+    expect(farLeft.x).toBe(-1 - STAIR_REACH)
+    expect(farLeft.y).toBe(-4 - STAIR_REACH)
+  })
+
+  it('does not move a stair back when turning it makes it stick out', () => {
+    const turned = clampStair(r, stair({ x: 5, y: 7.5, direction: 'e' })) // now 4 wide x 1 deep: past the right wall and the floor
+    expect(turned).toMatchObject({ x: 5, y: 7.5, direction: 'e' })
   })
 
   it('keeps a valid turn, and drops one it does not know', () => {
@@ -733,43 +733,102 @@ describe('clampStair', () => {
     expect('turn' in clampStair(r, stair({ turn: null }))).toBe(false)
   })
 
-  it('holds each flight of an L-shaped stair to what its room can take, and to a sensible length', () => {
-    const narrow = room({ width: 4, height: 8 }) // a square of 4 m at most: flights of 3 m with a 1 m landing
-    expect(clampStair(narrow, stair({ turn: 'left', length: 5, x: 0, y: 0 })).length).toBeCloseTo(3, 9)
+  it('holds each flight of an L-shaped stair to a sensible length, in a room of any size', () => {
+    const narrow = room({ width: 4, height: 8 })
+    expect(clampStair(narrow, stair({ turn: 'left', length: 5, x: 0, y: 0 })).length).toBe(5)
     const big = room({ width: 20, height: 20 })
     expect(clampStair(big, stair({ turn: 'left', length: 9, x: 0, y: 0 })).length).toBe(MAX_TURNED_LENGTH)
   })
+})
 
-  it('keeps a whole L-shaped stair inside its room', () => {
-    const clamped = clampStair(r, stair({ turn: 'right', length: 2.4, x: 50, y: 50 })) // 3.4 m square in a 6 x 8 room
-    expect(clamped.x).toBeCloseTo(2.6, 9)
-    expect(clamped.y).toBeCloseTo(4.6, 9)
+describe('placeStair', () => {
+  const r = room() // 6 wide, 8 deep
+  const s = stair() // 1 wide, 4 long, climbing north: a 1 x 4 footprint
+
+  it('rounds a stair put down in the open to 5 cm', () => {
+    expect(placeStair(r, s, 2.512, 1.987)).toEqual({ x: 2.5, y: 2 })
+  })
+
+  it('settles flush against the wall it is brought up to, inside the room', () => {
+    expect(placeStair(r, s, 0.12, 1.3)).toEqual({ x: 0, y: 1.3 }) // against the left wall
+    expect(placeStair(r, s, 4.9, 0.1)).toEqual({ x: 5, y: 0 }) // right wall (its right edge on the wall) and the top wall
+    expect(placeStair(r, s, 1, 3.85)).toEqual({ x: 1, y: 4 }) // its foot on the bottom wall
+  })
+
+  it('settles against the outside of the wall too: that is how a stair is put against the house', () => {
+    expect(placeStair(r, s, 5.9, 2)).toEqual({ x: 6, y: 2 }) // its left edge on the right wall, standing outside it
+    expect(placeStair(r, s, -1.1, 2)).toEqual({ x: -1, y: 2 }) // its right edge on the left wall, outside it
+    expect(placeStair(r, s, 2, 8.1)).toEqual({ x: 2, y: 8 }) // below the room, its top edge on the bottom wall
+    expect(placeStair(r, s, 2, -4.15)).toEqual({ x: 2, y: -4 }) // above the room, its foot on the top wall
+  })
+
+  it('takes the nearest wall, and leaves a stair that is not near one', () => {
+    expect(placeStair(r, s, 0.4, 3)).toEqual({ x: 0.4, y: 3 }) // 0.4 m from the wall: further than the snap distance
+    expect(placeStair(r, stair({ width: 0.3 }), 5.65, 3).x).toBe(5.7) // between the inside and outside right wall: the inside one is nearer
+  })
+
+  it('uses the stair\'s turned footprint', () => {
+    const east = stair({ direction: 'e' }) // 4 wide, 1 deep
+    expect(placeStair(r, east, 1.95, 7.1)).toEqual({ x: 2, y: 7 }) // flush against the bottom wall (its bottom edge on it)
+    expect(placeStair(r, east, 2.5, 8.05)).toEqual({ x: 2.5, y: 8 }) // (and the foot-to-wall snap applies on its own axis)
+  })
+})
+
+describe('settling against the other rooms\' walls', () => {
+  // this room spans house x 2-8, y 1-9; the one beside it spans x 8-14 (its far wall is at 14), and one on the floor above spans x 8-20
+  const mine = room()
+  const beside = room({ id: 2, x: 8, y: 1, width: 6, height: 8 })
+  const upstairs = room({ id: 3, level: 1, x: 8, y: 1, width: 12, height: 8 })
+  const turned = room({ id: 4, x: 20, y: 1, width: 6, height: 8, rotation: 30 })
+  const s = stair() // 1 x 4
+
+  it('lists the walls of the rooms on the same floor, in the room\'s own frame, and not those of another floor or a turned room', () => {
+    expect(snapBoxes(mine, [mine, beside, upstairs, turned])).toEqual([
+      { x0: 0, y0: 0, x1: 6, y1: 8 },
+      { x0: 6, y0: 0, x1: 12, y1: 8 },
+    ])
+  })
+
+  it('uses only its own walls for a stair in a turned room', () => {
+    expect(snapBoxes(turned, [mine, turned])).toEqual([{ x0: 0, y0: 0, x1: 6, y1: 8 }])
+  })
+
+  it('settles a stair against the far wall of the next room along: the outside of the house', () => {
+    const boxes = snapBoxes(mine, [mine, beside])
+    expect(placeStair(mine, s, 12.1, 2, { boxes })).toEqual({ x: 12, y: 2 }) // its left edge on the next room's far wall
+    expect(placeStair(mine, s, 12.1, 2)).toEqual({ x: 12.1, y: 2 }) // (with only its own room's walls there is nothing to settle against)
+  })
+})
+
+describe('stairsReachOutside', () => {
+  it('is false for stairs that are inside their room, true once one stands even partly outside', () => {
+    expect(stairsReachOutside(room({ stairs: [stair({ x: 1, y: 1 })] }))).toBe(false)
+    expect(stairsReachOutside(room({ stairs: [stair({ x: 5, y: 0 })] }))).toBe(false) // flush against the right wall, inside
+    expect(stairsReachOutside(room({ stairs: [stair({ x: 5.5, y: 1 })] }))).toBe(true)
+    expect(stairsReachOutside(room({ stairs: [stair({ x: 1, y: -0.5 })] }))).toBe(true)
+    expect(stairsReachOutside(room({ stairs: [stair({ x: 6, y: 1 })] }))).toBe(true)
+    expect(stairsReachOutside(room())).toBe(false)
   })
 })
 
 describe('turning a stair', () => {
-  const r = room() // 6 x 8
-
   it('halves the run for each flight when a straight stair turns, and doubles it going back', () => {
-    const patch = reshapeStair(r, stair({ length: 4.5 }), 'left')
+    const patch = reshapeStair(stair({ length: 4.5 }), 'left')
     expect(patch).toEqual({ turn: 'left', length: 2.25 })
-    const back = reshapeStair(r, stair({ length: 2.25, turn: 'left' }), null)
+    const back = reshapeStair(stair({ length: 2.25, turn: 'left' }), null)
     expect(back).toEqual({ turn: null, length: 4.5 })
   })
 
   it('keeps the length when only the side changes', () => {
-    expect(reshapeStair(r, stair({ length: 2.4, turn: 'left' }), 'right')).toEqual({ turn: 'right', length: 2.4 })
-    expect(reshapeStair(r, stair(), null)).toEqual({})
+    expect(reshapeStair(stair({ length: 2.4, turn: 'left' }), 'right')).toEqual({ turn: 'right', length: 2.4 })
+    expect(reshapeStair(stair(), null)).toEqual({})
   })
 
-  it('shrinks the flights to fit a narrow room, and a straight stair back to the room it is in', () => {
-    expect(reshapeStair(room({ width: 3, height: 9 }), stair({ length: 9 }), 'right').length).toBeCloseTo(2, 9) // 3 m - 1 m landing
-    expect(reshapeStair(room({ width: 6, height: 5 }), stair({ length: 4, turn: 'left' }), null).length).toBe(5)
-  })
-
-  it('knows whether a room has space for a landing and two flights', () => {
-    expect(canTurn(room({ width: 6, height: 8 }), stair())).toBe(true)
-    expect(canTurn(room({ width: 2.4, height: 8 }), stair())).toBe(false) // 1.5 m flights + 1 m landing don't fit in 2.4 m
+  it('keeps the flights to the limits of the stair itself, in any room', () => {
+    expect(reshapeStair(stair({ length: 9 }), 'right').length).toBeCloseTo(4.5, 9)
+    expect(reshapeStair(stair({ length: 20 }), 'right').length).toBe(MAX_TURNED_LENGTH)
+    expect(reshapeStair(stair({ length: 4, turn: 'left' }), null).length).toBe(8)
+    expect(reshapeStair(stair({ length: 5, turn: 'left' }), null).length).toBe(MAX_STAIR_LENGTH)
   })
 })
 
@@ -794,5 +853,56 @@ describe('openings for an L-shaped stair', () => {
   it('keeps a ceiling opening off the notch of an L-shaped room', () => {
     const notched = { ...lower, shape: 'L', notchWidth: 6, notchHeight: 3.5 } // notch x 6-12, y 0-3.5, clear of the stair
     expect(ceilingOutlines(notched).map(flat)).toEqual(['2,3 5.4,3 5.4,6.4 4.4,6.4 4.4,4 2,4'])
+  })
+})
+
+describe('stairs standing outside the house', () => {
+  // a 6 x 8 room at (2, 1); a 1 x 4 stair beside it, climbing north
+  const outside = (extra = {}) => stair({ x: 7, y: 1, ...extra }) // 1 m out from the right wall: house x 9-10, y 2-6
+  const floorAbove = (extra = {}) => room({ id: 2, level: 1, ...extra })
+
+  it('is described in the house like any other: where it stands outside, and its way up', () => {
+    const lower = room({ stairs: [outside()] })
+    const [only] = allStairs([lower])
+    expect(only.rect).toMatchObject({ x0: 9, x1: 10, y0: 2, y1: 6 })
+    expect(heightOnFlights(only.flights, 9.5, 5.99)).toBeCloseTo(0, 1) // the foot, on the ground outside
+    expect(heightOnFlights(only.flights, 9.5, 2.01)).toBeCloseTo(STOREY_HEIGHT, 1) // the head, level with the floor above
+  })
+
+  it('makes no opening in a floor above that does not reach as far out', () => {
+    const lower = room({ stairs: [outside()] })
+    expect(stairwellOutlines([lower, floorAbove()], floorAbove())).toEqual([])
+  })
+
+  it('makes an opening where the floor above does cover it, so a stair can come up inside a bigger room above', () => {
+    const lower = room({ stairs: [outside()] })
+    const wide = floorAbove({ width: 9 }) // reaches x 11
+    expect(stairwellOutlines([lower, wide], wide).map(flat)).toEqual(['7,1 8,1 8,5 7,5'])
+  })
+
+  it('cuts only the part of a stair that is over the floor above when it stands half out', () => {
+    const lower = room({ stairs: [stair({ x: 5.5, y: 1 })] }) // house x 7.5-8.5, the room ends at 8
+    expect(stairwellOutlines([lower, floorAbove()], floorAbove()).map(flat)).toEqual(['5.5,1 6,1 6,5 5.5,5'])
+  })
+
+  it('leaves no hole in the ceiling of the room it belongs to when it stands outside it', () => {
+    expect(ceilingOutlines(room({ stairs: [outside()] }))).toEqual([])
+    expect(ceilingOutlines(room({ stairs: [stair({ x: 5.5, y: 1 })] })).map(flat)).toEqual(['5.5,1 6,1 6,5 5.5,5']) // half out: the half in
+  })
+
+  it('does the same for a spiral outside the room', () => {
+    const spiral = stair({ x: 7, y: 1, turn: 'spiral-right' })
+    expect(ceilingOutlines(room({ stairs: [spiral] }))).toEqual([])
+    const lower = room({ stairs: [spiral] })
+    expect(stairwellOutlines([lower, floorAbove()], floorAbove())).toEqual([])
+  })
+
+  it('stays where it is put in a turned room, which carries it round with it', () => {
+    const turned = room({ rotation: 90, stairs: [outside()] })
+    const [only] = allStairs([turned])
+    expect(only.turn).toBeTypeOf('function')
+    const centre = only.turn(9.5, 4) // the middle of the stair, carried into the house
+    expect(centre.x).toBeCloseTo(5 - (4 - 5), 6) // turned a quarter about the room's middle (5, 5): x = 5 - (y - 5)
+    expect(centre.y).toBeCloseTo(5 + (9.5 - 5), 6)
   })
 })

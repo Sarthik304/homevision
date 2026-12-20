@@ -47,6 +47,46 @@ await step('a straight stair has a length field; a spiral has none', async () =>
   return straightHasLength && !spiralHasLength
 })
 
+// ---- stairs outside the house
+const savedHouse = () => page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave')))
+await step('stairs can be dragged outside the house and settle flush against its outer wall', async () => {
+  await page.waitForTimeout(1000)
+  const before = await savedHouse()
+  const living = before.rooms.find((r) => r.name === 'Living Room')
+  const houseRight = Math.max(...before.rooms.map((r) => r.x + r.width))
+  const box = await page.evaluate(() => { const r = window.Konva.stages[0].container().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+  await page.mouse.move(box.x, box.y); await page.mouse.wheel(0, 500); await page.waitForTimeout(800) // zoom out: room beside the house
+  const { rect, perMetre } = await page.evaluate(() => {
+    const stage = window.Konva.stages[0]
+    const r = stage.find('.stairs')[0].getClientRect()
+    const c = stage.container().getBoundingClientRect()
+    return { rect: { x: c.left + r.x, y: c.top + r.y, w: r.width, h: r.height }, perMetre: stage.scaleX() * 20 } // (the plan draws 20 px to the metre)
+  })
+  const from = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }
+  const dx = (houseRight + 0.1 - (living.x + living.stairs[0].x)) * perMetre // to 10 cm beyond the house's right-hand wall
+  await page.mouse.move(from.x, from.y); await page.mouse.down()
+  for (let i = 1; i <= 20; i++) { await page.mouse.move(from.x + (dx * i) / 20, from.y); await page.waitForTimeout(15) }
+  await page.mouse.up(); await page.waitForTimeout(1000)
+  const after = await savedHouse()
+  const moved = after.rooms.find((r) => r.name === 'Living Room')
+  const flush = Math.abs(moved.x + moved.stairs[0].x - houseRight) < 1e-6
+  const stayed = moved.x === living.x && moved.y === living.y
+  return flush && stayed && (await page.getByLabel('Stair shape').count()) > 0 ? `left edge at ${(moved.x + moved.stairs[0].x).toFixed(2)} m, the wall at ${houseRight.toFixed(2)} m` : false
+})
+await step('3D draws the stairs standing outside the house', async () => {
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(3500)
+  const drawn = (await snap()) > 20000
+  await page.getByRole('button', { name: '2D Plan' }).click(); await page.waitForTimeout(500)
+  return drawn
+})
+await step('undo puts the stairs back inside', async () => {
+  await page.getByRole('button', { name: 'Undo' }).click(); await page.waitForTimeout(1000)
+  const house = await savedHouse()
+  const living = house.rooms.find((r) => r.name === 'Living Room')
+  return living.stairs[0].x + 1 <= living.width + 1e-9 // back within the living room
+})
+await step('select the living room again after the stairs were moved', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
+
 // ---- doors, windows
 await step('add a doorway and tick "Opens the other way"', async () => {
   const doorways = page.getByText('Doorways', { exact: true }).first()

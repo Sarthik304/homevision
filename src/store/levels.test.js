@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import useHouseStore from './useHouseStore'
 import { twoRoomState } from '../test/fixtureRooms'
+import { STAIR_REACH } from '../utils/stairs'
 
 const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
@@ -168,32 +169,29 @@ describe('stairs', () => {
     expect('turn' in stairsOf(1)[0]).toBe(false)
   })
 
-  it('keeps an L-shaped stair inside its room, landing and all', () => {
+  it('lets a stair be put outside its room, as far as the limit', () => {
     store().addStairs(1)
     const [stair] = stairsOf(1)
-    store().updateStairs(1, stair.id, { turn: 'right', length: 2.4, x: 999, y: 999 })
-    const moved = stairsOf(1)[0]
-    expect(moved.x + 3.4).toBeLessThanOrEqual(12 + 1e-9) // a 3.4 m square in the 12 x 10 living room
-    expect(moved.y + 3.4).toBeLessThanOrEqual(10 + 1e-9)
-  })
-
-  it('keeps a dragged stair inside its room', () => {
-    store().addStairs(1)
-    const [stair] = stairsOf(1)
+    store().updateStairs(1, stair.id, { x: 14, y: -6 }) // out past the right-hand end of the 12 x 10 living room, and above it
+    expect(stairsOf(1)[0]).toMatchObject({ x: 14, y: -6 })
     store().updateStairs(1, stair.id, { x: 999, y: 999 })
-    const moved = stairsOf(1)[0]
-    expect(moved.x).toBeLessThanOrEqual(12) // the living room is 12 wide
-    expect(moved.y).toBeLessThanOrEqual(10)
+    expect(stairsOf(1)[0].x).toBe(12 + STAIR_REACH)
+    expect(stairsOf(1)[0].y).toBe(10 + STAIR_REACH)
   })
 
-  it('pulls stairs back inside a room that is made smaller', () => {
+  it('moves an outside stair with its room, and keeps it where it was put when the room is made smaller', () => {
     store().addStairs(1)
     const [stair] = stairsOf(1)
-    store().updateStairs(1, stair.id, { x: 6, y: 0 }) // up against the living room's right-hand end
-    store().updateRoom(1, { width: 8 }) // 12 -> 8 m wide: the stair (1 m wide, 4.5 m long, climbing north) now needs x <= 7
-    const after = stairsOf(1)[0]
-    expect(after.x).toBeLessThanOrEqual(7 + 1e-9)
-    expect(after.x + 1).toBeLessThanOrEqual(8 + 1e-9)
+    store().updateStairs(1, stair.id, { x: 12, y: 2 }) // against the outside of the living room's right-hand wall
+    const room = store().rooms.find((r) => r.id === 1)
+    const before = { x: room.x + 12, y: room.y + 2 }
+    store().updateRoom(1, { x: room.x + 5 }) // the room is moved 5 m along
+    const moved = store().rooms.find((r) => r.id === 1)
+    expect(moved.x + stairsOf(1)[0].x).toBeCloseTo(before.x + 5, 9)
+    expect(stairsOf(1)[0]).toMatchObject({ x: 12, y: 2 })
+
+    store().updateRoom(1, { width: 8 })
+    expect(stairsOf(1)[0]).toMatchObject({ x: 12, y: 2 }) // not pulled back in
   })
 
   it('leaves stairs alone when other things about the room change', () => {
@@ -209,7 +207,7 @@ describe('stairs', () => {
     expect(stairsOf(1)).toHaveLength(1)
     const [stair] = stairsOf(1)
     store().updateStairs(1, stair.id, { x: 999, y: 999 })
-    expect(stairsOf(1)[0].x).toBeLessThanOrEqual(12) // still kept inside the room, measured along the room's own sides
+    expect(stairsOf(1)[0].x).toBe(12 + STAIR_REACH) // measured along the room's own sides, like everything else about it
   })
 
   it('is undoable, like any other edit', () => {

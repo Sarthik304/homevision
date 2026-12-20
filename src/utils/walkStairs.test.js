@@ -352,3 +352,30 @@ describe('walking a spiral stair', () => {
   })
 })
 
+
+describe('stairs outside the house', () => {
+  // the same flight, but 1 m out from the 10 m wide floor's right-hand edge: x 11-12, rising north from y = 5.5 to y = 1
+  const outsideStair = { id: 'o', x: 11, y: 1, width: 1, length: 4.5, direction: 'n' }
+  const houseRooms = [{ ...ground, stairs: [outsideStair] }, upper]
+
+  it('has its sides and its head closed on the ground, though no wall is near', () => {
+    const segments = buildStairSegments(houseRooms, 0)
+    expect(segments).toHaveLength(3)
+    expect(segments.every((s) => s.ax >= 11 && s.bx >= 11 && s.ax <= 12 && s.bx <= 12)).toBe(true)
+  })
+
+  it('can be climbed from the grass up to the height of the floor above', () => {
+    const walkOutside = walkerIn(houseRooms)
+    const trail = walkOutside({ x: 11.5, z: 7, y: 0 }, { dx: 0, dz: -0.05 }, 200)
+    const last = trail.at(-1)
+    expect(last.z).toBeLessThan(1)
+    expect(last.y).toBeCloseTo(STOREY_HEIGHT, 6)
+    expect(Math.abs(last.x - 11.5)).toBeLessThan(0.5) // kept to the flight by its sides
+  })
+
+  it('has no ground height where the flight is not, so the grass beside it stays at the ground', () => {
+    const stairsIn = allStairs(houseRooms)
+    expect(groundHeightAt(stairsIn, 11.5, 3, 0, 2)).toBeGreaterThan(1) // on the flight
+    expect(groundHeightAt(stairsIn, 13, 3, 0, 2)).toBe(0) // beside it, outside everything
+  })
+})
