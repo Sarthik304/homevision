@@ -1,4 +1,5 @@
 import { sanitizeRooms } from './sanitizeRooms'
+import { repairSharedOpenings } from './sharedOpenings'
 import { UNIT_OPTIONS } from './units'
 import { DEFAULT_LIGHT_TONE, isLightTone } from './lighting'
 
@@ -12,7 +13,7 @@ const KEY = 'homevision:autosave'
 export function readAutosave() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY))
-    const rooms = sanitizeRooms(data?.rooms) // same checks as a design loaded from the database
+    const rooms = repairSharedOpenings(sanitizeRooms(data?.rooms)) // same checks as a design loaded from the database
     if (!rooms) return null
     return {
       rooms,

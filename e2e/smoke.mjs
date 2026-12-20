@@ -87,6 +87,24 @@ await step('undo puts the stairs back inside', async () => {
 })
 await step('select the living room again after the stairs were moved', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
 
+// ---- a door slid along a wall that borders a room and open space
+await step('a door slid along a wall past the room beside it does not leave a doorway in that room', async () => {
+  // Bedroom 3's top wall runs along Toilet 2 on its right and an open passage on its left
+  await page.locator('text=/^Bedroom 3$/').first().click(); await page.waitForTimeout(500)
+  await page.getByLabel('Wall for the new doorways').selectOption('top')
+  await page.getByText('Doorways').locator('..').getByRole('button', { name: '+ Add' }).click(); await page.waitForTimeout(900)
+  const toiletDoors = async () => (await savedHouse()).rooms.find((r) => r.name === 'Toilet 2').doors.filter((d) => d.wall === 'bottom').length
+  const shared = (await toiletDoors()) === 1 // at the middle it is over the toilet, so it is one doorway through both rooms
+  const slider = page.getByLabel('Position along the wall').last()
+  await slider.fill('0.1'); await page.waitForTimeout(900) // slid over the passage
+  const bedroom = (await savedHouse()).rooms.find((r) => r.name === 'Bedroom 3').doors.find((d) => d.wall === 'top')
+  const left = (await toiletDoors()) === 0 && Math.abs(bedroom.offset - 0.1) < 1e-6 // the toilet has no doorway, and the door went where it was put
+  await slider.fill('0.7'); await page.waitForTimeout(900) // and back over the toilet
+  const again = (await toiletDoors()) === 1
+  return shared && left && again
+})
+await step('select the living room again after the doors were moved', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
+
 // ---- doors, windows
 await step('add a doorway and tick "Opens the other way"', async () => {
   const doorways = page.getByText('Doorways', { exact: true }).first()

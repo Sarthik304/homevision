@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
 import useHouseStore from './useHouseStore'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
+import { repairSharedOpenings } from '../utils/sharedOpenings'
 
 const DAMAGED_DESIGN = "This design's data couldn't be read."
 // PostgREST's code for "no such function" — the database hasn't had supabase/schema.sql re-run yet
@@ -74,7 +75,7 @@ const useDesignsStore = create((set, get) => ({
       set({ designsError: error.message })
       return false
     }
-    const rooms = sanitizeRooms(data.rooms)
+    const rooms = repairSharedOpenings(sanitizeRooms(data.rooms))
     if (!rooms) {
       set({ designsError: DAMAGED_DESIGN })
       return false
@@ -105,7 +106,7 @@ const useDesignsStore = create((set, get) => ({
     if (error?.code === FUNCTION_MISSING) {
       ;({ data, error } = await supabase.from('designs').select('id, name, rooms').eq('id', designId).single())
     }
-    const rooms = error ? null : sanitizeRooms(data?.rooms)
+    const rooms = error ? null : repairSharedOpenings(sanitizeRooms(data?.rooms))
     if (!rooms) {
       set({ sharedDesignError: "This design isn't available — it may have been unshared or deleted." })
       return false

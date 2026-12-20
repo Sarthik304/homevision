@@ -27,16 +27,19 @@ function carryOver(from, to) {
   }
 }
 
-// The wall of a neighbouring room that lies flush against `room`'s wall `key`, for rooms of any shape or turn:
-// { room, wallKey, toThem, fromThem } — the two functions carry a door's offset from this wall to theirs and back —
-// or null. Where several rooms touch the wall the one along most of it wins.
-export function findFlushWall(rooms, room, key) {
+// Every wall of a neighbouring room that lies flush against `room`'s wall `key`, for rooms of any shape or turn, the one
+// along most of it first: [{ room, wallKey, lo, hi, length, toThem, fromThem }] — `lo`..`hi` is the stretch of this wall
+// it covers (as fractions, 0-1, the way a door's offset runs) and `length` the wall's length in metres; the two functions
+// carry a door's offset from this wall to theirs and back.
+export function findFlushWalls(rooms, room, key) {
   const mine = roomWallEdges(room).find((e) => e.key === key)
-  if (!mine || !mine.enabled) return null
+  if (!mine || !mine.enabled) return []
+  const mineAxis = doorAxis(room, rooms, key)
+  if (!mineAxis) return []
   const length = Math.hypot(mine.b.x - mine.a.x, mine.b.y - mine.a.y)
   const ux = (mine.b.x - mine.a.x) / length
   const uy = (mine.b.y - mine.a.y) / length
-  let best = null
+  const found = []
   rooms.forEach((other) => {
     if (other.id === room.id || !sameLevel(other, room)) return
     roomWallEdges(other).forEach((edge) => {
@@ -46,12 +49,30 @@ export function findFlushWall(rooms, room, key) {
       if (Math.abs(side(edge.a)) > SHARED_TOLERANCE || Math.abs(side(edge.b)) > SHARED_TOLERANCE) return
       const along = (p) => (p.x - mine.a.x) * ux + (p.y - mine.a.y) * uy
       const overlap = Math.min(length, Math.max(along(edge.a), along(edge.b))) - Math.max(0, Math.min(along(edge.a), along(edge.b)))
-      if (overlap >= SHARED_MIN && (!best || overlap > best.overlap)) best = { room: other, wallKey: edge.key, overlap }
+      if (overlap < SHARED_MIN) return
+      const theirAxis = doorAxis(other, rooms, edge.key)
+      if (!theirAxis) return
+      // the stretch, along the way this wall's door offsets run
+      const offsetOf = (p) => ((p.x - mineAxis.start.x) * mineAxis.u.x + (p.y - mineAxis.start.y) * mineAxis.u.y) / mineAxis.length
+      const ends = [offsetOf(edge.a), offsetOf(edge.b)]
+      found.push({
+        room: other,
+        wallKey: edge.key,
+        overlap,
+        lo: Math.max(0, Math.min(...ends)),
+        hi: Math.min(1, Math.max(...ends)),
+        length: mineAxis.length,
+        toThem: carryOver(mineAxis, theirAxis),
+        fromThem: carryOver(theirAxis, mineAxis),
+      })
     })
   })
-  if (!best) return null
-  const mineAxis = doorAxis(room, rooms, key)
-  const theirAxis = doorAxis(best.room, rooms, best.wallKey)
-  if (!mineAxis || !theirAxis) return null
-  return { room: best.room, wallKey: best.wallKey, toThem: carryOver(mineAxis, theirAxis), fromThem: carryOver(theirAxis, mineAxis) }
+  return found.sort((a, b) => b.overlap - a.overlap)
+}
+
+// The wall of a neighbouring room that lies flush against `room`'s wall `key`, for rooms of any shape or turn:
+// { room, wallKey, toThem, fromThem } — the two functions carry a door's offset from this wall to theirs and back —
+// or null. Where several rooms touch the wall the one along most of it wins.
+export function findFlushWall(rooms, room, key) {
+  return findFlushWalls(rooms, room, key)[0] ?? null
 }
