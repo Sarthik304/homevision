@@ -8,13 +8,13 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 
 - **Starts with a sample home** — a 3-bedroom apartment (living room, open kitchen/dining, three bedrooms, toilets, deck) pre-built from a real floor plan drawn in feet (the app starts in feet; switch units from the navbar), with doors, windows and furniture. The 2D canvas shows just the plan — no room or furniture labels, so there's something to explore straight away. The 2D view opens framed on the whole house, and the ⤢ button re-frames it
 - **2D floor plan editor** — drag rooms to reposition them, resize via edge handles, pan and zoom the canvas
-- **Rectangle & L-shaped rooms** — pick a shape when adding a room; L-shaped rooms get a draggable notch with its own resize handles
+- **Rectangle, L-shaped and four-sided rooms** — pick a shape when adding a room; L-shaped rooms get a draggable notch with its own resize handles, and four-sided ("Quad") rooms let you drag each of the four corners anywhere. Their walls meet in clean mitred corners at any angle, and where such a room sits flush against a neighbour (even a rotated one) the two share one wall instead of doubling it
 - **Rotation** — spin a room in 45° clicks via its drag handle, or type an exact degree in the sidebar
 - **Multi-select** — shift-click rooms or shift-drag a marquee box to select several, then drag any one to move the whole group together
 - **Smart snapping** — drag a room near another and it snaps flush edge-to-edge, or corner-to-corner when the two just touch diagonally, so walls line up straight
 - **New rooms spawn where you're looking** — adding a room or floor drops it at the center of your current 2D view instead of a fixed corner
 - **Interior walls** — add walls inside a room, drag their endpoints to rotate/stretch them, place doors and windows on them
-- **Boundary walls, doors & windows** — toggle any of a room's four outer walls on/off, add doors and windows with configurable width/position (and height for windows)
+- **Boundary walls, doors & windows** — toggle any of a room's four outer walls on/off, add doors and windows with configurable width/position (and height for windows) A doorway or window in a wall two rooms share is one opening through both rooms, added, moved and removed together
 - **Wall & floor color picker** — click a wall or floor to select it, double-click (or double-tap) a wall in 3D to change just that wall's color, with an eyedropper to sample a color from another wall; the same popup also lets you add, resize, reposition and remove doors and windows on that wall
 - **Furniture** — drop in beds, sofas, tables, chairs, and wardrobes from presets, drag to reposition, resize by dragging a corner, or double-click (double-tap) a piece to type its exact width/depth/height
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
@@ -25,12 +25,13 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
+- **Import from a photo** — "Import from photo" in the top bar reads a photo or scan of a floor plan with Google's Gemini and drafts a room layout from it (sign-in required; the photo is sent to the server only for this, see [Photo import](#photo-import-optional) below)
 - **Several floors** — "Floors" in the sidebar: add a floor above (it starts as the outline of the floor below, with no furniture, doors or windows), switch between floors, remove one. The 2D plan edits one floor at a time with the floor below shown as a faint dashed guide; the 3D view stacks all the floors with a slab between them and a "Show" switch to hide the upper floors and look inside the lower ones. Walls, doorways and tidy-up work within each floor, and the walkthrough walks the floor you are on
-- **Stairs** — add a straight flight to a room ("Stairs" in the sidebar): choose which way it climbs and how wide and long it is, and drag it around the room on the 2D plan. It climbs to the floor above, which gets an opening for it (shown as a dashed guide on that floor's plan, and as a real opening in 3D). In the walkthrough you walk up and down the flight between floors; its sides are railed, so you can only get on or off at the ends
+- **Stairs** — add stairs to a room ("Stairs" in the sidebar) and pick a shape: straight, L-shaped (turning left or right at a landing), U-shaped (coming back alongside) or a spiral round a post; set which way it climbs and how wide it is, and drag it around the room on the 2D plan. It works in rotated rooms too. It climbs to the floor above, which gets an opening of the same shape (shown as a dashed guide on that floor's plan, and as a real opening in 3D). In the walkthrough you walk up and down between floors; the stairs are railed along their sides, so you can only get on and off at the ends
 - **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account, sharing and photo import still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
-- **Real doors** — every doorway has a wooden door standing open square to the wall and swung into the room (once per shared doorway, in the same room the 2D plan draws its swing), and in the walkthrough the open door is something you can bump into
+- **Real doors** — every doorway has a wooden door, standing open in the 3D view and drawn with its swing on the plan (once per shared doorway, in the room it swings into). Tick "Opens the other way" to swing it out of the room instead. In the walkthrough doors start shut, swing open as you walk up to them, and shut behind you; an open door is something you can bump into. Doors on interior walls work the same way
 - **Depth in 3D** — skirting boards, door and window frames with sills, and a soft shadow on the floor where it meets each wall, so rooms read as built rather than extruded
 - **Floor finishes** — pick plain, wood planks, tiles or carpet for each room (tinted by its floor colour); the sample plan has tiles in the wet areas and kitchen, wood in the living areas and carpet in the bedrooms
 - **Drawn like an architect's plan** — in 2D, walls are solid masonry at their real thickness (the same walls the 3D view builds, so two rooms share one wall), doors show their swing, and windows are drawn as three thin lines across the gap
@@ -39,7 +40,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
 - **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: tap or click the floor to walk there (any key, the joystick or a look-drag stops it), drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
-- **Dark mode** — toggle from the navbar, applied across both views
+- **Dark mode** — toggle from the navbar, applied across both views; in the walkthrough a soft lamp goes with you so rooms stay visible
 - **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas (no zoom buttons on touch screens — just a reset-view button — and a thin margin so the plan fills the screen), a 3D view that frames the whole house to fit the screen, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a smaller joystick and a Run button
 - **Switch views** — jump between the 2D plan and 3D view with one click
 - **Crash recovery** — an error boundary catches render crashes instead of showing a blank page, with options to retry or reload
@@ -55,6 +56,8 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 | Color picker | react-colorful |
 | State management | Zustand |
 | Accounts & saved designs | Supabase (Postgres + Auth) |
+| Photo import | Vercel serverless function calling Google Gemini |
+| Hosting | Vercel (headers and caching in `vercel.json`) |
 | Testing | Vitest + React Testing Library |
 | Linting | oxlint |
 
@@ -92,6 +95,20 @@ Everything else in the app works with zero setup. Accounts and saved designs are
 Without this, "Sign in" and "My designs" still appear in the navbar, but open a panel explaining
 how to connect Supabase instead of a working form — the rest of the app is unaffected.
 
+## Photo import (optional)
+
+"Import from photo" runs through one serverless function, [`api/analyze-layout.js`](api/analyze-layout.js), on Vercel. It needs a Google Gemini API key kept **on the server only**:
+
+1. Create a key at [Google AI Studio](https://aistudio.google.com/).
+2. In your Vercel project, add it under Settings → Environment Variables as `GEMINI_API_KEY` (do not prefix it with `VITE_`: anything with that prefix is put into the browser bundle).
+3. The function checks the caller's Supabase sign-in, so the Supabase variables above must be set there too (it reads `SUPABASE_URL` / `SUPABASE_ANON_KEY`, falling back to the `VITE_` ones).
+
+Each signed-in person can import about ten photos an hour (a best-effort limit kept in memory on each server instance). Without the key, the rest of the app is unaffected and the import shows an error.
+
+## Hosting notes
+
+`vercel.json` sets the security headers (a strict Content-Security-Policy that allows only the app's own files and your Supabase project, plus `nosniff`, framing and referrer rules) and long-lived caching for the build's hashed files. The font and the 3D lighting file are kept with the app (`src/assets/fonts`, `public/env`), so the page makes no requests to other websites. If you add a new outside service, add its address to the policy there.
+
 ## Project structure
 
 ```
@@ -103,6 +120,8 @@ src/
 │   │   ├── OptionalEnvironment.jsx # The soft reflected lighting, loaded in the background so a slow or blocked download never blanks the 3D view
 │   │   ├── QuietBoundary.jsx       # Shows nothing (rather than crashing the page) if what it wraps fails
 │   │   ├── FirstPersonControls.jsx # Walkthrough camera: keyboard/touch movement, look, collisions each frame
+│   │   ├── DoorLeaf.jsx         # A door in 3D: open in the orbit view, shut until you come near in the walkthrough
+│   │   ├── walkerPresence.js    # Where the walker is, shared with the scene so doors know when to open
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
@@ -110,6 +129,7 @@ src/
 │   ├── ui/
 │   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, dark mode switch, account controls (collapses to a menu on mobile)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)
+│   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)
 │   │   ├── OpenDesignModal.jsx  # Paste a shared design link (or bare id) to open someone else's design
 │   │   ├── SharedDesignBanner.jsx # Shown when viewing a design via share link; lets the visitor save their own copy
@@ -140,20 +160,23 @@ src/
 │   └── furniture.js             # Furniture presets (type, size, color) offered in the sidebar
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
-│   ├── wallGeometry.js          # 3D wall/opening layout math (rect + L-shaped rooms)
+│   ├── wallGeometry.js          # 3D wall/opening layout math (rect, L-shaped and four-sided rooms, mitred corners)
 │   ├── planSheet.js             # The printable plan sheet: room areas and sizes, dimension lines, label layout, the page itself
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
 │   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
 │   ├── mergeGeometries.js       # Joins a wall's many boxes into one geometry, so 3D needs far fewer draw calls
 │   ├── contactShadow.js         # The soft floor shadow strip drawn beside each room-facing wall in 3D
-│   ├── doorLeaf.js              # The door itself: which room owns a shared doorway's door, and the leaf's size
+│   ├── doorLeaf.js              # The door itself: which room draws a shared doorway's door (and a shared window), and the leaf's size
+│   ├── doorSwing.js             # How a door swings open as you walk up to it and shuts behind you (the maths)
+│   ├── sharedWalls.js           # Where a four-sided or rotated room's wall lies flush against a neighbour's, so the two share one wall
+│   ├── sharedDoors.js           # Finds the wall flush against a room's wall (any shape or turn) and carries a door's place across
 │   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
 │   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
 │   ├── wallPlan2d.js            # The planned walls as flat rectangles for the 2D plan, plus door-swing arcs
 │   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps
 │   ├── cameraFit.js             # Where to put the 3D camera so the whole house just fits the screen
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
-│   ├── stairs.js                # Stairs: footprint, how high the flight is at a point, the openings they make, their edges
+│   ├── stairs.js                # Stairs (straight, L, U, spiral): their parts, how high they are at a point, the openings they make, their edges and rails
 │   ├── walkLevels.js            # Walking between floors: which floor you are on and the ground height under you
 │   ├── walkSteering.js          # Tap-to-walk: where a tap lands on the floor, and how to turn and step toward it
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
@@ -178,13 +201,18 @@ sw/
 scripts/
 └── serviceWorkerPlugin.js       # Vite plugin that produces /sw.js from the template
 
+api/
+├── analyze-layout.js            # Photo import: a Vercel serverless function that reads a floor-plan photo with Gemini
+└── _rateLimit.js                # The small in-memory limit on how many photos one person can import an hour
+
+vercel.json                      # Security headers, the content policy and caching rules
+
 supabase/
 └── schema.sql                   # `designs` table, row-level security and get_public_design — run in Supabase's SQL editor
 ```
 
 Most files under `utils/`, `constants/`, and `store/` have a matching `*.test.js` alongside them.
 
-## Coming next (Phase 2)
+## Coming next
 
-- Upload floor plan image → AI reads dimensions
 - Real 3D furniture models (furniture today is placeholder colored boxes, sized to scale)
