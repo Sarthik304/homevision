@@ -52,7 +52,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 | UI framework | React + Vite |
 | 3D engine | Three.js via React Three Fiber |
 | 3D helpers | Drei (orbit controls, lighting, grid) |
-| 2D editor | Konva.js via react-konva |
+| 2D editor | Konva.js via react-konva (Konva is pinned to 10.3.3: from 10.4.0 on, dragging with one finger on a touch screen does nothing, and the browser test covers it, so try a newer one only after `npm run e2e` passes) |
 | Color picker | react-colorful |
 | State management | Zustand |
 | Accounts & saved designs | Supabase (Postgres + Auth) |
