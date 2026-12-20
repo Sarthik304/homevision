@@ -1,5 +1,6 @@
 # Runs on every push and pull request: lint, tests and a production build — the same three checks
-# run by hand before each commit. No secrets are needed.
+# run by hand before each commit — and, separately, a check for known security problems in what ships.
+# No secrets are needed.
 name: CI
 
 on:
@@ -20,3 +21,14 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # known security problems in what ships to people (the build tools are left out: they only run on a developer's machine)
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+
