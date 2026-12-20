@@ -45,12 +45,12 @@ const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 // through the two refs HouseViewer's overlay writes into; keyboard movement is read here directly.
 // In dark mode the lights are set for looking at the house from outside, and the ceilings shut them out of the
 // rooms: walking inside would be nearly black. So, in dark mode only, a soft warm lamp goes with you.
-const LAMP_COLOR = '#ffe2b8'
+const DEFAULT_LAMP_COLOR = '#ffe2b8' // (the colour choice in the lighting menu tints it)
 const LAMP_INTENSITY = 5
 const LAMP_REACH = 12 // metres
 const LAMP_HEIGHT = 0.4 // metres above the eyes: it lights the ceiling and walls, not just what is in front of you
 
-export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, darkMode = false }) {
+export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, darkMode = false, lampColor = DEFAULT_LAMP_COLOR }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const scene = useThree((s) => s.scene)
@@ -271,5 +271,5 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     }
   })
 
-  return darkMode ? <pointLight ref={lamp} color={LAMP_COLOR} intensity={LAMP_INTENSITY} distance={LAMP_REACH} decay={1.5} /> : null
+  return darkMode ? <pointLight ref={lamp} color={lampColor} intensity={LAMP_INTENSITY} distance={LAMP_REACH} decay={1.5} /> : null
 }

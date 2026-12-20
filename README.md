@@ -21,7 +21,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting)
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
-- **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit and dark mode), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
+- **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode and the light colour), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
@@ -40,7 +40,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
 - **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: tap or click the floor to walk there (any key, the joystick or a look-drag stops it), drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
-- **Dark mode** — toggle from the navbar, applied across both views; in the walkthrough a soft lamp goes with you so rooms stay visible
+- **Lighting** — one navbar button: neutral, warm or cold light in the 3D view and walkthrough, and dark mode (applied across both views; at night a soft lamp, tinted to match, goes with you in the walkthrough so rooms stay visible)
 - **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas (no zoom buttons on touch screens — just a reset-view button — and a thin margin so the plan fills the screen), a 3D view that frames the whole house to fit the screen, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a smaller joystick and a Run button
 - **Switch views** — jump between the 2D plan and 3D view with one click
 - **Crash recovery** — an error boundary catches render crashes instead of showing a blank page, with options to retry or reload
@@ -127,7 +127,7 @@ src/
 │   ├── editor/
 │   │   └── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
 │   ├── ui/
-│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, dark mode switch, account controls (collapses to a menu on mobile)
+│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), account controls (collapses to a menu on mobile)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)
 │   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)

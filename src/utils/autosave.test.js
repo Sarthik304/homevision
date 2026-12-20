@@ -25,6 +25,16 @@ describe('autosave', () => {
     expect(restored.darkMode).toBe(true)
   })
 
+  it('brings back the colour of the light, and uses neutral for an old save or an unknown one', () => {
+    writeAutosave({ ...house(), lightTone: 'warm' })
+    expect(readAutosave().lightTone).toBe('warm')
+
+    localStorage.setItem('homevision:autosave', JSON.stringify({ rooms: [] })) // saved before the light colours existed
+    expect(readAutosave().lightTone).toBe('neutral')
+    localStorage.setItem('homevision:autosave', JSON.stringify({ rooms: [], lightTone: 'green' }))
+    expect(readAutosave().lightTone).toBe('neutral')
+  })
+
   it('can be cleared', () => {
     writeAutosave(house())
     clearAutosave()

@@ -9,7 +9,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 const USER = { id: 'user-1', email: 'a@b.com' }
 
 beforeEach(() => {
-  useHouseStore.setState({ activeView: '2d', darkMode: false, unit: 'm' })
+  useHouseStore.setState({ activeView: '2d', darkMode: false, lightTone: 'neutral', unit: 'm' })
   useAuthStore.setState({ user: null, initializing: false, signOut: vi.fn() })
   useDesignsStore.setState({
     activeDesignId: null,
@@ -86,5 +86,51 @@ describe('Navbar undo / redo buttons', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
     expect(undo).toHaveBeenCalledTimes(1)
     expect(redo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Navbar lighting menu', () => {
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Lighting/ }))
+
+  it('is closed until the Lighting button is pressed', () => {
+    render(<Navbar />)
+    expect(screen.queryByRole('button', { name: /Warm/ })).not.toBeInTheDocument()
+    open()
+    expect(screen.getByRole('button', { name: /Neutral/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Warm/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /Cold/ })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('picks the warm or cold light and shows which one is on', () => {
+    render(<Navbar />)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: /Warm/ }))
+    expect(useHouseStore.getState().lightTone).toBe('warm')
+    expect(screen.getByRole('button', { name: /Warm/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Neutral/ })).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: /Cold/ }))
+    expect(useHouseStore.getState().lightTone).toBe('cold')
+  })
+
+  it('turns dark mode on and off from the same menu, keeping the chosen colour', () => {
+    render(<Navbar />)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: /Cold/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }))
+    expect(useHouseStore.getState()).toMatchObject({ darkMode: true, lightTone: 'cold' })
+    fireEvent.click(screen.getByRole('button', { name: /Dark mode/ }))
+    expect(useHouseStore.getState().darkMode).toBe(false)
+  })
+
+  it('closes on Escape and when you click elsewhere', () => {
+    render(<Navbar />)
+    open()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: /Warm/ })).not.toBeInTheDocument()
+
+    open()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('button', { name: /Warm/ })).not.toBeInTheDocument()
   })
 })

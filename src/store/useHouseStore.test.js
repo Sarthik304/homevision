@@ -18,6 +18,28 @@ function getRoom(id) {
   return useHouseStore.getState().rooms.find((r) => r.id === id)
 }
 
+describe('setLightTone', () => {
+  it('starts neutral and takes warm and cold', () => {
+    expect(useHouseStore.getState().lightTone).toBe('neutral')
+    useHouseStore.getState().setLightTone('warm')
+    expect(useHouseStore.getState().lightTone).toBe('warm')
+    useHouseStore.getState().setLightTone('cold')
+    expect(useHouseStore.getState().lightTone).toBe('cold')
+  })
+
+  it('ignores a colour it does not know', () => {
+    useHouseStore.getState().setLightTone('warm')
+    useHouseStore.getState().setLightTone('green')
+    expect(useHouseStore.getState().lightTone).toBe('warm')
+  })
+
+  it('is independent of dark mode', () => {
+    useHouseStore.getState().setLightTone('cold')
+    useHouseStore.getState().toggleDarkMode()
+    expect(useHouseStore.getState()).toMatchObject({ lightTone: 'cold', darkMode: true })
+  })
+})
+
 describe('setUnit', () => {
   it('sets the display unit, with the app starting in feet', () => {
     expect(initialState.unit).toBe('ft') // the starting plan is drawn in feet

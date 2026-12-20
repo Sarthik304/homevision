@@ -25,6 +25,7 @@ import { PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import { ENVIRONMENT_FILE } from '../../constants/environment'
+import { lightingFor } from '../../utils/lighting'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -314,6 +315,7 @@ const selectHouseViewerState = (s) => ({
   updateInteriorWindow: s.updateInteriorWindow,
   removeInteriorWindow: s.removeInteriorWindow,
   darkMode: s.darkMode,
+  lightTone: s.lightTone,
   unit: s.unit,
 })
 
@@ -348,9 +350,11 @@ export default function HouseViewer() {
     updateInteriorWindow,
     removeInteriorWindow,
     darkMode,
+    lightTone,
     unit,
   } = useHouseStore(useShallow(selectHouseViewerState))
   const color = getColors(darkMode)
+  const light = lightingFor(lightTone, darkMode)
   const containerRef = useRef(null)
   const layoutVersion = useHouseStore((s) => s.layoutVersion)
   const isMobile = useIsMobile()
@@ -663,16 +667,16 @@ export default function HouseViewer() {
         {/* sky-to-ground ambient instead of a flat fill, so unlit surfaces still read as
             "up" vs "down" the way they do outdoors */}
         <hemisphereLight
-          color={darkMode ? '#3a4a6b' : '#cfe3f7'}
-          groundColor={darkMode ? '#15151a' : '#a89478'}
-          intensity={darkMode ? 0.35 : 0.6}
+          color={light.sky}
+          groundColor={light.ground}
+          intensity={light.ambient}
         />
 
         {/* key light: a warm high-angle sun, the only shadow-caster */}
         <directionalLight
           position={[14, 22, 9]}
-          intensity={darkMode ? 0.55 : 1.2}
-          color={darkMode ? '#aebbff' : '#fff3e0'}
+          intensity={light.keyPower}
+          color={light.key}
           castShadow
           shadow-mapSize={isMobile ? MOBILE_SHADOW_MAP : DESKTOP_SHADOW_MAP}
           shadow-camera-left={-30}
@@ -688,9 +692,9 @@ export default function HouseViewer() {
 
         {/* fill light: cool and dim, no shadow — softens the key light's shadow side the way
             bounced sky light would, instead of leaving it flat black */}
-        <directionalLight position={[-12, 10, -8]} intensity={darkMode ? 0.12 : 0.28} color={darkMode ? '#6d7fff' : '#dbe8ff'} />
+        <directionalLight position={[-12, 10, -8]} intensity={light.fillPower} color={light.fill} />
 
-        <OptionalEnvironment files={ENVIRONMENT_FILE} environmentIntensity={darkMode ? 0.2 : 0.35} />
+        <OptionalEnvironment files={ENVIRONMENT_FILE} environmentIntensity={light.environment} />
 
         <Grid
           args={[100, 100]}
@@ -751,6 +755,7 @@ export default function HouseViewer() {
             lookInputRef={lookInputRef}
             presenceRef={presenceRef}
             darkMode={darkMode}
+            lampColor={light.lamp}
           />
         )}
       </Canvas>

@@ -107,14 +107,37 @@ await step('walkthrough starts, moves with W and turns with the arrow keys', asy
 })
 await step('walkthrough exits with Escape back to the orbit view', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 }); return true })
 
-// ---- dark mode
+// ---- lighting: dark mode, warm and cold light, all from one button
+const lightingMenu = () => page.getByRole('button', { name: /^Lighting/ })
+const chooseLight = async (name) => { await lightingMenu().click(); await page.getByRole('button', { name }).click(); await page.keyboard.press('Escape'); await page.waitForTimeout(800) }
 await step('dark mode switches the whole app and back', async () => {
   const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  await page.getByRole('button', { name: /dark mode/i }).click(); await page.waitForTimeout(800)
+  await chooseLight('Dark mode')
   const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   await snap()
-  await page.getByRole('button', { name: /light mode/i }).click(); await page.waitForTimeout(600)
+  await chooseLight('Dark mode')
   return lightBg !== darkBg
+})
+await step('warm and cold light change the 3D view, and neutral brings the original back', async () => {
+  await page.waitForTimeout(1000)
+  const neutral = await snap()
+  await chooseLight(/^Warm/); const warm = await snap()
+  await chooseLight(/^Cold/); const cold = await snap()
+  await chooseLight(/^Neutral/); const back = await snap()
+  return new Set([neutral, warm, cold]).size === 3 && Math.abs(back - neutral) < neutral * 0.02 ? `${neutral} / ${warm} / ${cold} bytes` : false
+})
+await step('the light menu shows which colour is on, and closes with Escape', async () => {
+  await chooseLight(/^Cold/)
+  await lightingMenu().click()
+  const on = await page.getByRole('button', { name: /^Cold/ }).getAttribute('aria-pressed')
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+  return on === 'true' && (await page.getByRole('button', { name: /^Warm/ }).count()) === 0
+})
+await step('the chosen light colour is remembered after a reload', async () => {
+  await page.waitForTimeout(1500)
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave')).lightTone)
+  await chooseLight(/^Neutral/); await page.waitForTimeout(1500)
+  return saved === 'cold'
 })
 
 // ---- persistence

@@ -1,5 +1,6 @@
 import { sanitizeRooms } from './sanitizeRooms'
 import { UNIT_OPTIONS } from './units'
+import { DEFAULT_LIGHT_TONE, isLightTone } from './lighting'
 
 // The house you're working on is kept in the browser (localStorage) as you edit, so a refresh, a
 // closed tab or a phone that reclaims the page doesn't throw it away. Storage can be blocked
@@ -7,7 +8,7 @@ import { UNIT_OPTIONS } from './units'
 // carries on without saving.
 const KEY = 'homevision:autosave'
 
-// -> { rooms, unit, darkMode } as last saved, or null when there is nothing usable
+// -> { rooms, unit, darkMode, lightTone } as last saved, or null when there is nothing usable
 export function readAutosave() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY))
@@ -17,15 +18,16 @@ export function readAutosave() {
       rooms,
       unit: UNIT_OPTIONS.some((option) => option.key === data.unit) ? data.unit : undefined,
       darkMode: data.darkMode === true,
+      lightTone: isLightTone(data.lightTone) ? data.lightTone : DEFAULT_LIGHT_TONE,
     }
   } catch {
     return null
   }
 }
 
-export function writeAutosave({ rooms, unit, darkMode }) {
+export function writeAutosave({ rooms, unit, darkMode, lightTone }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode }))
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode, lightTone }))
     return true
   } catch {
     return false

@@ -7,6 +7,7 @@ import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
 import { findAdjacentWall, isPlainRect } from '../utils/roomAdjacency'
 import { findFlushWall } from '../utils/sharedDoors'
 import { clearAutosave, readAutosave } from '../utils/autosave'
+import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { tidyRooms } from '../utils/tidyRooms'
 import { clampStair, newStair } from '../utils/stairs'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
@@ -299,10 +300,15 @@ const useHouseStore = create((set, get) => ({
   selectedFurnitureId: null,
   activeView: '2d',
   darkMode: saved?.darkMode ?? false,
+  lightTone: saved?.lightTone ?? DEFAULT_LIGHT_TONE, // colour of the light in 3D: 'neutral' | 'warm' | 'cold' (see utils/lighting.js)
   unit: saved?.unit ?? 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
   viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
   toggleDarkMode: () => set((state) => ({ darkMode: !state.darkMode })),
+
+  setLightTone: (tone) => {
+    if (isLightTone(tone)) set({ lightTone: tone })
+  },
 
   setUnit: (unit) => set({ unit }),
 

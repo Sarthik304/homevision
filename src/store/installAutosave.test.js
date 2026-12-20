@@ -42,6 +42,12 @@ describe('installAutosave', () => {
     expect(readAutosave()).toMatchObject({ unit: 'ft', darkMode: true })
   })
 
+  it('also saves the colour of the light', () => {
+    useHouseStore.getState().setLightTone('cold')
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ lightTone: 'cold' })
+  })
+
   it('does not save for changes that are not part of the house', () => {
     useHouseStore.getState().selectRoom(1)
     useHouseStore.getState().setActiveView('3d')
