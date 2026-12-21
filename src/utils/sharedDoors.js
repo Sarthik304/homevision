@@ -69,10 +69,3 @@ export function findFlushWalls(rooms, room, key) {
   })
   return found.sort((a, b) => b.overlap - a.overlap)
 }
-
-// The wall of a neighbouring room that lies flush against `room`'s wall `key`, for rooms of any shape or turn:
-// { room, wallKey, toThem, fromThem } — the two functions carry a door's offset from this wall to theirs and back —
-// or null. Where several rooms touch the wall the one along most of it wins.
-export function findFlushWall(rooms, room, key) {
-  return findFlushWalls(rooms, room, key)[0] ?? null
-}

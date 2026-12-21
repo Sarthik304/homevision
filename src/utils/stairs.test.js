@@ -20,12 +20,11 @@ import {
   stairOutline,
   stairParts,
   stairPath,
-  stairProgress,
+  partProgress,
   stairRails,
   stairColumn,
   spiralOpening,
   SPIRAL_CORE,
-  stairRampHeight,
   stairRect,
   stairSize,
   stairSteps,
@@ -40,6 +39,10 @@ import { STOREY_HEIGHT } from '../constants/levels'
 
 const room = (extra = {}) => ({ id: 1, x: 2, y: 1, width: 6, height: 8, ...extra })
 const stair = (extra = {}) => ({ id: 's', x: 1, y: 1, width: 1, length: 4, direction: 'n', ...extra })
+
+// how far along a straight stair (or the first flight of a turned one) a point is, and how high above the floor its surface is there
+const stairProgress = (rm, st, px, py) => partProgress(stairFlights(rm, st)[0], px, py)
+const stairRampHeight = (rm, st, px, py) => heightOnFlights(stairFlights(rm, st), px, py)
 
 describe('stair geometry', () => {
   it('risers add up to one storey', () => {

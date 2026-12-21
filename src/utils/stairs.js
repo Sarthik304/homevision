@@ -170,9 +170,6 @@ export function partProgress(part, px, py) {
   return Math.max(0, Math.min(1, along / length))
 }
 
-// how far along a straight stair (or the first flight of a turned one) a point is (house coordinates)
-export const stairProgress = (room, stair, px, py) => partProgress(stairFlights(room, stair)[0], px, py)
-
 // how high above the floor the stair's surface is at (px, py), or null off the stair: a smooth ramp up a
 // flight, flat on a landing — for walking
 export function heightOnFlights(flights, px, py) {
@@ -181,7 +178,6 @@ export function heightOnFlights(flights, px, py) {
   const climbed = part.heading ? partProgress(part, px, py) * (part.to - part.from) : 0
   return (part.from + climbed) * STOREY_HEIGHT
 }
-export const stairRampHeight = (room, stair, px, py) => heightOnFlights(stairFlights(room, stair), px, py)
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 

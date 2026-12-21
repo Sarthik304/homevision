@@ -50,7 +50,4 @@ export function getColors(darkMode) {
   return darkMode ? darkColors : lightColors
 }
 
-export const font =
-  "'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-
 export const radius = { sm: 4, md: 8, pill: 999 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { doorAxis, findFlushWall } from './sharedDoors'
+import { doorAxis, findFlushWalls } from './sharedDoors'
+
+// the neighbour whose wall lies along most of this one, or null
+const findFlushWall = (rooms, mine, key) => findFlushWalls(rooms, mine, key)[0] ?? null
 
 const walls = { top: true, right: true, bottom: true, left: true }
 const room = (id, x, y, width, height, extra = {}) => ({ id, name: `r${id}`, x, y, width, height, shape: 'rect', rotation: 0, walls, doors: [], windows: [], interiorWalls: [], furniture: [], ...extra })
