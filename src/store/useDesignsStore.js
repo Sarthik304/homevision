@@ -13,6 +13,9 @@ const useDesignsStore = create((set, get) => ({
   designs: [], // [{ id, name, updated_at, is_public }] for the signed-in user, newest first
   loadingDesigns: false,
   savingDesign: false,
+  saveError: null, // why the last save failed, until the next one goes through
+  savedAt: null, // when this session last saved the design (milliseconds), for the header's "Saved 2:41 pm"
+  savedRooms: null, // the rooms as last saved or opened: the plan is "unsaved" once the house is no longer this
   deletingAllDesigns: false,
   designsError: null,
   activeDesignId: null,
@@ -56,11 +59,17 @@ const useDesignsStore = create((set, get) => ({
           .single()
 
     if (!error) {
-      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null })
+      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, savedAt: Date.now(), savedRooms: rooms })
       get().fetchDesigns(userId)
     }
-    set({ savingDesign: false, designsError: error?.message ?? null })
+    set({ savingDesign: false, designsError: error?.message ?? null, saveError: error?.message ?? null })
     return !error
+  },
+
+  // the header's Save: the open design keeps its name; a new one (or a copy of someone's shared design) gets one
+  saveCurrentDesign: (userId) => {
+    const { activeDesignName, sharedDesign } = get()
+    return get().saveDesign(userId, activeDesignName ?? sharedDesign?.name ?? 'Untitled design')
   },
 
   loadDesign: async (designId) => {
@@ -81,7 +90,7 @@ const useDesignsStore = create((set, get) => ({
       return false
     }
     useHouseStore.getState().loadRooms(rooms)
-    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null })
+    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, saveError: null, savedAt: null, savedRooms: useHouseStore.getState().rooms })
     return true
   },
 
@@ -112,7 +121,7 @@ const useDesignsStore = create((set, get) => ({
       return false
     }
     useHouseStore.getState().loadRooms(rooms)
-    set({ activeDesignId: null, activeDesignName: null, sharedDesign: { id: data.id, name: data.name } })
+    set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: data.id, name: data.name } })
     return true
   },
 
@@ -122,7 +131,7 @@ const useDesignsStore = create((set, get) => ({
     if (!supabase) return
     const { error } = await supabase.from('designs').delete().eq('id', designId)
     if (!error) {
-      if (get().activeDesignId === designId) set({ activeDesignId: null, activeDesignName: null })
+      if (get().activeDesignId === designId) set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null })
       get().fetchDesigns(userId)
     }
     set({ designsError: error?.message ?? null })
@@ -136,13 +145,13 @@ const useDesignsStore = create((set, get) => ({
     set({
       deletingAllDesigns: false,
       designsError: error?.message ?? null,
-      ...(error ? {} : { designs: [], activeDesignId: null, activeDesignName: null }),
+      ...(error ? {} : { designs: [], activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null }),
     })
     return !error
   },
 
   startNewDesign: () =>
-    set({ activeDesignId: null, activeDesignName: null, sharedDesign: null, sharedDesignError: null }),
+    set({ activeDesignId: null, activeDesignName: null, sharedDesign: null, sharedDesignError: null, saveError: null, savedAt: null, savedRooms: null }),
 
   // cleared on sign-out
   reset: () =>
@@ -151,6 +160,9 @@ const useDesignsStore = create((set, get) => ({
       activeDesignId: null,
       activeDesignName: null,
       designsError: null,
+      saveError: null,
+      savedAt: null,
+      savedRooms: null,
       sharedDesign: null,
       sharedDesignError: null,
     }),

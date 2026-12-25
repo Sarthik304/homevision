@@ -10,7 +10,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok),
 const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 160)) } }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const context = await browser.newContext({ viewport: { width: 1000, height: 650 } })
+const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1280px, below that it folds into a menu)
 await context.route('**/env/*.hdr', (r) => r.abort())
 const page = await context.newPage()
 page.setDefaultTimeout(90000) // drawing in 3D without a graphics card can be slow: wait for things rather than guess how long they take
@@ -72,6 +72,15 @@ await step('the zoom buttons switch off at 300% and at 25%, and come back on', a
   const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0 && (await page.getByText('min', { exact: true }).isVisible()) && /Already as far/.test(await zoomOut.getAttribute('title'))
   await page.getByRole('button', { name: 'Reset view' }).click(); await page.waitForTimeout(400) // (back to the framing the next steps expect)
   return atMax && backOn && atMin ? '300% and 25%' : false
+})
+
+// ---- Save, in the header for everyone
+await step('the header offers "Save free — create account", which opens the sign-up (or says accounts are not set up)', async () => {
+  await page.getByRole('button', { name: 'Save free — create account' }).click(); await page.waitForTimeout(500)
+  const dialog = (await page.getByText('Create account').count()) > 0 || (await page.getByText("Accounts aren't set up yet").count()) > 0
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Close' }).first().click({ timeout: 1500 }).catch(() => {}) // (in case Escape did not close it)
+  return dialog
 })
 
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some

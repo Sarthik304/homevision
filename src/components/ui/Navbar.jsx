@@ -6,6 +6,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import AuthModal from '../auth/AuthModal'
 import DesignsPanel from '../auth/DesignsPanel'
 import OpenDesignModal from './OpenDesignModal'
+import SaveButton from './SaveButton'
 import Modal from './Modal'
 import { getColors, radius } from '../../theme'
 import { smallSolidButtonStyle } from './uiStyles'
@@ -13,6 +14,7 @@ import { shareLinkFor } from '../../utils/shareLink'
 import { UNIT_OPTIONS } from '../../utils/units'
 import { LIGHT_TONES } from '../../utils/lighting'
 import useIsMobile from '../../hooks/useIsMobile'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 
 const secondaryBtnStyle = (color) => ({
@@ -88,7 +90,16 @@ export default function Navbar() {
   )
   const color = getColors(darkMode)
   const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'open-design' | 'import-photo'
+  const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
+  const [saveAfterSignIn, setSaveAfterSignIn] = useState(false)
   const isMobile = useIsMobile()
+  // Everything fits across the bar from 1280px signed out, 1340px signed in (a public design's "Open share link" button
+  // needs 120px more); narrower than that — a small laptop, a tablet — the controls fold into the ⋯ menu as on a phone,
+  // with Save always in sight.
+  const activeDesignIsPublic = designs.find((d) => d.id === activeDesignId)?.is_public ?? false
+  const narrowDesktop = useMediaQuery(`(max-width: ${user ? (activeDesignIsPublic ? 1459 : 1339) : 1279}px)`)
+  const collapsed = isMobile || narrowDesktop
+  const roomyDesktop = useMediaQuery('(min-width: 1700px)') // wide enough for a hint about the plan in the bar too
   const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
   const [menuOpen, setMenuOpen] = useState(false)
   const [unitMenuOpen, setUnitMenuOpen] = useState(false)
@@ -102,18 +113,25 @@ export default function Navbar() {
     if (user) fetchDesigns(user.id)
   }, [user, fetchDesigns])
 
+  // someone who came in through "Save free" gets what they came for, without having to press Save again
+  useEffect(() => {
+    if (!saveAfterSignIn || !user) return
+    setSaveAfterSignIn(false)
+    useDesignsStore.getState().saveCurrentDesign(user.id)
+  }, [saveAfterSignIn, user])
+
   // close the overflow menu whenever the viewport grows back to desktop width
   useEffect(() => {
-    if (!isMobile) setMenuOpen(false)
-  }, [isMobile])
+    if (!collapsed) setMenuOpen(false)
+  }, [collapsed])
 
   // close the unit dropdown when the overflow menu it may be nested in closes
   useEffect(() => {
-    if (isMobile && !menuOpen) {
+    if (collapsed && !menuOpen) {
       setUnitMenuOpen(false)
       setLightMenuOpen(false)
     }
-  }, [isMobile, menuOpen])
+  }, [collapsed, menuOpen])
 
   // the lighting menu closes when you click elsewhere or press Escape
   useEffect(() => {
@@ -131,8 +149,6 @@ export default function Navbar() {
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [lightMenuOpen])
-
-  const activeDesignIsPublic = designs.find((d) => d.id === activeDesignId)?.is_public ?? false
 
   const openModalFromMenu = (name) => {
     setMenuOpen(false)
@@ -157,7 +173,7 @@ export default function Navbar() {
         </button>
 
         {unitMenuOpen && (
-          <MenuPanel color={color} inFlow={isMobile} minWidth={150}>
+          <MenuPanel color={color} inFlow={collapsed} minWidth={150}>
             {UNIT_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
@@ -192,7 +208,7 @@ export default function Navbar() {
         </button>
 
         {lightMenuOpen && (
-          <MenuPanel color={color} inFlow={isMobile} minWidth={190}>
+          <MenuPanel color={color} inFlow={collapsed} minWidth={190}>
             <div style={{ fontSize: 11, color: color.muted, padding: '2px 10px 4px' }}>Colour of the light in 3D</div>
             {LIGHT_TONES.map((tone) => {
               const active = tone.key === lightTone
@@ -254,25 +270,27 @@ export default function Navbar() {
         <div
           style={{
             display: 'flex',
-            alignItems: isMobile ? 'stretch' : 'center',
-            flexDirection: isMobile ? 'column' : 'row',
+            alignItems: collapsed ? 'stretch' : 'center',
+            flexDirection: collapsed ? 'column' : 'row',
             gap: 8,
           }}
         >
           {user ? (
             <>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: color.muted,
-                  maxWidth: isMobile ? '100%' : 140,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {user.email}
-              </span>
+              {collapsed && ( // (across the bar there is no room for it: it is in the Sign out tooltip)
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: color.muted,
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {user.email}
+                </span>
+              )}
               {activeDesignIsPublic && (
                 <button
                   className="pixel-btn"
@@ -308,7 +326,7 @@ export default function Navbar() {
                   setMenuOpen(false)
                   signOut()
                 }}
-                title="Sign out"
+                title={`Sign out ${user.email}`}
                 style={secondaryBtn}
               >
                 Sign out
@@ -317,7 +335,10 @@ export default function Navbar() {
           ) : (
             <button
               className="pixel-btn"
-              onClick={() => openModalFromMenu('auth')}
+              onClick={() => {
+                setAuthFromSave(false)
+                openModalFromMenu('auth')
+              }}
               style={{ ...smallSolidButtonStyle(color, '6px 14px'), whiteSpace: 'normal' }}
             >
               Sign in
@@ -338,7 +359,7 @@ export default function Navbar() {
           display: 'flex',
           alignItems: 'center',
           padding: isMobile ? '0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left))' : '0 20px',
-          gap: isMobile ? 10 : 16,
+          gap: isMobile ? 10 : 12,
         }}
       >
         <div
@@ -408,15 +429,29 @@ export default function Navbar() {
           ))}
         </div>
 
-        {!isMobile && (
-          <div style={{ fontSize: 12, color: color.muted, marginLeft: 'auto' }}>
-            {activeView === '3d'
-              ? 'Drag to rotate · Scroll to zoom · Right-click to pan'
-              : 'Click a room to select · Drag to reposition'}
-          </div>
+        {!initializing && (
+          <SaveButton
+            color={color}
+            compact={isMobile}
+            onNeedAccount={() => {
+              setAuthFromSave(true)
+              setModal('auth')
+            }}
+          />
         )}
 
-        {isMobile ? (
+        {!collapsed &&
+          (roomyDesktop ? (
+            <div style={{ fontSize: 12, color: color.muted, marginLeft: 'auto' }}>
+              {activeView === '3d'
+                ? 'Drag to rotate · Scroll to zoom · Right-click to pan'
+                : 'Click a room to select · Drag to reposition'}
+            </div>
+          ) : (
+            <div style={{ flex: 1 }} /> // (pushes the controls to the right)
+          ))}
+
+        {collapsed ? (
           <button
             className="pixel-btn"
             onClick={() => setMenuOpen((o) => !o)}
@@ -431,7 +466,7 @@ export default function Navbar() {
         )}
       </div>
 
-      {isMobile && menuOpen && (
+      {collapsed && menuOpen && (
         <div
           className="pixel-shadow"
           style={{
@@ -457,7 +492,14 @@ export default function Navbar() {
         </div>
       )}
 
-      {modal === 'auth' && <AuthModal onClose={() => setModal(null)} color={color} />}
+      {modal === 'auth' && (
+        <AuthModal
+          onClose={() => setModal(null)}
+          color={color}
+          initialMode={authFromSave ? 'sign-up' : 'sign-in'}
+          onSignedIn={() => authFromSave && setSaveAfterSignIn(true)}
+        />
+      )}
       {modal === 'designs' && user && <DesignsPanel onClose={() => setModal(null)} color={color} />}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}
       {/* import-from-photo is paused for now — swap this back to <ImportPhotoModal /> (still in

@@ -20,6 +20,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away with a brief highlight on the plan, its name ready to type over (on a computer; on a phone the settings sheet folds away so you can see where it landed, and ⚙ brings it back), and the plan re-frames to show it if it landed off-screen
+- **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1300 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour and whether room names show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
@@ -132,11 +133,12 @@ src/
 │   │   ├── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
 │   │   └── RoomFlash.jsx        # The brief highlight that fades over a room just added
 │   ├── ui/
-│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), account controls (collapses to a menu on mobile)
+│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), the Save button, account controls (the rest collapses to a menu on phones and below ~1300 px)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)
 │   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)
 │   │   ├── OpenDesignModal.jsx  # Paste a shared design link (or bare id) to open someone else's design
+│   │   ├── SaveButton.jsx       # The top bar's Save: offers a free account when signed out, shows Saving… / Saved 2:41 pm when signed in
 │   │   ├── SharedDesignBanner.jsx # Shown when viewing a design via share link; lets the visitor save their own copy
 │   │   ├── DimensionInput.jsx   # Number input for exact width/depth/height, clamped on blur
 │   │   ├── FurnitureCatalog.jsx # Furniture presets as little cards (colour, name, size), shared by the sidebar and the 3D view's add-furniture picker
@@ -195,6 +197,7 @@ src/
 │   ├── sharedOpenings.js        # Doorways and windows in a wall two rooms share: one opening through both halves, kept in step
 │   ├── doorInteraction.js       # Which door the walker is at, for opening and shutting it with the E key
 │   ├── wallTrim.js              # Skirting boards, door/window frames and sills as plain boxes, for the 3D walls
+│   ├── saveStatus.js            # The words beside the Save button: Saving…, Saved 2:41 pm, Unsaved changes, Couldn't save
 │   ├── autosave.js              # Reads/writes the house kept in the browser (localStorage), guarded against full/blocked storage
 │   ├── wallPlan2d.js            # The planned walls as flat rectangles for the 2D plan, plus door-swing arcs
 │   ├── wallPlan.js              # Plans every room's walls together: one shared wall between rooms, clean corners, no overlaps

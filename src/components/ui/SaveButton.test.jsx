@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import SaveButton from './SaveButton'
+import { getColors } from '../../theme'
+import useHouseStore from '../../store/useHouseStore'
+import useAuthStore from '../../store/useAuthStore'
+import useDesignsStore from '../../store/useDesignsStore'
+
+const USER = { id: 'user-1', email: 'a@b.com' }
+const color = getColors(false)
+const saveCurrentDesign = vi.fn()
+const ROOMS = [{ id: 1, name: 'Hall' }]
+
+beforeEach(() => {
+  saveCurrentDesign.mockReset()
+  useHouseStore.setState({ rooms: ROOMS })
+  useAuthStore.setState({ user: null })
+  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, saveCurrentDesign })
+})
+
+describe('SaveButton signed out', () => {
+  it('offers a free account, and asks the header to open the sign-up', () => {
+    const onNeedAccount = vi.fn()
+    render(<SaveButton color={color} onNeedAccount={onNeedAccount} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save free — create account' }))
+
+    expect(onNeedAccount).toHaveBeenCalledTimes(1)
+    expect(saveCurrentDesign).not.toHaveBeenCalled()
+  })
+
+  it('says just Save on a phone, and says in its tooltip that the plan is already kept in the browser', () => {
+    render(<SaveButton color={color} compact onNeedAccount={() => {}} />)
+    const button = screen.getByRole('button', { name: 'Save free — create account' })
+    expect(button).toHaveTextContent(/^Save$/)
+    expect(button.title).toMatch(/already kept in this browser/)
+  })
+})
+
+describe('SaveButton signed in', () => {
+  beforeEach(() => useAuthStore.setState({ user: USER }))
+
+  it('saves the plan to the account, and says it has not been saved yet', () => {
+    render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved yet')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+
+    expect(saveCurrentDesign).toHaveBeenCalledWith('user-1')
+  })
+
+  it('says Saving… while the save is on its way, and will not take a second click', () => {
+    useDesignsStore.setState({ savingDesign: true })
+    render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+    expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled()
+  })
+
+  it('says when it was saved, until the plan changes', () => {
+    const at = new Date(2026, 11, 25, 14, 41).getTime()
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: at, savedRooms: ROOMS })
+    render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved \d/)
+  })
+
+  it('goes back to "Unsaved changes" when the plan is edited after a save', async () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: Date.now(), savedRooms: ROOMS })
+    const { rerender } = render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ rooms: [{ ...ROOMS[0], name: 'Hallway' }] })
+    rerender(<SaveButton color={color} />)
+
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument()
+  })
+
+  it('says why a save failed, and keeps the button ready to try again', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedRooms: ROOMS, saveError: 'offline' })
+    render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent("Couldn't save")
+    expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('title', 'offline')
+    expect(screen.getByRole('button', { name: /^Save/ })).toBeEnabled()
+  })
+
+  it('on a phone, the button itself shows the state, since there is no room for words beside it', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedRooms: ROOMS })
+    render(<SaveButton color={color} compact />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Save/ })).toHaveTextContent('Saved ✓')
+  })
+})

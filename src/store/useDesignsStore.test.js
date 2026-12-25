@@ -38,6 +38,9 @@ beforeEach(() => {
     designsError: null,
     activeDesignId: null,
     activeDesignName: null,
+    saveError: null,
+    savedAt: null,
+    savedRooms: null,
     sharedDesign: null,
     sharedDesignError: null,
   })
@@ -88,6 +91,58 @@ describe('saveDesign', () => {
 
     expect(useDesignsStore.getState().activeDesignId).toBe('existing-id')
     expect(useDesignsStore.getState().activeDesignName).toBe('Renamed')
+  })
+})
+
+describe('what the header\'s Save button shows', () => {
+  it('remembers when, and what, was saved, so a later edit can be told from it', async () => {
+    mockFrom
+      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Mine' }, error: null }))
+      .mockReturnValueOnce(chainable({ data: [], error: null }))
+    const before = Date.now()
+
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+
+    const { savedAt, savedRooms, saveError } = useDesignsStore.getState()
+    expect(savedAt).toBeGreaterThanOrEqual(before)
+    expect(savedRooms).toBe(useHouseStore.getState().rooms)
+    expect(saveError).toBeNull()
+  })
+
+  it('keeps the reason a save failed, and the earlier save, until one goes through', async () => {
+    useDesignsStore.setState({ savedAt: 123, savedRooms: [] })
+    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'offline' } }))
+
+    const ok = await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+
+    expect(ok).toBe(false)
+    expect(useDesignsStore.getState()).toMatchObject({ saveError: 'offline', savedAt: 123, savingDesign: false })
+
+    mockFrom
+      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Mine' }, error: null }))
+      .mockReturnValueOnce(chainable({ data: [], error: null }))
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(useDesignsStore.getState().saveError).toBeNull()
+  })
+
+  it('saveCurrentDesign keeps the open design\'s name, and names a new one', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'new-id', name: 'Untitled design' }, error: null }))
+    await useDesignsStore.getState().saveCurrentDesign(USER_ID)
+    expect(useDesignsStore.getState().activeDesignName).toBe('Untitled design')
+
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'My flat' })
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'My flat' }, error: null }))
+    await useDesignsStore.getState().saveCurrentDesign(USER_ID)
+    expect(useDesignsStore.getState().activeDesignName).toBe('My flat')
+  })
+
+  it('a design just opened counts as saved, and starting a new one does not', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useDesignsStore.getState().savedRooms).toBe(useHouseStore.getState().rooms)
+
+    useDesignsStore.getState().startNewDesign()
+    expect(useDesignsStore.getState()).toMatchObject({ savedRooms: null, savedAt: null })
   })
 })
 

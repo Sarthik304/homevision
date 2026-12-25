@@ -5,7 +5,8 @@ import { supabase } from '../../lib/supabaseClient'
 import Modal from '../ui/Modal'
 import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
-export default function AuthModal({ onClose, color }) {
+// `initialMode` is which tab opens first; `onSignedIn` is called once someone is in (signed in, or signed up with no email to confirm)
+export default function AuthModal({ onClose, color, initialMode = 'sign-in', onSignedIn }) {
   const { signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
     useShallow((s) => ({
       signIn: s.signIn,
@@ -15,7 +16,7 @@ export default function AuthModal({ onClose, color }) {
       clearAuthError: s.clearAuthError,
     }))
   )
-  const [mode, setMode] = useState('sign-in') // 'sign-in' | 'sign-up'
+  const [mode, setMode] = useState(initialMode) // 'sign-in' | 'sign-up'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState(null)
@@ -49,12 +50,16 @@ export default function AuthModal({ onClose, color }) {
     setNotice(null)
     if (mode === 'sign-in') {
       const { ok } = await signIn(email, password)
-      if (ok) onClose()
+      if (ok) {
+        onSignedIn?.()
+        onClose()
+      }
     } else {
       const { ok, needsConfirmation } = await signUp(email, password)
       if (ok && needsConfirmation) {
         setNotice('Check your email to confirm your account, then sign in.')
       } else if (ok) {
+        onSignedIn?.()
         onClose()
       }
     }
