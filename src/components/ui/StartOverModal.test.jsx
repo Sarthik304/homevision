@@ -1,10 +1,21 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import StartOverModal from './StartOverModal'
+import useAuthStore from '../../store/useAuthStore'
+import useDesignsStore from '../../store/useDesignsStore'
+import useHouseStore from '../../store/useHouseStore'
+import { INITIAL_ROOMS } from '../../constants/initialLayout'
 import { getColors } from '../../theme'
 
 const color = getColors(false)
+
+beforeEach(() => {
+  useHouseStore.setState({ rooms: INITIAL_ROOMS })
+  useAuthStore.setState({ user: null })
+  useDesignsStore.setState({ activeDesignId: null, activeDesignName: null, savedRooms: null })
+})
+afterEach(() => vi.restoreAllMocks())
 
 describe('StartOverModal', () => {
   const show = (props = {}) => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} {...props} />)
@@ -30,5 +41,78 @@ describe('StartOverModal', () => {
     show({ onClose })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('StartOverModal: what will be lost', () => {
+  const show = () => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} />)
+
+  it('names the plan that goes, and says a signed-out plan is only in this browser', () => {
+    show()
+    expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser, so it will be gone\./)).toBeInTheDocument()
+  })
+
+  it('counts floors when there is more than one, and one room as a room', () => {
+    useHouseStore.setState({ rooms: [{ ...INITIAL_ROOMS[0], level: 0 }, { ...INITIAL_ROOMS[1], level: 1 }] })
+    show()
+    expect(screen.getByText(/\(2 rooms on 2 floors\)/)).toBeInTheDocument()
+  })
+
+  it('says a design saved in the account can be opened again, naming it', () => {
+    useAuthStore.setState({ user: { id: 'u1' } })
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Flat', savedRooms: INITIAL_ROOMS })
+    show()
+    expect(screen.getByText(/It is saved in your account as “Flat”, so you can open it again\./)).toBeInTheDocument()
+  })
+
+  it('warns about changes since the last save, and about a plan never saved', () => {
+    useAuthStore.setState({ user: { id: 'u1' } })
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Flat', savedRooms: [] })
+    const { unmount } = show()
+    expect(screen.getByText(/Changes since your last save will be lost\./)).toBeInTheDocument()
+    unmount()
+    useDesignsStore.setState({ activeDesignId: null, activeDesignName: null, savedRooms: null })
+    show()
+    expect(screen.getByText(/It isn't saved to your account yet, so it will be gone\./)).toBeInTheDocument()
+  })
+
+  it('has nothing to warn about, or to copy, for an empty plan', () => {
+    useHouseStore.setState({ rooms: [] })
+    show()
+    expect(screen.getByText(/The plan is empty, so nothing is lost\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Copy a link to this plan first/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('StartOverModal: a link to the plan first', () => {
+  const show = () => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} />)
+
+  it('copies a link that carries the plan, and says how to bring the plan back', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /Copy a link to this plan first/ }))
+    await waitFor(() => expect(screen.getByText(/Link copied\. To bring this plan back, paste it into Open design\./)).toBeInTheDocument())
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toMatch(/#plan=1\./)
+  })
+
+  it('shows the link, selected, when the browser will not copy it', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true })
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /Copy a link to this plan first/ }))
+    const field = await screen.findByLabelText('Link to this plan')
+    expect(field.value).toMatch(/#plan=1\./)
+    expect(screen.getByText(/Couldn't copy by itself/)).toBeInTheDocument()
+  })
+
+  it('does not stop the start itself: the choices stay there after a link is made', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue() }, configurable: true })
+    const onBlank = vi.fn()
+    render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={onBlank} color={color} />)
+    fireEvent.click(screen.getByRole('button', { name: /Copy a link to this plan first/ }))
+    await screen.findByText(/Link copied/)
+    fireEvent.click(screen.getByRole('button', { name: /A blank plan/ }))
+    expect(onBlank).toHaveBeenCalledTimes(1)
   })
 })

@@ -5,6 +5,7 @@ import Navbar from './Navbar'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
+import useToastStore from '../../store/useToastStore'
 import { INITIAL_ROOMS } from '../../constants/initialLayout'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
@@ -119,6 +120,40 @@ describe('Navbar Start over', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
     fireEvent.click(screen.getByRole('button', { name: /A blank plan/ }))
     expect(useDesignsStore.getState().activeDesignId).toBeNull()
+  })
+})
+
+describe('Navbar Start over: saying what happened', () => {
+  const startFrom = (name) => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+  beforeEach(() => useToastStore.setState({ toast: null }))
+
+  it('says so after a blank plot', () => {
+    startFrom(/A blank plan/)
+    expect(useToastStore.getState().toast.message).toBe('Started over with a blank plot')
+  })
+
+  it('says so after the sample home', () => {
+    startFrom(/The sample home/)
+    expect(useToastStore.getState().toast.message).toBe('Started over with the sample home')
+  })
+
+  it('names the ready-made home', () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: /A ready-made home/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Plan of the home\s*3 BHK/ }))
+    expect(useToastStore.getState().toast.message).toBe('Started over with the 3 BHK home')
+  })
+
+  it('says nothing when it is cancelled', () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(useToastStore.getState().toast).toBeNull()
   })
 })
 

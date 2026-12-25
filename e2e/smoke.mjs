@@ -154,23 +154,25 @@ await step('a selected wall shows a round handle on each of its doors and window
 })
 
 // ---- ready-made homes (in a browser of its own: it replaces the sample home)
-await step('Start over offers ready-made 1 to 4 BHK homes with plot, area and room count; picking one loads it, and it is kept after a reload', async () => {
+await step('Start over says what will be lost and offers a link first, lists ready-made 1 to 4 BHK homes with plot, area and room count; picking one loads it, says so, and it is kept after a reload', async () => {
   const homesContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   await homesContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
   const homes = await homesContext.newPage()
   await homes.goto(BASE); await homes.waitForTimeout(2500)
   await homes.getByRole('button', { name: 'Start over' }).click()
+  const costed = (await homes.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser/).count()) === 1 && (await homes.getByRole('button', { name: /Copy a link to this plan first/ }).count()) === 1
   await homes.getByRole('button', { name: /A ready-made home/ }).click(); await homes.waitForTimeout(300)
   const cards = await homes.getByRole('button', { name: /^Plan of the home/ }).allTextContents()
   const listed = cards.length === 4 && /2 BHK.*30 × 40 ft plot.*1,200 sq ft · 10 rooms/.test(cards[1]) && /4 BHK.*40 × 60 ft plot.*2,400 sq ft · 17 rooms/.test(cards[3])
   await homes.getByRole('button', { name: /^Plan of the home/ }).filter({ hasText: '2 BHK' }).click(); await homes.waitForTimeout(1500)
   const texts = () => homes.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
+  const told = (await homes.getByRole('status').filter({ hasText: 'Started over with the 2 BHK home' }).count()) === 1
   const loaded = await texts()
   const placed = ['Living Room', 'Passage', 'Balcony', 'Bedroom 2'].every((n) => loaded.includes(n)) && !loaded.includes('Deck')
   await homes.reload(); await homes.waitForTimeout(2500)
   const kept = (await texts()).includes('Balcony')
   await homesContext.close()
-  return listed && placed && kept ? 'four homes listed, the 2 BHK loaded, kept after a reload' : `${listed}/${placed}/${kept} ${cards.join(' | ')}`
+  return costed && listed && told && placed && kept ? 'Start over says what is lost and offers a link first, four homes listed, the 2 BHK loaded and announced, kept after a reload' : `${costed}/${listed}/${told}/${placed}/${kept} ${cards.join(' | ')}`
 })
 
 // ---- the first-visit start screen (a fresh browser: no "already seen" mark)

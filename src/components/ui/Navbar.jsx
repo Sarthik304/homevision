@@ -15,6 +15,8 @@ import { smallSolidButtonStyle } from './uiStyles'
 import { shareLinkFor } from '../../utils/shareLink'
 import { UNIT_OPTIONS } from '../../utils/units'
 import { LIGHT_TONES } from '../../utils/lighting'
+import { TEMPLATE_CARDS } from '../../constants/templates'
+import useToastStore from '../../store/useToastStore'
 import useIsMobile from '../../hooks/useIsMobile'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -157,6 +159,8 @@ export default function Navbar() {
     useHouseStore.getState()[action](...args)
     useDesignsStore.getState().startNewDesign() // the next Save makes a new design instead of overwriting the open one
     setModal(null)
+    const home = action === 'startTemplate' ? TEMPLATE_CARDS.find((card) => card.key === args[0]) : null
+    useToastStore.getState().show(`Started over with ${{ startBlank: 'a blank plot', startOver: 'the sample home' }[action] ?? `the ${home?.title ?? 'ready-made'} home`}`)
   }
 
   const openModalFromMenu = (name) => {
