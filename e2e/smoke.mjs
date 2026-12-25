@@ -421,7 +421,8 @@ await step('phone: one finger drags the plan, and double-tap-and-drag selects ro
   const dragged = Math.abs(panned.x - before.x) > 30 && Math.abs(panned.y - before.y) > 15
   // a tap, then a second press that is dragged down over the house
   const from = [40, 130]
-  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(120)
+  // (the gaps are kept short: a busy machine can add 200 ms to any of them, and the second tap has to land within 350 ms)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(15); await touch('touchEnd', []); await mobile.waitForTimeout(20)
   await touch('touchStart', [from]); await mobile.waitForTimeout(40)
   for (let k = 1; k <= 10; k++) { await touch('touchMove', [[from[0] + k * 30, from[1] + k * 44]]); await mobile.waitForTimeout(30) }
   await touch('touchEnd', []); await mobile.waitForTimeout(600)
@@ -429,8 +430,8 @@ await step('phone: one finger drags the plan, and double-tap-and-drag selects ro
   const chip = await mobile.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
   // a double-tap alone selects everything
   await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(1000)
-  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(100)
-  await touch('touchStart', [from]); await mobile.waitForTimeout(40); await touch('touchEnd', []); await mobile.waitForTimeout(600)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(15); await touch('touchEnd', []); await mobile.waitForTimeout(20)
+  await touch('touchStart', [from]); await mobile.waitForTimeout(15); await touch('touchEnd', []); await mobile.waitForTimeout(600)
   const all = await mobile.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
   const planStayed = afterBox.x === panned.x && afterBox.y === panned.y && afterBox.draggable // the box did not pan the plan, and panning is back
   if (!(dragged && chip && planStayed && all)) throw new Error(JSON.stringify({ dragged, chip, planStayed, all })) // (so a failure says which part)
