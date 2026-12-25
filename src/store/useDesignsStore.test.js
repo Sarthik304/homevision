@@ -17,6 +17,14 @@ function chainable(result) {
   return chain
 }
 
+// the same, remembering what it was asked to select and to write
+function recording(result, log) {
+  const chain = chainable(result)
+  chain.select = (columns) => (log.selects.push(columns), chain)
+  chain.update = (values) => (log.updates.push(values), chain)
+  return chain
+}
+
 const mockFrom = vi.fn()
 const mockRpc = vi.fn()
 vi.mock('../lib/supabaseClient', () => ({
@@ -57,6 +65,28 @@ describe('fetchDesigns', () => {
 
     expect(useDesignsStore.getState().designs).toEqual(rows)
     expect(useDesignsStore.getState().loadingDesigns).toBe(false)
+  })
+
+  it('asks for the link controls too, and keeps them', async () => {
+    const rows = [{ id: 'd1', name: 'First', updated_at: '2026-01-01', is_public: true, share_expires_at: null, share_open_count: 3, share_last_opened_at: '2026-01-02' }]
+    const log = { selects: [], updates: [] }
+    mockFrom.mockReturnValue(recording({ data: rows, error: null }, log))
+    await useDesignsStore.getState().fetchDesigns(USER_ID)
+    expect(log.selects[0]).toContain('share_expires_at')
+    expect(useDesignsStore.getState().designs[0].share_open_count).toBe(3)
+  })
+
+  it('falls back to the old columns on a database without the link controls, so the list still loads', async () => {
+    const log = { selects: [], updates: [] }
+    const rows = [{ id: 'd1', name: 'First', updated_at: '2026-01-01', is_public: true }]
+    mockFrom
+      .mockReturnValueOnce(recording({ data: null, error: { code: '42703', message: 'column designs.share_expires_at does not exist' } }, log))
+      .mockReturnValueOnce(recording({ data: rows, error: null }, log))
+    await useDesignsStore.getState().fetchDesigns(USER_ID)
+    expect(log.selects).toHaveLength(2)
+    expect(log.selects[1]).not.toContain('share_expires_at')
+    expect(useDesignsStore.getState().designs).toEqual(rows)
+    expect(useDesignsStore.getState().designsError).toBeNull()
   })
 
   it('clears designs and records the error on failure', async () => {
@@ -216,6 +246,57 @@ describe('setDesignPublic', () => {
     expect(ok).toBe(false)
     expect(useDesignsStore.getState().designsError).toBe('nope')
     expect(useDesignsStore.getState().designs[0].is_public).toBe(false)
+  })
+})
+
+describe('the link of a shared design', () => {
+  const sharedRow = (extra = {}) => ({ id: 'd1', name: 'A', updated_at: '', is_public: false, share_expires_at: '2020-01-01T00:00:00Z', share_open_count: 0, share_last_opened_at: null, ...extra })
+
+  it('turning sharing on starts a fresh link: an old end date is cleared', async () => {
+    const log = { selects: [], updates: [] }
+    useDesignsStore.setState({ designs: [sharedRow()] })
+    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
+    expect(log.updates[0]).toEqual({ is_public: true, share_expires_at: null })
+  })
+
+  it('turning sharing on sends only the flag to a database without link controls (it would refuse the column)', async () => {
+    const log = { selects: [], updates: [] }
+    useDesignsStore.setState({ designs: [{ id: 'd1', name: 'A', updated_at: '', is_public: false }] })
+    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
+    expect(log.updates[0]).toEqual({ is_public: true })
+  })
+
+  it('turning sharing off sends only the flag', async () => {
+    const log = { selects: [], updates: [] }
+    useDesignsStore.setState({ designs: [sharedRow({ is_public: true })] })
+    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', false)
+    expect(log.updates[0]).toEqual({ is_public: false })
+  })
+
+  it('sets when the link stops working, and refreshes the list', async () => {
+    const log = { selects: [], updates: [] }
+    mockFrom.mockReturnValue(recording({ data: [sharedRow({ is_public: true, share_expires_at: '2027-01-08T00:00:00Z' })], error: null }, log))
+    const ok = await useDesignsStore.getState().setShareExpiry(USER_ID, 'd1', '2027-01-08T00:00:00Z')
+    expect(ok).toBe(true)
+    expect(log.updates[0]).toEqual({ share_expires_at: '2027-01-08T00:00:00Z' })
+    await vi.waitFor(() => expect(useDesignsStore.getState().designs[0]?.share_expires_at).toBe('2027-01-08T00:00:00Z'))
+  })
+
+  it('says to run the latest setup when the database has no such column, instead of a raw error', async () => {
+    mockFrom.mockReturnValue(chainable({ error: { code: 'PGRST204', message: "Could not find the 'share_expires_at' column of 'designs' in the schema cache" } }))
+    const ok = await useDesignsStore.getState().setShareExpiry(USER_ID, 'd1', null)
+    expect(ok).toBe(false)
+    expect(useDesignsStore.getState().designsError).toMatch(/supabase\/schema\.sql/)
+    expect(useDesignsStore.getState().designsError).not.toMatch(/schema cache/)
+  })
+
+  it('tells someone with an expired link that it may have expired', async () => {
+    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
+    await useDesignsStore.getState().loadPublicDesign('gone')
+    expect(useDesignsStore.getState().sharedDesignError).toMatch(/expired/)
   })
 })
 

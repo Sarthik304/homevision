@@ -108,7 +108,7 @@ export function escapeHtml(value) {
 }
 
 // the whole sheet as a web page that prints itself on load (the browser's print dialog can "Save as PDF")
-export function sheetHtml({ title, dateText, imageUrl, summary, background, text }) {
+export function sheetHtml({ title, dateText, imageUrl, summary, background, text, qr = null }) {
   const rows = summary.rows
     .map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.size)}</td><td>${escapeHtml(row.area)}</td></tr>`)
     .join('')
@@ -133,7 +133,12 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
   tfoot { display: table-row-group; } /* the totals once, at the end, not at the foot of every page */
   tr, .note { break-inside: avoid; }
   tfoot td { font-weight: 700; border-bottom: none; }
+  .foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; break-inside: avoid; }
   .note { margin: 12px 0 0; font-size: 11px; line-height: 1.5; opacity: 0.75; }
+  .foot .note { flex: 1; margin: 0; }
+  .scan { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 1.4; max-width: 90mm; }
+  .scan img { width: 24mm; height: 24mm; image-rendering: pixelated; flex-shrink: 0; margin: 0; }
+  .scan small { display: block; opacity: 0.7; word-break: break-all; }
   @media screen { body { padding: 16px; } }
 </style></head>
 <body>
@@ -146,6 +151,9 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
       <tr><td colspan="2">Total of the rooms</td><td>${escapeHtml(summary.total)}</td></tr>${areaRows}
     </tfoot>
   </table>
-  <p class="note">${escapeHtml(DISCLAIMER)}</p>
+  <div class="foot">
+    <p class="note">${escapeHtml(DISCLAIMER)}</p>${qr ? `
+    <div class="scan"><img src="${escapeHtml(qr.imageUrl)}" alt="QR code to open this plan"><span>Scan to open this plan in 3D<small>${escapeHtml(qr.link)}</small></span></div>` : ''}
+  </div>
 </body></html>`
 }

@@ -4,10 +4,19 @@ import useHouseStore from './useHouseStore'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { repairSharedOpenings } from '../utils/sharedOpenings'
 import { unpackPlan } from '../utils/planLink'
+import { supportsLinkControls } from '../utils/shareExpiry'
 
 const DAMAGED_DESIGN = "This design's data couldn't be read."
 // PostgREST's code for "no such function" — the database hasn't had supabase/schema.sql re-run yet
 const FUNCTION_MISSING = 'PGRST202'
+// ...and for "no such column" when asking for one (a select) or writing one (an update): the same reason
+const COLUMN_MISSING = ['42703', 'PGRST204', 'PGRST200']
+const isColumnMissing = (error) => COLUMN_MISSING.includes(error?.code)
+const NEEDS_LATEST_SETUP = 'Link expiry needs the latest database setup: run supabase/schema.sql again in Supabase. Your link was not changed.'
+
+// what is read about each saved design, with and without the link controls (expiry, opens) that came with a later schema
+const DESIGN_COLUMNS = 'id, name, updated_at, is_public'
+const DESIGN_COLUMNS_WITH_LINK_CONTROLS = `${DESIGN_COLUMNS}, share_expires_at, share_open_count, share_last_opened_at`
 
 // Saved-designs CRUD against Supabase, plus which design is currently loaded/being edited.
 const useDesignsStore = create((set, get) => ({
@@ -27,11 +36,9 @@ const useDesignsStore = create((set, get) => ({
   fetchDesigns: async (userId) => {
     if (!supabase || !userId) return
     set({ loadingDesigns: true, designsError: null })
-    const { data, error } = await supabase
-      .from('designs')
-      .select('id, name, updated_at, is_public')
-      .eq('user_id', userId)
-      .order('updated_at', { ascending: false })
+    const list = (columns) => supabase.from('designs').select(columns).eq('user_id', userId).order('updated_at', { ascending: false })
+    let { data, error } = await list(DESIGN_COLUMNS_WITH_LINK_CONTROLS)
+    if (isColumnMissing(error)) ({ data, error } = await list(DESIGN_COLUMNS)) // (a database that has not had schema.sql re-run)
     set({
       designs: error ? [] : data,
       loadingDesigns: false,
@@ -95,13 +102,26 @@ const useDesignsStore = create((set, get) => ({
     return true
   },
 
-  // flips a design's shareable-link visibility (RLS enforces owner-only on the backend)
+  // flips a design's shareable-link visibility (RLS enforces owner-only on the backend). Turning it on starts a fresh link,
+  // with no end date left over from an earlier one.
   setDesignPublic: async (userId, designId, isPublic) => {
     if (!supabase || !userId) return false
     set({ designsError: null })
-    const { error } = await supabase.from('designs').update({ is_public: isPublic }).eq('id', designId)
+    const design = get().designs.find((d) => d.id === designId)
+    const fresh = isPublic && design && supportsLinkControls(design) ? { share_expires_at: null } : {}
+    const { error } = await supabase.from('designs').update({ is_public: isPublic, ...fresh }).eq('id', designId)
     if (!error) get().fetchDesigns(userId)
     else set({ designsError: error.message })
+    return !error
+  },
+
+  // when a shared design's link stops working: an ISO time, or null for never
+  setShareExpiry: async (userId, designId, expiresAt) => {
+    if (!supabase || !userId) return false
+    set({ designsError: null })
+    const { error } = await supabase.from('designs').update({ share_expires_at: expiresAt }).eq('id', designId)
+    if (!error) get().fetchDesigns(userId)
+    else set({ designsError: isColumnMissing(error) ? NEEDS_LATEST_SETUP : error.message })
     return !error
   },
 
@@ -118,7 +138,7 @@ const useDesignsStore = create((set, get) => ({
     }
     const rooms = error ? null : repairSharedOpenings(sanitizeRooms(data?.rooms))
     if (!rooms) {
-      set({ sharedDesignError: "This design isn't available — it may have been unshared or deleted." })
+      set({ sharedDesignError: "This design isn't available — its link may have expired, been turned off, or the design been deleted." })
       return false
     }
     useHouseStore.getState().loadRooms(rooms)

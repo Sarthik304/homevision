@@ -35,7 +35,7 @@ export default function OpenDesignModal({ onClose, color }) {
     const ok = packedPlan ? await openPlanLink(packedPlan) : await loadPublicDesign(designId)
     setLoading(false)
     if (ok) onClose()
-    else setError(packedPlan ? useDesignsStore.getState().sharedDesignError : "This design isn't available — it may have been unshared or deleted.")
+    else setError(useDesignsStore.getState().sharedDesignError ?? "This design isn't available — its link may have expired, been turned off, or the design been deleted.")
   }
 
   return (

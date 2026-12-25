@@ -9,13 +9,16 @@ import { getColors } from '../../theme'
 const color = getColors(false)
 const USER = { id: 'user-1', email: 'a@b.com' }
 const setDesignPublic = vi.fn()
+const setShareExpiry = vi.fn()
+vi.mock('../../utils/qrCode', () => ({ qrPng: vi.fn(async (text) => (text.includes('toolong') ? null : 'data:image/png;base64,QRCODE')) }))
 const PUBLIC = { id: 'd1', name: 'My flat', updated_at: '2026-01-01T00:00:00Z', is_public: true }
 const PRIVATE = { ...PUBLIC, is_public: false }
 
 beforeEach(() => {
   setDesignPublic.mockReset().mockResolvedValue(true)
+  setShareExpiry.mockReset().mockResolvedValue(true)
   useAuthStore.setState({ user: USER })
-  useDesignsStore.setState({ designs: [PUBLIC], designsError: null, setDesignPublic })
+  useDesignsStore.setState({ designs: [PUBLIC], designsError: null, setDesignPublic, setShareExpiry })
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
 afterEach(() => {
@@ -125,5 +128,77 @@ describe('ShareSheet for a design that is gone', () => {
     useDesignsStore.setState({ designs: [] })
     const { container } = open()
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('the link controls of a shared design', () => {
+  const CONTROLLED = { ...PUBLIC, share_expires_at: null, share_open_count: 0, share_last_opened_at: null }
+  const show = (design) => {
+    useDesignsStore.setState({ designs: [design] })
+    return open()
+  }
+
+  it('lets the owner choose how long the link works, starting from now', () => {
+    show(CONTROLLED)
+    const select = screen.getByLabelText('Link works for')
+    expect(select).toHaveValue('never')
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Until I turn sharing off', '1 day from now', '7 days from now', '30 days from now'])
+    const before = Date.now()
+    fireEvent.change(select, { target: { value: '7' } })
+    const [userId, designId, expiresAt] = setShareExpiry.mock.calls[0]
+    expect([userId, designId]).toEqual(['user-1', 'd1'])
+    expect(Date.parse(expiresAt) - before).toBeGreaterThan(7 * 86400000 - 5000)
+    expect(Date.parse(expiresAt) - before).toBeLessThan(7 * 86400000 + 5000)
+  })
+
+  it('can set a link that has an end date back to never', () => {
+    show({ ...CONTROLLED, share_expires_at: new Date(Date.now() + 86400000).toISOString() })
+    const select = screen.getByLabelText('Link works for')
+    expect(select).toHaveValue('current')
+    fireEvent.change(select, { target: { value: 'never' } })
+    expect(setShareExpiry).toHaveBeenCalledWith('user-1', 'd1', null)
+  })
+
+  it('says until when a link works, and how often it has been opened, and that nobody is named', () => {
+    show({ ...CONTROLLED, share_expires_at: '2099-01-08T12:00:00Z', share_open_count: 4, share_last_opened_at: '2026-12-30T09:00:00Z' })
+    expect(screen.getByText(/This link works until .*2099/)).toBeInTheDocument()
+    expect(screen.getByText(/Opened 4 times, last on .*2026.* Opens are only counted, not named/)).toBeInTheDocument()
+  })
+
+  it('says a link has expired, and offers to switch it back on', () => {
+    show({ ...CONTROLLED, share_expires_at: '2020-01-01T00:00:00Z' })
+    expect(screen.getByRole('alert')).toHaveTextContent(/This link has expired/)
+    expect(screen.getByLabelText('Link works for')).toHaveValue('current')
+    expect(screen.getByRole('option', { name: 'Expired' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Link works for'), { target: { value: '30' } })
+    expect(setShareExpiry).toHaveBeenCalled()
+  })
+
+  it('on a database without the link controls, offers no choice it could not keep and says what to do', () => {
+    show(PUBLIC)
+    expect(screen.queryByLabelText('Link works for')).not.toBeInTheDocument()
+    expect(screen.getByText(/run supabase\/schema\.sql again/)).toBeInTheDocument()
+  })
+})
+
+describe('the QR code of a shared design', () => {
+  it('is out of the way until asked for, then shows a picture of the link with a way to save it', async () => {
+    open()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show a QR code to scan' }))
+    const picture = await screen.findByRole('img', { name: /QR code for the link to “My flat”/ })
+    expect(picture).toHaveAttribute('src', 'data:image/png;base64,QRCODE')
+    const download = screen.getByRole('link', { name: 'Download QR code' })
+    expect(download).toHaveAttribute('download', 'homevision-qr.png')
+    expect(download).toHaveAttribute('href', 'data:image/png;base64,QRCODE')
+    expect(screen.getByRole('button', { name: 'Hide the QR code' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('hides again', async () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Show a QR code to scan' }))
+    await screen.findByRole('img')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the QR code' }))
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 })

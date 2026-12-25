@@ -45,6 +45,9 @@ import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { addFootnote } from '../../utils/footnote'
+import { qrPng } from '../../utils/qrCode'
+import { linkState } from '../../utils/shareExpiry'
+import { shareLinkFor } from '../../utils/shareLink'
 
 // phones report a pixel ratio of 3, which makes every redraw push nine times the pixels of a plain
 // screen; 2 still looks sharp at phone size and redraws far faster
@@ -1739,9 +1742,24 @@ export default function FloorPlanEditor() {
     link.click()
   }
 
+  // a QR code for the link of the design being edited, for the printed sheet: only when it is a saved design whose link
+  // is switched on and has not run out (there is no link to point to otherwise). Null when there is none, or it fails.
+  async function sharedDesignQr() {
+    const { activeDesignId, designs } = useDesignsStore.getState()
+    const design = designs.find((d) => d.id === activeDesignId)
+    if (!design?.is_public || linkState(design) === 'expired') return null
+    const link = shareLinkFor(design.id)
+    try {
+      const imageUrl = await qrPng(link, { cell: 6 })
+      return imageUrl ? { imageUrl, link } : null
+    } catch {
+      return null
+    }
+  }
+
   // opens a printable sheet — the plan with each room's name, size and area on it, the overall dimensions
   // along two edges, and a table of rooms — and the browser's print dialog (which can "Save as PDF")
-  function printPlanSheet() {
+  async function printPlanSheet() {
     if (!stageRef.current || rooms.length === 0) return
     const sheet = window.open('', '_blank') // opened first, while this is still the click that asked for it
     if (!sheet) {
@@ -1751,6 +1769,7 @@ export default function FloorPlanEditor() {
     const { picture, ctx, fit } = renderPlanPicture(96)
     const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
     paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    const qr = await sharedDesignQr()
     sheet.document.write(
       sheetHtml({
         title: `${useDesignsStore.getState().activeDesignName ?? 'My floor plan'}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`,
@@ -1759,6 +1778,7 @@ export default function FloorPlanEditor() {
         summary: roomSummary(rooms, unit),
         background: color.workspace,
         text: color.text,
+        qr,
       })
     )
     // the sheet prints itself once its picture is in (done from here, not by a script inside the page, which a

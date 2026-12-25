@@ -4,6 +4,7 @@ import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from '../ui/Modal'
 import DeleteAccountSection from './DeleteAccountSection'
+import { expiryTag, linkState } from '../../utils/shareExpiry'
 import ShareSheet from './ShareSheet'
 import { radius } from '../../theme'
 import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
@@ -186,8 +187,12 @@ export default function DesignsPanel({ onClose, color }) {
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 10, color: d.is_public ? color.brand : color.muted, flex: 1, minWidth: '50%' }}>
-                  {d.is_public ? '🔗 Shared — anyone with the link can view it' : 'Not shared'}
+                <span style={{ fontSize: 10, color: d.is_public && linkState(d) === 'expired' ? color.danger : d.is_public ? color.brand : color.muted, flex: 1, minWidth: '50%' }}>
+                  {!d.is_public
+                    ? 'Not shared'
+                    : linkState(d) === 'expired'
+                      ? '🔗 The link has expired — open Share to switch it back on'
+                      : `🔗 Shared — anyone with the link can view it${expiryTag(d) ? ` (${expiryTag(d)})` : ''}`}
                 </span>
                 <button
                   className="pixel-btn"

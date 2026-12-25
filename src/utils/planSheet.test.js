@@ -105,6 +105,19 @@ describe('sheetHtml', () => {
     expect(html.indexOf(DISCLAIMER)).toBeGreaterThan(html.indexOf('</table>'))
   })
 
+  it('has no QR code unless the design has a link to point to', () => {
+    expect(html).not.toContain('class="scan"')
+  })
+
+  it('carries a QR code and the link under it, when it is given one, written so a link cannot add to the page', () => {
+    const withCode = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: { rows: [], total: '0.0 m²' }, background: '#fff', text: '#000', qr: { imageUrl: 'data:image/png;base64,QR', link: 'https://x.test/?design=a"><script>1</script>' } })
+    expect(withCode).toContain('<img src="data:image/png;base64,QR" alt="QR code to open this plan">')
+    expect(withCode).toContain('Scan to open this plan in 3D')
+    expect(withCode).toContain('https://x.test/?design=a&quot;&gt;&lt;script&gt;1&lt;/script&gt;')
+    expect(withCode).not.toContain('<script>1</script>')
+    expect(withCode.indexOf('class="scan"')).toBeGreaterThan(withCode.indexOf('</table>'))
+  })
+
   it('prints the totals once, at the end of the table, not at the foot of every page', () => {
     expect(html).toMatch(/tfoot \{ display: table-row-group/)
   })

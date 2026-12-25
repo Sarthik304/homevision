@@ -17,6 +17,12 @@ create table if not exists public.designs (
 
 alter table public.designs add column if not exists is_public boolean not null default false;
 
+-- link controls for a shared design: when its link stops working (null = it does not), and how many times it has been
+-- opened and when last. Only counted; nobody's identity is recorded.
+alter table public.designs add column if not exists share_expires_at timestamptz;
+alter table public.designs add column if not exists share_open_count integer not null default 0;
+alter table public.designs add column if not exists share_last_opened_at timestamptz;
+
 create index if not exists designs_user_id_idx on public.designs (user_id);
 
 alter table public.designs enable row level security;
@@ -33,16 +39,24 @@ create policy "Users can view their own designs"
 -- designs can only be fetched by someone who already has the link's id.
 drop policy if exists "Anyone can view public designs" on public.designs;
 
+-- Hands out one public design by id, as long as its link has not expired, and counts the opening. (It counts, so it is
+-- no longer `stable`; the count is written by this function alone, with the owner's own update rights untouched.)
 create or replace function public.get_public_design(design_id uuid)
 returns table (id uuid, name text, rooms jsonb)
-language sql
-stable
+language plpgsql
+volatile
 security definer
 set search_path = public
 as $$
-  select d.id, d.name, d.rooms
-  from public.designs d
-  where d.id = design_id and d.is_public = true;
+begin
+  update public.designs d
+     set share_open_count = d.share_open_count + 1, share_last_opened_at = now()
+   where d.id = design_id and d.is_public = true and (d.share_expires_at is null or d.share_expires_at > now());
+  return query
+    select d.id, d.name, d.rooms
+    from public.designs d
+    where d.id = design_id and d.is_public = true and (d.share_expires_at is null or d.share_expires_at > now());
+end;
 $$;
 
 revoke all on function public.get_public_design(uuid) from public;
@@ -86,10 +100,13 @@ begin
 end;
 $$ language plpgsql;
 
+-- (not for the open count going up: someone looking at a design is not an edit, so it must not move it to the top of
+-- "My designs" or change its "last saved" time)
 drop trigger if exists designs_set_updated_at on public.designs;
 create trigger designs_set_updated_at
   before update on public.designs
   for each row
+  when (old.share_open_count is not distinct from new.share_open_count)
   execute function public.set_updated_at();
 
 -- account deletion: the anon/authenticated client role has no privileges on auth.users (nor
