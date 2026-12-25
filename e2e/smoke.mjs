@@ -543,6 +543,37 @@ await step('phone: adding a room folds the settings sheet away, and the new room
   await mobile.evaluate(() => localStorage.removeItem('homevision:autosave')) // (the next steps start from the sample home again)
   return folded && at && at.x > 0 && at.y > 0 && at.x < at.width && at.y < at.height ? 'sheet folded, room in view' : false
 })
+await step('phone: the settings sheet has a × and folds away with a swipe down, and the top bar stays usable above it', async () => {
+  await mobile.goto(BASE); await mobile.waitForTimeout(2500)
+  const sheetOpen = async () => (await mobile.getByText('Room shape').count()) > 0
+  const openSheet = async () => { await mobile.getByRole('button', { name: 'Open room properties' }).tap(); await mobile.waitForTimeout(600) }
+  await openSheet()
+  const opened = await sheetOpen()
+  const close = mobile.getByRole('button', { name: 'Close' })
+  const size = await close.boundingBox()
+  await close.tap(); await mobile.waitForTimeout(500)
+  const byCross = !(await sheetOpen())
+  await openSheet()
+  const bar = await close.evaluate((el) => { const r = el.parentElement.getBoundingClientRect(); return { x: r.x + r.width / 2 - 40, y: r.y + r.height / 2 } })
+  await touch('touchStart', [[bar.x, bar.y]]); await mobile.waitForTimeout(40)
+  await touch('touchMove', [[bar.x, bar.y + 12]]); await mobile.waitForTimeout(30) // (a small nudge first: stays open)
+  await touch('touchEnd', []); await mobile.waitForTimeout(400)
+  const nudgeKept = await sheetOpen()
+  await touch('touchStart', [[bar.x, bar.y]]); await mobile.waitForTimeout(40)
+  for (let k = 1; k <= 8; k++) { await touch('touchMove', [[bar.x, bar.y + k * 12]]); await mobile.waitForTimeout(25) }
+  await touch('touchEnd', []); await mobile.waitForTimeout(500)
+  const bySwipe = !(await sheetOpen())
+  await openSheet()
+  // the top bar is above the dimmed plan: its menu opens with the sheet still up, and 3D opens at the first tap
+  await mobile.getByRole('button', { name: 'More options' }).tap(); await mobile.waitForTimeout(400)
+  const menuOver = (await mobile.getByRole('button', { name: 'Start over' }).count()) > 0 && (await sheetOpen())
+  await mobile.getByRole('button', { name: '3D', exact: true }).tap(); await mobile.waitForTimeout(3000)
+  const in3d = (await mobile.getByRole('button', { name: /walk through/i }).count()) > 0
+  if (!(opened && size.width >= 44 && size.height >= 44 && byCross && nudgeKept && bySwipe && menuOver && in3d)) {
+    throw new Error(JSON.stringify({ opened, size, byCross, nudgeKept, bySwipe, menuOver, in3d }))
+  }
+  return 'the × and a swipe down fold it, a nudge does not, the ⋯ menu and 3D work with it open'
+})
 await step('phone: loads, opens the settings sheet, switches to 3D and into the walkthrough', async () => {
   await mobile.goto(BASE); await mobile.waitForTimeout(2500)
   await mobile.touchscreen.tap(345, 799); await mobile.waitForTimeout(800)

@@ -367,7 +367,8 @@ export default function Navbar() {
   )
 
   return (
-    <div style={{ position: 'relative', flexShrink: 0 }}>
+    // on a portrait phone the settings sheet dims the plan behind it: the bar stays above that, bright and tappable
+    <div style={{ position: 'relative', flexShrink: 0, zIndex: isMobile && !slimBar ? 32 : undefined }}>
       <div
         style={{
           height: slimBar ? 42 : 56,

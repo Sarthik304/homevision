@@ -48,6 +48,9 @@ const getSecondaryButton = (color) => ({
   fontWeight: 700,
 })
 
+// how far a finger has to travel down the phone sheet's top bar to fold it away
+const SWIPE_CLOSE_PX = 40
+
 const WALL_LABELS = {
   top: 'Top',
   bottom: 'Bottom',
@@ -472,6 +475,17 @@ export default function Sidebar() {
   const sidePanel = useIsLandscapePhone()
   const [mobileOpen, setMobileOpen] = useState(false)
 
+  // a finger dragged down the sheet's top bar folds it away (touch-action none on that bar keeps the page from scrolling instead)
+  const swipeStart = useRef(null)
+  const swipeDownToClose = {
+    onPointerDown: (e) => { swipeStart.current = e.clientY },
+    onPointerUp: (e) => {
+      if (swipeStart.current != null && e.clientY - swipeStart.current > SWIPE_CLOSE_PX) setMobileOpen(false)
+      swipeStart.current = null
+    },
+    onPointerCancel: () => { swipeStart.current = null },
+  }
+
   const keepClosed = useRef(false) // set when a room is added from the sheet: it folds away to show the room, and stays down
   // a room added from the plan itself (the empty plot's buttons) is selected and brought into view in the same step: the sheet
   // stays where it is, as it does for the Add buttons above
@@ -629,11 +643,21 @@ export default function Sidebar() {
         </button>
       )}
       {isMobile && !sidePanel && (
+        // the sheet's top bar: a tap, a swipe down, or the × folds it away (the plan above it also does)
         <div
           onClick={() => setMobileOpen(false)}
-          style={{ display: 'flex', justifyContent: 'center', margin: '-8px 0 -4px', cursor: 'pointer' }}
+          {...swipeDownToClose}
+          style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', height: 36, margin: '-14px 0 -8px', cursor: 'pointer', touchAction: 'none' }}
         >
           <div style={{ width: 36, height: 4, borderRadius: 2, background: color.border }} />
+          <button
+            className="pixel-btn"
+            onClick={(e) => { e.stopPropagation(); setMobileOpen(false) }}
+            aria-label="Close"
+            style={{ position: 'absolute', right: -8, top: -4, width: 44, height: 44, background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 24, lineHeight: 1, padding: 0 }}
+          >
+            ×
+          </button>
         </div>
       )}
 

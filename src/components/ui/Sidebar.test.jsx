@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
@@ -526,3 +526,51 @@ describe('accessible names', () => {
   })
 })
 
+
+describe('the settings sheet on a portrait phone', () => {
+  const originalMatchMedia = window.matchMedia
+  const PHONE = '(max-width: 760px), (pointer: coarse) and (max-height: 500px)' // (what useIsMobile asks)
+
+  beforeEach(() => {
+    window.matchMedia = (query) => ({ matches: query === PHONE, media: query, addEventListener: () => {}, removeEventListener: () => {} })
+  })
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  const openSheet = () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open room properties' }))
+  }
+
+  it('opens from the gear button and folds away with its × button', () => {
+    openSheet()
+    expect(screen.getByText('Floors')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Floors')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open room properties' })).toBeInTheDocument()
+  })
+
+  it('folds away when its top bar is swiped down, but not for a small nudge or an upward swipe', () => {
+    openSheet()
+    const bar = screen.getByRole('button', { name: 'Close' }).parentElement
+    fireEvent.pointerDown(bar, { clientY: 300 })
+    fireEvent.pointerUp(bar, { clientY: 315 })
+    expect(screen.getByText('Floors')).toBeInTheDocument()
+    fireEvent.pointerDown(bar, { clientY: 300 })
+    fireEvent.pointerUp(bar, { clientY: 200 })
+    expect(screen.getByText('Floors')).toBeInTheDocument()
+    fireEvent.pointerDown(bar, { clientY: 300 })
+    fireEvent.pointerUp(bar, { clientY: 360 })
+    expect(screen.queryByText('Floors')).not.toBeInTheDocument()
+  })
+
+  it('a swipe that was cancelled does not close it later on an unrelated release', () => {
+    openSheet()
+    const bar = screen.getByRole('button', { name: 'Close' }).parentElement
+    fireEvent.pointerDown(bar, { clientY: 100 })
+    fireEvent.pointerCancel(bar)
+    fireEvent.pointerUp(bar, { clientY: 400 })
+    expect(screen.getByText('Floors')).toBeInTheDocument()
+  })
+})
