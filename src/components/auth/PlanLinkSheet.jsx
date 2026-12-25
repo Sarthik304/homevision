@@ -7,7 +7,8 @@ import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
 import { downloadPlanFile } from '../../utils/planFile'
 import { saveSvg } from '../../utils/planExport'
-import { levelCount } from '../../constants/levels'
+import { downloadPlanDxf } from '../../utils/planDxf'
+import { levelCount, levelName } from '../../constants/levels'
 import { textInputStyle } from '../ui/uiStyles'
 import ShareActions from './ShareActions'
 
@@ -24,16 +25,22 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const cutHeight = useHouseStore((s) => s.cutHeight)
   const in2d = useHouseStore((s) => s.activeView === '2d') // (a drawing is made from the 2D plan)
   const floors = useHouseStore((s) => levelCount(s.rooms))
+  const activeLevel = useHouseStore((s) => s.activeLevel)
   const knownName = useDesignsStore((s) => s.activeDesignName ?? s.sharedDesign?.name ?? null)
   const [name, setName] = useState(knownName ?? DEFAULT_NAME)
   const [drawing, setDrawing] = useState(null) // null | 'busy' | { ok, name } | { ok: false, reason }
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
+  const [floor, setFloor] = useState(null) // the floor for the CAD file: null is the one being looked at
+  const [cad, setCad] = useState(null) // null | { ok, name } | { ok: false, reason }
   const shownName = name.trim() || DEFAULT_NAME
 
   const saveDrawing = async () => {
     setDrawing('busy')
     setDrawing(await saveSvg())
   }
+
+  const cadFloor = Math.min(floor ?? activeLevel, floors - 1)
+  const saveCad = () => setCad(downloadPlanDxf({ name: shownName, rooms, level: cadFloor, unit, north }))
 
   useEffect(() => {
     if (rooms.length === 0) return undefined
@@ -115,6 +122,43 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             {drawing && drawing !== 'busy' && (
               <p role="status" style={{ ...note, margin: '8px 0 0', color: drawing.ok ? color.text : color.danger }}>
                 {drawing.ok ? `Saved as ${drawing.name}.` : drawing.reason === 'not-2d' ? 'Switch to the 2D plan to save it as a drawing.' : "Couldn't make the drawing. Close this and try again from the 2D plan."}
+              </p>
+            )}
+            <p style={{ ...note, margin: '12px 0 8px' }}>
+              Or a file for CAD programs such as AutoCAD, to keep working on: walls, doors, windows, furniture and room names, each on its own layer, at true size in millimetres.
+            </p>
+            {floors > 1 && (
+              <div style={{ margin: '0 0 8px' }}>
+                <label htmlFor="plan-cad-floor" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>
+                  Which floor to save
+                </label>
+                <select
+                  id="plan-cad-floor"
+                  value={cadFloor}
+                  onChange={(e) => {
+                    setFloor(Number(e.target.value))
+                    setCad(null)
+                  }}
+                  style={{ ...textInputStyle(color), minHeight: 44 }}
+                >
+                  {Array.from({ length: floors }, (_, level) => (
+                    <option key={level} value={level}>
+                      {levelName(level)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              className="pixel-btn"
+              onClick={saveCad}
+              style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Download for CAD (DXF)
+            </button>
+            {cad && (
+              <p role="status" style={{ ...note, margin: '8px 0 0', color: cad.ok ? color.text : color.danger }}>
+                {cad.ok ? `Saved as ${cad.name}.` : cad.reason === 'empty' ? 'There is nothing on this floor to save yet.' : "Couldn't make the CAD file. Close this and try again."}
               </p>
             )}
           </div>

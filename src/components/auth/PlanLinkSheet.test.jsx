@@ -173,3 +173,102 @@ describe('saving the plan as a drawing', () => {
     expect(screen.queryByRole('button', { name: 'Download as a drawing (SVG)' })).not.toBeInTheDocument()
   })
 })
+
+describe('saving the plan for CAD', () => {
+  let blob = null
+  let fileName = null
+  beforeEach(() => {
+    blob = null
+    fileName = null
+    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      fileName = this.download
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useHouseStore.setState({ activeLevel: 0 })
+  })
+
+  const twoFloors = () => [...INITIAL_ROOMS, { ...INITIAL_ROOMS[0], id: 999, name: 'Attic', level: 1 }]
+
+  it('saves the floor as a .dxf file named after the plan, and says what it was saved as', async () => {
+    useDesignsStore.setState({ activeDesignName: 'Beach house' })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download for CAD (DXF)' }))
+    expect(await screen.findByText('Saved as beach-house.dxf.')).toBeInTheDocument()
+    expect(fileName).toBe('beach-house.dxf')
+    const text = await blob.text()
+    expect(text.startsWith('0\r\nSECTION')).toBe(true)
+    expect(text).toContain('Living Room')
+    expect(text.trimEnd().endsWith('EOF')).toBe(true)
+  })
+
+  it('says in a sentence what it is, and sits right below the SVG button', async () => {
+    open()
+    const svg = await screen.findByRole('button', { name: 'Download as a drawing (SVG)' })
+    const cad = screen.getByRole('button', { name: 'Download for CAD (DXF)' })
+    expect(svg.compareDocumentPosition(cad) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText(/a file for CAD programs such as AutoCAD/)).toBeInTheDocument()
+    expect(cad.style.minHeight).toBe('44px') // (a touch target)
+  })
+
+  it('works from the 3D view too, which the SVG does not', async () => {
+    useHouseStore.setState({ activeView: '3d' })
+    open()
+    const button = await screen.findByRole('button', { name: 'Download for CAD (DXF)' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(await screen.findByText('Saved as my-floor-plan.dxf.')).toBeInTheDocument()
+  })
+
+  it('has no choice of floor for a one-floor house', async () => {
+    open()
+    await screen.findByLabelText('Share link')
+    expect(screen.queryByLabelText('Which floor to save')).not.toBeInTheDocument()
+  })
+
+  it('offers a choice of floor for a house with more, starting at the floor being looked at, and saves the one chosen', async () => {
+    useHouseStore.setState({ rooms: twoFloors(), activeLevel: 1 })
+    open()
+    const choice = await screen.findByLabelText('Which floor to save')
+    expect(choice).toHaveValue('1')
+    expect([...choice.options].map((o) => o.textContent)).toEqual(['Ground floor', 'Level 1'])
+    fireEvent.click(screen.getByRole('button', { name: 'Download for CAD (DXF)' }))
+    expect(await screen.findByText('Saved as my-floor-plan-level-1.dxf.')).toBeInTheDocument()
+    expect(await blob.text()).toContain('My floor plan - Level 1')
+
+    fireEvent.change(choice, { target: { value: '0' } })
+    expect(screen.queryByText(/Saved as/)).not.toBeInTheDocument() // (what it said was about the other floor)
+    fireEvent.click(screen.getByRole('button', { name: 'Download for CAD (DXF)' }))
+    expect(await screen.findByText('Saved as my-floor-plan-ground-floor.dxf.')).toBeInTheDocument()
+    const ground = await blob.text()
+    expect(ground).toContain('Living Room')
+    expect(ground).not.toContain('Attic')
+  })
+
+  it('says so when the floor chosen has no rooms on it, and saves nothing', async () => {
+    useHouseStore.setState({ rooms: [INITIAL_ROOMS[0], { ...INITIAL_ROOMS[0], id: 998, level: 2 }], activeLevel: 0 })
+    open()
+    fireEvent.change(await screen.findByLabelText('Which floor to save'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Download for CAD (DXF)' }))
+    expect(await screen.findByText('There is nothing on this floor to save yet.')).toBeInTheDocument()
+    expect(blob).toBeNull()
+  })
+
+  it('says plainly when it could not be made', async () => {
+    URL.createObjectURL = vi.fn(() => {
+      throw new Error('no memory')
+    })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download for CAD (DXF)' }))
+    expect(await screen.findByText(/Couldn't make the CAD file/)).toBeInTheDocument()
+  })
+
+  it('is not offered when there is nothing in the plan', () => {
+    useHouseStore.setState({ rooms: [] })
+    open()
+    expect(screen.queryByRole('button', { name: 'Download for CAD (DXF)' })).not.toBeInTheDocument()
+  })
+})

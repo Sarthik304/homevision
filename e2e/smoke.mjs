@@ -591,6 +591,66 @@ await step('the plan downloads as an SVG drawing: well-formed, drawn to scale wi
     await drawingContext.close()
   }
 })
+await step('the plan downloads as a DXF for CAD, from the 2D plan and from 3D: release 12 text with every section closed, in millimetres, on named layers, each room named, and the Living Room its true 17 ft long', async () => {
+  const cadContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await cadContext.route('**/env/*.hdr', (r) => r.abort())
+    await cadContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await cadContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    await p.getByRole('button', { name: 'Set which way north points' }).click()
+    await p.getByRole('button', { name: 'Right', exact: true }).click()
+    await p.getByRole('button', { name: 'Done' }).click()
+    const download = async () => {
+      await p.getByRole('button', { name: 'Share', exact: true }).click()
+      const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download for CAD (DXF)' }).click()])
+      const text = readFileSync(await file.path(), 'utf8')
+      const saved = await p.getByText(/^Saved as .*\.dxf\.$/).count()
+      await p.getByRole('button', { name: 'Close' }).click()
+      await p.waitForTimeout(400)
+      return { text, name: file.suggestedFilename(), saved }
+    }
+    const from2d = await download()
+    await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(3000)
+    const from3d = await download() // (the drawing is made from the plan's data, so it needs no 2D canvas)
+    // the file as group code / value pairs
+    const lines = from2d.text.split(/\r?\n/)
+    lines.pop() // (the empty one after the last line break)
+    const pairs = []
+    for (let i = 0; i < lines.length; i += 2) pairs.push([lines[i].trim(), lines[i + 1]])
+    const at = (code, value) => pairs.findIndex(([c, v]) => c === code && v === value)
+    const after = (name) => pairs[at('9', name) + 1]
+    const entities = pairs.slice(at('2', 'ENTITIES'))
+    const layerTable = []
+    pairs.forEach(([c, v], i) => { if (c === '0' && v === 'LAYER') layerTable.push(pairs[i + 1][1]) })
+    const used = new Set(entities.filter(([c]) => c === '8').map(([, v]) => v))
+    const polylines = [] // each polyline's layer and the box round its corners
+    entities.forEach(([c, v], i) => {
+      if (c === '0' && v === 'POLYLINE') polylines.push({ layer: entities[i + 1][1], xs: [], ys: [] })
+      if (c === '10' && entities[i - 1]?.[0] === '8' && entities[i - 2]?.[1] === 'VERTEX') polylines[polylines.length - 1].xs.push(Number(v))
+      if (c === '20' && entities[i - 1]?.[0] === '10' && entities[i - 3]?.[1] === 'VERTEX') polylines[polylines.length - 1].ys.push(Number(v))
+    })
+    const sizeOf = (polyline) => [Math.max(...polyline.xs) - Math.min(...polyline.xs), Math.max(...polyline.ys) - Math.min(...polyline.ys)]
+    const living = polylines.filter((q) => q.layer === 'ROOM-OUTLINES').map(sizeOf).filter(([w, h]) => Math.abs(w - 17 * 304.8) < 0.01 && Math.abs(h - 13.25 * 304.8) < 0.01)
+    const facts = {
+      wholeNumbers: pairs.every(([c]) => /^-?\d+$/.test(c)) && lines.length % 2 === 0,
+      release12: after('$ACADVER')?.[1] === 'AC1009',
+      millimetres: after('$INSUNITS')?.[1] === '4',
+      sections: pairs.filter(([c, v]) => c === '0' && v === 'SECTION').length === 4 && pairs.filter(([c, v]) => c === '0' && v === 'ENDSEC').length === 4,
+      ends: pairs[pairs.length - 1].join() === '0,EOF',
+      layers: ['WALLS', 'DOORS', 'WINDOWS', 'FURNITURE', 'ROOM-LABELS', 'DIMENSIONS', 'NORTH', 'NOTES'].every((name) => layerTable.includes(name) && used.has(name)),
+      everyLayerKnown: [...used].every((name) => layerTable.includes(name)),
+      named: entities.some(([c, v]) => c === '1' && v === 'Living Room') && entities.some(([c, v]) => c === '1' && v === '17.00ft x 13.25ft'),
+      trueSize: living.length === 1,
+      noNaN: !/NaN|Infinity|undefined/.test(from2d.text),
+      from3dSame: from3d.text === from2d.text,
+    }
+    if (!(Object.values(facts).every(Boolean) && from2d.name === 'my-floor-plan.dxf' && from2d.saved === 1 && from3d.saved === 1)) throw new Error(JSON.stringify({ facts, name: from2d.name, saved: [from2d.saved, from3d.saved] }))
+    return `${polylines.length} polylines, ${layerTable.length - 1} layers, ${Math.round(from2d.text.length / 1024)} KB, the same from 3D`
+  } finally {
+    await cadContext.close()
+  }
+})
 await step('Share makes a link with the plan in it, and someone with no account opens it and is told it is a sketch (a cut-short link says so)', async () => {
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const link = await page.getByLabel('Share link').inputValue()
