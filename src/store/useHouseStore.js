@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DEFAULT_L_WALLS } from '../constants/lshape'
 import { INITIAL_ROOMS, INITIAL_VIEW_CENTER } from '../constants/initialLayout'
+import { buildTemplate } from '../constants/templates'
 import { ROOM_KINDS, kindSize, uniqueRoomName } from '../constants/roomKinds'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
@@ -315,6 +316,16 @@ const useHouseStore = create((set, get) => ({
     get().loadRooms([])
     set({ viewCenter: INITIAL_VIEW_CENTER })
     clearAutosave()
+  },
+
+  // a ready-made home (see constants/templates.js) in place of the plan, forgetting the saved copy in this browser; false for a key nobody has
+  startTemplate: (key) => {
+    const rooms = buildTemplate(key)
+    if (!rooms) return false
+    get().loadRooms(rooms)
+    set({ viewCenter: { x: Math.max(...rooms.map((r) => r.x + r.width)) / 2, y: Math.max(...rooms.map((r) => r.y + r.height)) / 2 } })
+    clearAutosave()
+    return true
   },
 
   // back to the sample layout, forgetting the saved copy in this browser

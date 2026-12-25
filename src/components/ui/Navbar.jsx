@@ -152,9 +152,9 @@ export default function Navbar() {
     }
   }, [lightMenuOpen])
 
-  // replaces the open plan with a blank one or the sample home
-  const startAgain = (action) => {
-    useHouseStore.getState()[action]()
+  // replaces the open plan with a blank one, the sample home or a ready-made one (`args`: which)
+  const startAgain = (action, ...args) => {
+    useHouseStore.getState()[action](...args)
     useDesignsStore.getState().startNewDesign() // the next Save makes a new design instead of overwriting the open one
     setModal(null)
   }
@@ -530,6 +530,7 @@ export default function Navbar() {
           color={color}
           onBlank={() => startAgain('startBlank')}
           onSample={() => startAgain('startOver')}
+          onTemplate={(key) => startAgain('startTemplate', key)}
         />
       )}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}

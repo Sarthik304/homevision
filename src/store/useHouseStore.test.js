@@ -37,6 +37,44 @@ describe('startBlank', () => {
   })
 })
 
+describe('startTemplate', () => {
+  it('replaces the plan with the ready-made home, on the ground floor, nothing selected, nothing to undo back into', () => {
+    useHouseStore.setState({ activeLevel: 1, selectedRoomId: LIVING_ROOM_ID, selectedRoomIds: [LIVING_ROOM_ID] })
+    expect(useHouseStore.getState().startTemplate('2bhk')).toBe(true)
+    const state = useHouseStore.getState()
+    expect(state.rooms).toHaveLength(10)
+    expect(state.rooms.map((r) => r.name)).toContain('Passage')
+    expect(state.activeLevel).toBe(0)
+    expect(state.selectedRoomId).toBeNull()
+    expect(state.canUndo).toBe(false)
+  })
+
+  it('looks at the middle of the plot, so a room added next starts out in view', () => {
+    useHouseStore.getState().startTemplate('1bhk') // 20 x 30 ft
+    const { viewCenter } = useHouseStore.getState()
+    expect(viewCenter.x).toBeCloseTo(10 * 0.3048, 6)
+    expect(viewCenter.y).toBeCloseTo(15 * 0.3048, 6)
+  })
+
+  it('gives each start its own rooms, and leaves the plan alone for a home nobody has', () => {
+    useHouseStore.getState().startTemplate('3bhk')
+    const first = useHouseStore.getState().rooms.map((r) => r.id)
+    useHouseStore.getState().startTemplate('3bhk')
+    expect(useHouseStore.getState().rooms.map((r) => r.id).filter((id) => first.includes(id))).toEqual([])
+    const before = useHouseStore.getState().rooms
+    expect(useHouseStore.getState().startTemplate('9bhk')).toBe(false)
+    expect(useHouseStore.getState().rooms).toBe(before)
+  })
+
+  it('can be edited like any other plan: a room can be added and undone', () => {
+    useHouseStore.getState().startTemplate('1bhk')
+    useHouseStore.getState().addRoomOfKind('toilet')
+    expect(useHouseStore.getState().rooms).toHaveLength(5)
+    useHouseStore.getState().undo()
+    expect(useHouseStore.getState().rooms).toHaveLength(4)
+  })
+})
+
 describe('addRoomOfKind', () => {
   const blank = (unit) => {
     useHouseStore.getState().startBlank()

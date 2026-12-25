@@ -153,6 +153,26 @@ await step('a selected wall shows a round handle on each of its doors and window
   return hidden && shown && slid && stopped ? 'no handles until a wall is selected; one drag slid the door, a long drag stopped it at the wall\'s end' : `${hidden}/${shown}/${slid}/${stopped} ${before} -> ${left} -> ${far}`
 })
 
+// ---- ready-made homes (in a browser of its own: it replaces the sample home)
+await step('Start over offers ready-made 1 to 4 BHK homes with plot, area and room count; picking one loads it, and it is kept after a reload', async () => {
+  const homesContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await homesContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const homes = await homesContext.newPage()
+  await homes.goto(BASE); await homes.waitForTimeout(2500)
+  await homes.getByRole('button', { name: 'Start over' }).click()
+  await homes.getByRole('button', { name: /A ready-made home/ }).click(); await homes.waitForTimeout(300)
+  const cards = await homes.getByRole('button', { name: /^Plan of the home/ }).allTextContents()
+  const listed = cards.length === 4 && /2 BHK.*30 × 40 ft plot.*1,200 sq ft · 10 rooms/.test(cards[1]) && /4 BHK.*40 × 60 ft plot.*2,400 sq ft · 17 rooms/.test(cards[3])
+  await homes.getByRole('button', { name: /^Plan of the home/ }).filter({ hasText: '2 BHK' }).click(); await homes.waitForTimeout(1500)
+  const texts = () => homes.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
+  const loaded = await texts()
+  const placed = ['Living Room', 'Passage', 'Balcony', 'Bedroom 2'].every((n) => loaded.includes(n)) && !loaded.includes('Deck')
+  await homes.reload(); await homes.waitForTimeout(2500)
+  const kept = (await texts()).includes('Balcony')
+  await homesContext.close()
+  return listed && placed && kept ? 'four homes listed, the 2 BHK loaded, kept after a reload' : `${listed}/${placed}/${kept} ${cards.join(' | ')}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')

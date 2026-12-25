@@ -122,6 +122,52 @@ describe('Navbar Start over', () => {
   })
 })
 
+describe('Navbar ready-made homes', () => {
+  const openHomes = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: /A ready-made home/ }))
+  }
+
+  it('lists a 1, 2, 3 and 4 BHK with the plot, the area and the room count of each', () => {
+    useHouseStore.getState().setUnit('ft')
+    render(<Navbar />)
+    openHomes()
+    expect(screen.getByRole('button', { name: /^Plan of the home\s*2 BHK/ })).toHaveTextContent('For a 30 × 40 ft plot')
+    expect(screen.getByRole('button', { name: /^Plan of the home\s*2 BHK/ })).toHaveTextContent('1,200 sq ft · 10 rooms')
+    ;['1 BHK', '2 BHK', '3 BHK', '4 BHK'].forEach((title) => expect(screen.getByText(title)).toBeInTheDocument())
+    const four = screen.getByRole('button', { name: /^Plan of the home\s*4 BHK/ })
+    expect(four).toHaveTextContent('For a 40 × 60 ft plot')
+    expect(four).toHaveTextContent('2,400 sq ft · 17 rooms')
+  })
+
+  it('shows the plots in metres on a metric plan', () => {
+    render(<Navbar />)
+    openHomes()
+    expect(screen.getByRole('button', { name: /^Plan of the home\s*2 BHK/ })).toHaveTextContent('For a 9.1 × 12.2 m plot')
+    expect(screen.getByRole('button', { name: /^Plan of the home\s*2 BHK/ })).toHaveTextContent('111.5 m² · 10 rooms')
+  })
+
+  it('loads the home picked, closes, and forgets the open design so the next Save makes a new one', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Mine' })
+    render(<Navbar />)
+    openHomes()
+    fireEvent.click(screen.getByRole('button', { name: /^Plan of the home\s*3 BHK/ }))
+    const names = useHouseStore.getState().rooms.map((r) => r.name)
+    expect(names).toHaveLength(11)
+    expect(names.filter((n) => /^Bedroom/.test(n))).toHaveLength(3)
+    expect(useDesignsStore.getState().activeDesignId).toBeNull()
+    expect(screen.queryByText('Ready-made homes')).not.toBeInTheDocument()
+  })
+
+  it('goes back to the three choices, and changes nothing until one is picked', () => {
+    render(<Navbar />)
+    openHomes()
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }))
+    expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
+    expect(useHouseStore.getState().rooms).toBe(INITIAL_ROOMS)
+  })
+})
+
 describe('Navbar undo / redo buttons', () => {
   it('are disabled until there is something to undo, then step through the history', () => {
     useHouseStore.setState({ canUndo: false, canRedo: false })

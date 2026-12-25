@@ -26,21 +26,21 @@ const along = (start, length, center) => (center - start) / length
 const ALL_WALLS = { top: true, bottom: true, left: true, right: true }
 const NO_WALLS = { top: false, bottom: false, left: false, right: false }
 
-const WALL_WARM = '#f5f0eb'
-const WALL_COOL = '#e8f0fe'
-const WALL_WET = '#eceff1'
-const FLOOR_WOOD = '#c8a882'
-const FLOOR_GREY = '#a0aec0'
-const FLOOR_TILE = '#cfd8dc'
-const FLOOR_WET = '#b0bec5'
-const FLOOR_KITCHEN = '#e0d5c0'
-const FLOOR_DECK = '#c9b48a'
+export const WALL_WARM = '#f5f0eb'
+export const WALL_COOL = '#e8f0fe'
+export const WALL_WET = '#eceff1'
+export const FLOOR_WOOD = '#c8a882'
+export const FLOOR_GREY = '#a0aec0'
+export const FLOOR_TILE = '#cfd8dc'
+export const FLOOR_WET = '#b0bec5'
+export const FLOOR_KITCHEN = '#e0d5c0'
+export const FLOOR_DECK = '#c9b48a'
 
 const door = (id, wall, offset, widthFt) => ({ id, wall, offset, width: ft(widthFt) })
 const windowOn = (id, wall, offset, widthFt, heightFt) => ({ id, wall, offset, width: ft(widthFt), height: ft(heightFt) })
 
 // a furniture item from a preset, at room-local (xFt, yFt); `size` (feet) overrides the preset's footprint/height
-function piece(id, type, xFt, yFt, size = {}) {
+export function piece(id, type, xFt, yFt, size = {}) {
   const { label, width, depth, height, color } = FURNITURE_PRESETS.find((p) => p.type === type)
   return {
     id,
@@ -60,7 +60,7 @@ function piece(id, type, xFt, yFt, size = {}) {
 const FLOOR_FINISH = { [FLOOR_WOOD]: 'wood', [FLOOR_DECK]: 'wood', [FLOOR_GREY]: 'carpet', [FLOOR_TILE]: 'tile', [FLOOR_WET]: 'tile', [FLOOR_KITCHEN]: 'tile' }
 
 // a room spanning the grid from (x1, y1) to (x2, y2)
-function room({ id, name, from, to, ...fields }) {
+export function room({ id, name, from, to, ...fields }) {
   return {
     id,
     name,
