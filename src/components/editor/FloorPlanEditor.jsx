@@ -24,6 +24,7 @@ import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
+import RoomLabels from './RoomLabels'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
@@ -714,19 +715,21 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
   )
 }
 
-function ZoomButton({ children, onClick, title, color }) {
+function ZoomButton({ children, onClick, title, color, pressed }) {
   return (
     <button
       className="pixel-btn zoom-btn"
       onClick={onClick}
       title={title}
+      aria-label={title}
+      aria-pressed={pressed}
       style={{
         width: 30,
         height: 30,
         borderRadius: radius.sm,
-        border: `1px solid ${color.border}`,
-        background: color.bg,
-        color: color.text,
+        border: `1px solid ${pressed ? color.brand : color.border}`,
+        background: pressed ? color.brand : color.bg,
+        color: pressed ? color.onBrand : color.text,
         cursor: 'pointer',
         fontSize: 15,
         fontWeight: 700,
@@ -751,15 +754,16 @@ const selectFloorPlanState = (s) => ({
   selectedFurnitureId: s.selectedFurnitureId,
   darkMode: s.darkMode,
   unit: s.unit,
+  roomLabels: s.roomLabels,
 })
 
 export default function FloorPlanEditor() {
-  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit } = useHouseStore(useShallow(selectFloorPlanState))
+  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels } = useHouseStore(useShallow(selectFloorPlanState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
     updateInteriorWall, selectBoundaryWall, selectFurniture, updateFurniture, removeFurniture, updateQuadCorner,
-    setViewCenter,
+    setViewCenter, toggleRoomLabels,
   } = useHouseStore.getState()
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
@@ -788,6 +792,7 @@ export default function FloorPlanEditor() {
   const shiftHeldRef = useRef(false)
   shiftHeldRef.current = isShiftHeld
   const stageRef = useRef(null)
+  const labelsRef = useRef(null)
   const stageScaleRef = useRef(stageScale) // mirrors state for the native touch listeners' stable closures
   const stagePosRef = useRef(stagePos)
   stageScaleRef.current = stageScale
@@ -1633,8 +1638,10 @@ export default function FloorPlanEditor() {
     const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
+    labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
     stage.draw()
     const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
+    labelsRef.current?.visible(true)
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -1649,10 +1656,14 @@ export default function FloorPlanEditor() {
     return { picture, ctx, fit }
   }
 
-  // downloads the whole plan as a PNG
+  // downloads the whole plan as a PNG (with each room's name and size on it, when those are showing on the plan)
   function savePlanImage() {
     if (!stageRef.current || rooms.length === 0) return
-    const { picture } = renderPlanPicture(48)
+    const { picture, ctx, fit } = renderPlanPicture(48)
+    if (roomLabels) {
+      const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
+      paintAnnotations(ctx, { labels: planAnnotations(rooms, view, unit).labels, dimensions: [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    }
     const link = document.createElement('a')
     link.href = picture.toDataURL('image/png')
     link.download = 'homevision-plan.png'
@@ -1875,6 +1886,8 @@ export default function FloorPlanEditor() {
             )
           })}
 
+          {roomLabels && <RoomLabels ref={labelsRef} rooms={rooms} unit={unit} zoom={stageScale} color={color} />}
+
           {/* where the stairs below come up through this floor, drawn over the rooms so the opening can be left clear */}
           {guideRooms.flatMap((room) =>
             (room.stairs ?? []).map((stair) => (
@@ -2086,6 +2099,9 @@ export default function FloorPlanEditor() {
             </div>
           </>
         )}
+        <ZoomButton title={roomLabels ? 'Hide room names and sizes' : 'Show room names and sizes'} onClick={toggleRoomLabels} color={color} pressed={roomLabels}>
+          Aa
+        </ZoomButton>
         <ZoomButton title="Reset view" onClick={resetView} color={color}>
           ⤢
         </ZoomButton>

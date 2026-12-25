@@ -48,6 +48,12 @@ describe('installAutosave', () => {
     expect(readAutosave()).toMatchObject({ lightTone: 'cold' })
   })
 
+  it('also saves whether room names are showing', () => {
+    useHouseStore.getState().toggleRoomLabels()
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ roomLabels: false })
+  })
+
   it('does not save for changes that are not part of the house', () => {
     useHouseStore.getState().selectRoom(1)
     useHouseStore.getState().setActiveView('3d')

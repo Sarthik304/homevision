@@ -25,6 +25,18 @@ const pickShape = async (value) => { await page.getByLabel('Stair shape').select
 await step('app loads with no errors and a 2D plan canvas', async () => { await page.goto(BASE); await page.waitForTimeout(2500); return (await stage().count()) > 0 })
 await step('starts with the default rooms listed', async () => (await page.getByText('Living Room').count()) + (await page.locator('text=/Room|Bedroom|Hall|Kitchen/').count()) > 0)
 
+// ---- room names and sizes written on the plan, hidden and shown with the Aa button, and remembered
+const planTexts = () => page.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
+await step('the plan has each room\'s name and size written on it', async () => { const texts = await planTexts(); return texts.includes('Living Room') && texts.some((t) => / × .* ft$/.test(t)) ? `${texts.length} lines` : false })
+await step('the Aa button hides them, and the choice is kept after a reload', async () => {
+  await page.getByRole('button', { name: 'Hide room names and sizes' }).click(); await page.waitForTimeout(300)
+  const hidden = (await planTexts()).length === 0
+  await page.reload(); await page.waitForTimeout(2000)
+  const keptHidden = (await planTexts()).length === 0
+  await page.getByRole('button', { name: 'Show room names and sizes' }).click(); await page.waitForTimeout(300)
+  return hidden && keptHidden && (await planTexts()).length > 0
+})
+
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some
 // (the plan's top-left corner is empty: the house is framed with a margin round it)
 const roomsSelected = async () => {

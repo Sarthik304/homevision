@@ -21,8 +21,9 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting)
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
-- **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode and the light colour), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
+- **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour and whether room names show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
+- **Room names and sizes on the plan** — each room on the 2D view has its name and size (like "12 × 10 ft") written on it, in the chosen unit, at a size that stays readable as you zoom; a room too small to hold them at the current zoom is left blank until you zoom in. The **Aa** button above the zoom controls hides and shows them (the choice is kept), and the saved picture has them on when they are showing
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
 - **Import from a photo (on hold)** — the top bar's "Import from photo" button only says "coming soon" for now. The code that will read a photo or scan of a floor plan with Google's Gemini and draft a room layout from it is kept in the project but not switched on, see [Photo import](#photo-import-on-hold) below
@@ -127,7 +128,8 @@ src/
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
-│   │   └── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
+│   │   ├── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
+│   │   └── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
 │   ├── ui/
 │   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), account controls (collapses to a menu on mobile)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)
@@ -177,6 +179,7 @@ src/
 │   ├── houseBounds.js           # The box round the whole house (stairs standing outside it count), for framing the view
 │   ├── roomAdjacency.js         # Which plain rooms sit flush edge to edge, so a shared doorway stays in step
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect, L-shaped and four-sided rooms, mitred corners)
+│   ├── roomLabels.js            # Where each room's name and size go on the 2D plan, and what fits at the current zoom
 │   ├── planSheet.js             # The printable plan sheet: room areas and sizes, dimension lines, label layout, the page itself
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
 │   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour

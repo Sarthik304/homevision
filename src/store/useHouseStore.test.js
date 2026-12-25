@@ -18,6 +18,16 @@ function getRoom(id) {
   return useHouseStore.getState().rooms.find((r) => r.id === id)
 }
 
+describe('toggleRoomLabels', () => {
+  it('starts on and flips the names and sizes on the plan off and on', () => {
+    expect(useHouseStore.getState().roomLabels).toBe(true)
+    useHouseStore.getState().toggleRoomLabels()
+    expect(useHouseStore.getState().roomLabels).toBe(false)
+    useHouseStore.getState().toggleRoomLabels()
+    expect(useHouseStore.getState().roomLabels).toBe(true)
+  })
+})
+
 describe('setLightTone', () => {
   it('starts neutral and takes warm and cold', () => {
     expect(useHouseStore.getState().lightTone).toBe('neutral')

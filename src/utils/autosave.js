@@ -9,7 +9,7 @@ import { DEFAULT_LIGHT_TONE, isLightTone } from './lighting'
 // carries on without saving.
 const KEY = 'homevision:autosave'
 
-// -> { rooms, unit, darkMode, lightTone } as last saved, or null when there is nothing usable
+// -> { rooms, unit, darkMode, lightTone, roomLabels } as last saved, or null when there is nothing usable
 export function readAutosave() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY))
@@ -20,15 +20,16 @@ export function readAutosave() {
       unit: UNIT_OPTIONS.some((option) => option.key === data.unit) ? data.unit : undefined,
       darkMode: data.darkMode === true,
       lightTone: isLightTone(data.lightTone) ? data.lightTone : DEFAULT_LIGHT_TONE,
+      roomLabels: data.roomLabels !== false,
     }
   } catch {
     return null
   }
 }
 
-export function writeAutosave({ rooms, unit, darkMode, lightTone }) {
+export function writeAutosave({ rooms, unit, darkMode, lightTone, roomLabels }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode, lightTone }))
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode, lightTone, roomLabels }))
     return true
   } catch {
     return false

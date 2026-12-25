@@ -35,6 +35,16 @@ describe('autosave', () => {
     expect(readAutosave().lightTone).toBe('neutral')
   })
 
+  it('brings back whether room names are showing, which is on for an old save', () => {
+    writeAutosave({ ...house(), roomLabels: false })
+    expect(readAutosave().roomLabels).toBe(false)
+    writeAutosave({ ...house(), roomLabels: true })
+    expect(readAutosave().roomLabels).toBe(true)
+
+    localStorage.setItem('homevision:autosave', JSON.stringify({ rooms: [] })) // saved before the labels existed
+    expect(readAutosave().roomLabels).toBe(true)
+  })
+
   it('can be cleared', () => {
     writeAutosave(house())
     clearAutosave()
