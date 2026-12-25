@@ -63,9 +63,10 @@ describe('DesignsPanel', () => {
 })
 
 describe('sharing a design', () => {
+  // (newest first, the order the list shows them in)
   const designs = [
-    { id: 'd1', name: 'First floor', updated_at: '2026-01-01T00:00:00Z', is_public: false },
-    { id: 'd2', name: 'Second floor', updated_at: '2026-01-02T00:00:00Z', is_public: true },
+    { id: 'd1', name: 'First floor', updated_at: '2026-01-02T00:00:00Z', is_public: false },
+    { id: 'd2', name: 'Second floor', updated_at: '2026-01-01T00:00:00Z', is_public: true },
   ]
 
   it('"Share…" opens the share sheet for that design, and nothing is shared by merely opening it', () => {

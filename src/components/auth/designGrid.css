@@ -1,0 +1,180 @@
+/* The cards of "My designs": a grid on a laptop, and one row per design (picture on the left) on a phone held upright or
+   sideways, where the width or the height is short. The colours come from the theme, inline; this is only the layout. */
+.design-toolbar {
+  position: sticky;
+  top: -20px; /* stays in sight while the cards scroll under it: the dialog is what scrolls, and its own padding (20px) is cancelled out */
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -4px 4px;
+  padding: 8px 4px;
+}
+.design-toolbar input[type='search'] {
+  flex: 1 1 100px;
+  min-width: 0;
+  width: auto !important;
+}
+.design-toolbar select {
+  flex: 0 1 160px; /* the search and the sort share a row even on a narrow phone */
+  max-width: 100%;
+  min-width: 0;
+  width: auto !important;
+}
+
+.design-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+}
+
+.design-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 4px;
+}
+
+.design-thumb {
+  height: 132px;
+  padding: 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 11px;
+  text-align: center;
+}
+
+.design-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.design-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.design-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+.design-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.design-meta {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.design-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.design-figure {
+  white-space: nowrap;
+}
+
+.design-actions,
+.design-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.design-actions {
+  margin-top: auto;
+}
+.design-actions .design-open {
+  flex: 1 1 100%; /* the one button you usually want has a row to itself on a card, and is just the first in the row on a phone */
+}
+
+.design-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.design-panel p {
+  margin: 0;
+}
+.design-panel input {
+  width: 100%;
+}
+/* the rename form: the field and its two buttons in one row when there is room, the buttons under it when there is not */
+.design-panel-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.design-panel-row input {
+  flex: 1 1 9rem;
+  min-width: 0;
+  width: auto;
+}
+.design-panel-row [role='alert'] {
+  flex: 1 1 100%;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .design-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  }
+  .design-card {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .design-thumb {
+    height: 88px;
+    padding: 4px;
+  }
+  .design-actions,
+  .design-panel {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .design-actions {
+    gap: 4px;
+  }
+  .design-actions button {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .design-actions .design-open {
+    flex: 0 0 auto;
+  }
+}

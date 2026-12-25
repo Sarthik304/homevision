@@ -25,6 +25,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away with a brief highlight on the plan, its name ready to type over (on a computer; on a phone the settings sheet folds away so you can see where it landed, and ⚙ brings it back), and the plan re-frames to show it if it landed off-screen
 - **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1400 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
+- **My designs as a grid** — signed in, **My designs** shows each saved design as a card with a small drawing of its plan (drawn in the browser from the saved rooms; the lowest floor), its name, carpet and built-up area in the unit you view, rooms and floors, when it was last edited ("Edited 3 hours ago") and whether its link is on, off or has expired. Search by name, sort (last edited, oldest edited, name A–Z or Z–A, shared first), rename in place (Enter saves, Escape cancels; only the name is written, which also counts as an edit), copy, share, and delete (asks first, in the card, naming the design). A card's drawing is read from the database only when it scrolls into view, a few at a time. It says plainly when there are no designs yet, while they load, and when they cannot be loaded (with Try again). On a phone each design is one row, with the picture on the left. Archive needs a new database column and is not built. Tested against a mock of the database, not a live Supabase account
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour, and whether room names and measurements show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Room names and sizes on the plan** — each room on the 2D view has its name and size (like "12 × 10 ft") written on it, in the chosen unit, at a size that stays readable as you zoom; a room too small to hold them at the current zoom is left blank until you zoom in. The **Aa** button above the zoom controls hides and shows them (the choice is kept), and the saved picture has them on when they are showing
@@ -180,7 +181,10 @@ src/
 │   │   └── ImportPhotoModal.jsx # Photo import's dialog — kept, but nothing opens it yet (see "Photo import")
 │   ├── auth/
 │   │   ├── AuthModal.jsx            # Sign in / create account form (or a Supabase setup hint if unconfigured)
-│   │   ├── DesignsPanel.jsx         # Save the current design; list/load/copy/delete/share your saved designs
+│   │   ├── DesignsPanel.jsx         # Save the current design, and open My designs (the grid below)
+│   │   ├── DesignGrid.jsx           # My designs as cards: search, sort, empty / loading / error states
+│   │   ├── DesignCard.jsx           # One saved design: picture, area, last edited, share status; rename, copy, share, delete in the card
+│   │   ├── designGrid.css           # The grid's layout: columns on a laptop, one row per design on a phone
 │   │   ├── CopyForm.jsx             # Asks what to call a copy of a design, then makes it
 │   │   ├── ShareSheet.jsx           # One place to send a design from: copy link, WhatsApp, email, the phone's share menu; turn sharing on or off
 │   │   ├── ShareActions.jsx         # The link field and the ways to send it (copy, WhatsApp, email, the phone's share menu), used by both share sheets
@@ -200,6 +204,8 @@ src/
 │   ├── useIsLandscapePhone.js   # True on a phone held sideways — side panel, slim bar, compact tips
 │   ├── useIsTouchScreen.js      # True when the main pointer is a finger (pinching zooms, so the zoom buttons are left out)
 │   ├── useDeleteSelectionShortcut.js # Backspace/Delete removes the selection after a confirmation
+│   ├── useWhenSeen.js           # Calls back once when an element first scrolls into view
+│   ├── useNow.js                # The time now, looked at again every minute
 │   └── useEditShortcuts.js      # Ctrl/Cmd + Z / Shift+Z / Y / D: undo, redo, duplicate furniture or room
 ├── constants/
 │   ├── floors.js                # The floor finishes a room can have
@@ -257,6 +263,8 @@ src/
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture
 │   ├── clearance.js             # Is a piece of furniture standing in front of a door? (the patch a door needs clear)
 │   ├── designNames.js           # The name for a copy of a design ("Plan A copy", "Plan A copy 2"…)
+│   ├── designList.js            # Search, sort and the words for a design card (edited, share status, rooms)
+│   ├── designSummary.js         # What a card shows of a saved design, worked out from its rooms: area, rooms, floors, the drawing
 │   ├── planFile.js              # The plan as a downloadable JSON file, and reading one back safely
 │   ├── planKey.js               # North (degrees, or not set) and the scale bar's round length; draws both onto a saved picture
 │   ├── konvaSvg.js              # Turns what is drawn on a Konva layer (rectangles, lines, circles, arrows) into SVG elements

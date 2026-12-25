@@ -13,7 +13,7 @@ export default function CopyForm({ label, initialName, busy, onConfirm, onCancel
         e.preventDefault()
         if (trimmed && !busy) onConfirm(trimmed)
       }}
-      style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }} // (wraps in a narrow card)
     >
       <input
         aria-label={label}
@@ -21,7 +21,7 @@ export default function CopyForm({ label, initialName, busy, onConfirm, onCancel
         autoFocus
         onFocus={(e) => e.target.select()}
         onChange={(e) => setName(e.target.value)}
-        style={{ ...textInputStyle(color), width: 'auto', flex: 1, minWidth: 0 }}
+        style={{ ...textInputStyle(color), width: 'auto', flex: '1 1 8rem', minWidth: 0 }}
       />
       <button
         type="submit"

@@ -4,6 +4,8 @@ import useHouseStore from './useHouseStore'
 import { fromStoredPlan, toStoredPlan } from '../utils/storedPlan'
 import { unpackPlan } from '../utils/planLink'
 import { supportsLinkControls } from '../utils/shareExpiry'
+import { checkDesignName } from '../utils/designNames'
+import { summarizeDesign } from '../utils/designSummary'
 
 const DAMAGED_DESIGN = "This design's data couldn't be read."
 // PostgREST's code for "no such function" — the database hasn't had supabase/schema.sql re-run yet
@@ -16,11 +18,17 @@ const NEEDS_LATEST_SETUP = 'Link expiry needs the latest database setup: run sup
 // what is read about each saved design, with and without the link controls (expiry, opens) that came with a later schema
 const DESIGN_COLUMNS = 'id, name, updated_at, is_public'
 const DESIGN_COLUMNS_WITH_LINK_CONTROLS = `${DESIGN_COLUMNS}, share_expires_at, share_open_count, share_last_opened_at`
+// PostgREST's code for "the one row asked for is not there" (a design deleted from another tab or device)
+const NO_ROW = 'PGRST116'
+// how many designs' rooms are read from the database in one request, for their pictures
+const PLAN_BATCH = 6
 
 // Saved-designs CRUD against Supabase, plus which design is currently loaded/being edited.
 const useDesignsStore = create((set, get) => ({
   designs: [], // [{ id, name, updated_at, is_public }] for the signed-in user, newest first
   loadingDesigns: false,
+  designsLoadFailed: false, // the list itself could not be read (so "My designs" can offer to try again)
+  plans: {}, // { [designId]: { updatedAt, status: 'loading' | 'ready' | 'damaged' | 'failed', summary, error } } what each card draws, read as it comes into view
   savingDesign: false,
   saveError: null, // why the last save failed, until the next one goes through
   savedAt: null, // when this session last saved the design (milliseconds), for the header's "Saved 2:41 pm"
@@ -40,11 +48,73 @@ const useDesignsStore = create((set, get) => ({
     const list = (columns) => supabase.from('designs').select(columns).eq('user_id', userId).order('updated_at', { ascending: false })
     let { data, error } = await list(DESIGN_COLUMNS_WITH_LINK_CONTROLS)
     if (isColumnMissing(error)) ({ data, error } = await list(DESIGN_COLUMNS)) // (a database that has not had schema.sql re-run)
-    set({
+    set((state) => ({
       designs: error ? [] : data,
       loadingDesigns: false,
+      designsLoadFailed: Boolean(error),
       designsError: error?.message ?? null,
+      plans: error || !Array.isArray(data) ? {} : Object.fromEntries(data.filter((d) => state.plans[d.id]).map((d) => [d.id, state.plans[d.id]])), // (only the designs still there)
+    }))
+  },
+
+  // reads the rooms of these designs (a few at a time) and works out what their cards draw: the picture, the area, the rooms.
+  // A design already read (and not saved since) is not read again; one that failed is read again only with `retry`.
+  loadPlans: async (ids, { retry = false } = {}) => {
+    if (!supabase) return
+    const { designs, plans } = get()
+    const wanted = ids.filter((id) => {
+      const design = designs.find((d) => d.id === id)
+      const have = plans[id]
+      if (!design) return false
+      if (!have) return true
+      if (have.status === 'loading') return false
+      if (have.status === 'failed') return retry
+      return have.updatedAt !== design.updated_at // (saved again since)
     })
+    if (wanted.length === 0) return
+    const stillThere = (id) => get().designs.some((d) => d.id === id)
+    // all of them are marked at once, so a second call made while the batches go out does not read the same designs again
+    set((state) => ({ plans: { ...state.plans, ...Object.fromEntries(wanted.map((id) => [id, { ...state.plans[id], status: 'loading' }])) } }))
+    for (let from = 0; from < wanted.length; from += PLAN_BATCH) {
+      const batch = wanted.slice(from, from + PLAN_BATCH)
+      const stamps = Object.fromEntries(batch.map((id) => [id, designs.find((d) => d.id === id).updated_at]))
+      let data = null
+      let error = null
+      try {
+        ;({ data, error } = await supabase.from('designs').select('id, rooms').in('id', batch))
+      } catch (problem) {
+        error = problem // (a request that could not be made at all, so no card is left "drawing…")
+      }
+      const rows = new Map((data ?? []).map((row) => [row.id, row]))
+      set((state) => {
+        const next = { ...state.plans }
+        batch.filter(stillThere).forEach((id) => {
+          const row = rows.get(id)
+          if (error || !row) {
+            next[id] = { ...next[id], status: 'failed', error: error?.message ?? 'This design could not be found.' }
+            return
+          }
+          const summary = summarizeDesign(row.rooms)
+          next[id] = summary ? { updatedAt: stamps[id], status: 'ready', summary } : { updatedAt: stamps[id], status: 'damaged' }
+        })
+        return { plans: next }
+      })
+    }
+  },
+
+  // gives a saved design another name: { ok: true }, or { ok: false, error } with a reason to show beside it. Only the name
+  // is written; the open design (if this is it) takes the new name too, so its next Save does not put the old one back.
+  renameDesign: async (userId, designId, name) => {
+    if (!supabase || !userId) return { ok: false, error: 'Sign in to rename a design.' }
+    const checked = checkDesignName(name)
+    if (checked.error) return { ok: false, error: checked.error }
+    const { data, error } = await supabase.from('designs').update({ name: checked.name }).eq('id', designId).select('id, name, updated_at').single()
+    if (error) return { ok: false, error: error.code === NO_ROW ? 'This design could not be found: it may have been deleted.' : error.message }
+    set((state) => ({
+      designs: state.designs.map((d) => (d.id === designId ? { ...d, name: data.name, updated_at: data.updated_at ?? d.updated_at } : d)),
+      ...(state.activeDesignId === designId ? { activeDesignName: data.name } : {}),
+    }))
+    return { ok: true }
   },
 
   // updates the active design if one is loaded, otherwise inserts a new one (`asCopy`: always a new one, and the editor moves to it)
@@ -197,14 +267,17 @@ const useDesignsStore = create((set, get) => ({
 
   clearSharedDesign: () => set({ sharedDesign: null, sharedDesignError: null }),
 
+  // -> whether it is gone
   deleteDesign: async (userId, designId) => {
-    if (!supabase) return
+    if (!supabase) return false
     const { error } = await supabase.from('designs').delete().eq('id', designId)
     if (!error) {
       if (get().activeDesignId === designId) set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null })
+      set((state) => ({ designs: state.designs.filter((d) => d.id !== designId), plans: Object.fromEntries(Object.entries(state.plans).filter(([id]) => id !== designId)) }))
       get().fetchDesigns(userId)
     }
     set({ designsError: error?.message ?? null })
+    return !error
   },
 
   // wipes every saved design for this user (RLS scopes the delete to their own rows)
@@ -215,7 +288,7 @@ const useDesignsStore = create((set, get) => ({
     set({
       deletingAllDesigns: false,
       designsError: error?.message ?? null,
-      ...(error ? {} : { designs: [], activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null }),
+      ...(error ? {} : { designs: [], plans: {}, activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null }),
     })
     return !error
   },
@@ -227,6 +300,8 @@ const useDesignsStore = create((set, get) => ({
   reset: () =>
     set({
       designs: [],
+      plans: {},
+      designsLoadFailed: false,
       activeDesignId: null,
       activeDesignName: null,
       designsError: null,

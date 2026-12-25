@@ -8,3 +8,14 @@ export function copyName(name, existingNames = []) {
     if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`
   }
 }
+
+// the longest name a design is given (the database allows more; this is what the app has always allowed)
+export const MAX_DESIGN_NAME = 80
+
+// a name typed for a design -> { name } (trimmed, inner runs of spaces made single) or { error } saying what to change
+export function checkDesignName(input) {
+  const name = (input ?? '').replace(/\s+/g, ' ').trim()
+  if (!name) return { error: 'Give the design a name.' }
+  if (name.length > MAX_DESIGN_NAME) return { error: `A name can be up to ${MAX_DESIGN_NAME} characters. This one is ${name.length}.` }
+  return { name }
+}

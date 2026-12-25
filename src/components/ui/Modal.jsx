@@ -5,6 +5,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return
+      if (e.target instanceof Element && e.target.closest('[data-own-escape]')) return // (a form inside that uses Escape to cancel itself)
       e.stopPropagation() // capture phase: stop other window-level Escape handlers from also firing
       onClose()
     }
