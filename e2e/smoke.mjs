@@ -287,7 +287,7 @@ await step('the header offers "Save free — create account", which opens the si
 })
 
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some
-// (the plan's top-left corner is empty: the house is framed with a margin round it)
+// (the left edge of the plan, below the north and scale card and the "rooms selected" note, is empty: the house is framed with a margin round it)
 const roomsSelected = async () => {
   const text = await page.getByText(/\d+ rooms selected/).first().textContent({ timeout: 3000 }).catch(() => null)
   return text ? Number(text.match(/(\d+) rooms selected/)[1]) : 0
@@ -295,15 +295,19 @@ const roomsSelected = async () => {
 let wholeFloor = 0
 await step('double-clicking empty space selects every room on the floor', async () => {
   const canvas = await stage().boundingBox()
-  const empty = { x: canvas.x + 14, y: canvas.y + 14 }
+  const empty = { x: canvas.x + 14, y: canvas.y + 160 }
   await page.mouse.dblclick(empty.x, empty.y); await page.waitForTimeout(500)
   wholeFloor = await roomsSelected()
   await page.mouse.click(empty.x, empty.y); await page.waitForTimeout(400) // a single click on empty space clears it again
-  return wholeFloor >= 8 && (await roomsSelected()) === 0 ? `${wholeFloor} rooms` : false
+  if (!(wholeFloor >= 8 && (await roomsSelected()) === 0)) {
+    const where = await page.evaluate(([x, y]) => { const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect(); return { top: document.elementFromPoint(x, y)?.tagName, shape: s.getIntersection({ x: x - b.left, y: y - b.top })?.name?.() ?? null, zoom: s.scaleX(), at: [s.x(), s.y()] } }, [empty.x, empty.y])
+    throw new Error(JSON.stringify({ wholeFloor, afterClick: await roomsSelected(), where }))
+  }
+  return `${wholeFloor} rooms`
 })
 await step('double-click and drag over some rooms selects just those', async () => {
   const canvas = await stage().boundingBox()
-  const empty = { x: canvas.x + 14, y: canvas.y + 14 }
+  const empty = { x: canvas.x + 14, y: canvas.y + 160 }
   const house = await page.evaluate(() => { const r = window.Konva.stages[0].find('Layer')[0].getClientRect(); const b = window.Konva.stages[0].container().getBoundingClientRect(); return { x: b.left + r.x, y: b.top + r.y, w: r.width, h: r.height } })
   await page.mouse.click(empty.x, empty.y)
   await page.mouse.move(empty.x, empty.y); await page.mouse.down()
@@ -443,7 +447,7 @@ await step('the plan downloads as a file (units and scale written in it), and Op
     const emptied = (await p.locator('.room-row').count()) === 0
     await p.getByRole('button', { name: 'Open design' }).click()
     await p.getByLabel('Plan file').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('this is not a plan') })
-    const told = (await p.getByText(/isn't a HomeVision plan file/).count()) === 1
+    const told = await p.getByText(/isn't a HomeVision plan file/).waitFor({ timeout: 5000 }).then(() => true, () => false) // (the file is read a moment after it is chosen)
     await p.getByLabel('Plan file').setInputFiles(path); await p.waitForTimeout(800)
     const restored = (await p.locator('.room-row').count()) === roomsBefore
     const named = (await p.getByText('Living Room').count()) > 0
@@ -451,6 +455,49 @@ await step('the plan downloads as a file (units and scale written in it), and Op
     return `${roomsBefore} rooms written to the file and read back`
   } finally {
     await fileContext.close()
+  }
+})
+await step('north and scale: the scale bar follows the zoom, north is set from the compass, remembered, and goes onto the saved picture and into the plan file', async () => {
+  const keyContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await keyContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await keyContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    // the bar is as long on the screen as its label says it is on the plan (a metre is 20 px at a zoom of 1)
+    const bar = () => p.evaluate(() => {
+      const b = document.querySelector('[data-scale-bar]')
+      const [n, unit] = b.previousElementSibling.textContent.split(' ')
+      return { label: `${n} ${unit}`, px: b.getBoundingClientRect().width, expected: Number(n) * { m: 1, ft: 0.3048, yd: 0.9144, in: 0.0254 }[unit] * window.Konva.stages[0].scaleX() * 20, zoom: window.Konva.stages[0].scaleX() }
+    })
+    const first = await bar()
+    await p.getByRole('button', { name: 'Zoom out' }).click(); await p.getByRole('button', { name: 'Zoom out' }).click(); await p.waitForTimeout(500)
+    const zoomedOut = await bar()
+    const honest = Math.abs(first.px - first.expected) < 1 && Math.abs(zoomedOut.px - zoomedOut.expected) < 1 && zoomedOut.zoom < first.zoom && zoomedOut.px <= 110
+    const pictureHeight = async () => {
+      const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the plan as a picture' }).click()])
+      return readFileSync(await download.path()).readUInt32BE(20) // (a PNG says how tall it is at byte 20)
+    }
+    const heightUnset = await pictureHeight()
+    await p.getByRole('button', { name: 'Set which way north points' }).click()
+    await p.getByRole('button', { name: 'Right', exact: true }).click()
+    const told = (await p.getByText('90° — north points to the right').count()) > 0
+    await p.getByRole('button', { name: 'Done' }).click()
+    const turned = (await p.getByRole('button', { name: /^North: 90°/ }).count()) === 1
+    const heightSet = await pictureHeight() // (the strip under the picture is taller with the north arrow in it)
+    await p.getByRole('button', { name: 'Share', exact: true }).click()
+    const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download the plan as a file' }).click()])
+    const inFile = JSON.parse(readFileSync(await download.path(), 'utf8')).north === 90
+    await p.getByRole('button', { name: 'Close' }).click()
+    await p.waitForTimeout(800)
+    await p.reload(); await p.waitForTimeout(2500)
+    const remembered = (await p.getByRole('button', { name: /^North: 90°/ }).count()) === 1
+    await p.getByRole('button', { name: /^North: 90°/ }).click()
+    await p.getByRole('button', { name: 'Don’t show north' }).click()
+    const cleared = (await p.getByRole('button', { name: 'Set which way north points' }).count()) === 1
+    if (!(honest && told && turned && heightSet > heightUnset && inFile && remembered && cleared)) throw new Error(JSON.stringify({ honest, first, zoomedOut, told, turned, heightUnset, heightSet, inFile, remembered, cleared }))
+    return `a ${first.label} bar at ${Math.round(first.zoom * 100)}%, ${zoomedOut.label} at ${Math.round(zoomedOut.zoom * 100)}%`
+  } finally {
+    await keyContext.close()
   }
 })
 await step('Share makes a link with the plan in it, and someone with no account opens it and is told it is a sketch (a cut-short link says so)', async () => {
@@ -575,7 +622,7 @@ await step('phone: one finger drags the plan, and double-tap-and-drag selects ro
   const panned = await phonePlan()
   const dragged = Math.abs(panned.x - before.x) > 30 && Math.abs(panned.y - before.y) > 15
   // a tap, then a second press that is dragged down over the house
-  const from = [40, 130]
+  const from = [40, 140] // (clear of the north and scale card at the top-left)
   // (the gaps are kept short: a busy machine can add 200 ms to any of them, and the second tap has to land within 350 ms)
   await touch('touchStart', [from]); await mobile.waitForTimeout(15); await touch('touchEnd', []); await mobile.waitForTimeout(20)
   await touch('touchStart', [from]); await mobile.waitForTimeout(40)

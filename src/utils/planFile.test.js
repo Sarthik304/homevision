@@ -44,6 +44,18 @@ describe('readPlanFile', () => {
     }
   })
 
+  it('writes which way north points, in words a person can follow, and reads it back', () => {
+    const text = planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft', north: 40 }, NOW)
+    expect(JSON.parse(text).north).toBe(40)
+    expect(JSON.parse(text).scale).toMatch(/north.*clockwise from the top of the plan/)
+    expect(readPlanFile(text).north).toBe(40)
+    expect(JSON.parse(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).north).toBeNull()
+    expect(readPlanFile(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).north).toBeNull()
+    expect(readPlanFile(file(INITIAL_ROOMS, { north: 'up' })).north).toBeNull() // a file edited by hand
+    expect(readPlanFile(file(INITIAL_ROOMS, { north: 450 })).north).toBe(90)
+    expect(readPlanFile(file(INITIAL_ROOMS)).north).toBeNull() // a file from before north
+  })
+
   it('opens a plain list of rooms too', () => {
     const back = readPlanFile(JSON.stringify(INITIAL_ROOMS))
     expect(back.rooms).toHaveLength(INITIAL_ROOMS.length)

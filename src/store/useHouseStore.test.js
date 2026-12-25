@@ -908,3 +908,31 @@ describe('duplicateFurniture', () => {
     expect(useHouseStore.getState().selectedFurnitureId).toBeNull()
   })
 })
+
+describe('north', () => {
+  it('is not set until the person says, and is kept as whole degrees from 0 to 359', () => {
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().north).toBeNull()
+    useHouseStore.getState().setNorth(40)
+    expect(useHouseStore.getState().north).toBe(40)
+    useHouseStore.getState().setNorth(-90)
+    expect(useHouseStore.getState().north).toBe(270)
+    useHouseStore.getState().setNorth(null)
+    expect(useHouseStore.getState().north).toBeNull()
+    useHouseStore.getState().setNorth('sideways')
+    expect(useHouseStore.getState().north).toBeNull()
+  })
+
+  it('goes with the plan: a plan loaded with north has it, one loaded without clears it, and starting over forgets it', () => {
+    useHouseStore.getState().loadRooms([], 90)
+    expect(useHouseStore.getState().north).toBe(90)
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().north).toBeNull()
+    useHouseStore.getState().setNorth(30)
+    useHouseStore.getState().startOver()
+    expect(useHouseStore.getState().north).toBeNull()
+    useHouseStore.getState().setNorth(30)
+    useHouseStore.getState().startBlank()
+    expect(useHouseStore.getState().north).toBeNull()
+  })
+})

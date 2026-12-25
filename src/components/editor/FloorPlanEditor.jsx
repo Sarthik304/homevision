@@ -30,6 +30,7 @@ import RoomLabels from './RoomLabels'
 import DimensionLines from './DimensionLines'
 import EmptyPlanCard from './EmptyPlanCard'
 import PlanHint from './PlanHint'
+import PlanKey from './PlanKey'
 import RoomFlash from './RoomFlash'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -47,6 +48,7 @@ import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { addFootnote } from '../../utils/footnote'
+import { addPlanKey } from '../../utils/planKey'
 import { qrPng } from '../../utils/qrCode'
 import { isDoorless } from '../../constants/openings'
 import { linkState } from '../../utils/shareExpiry'
@@ -867,15 +869,16 @@ const selectFloorPlanState = (s) => ({
   unit: s.unit,
   roomLabels: s.roomLabels,
   dimensionLines: s.dimensionLines,
+  north: s.north,
 })
 
 export default function FloorPlanEditor() {
-  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels, dimensionLines } = useHouseStore(useShallow(selectFloorPlanState))
+  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels, dimensionLines, north } = useHouseStore(useShallow(selectFloorPlanState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
     updateInteriorWall, selectBoundaryWall, selectFurniture, updateFurniture, removeFurniture, updateQuadCorner,
-    setViewCenter, toggleRoomLabels, toggleDimensionLines, addRoomOfKind,
+    setViewCenter, toggleRoomLabels, toggleDimensionLines, addRoomOfKind, setNorth,
   } = useHouseStore.getState()
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
@@ -1821,6 +1824,11 @@ export default function FloorPlanEditor() {
     return { picture, ctx, fit }
   }
 
+  // the picture with a strip under it carrying the scale bar (and north, when it is set)
+  function withPlanKey(picture, fit) {
+    return addPlanKey(picture, { pxPerMetre: fit.scale * SCALE * PICTURE_RATIO, unit, north }, { text: color.text, muted: color.muted, background: color.workspace })
+  }
+
   // downloads the whole plan as a PNG (with each room's name and size on it, and the house's width and depth,
   // when those are showing on the plan)
   function savePlanImage() {
@@ -1832,7 +1840,7 @@ export default function FloorPlanEditor() {
       paintAnnotations(ctx, { labels: roomLabels ? labels : [], dimensions: dimensionLines ? dimensions : [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
     }
     const link = document.createElement('a')
-    link.href = addFootnote(picture, DISCLAIMER, { background: color.workspace, color: color.muted }).toDataURL('image/png')
+    link.href = addFootnote(withPlanKey(picture, fit), DISCLAIMER, { background: color.workspace, color: color.muted }).toDataURL('image/png')
     link.download = 'homevision-plan.png'
     link.click()
   }
@@ -1869,7 +1877,7 @@ export default function FloorPlanEditor() {
       sheetHtml({
         title: `${useDesignsStore.getState().activeDesignName ?? 'My floor plan'}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`,
         dateText: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }),
-        imageUrl: picture.toDataURL('image/png'),
+        imageUrl: withPlanKey(picture, fit).toDataURL('image/png'),
         summary: roomSummary(rooms, unit),
         background: color.workspace,
         text: color.text,
@@ -2352,8 +2360,9 @@ export default function FloorPlanEditor() {
           className="pixel-shadow"
           style={{
             position: 'absolute',
-            top: 12,
+            top: touchScreen ? 76 : 62, // (under the north and scale card)
             left: 'calc(12px + var(--safe-left))',
+            maxWidth: 'calc(100% - 100px - var(--safe-left))', // (and not under the tool buttons at the right)
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -2385,6 +2394,7 @@ export default function FloorPlanEditor() {
         </div>
       )}
 
+      <PlanKey color={color} unit={unit} zoom={stageScale} north={north} onNorth={setNorth} />
       <PlanHint color={color} isMobile={isMobile} landscapePhone={landscapePhone} />
     </div>
   )

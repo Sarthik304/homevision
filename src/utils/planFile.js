@@ -4,6 +4,7 @@
 
 import { sanitizeRooms } from './sanitizeRooms'
 import { repairSharedOpenings } from './sharedOpenings'
+import { cleanNorth } from './planKey'
 
 export const PLAN_FILE_FORMAT = 'homevision-plan'
 export const PLAN_FILE_VERSION = 1
@@ -12,7 +13,7 @@ const DEFAULT_NAME = 'My floor plan'
 const UNITS = ['m', 'yd', 'ft', 'in']
 
 // the file's text: the plan, with units and scale written out
-export function planFileText({ name, rooms, unit }, now = new Date()) {
+export function planFileText({ name, rooms, unit, north = null }, now = new Date()) {
   return JSON.stringify(
     {
       format: PLAN_FILE_FORMAT,
@@ -20,7 +21,8 @@ export function planFileText({ name, rooms, unit }, now = new Date()) {
       name: (name ?? '').trim() || DEFAULT_NAME,
       exportedAt: now.toISOString(),
       units: { geometry: 'metres', shownIn: unit },
-      scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan.',
+      scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set).',
+      north,
       rooms,
     },
     null,
@@ -34,7 +36,7 @@ export function planFileName(name) {
   return `${slug || 'floor-plan'}.homevision.json`
 }
 
-// what a file holds: { name, rooms, unit } (unit: how the plan was being shown, or null), or throws an Error saying why not, in plain words
+// what a file holds: { name, rooms, unit, north } (unit: how the plan was being shown, or null; north: degrees, or null), or throws an Error saying why not, in plain words
 export function readPlanFile(text) {
   if (typeof text !== 'string' || text.length > MAX_FILE_CHARS) throw new Error('This file is too big to be a plan.')
   let data
@@ -53,12 +55,12 @@ export function readPlanFile(text) {
   if (!rooms) throw new Error("The plan in this file is damaged, so it can't be opened.")
   const name = !isList && typeof data.name === 'string' ? data.name.trim().slice(0, 80) : ''
   const unit = !isList && UNITS.includes(data.units?.shownIn) ? data.units.shownIn : null
-  return { name: name || DEFAULT_NAME, rooms, unit }
+  return { name: name || DEFAULT_NAME, rooms, unit, north: isList ? null : cleanNorth(data.north) }
 }
 
 // hands the browser a file to save
-export function downloadPlanFile({ name, rooms, unit }) {
-  const blob = new Blob([planFileText({ name, rooms, unit })], { type: 'application/json' })
+export function downloadPlanFile({ name, rooms, unit, north }) {
+  const blob = new Blob([planFileText({ name, rooms, unit, north })], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

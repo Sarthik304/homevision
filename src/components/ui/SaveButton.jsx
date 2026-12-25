@@ -12,6 +12,7 @@ const selectSaveState = (s) => ({
   saveError: s.saveError,
   savedAt: s.savedAt,
   savedRooms: s.savedRooms,
+  savedNorth: s.savedNorth,
   saveCurrentDesign: s.saveCurrentDesign,
 })
 
@@ -21,7 +22,8 @@ const selectSaveState = (s) => ({
 export default function SaveButton({ color, compact, onNeedAccount }) {
   const user = useAuthStore((s) => s.user)
   const rooms = useHouseStore((s) => s.rooms)
-  const { activeDesignId, savingDesign, saveError, savedAt, savedRooms, saveCurrentDesign } = useDesignsStore(useShallow(selectSaveState))
+  const north = useHouseStore((s) => s.north)
+  const { activeDesignId, savingDesign, saveError, savedAt, savedRooms, savedNorth, saveCurrentDesign } = useDesignsStore(useShallow(selectSaveState))
 
   if (!user) {
     return (
@@ -37,7 +39,7 @@ export default function SaveButton({ color, compact, onNeedAccount }) {
     )
   }
 
-  const unsaved = savedRooms !== rooms
+  const unsaved = savedRooms !== rooms || savedNorth !== north
   const status = saveStatus({ saving: savingDesign, failed: saveError != null, unsaved, savedAt, everSaved: activeDesignId != null })
   const needsSaving = unsaved || saveError != null
   const tone = { muted: color.muted, ok: color.text, danger: color.danger }[status.tone]

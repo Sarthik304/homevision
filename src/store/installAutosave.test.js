@@ -54,6 +54,15 @@ describe('installAutosave', () => {
     expect(readAutosave()).toMatchObject({ roomLabels: false })
   })
 
+  it('also saves which way north points', () => {
+    useHouseStore.getState().setNorth(135)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ north: 135 })
+    useHouseStore.getState().setNorth(null)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave().north).toBeNull()
+  })
+
   it('also saves whether the dimension lines are showing', () => {
     useHouseStore.getState().toggleDimensionLines()
     vi.advanceTimersByTime(600)

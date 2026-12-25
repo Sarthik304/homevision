@@ -17,7 +17,7 @@ export default function installAutosave(delay = 500) {
   }
 
   const unsubscribe = useHouseStore.subscribe((state, previous) => {
-    if (state.rooms === previous.rooms && state.unit === previous.unit && state.darkMode === previous.darkMode && state.lightTone === previous.lightTone && state.roomLabels === previous.roomLabels && state.dimensionLines === previous.dimensionLines) return
+    if (state.rooms === previous.rooms && state.unit === previous.unit && state.darkMode === previous.darkMode && state.lightTone === previous.lightTone && state.roomLabels === previous.roomLabels && state.dimensionLines === previous.dimensionLines && state.north === previous.north) return
     clearTimeout(timer)
     timer = setTimeout(save, delay)
   })

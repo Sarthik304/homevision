@@ -14,9 +14,9 @@ const ROOMS = [{ id: 1, name: 'Hall' }]
 
 beforeEach(() => {
   saveCurrentDesign.mockReset()
-  useHouseStore.setState({ rooms: ROOMS })
+  useHouseStore.setState({ rooms: ROOMS, north: null })
   useAuthStore.setState({ user: null })
-  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, saveCurrentDesign })
+  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, saveCurrentDesign })
 })
 
 describe('SaveButton signed out', () => {
@@ -62,6 +62,17 @@ describe('SaveButton signed in', () => {
     useDesignsStore.setState({ activeDesignId: 'd1', savedAt: at, savedRooms: ROOMS })
     render(<SaveButton color={color} />)
     expect(screen.getByRole('status')).toHaveTextContent(/^Saved \d/)
+  })
+
+  it('counts turning north as an unsaved change, since it is saved with the design', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: Date.now(), savedRooms: ROOMS, savedNorth: null })
+    useHouseStore.setState({ north: null })
+    const { rerender } = render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ north: 40 })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
   })
 
   it('goes back to "Unsaved changes" when the plan is edited after a save', async () => {

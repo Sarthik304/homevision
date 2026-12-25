@@ -95,4 +95,16 @@ describe('autosave', () => {
     })
     expect(readAutosave()).toBeNull()
   })
+
+  it('brings back which way north points, and nothing for an old save or a nonsense one', () => {
+    writeAutosave({ ...house(), north: 40 })
+    expect(readAutosave().north).toBe(40)
+    writeAutosave({ ...house(), north: 0 })
+    expect(readAutosave().north).toBe(0)
+    writeAutosave(house())
+    expect(readAutosave().north).toBeNull()
+    const saved = JSON.parse(localStorage.getItem('homevision:autosave'))
+    localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, north: 'up' }))
+    expect(readAutosave().north).toBeNull()
+  })
 })

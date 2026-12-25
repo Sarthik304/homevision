@@ -18,6 +18,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const user = useAuthStore((s) => s.user)
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
+  const north = useHouseStore((s) => s.north)
   const knownName = useDesignsStore((s) => s.activeDesignName ?? s.sharedDesign?.name ?? null)
   const [name, setName] = useState(knownName ?? DEFAULT_NAME)
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
@@ -26,13 +27,13 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   useEffect(() => {
     if (rooms.length === 0) return undefined
     let stale = false
-    makePlanLink({ name: shownName, rooms }, `${window.location.origin}${window.location.pathname}`)
+    makePlanLink({ name: shownName, rooms, north }, `${window.location.origin}${window.location.pathname}`)
       .then((result) => !stale && setMade(result ?? { tooBig: true }))
       .catch(() => !stale && setMade({ failed: true }))
     return () => {
       stale = true
     }
-  }, [shownName, rooms])
+  }, [shownName, rooms, north])
 
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }
   const accountButton = (label) => (
@@ -82,7 +83,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             </p>
             <button
               className="pixel-btn"
-              onClick={() => downloadPlanFile({ name: shownName, rooms, unit })}
+              onClick={() => downloadPlanFile({ name: shownName, rooms, unit, north })}
               style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               Download the plan as a file

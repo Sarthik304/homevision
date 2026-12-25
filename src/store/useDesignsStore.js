@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
 import useHouseStore from './useHouseStore'
-import { sanitizeRooms } from '../utils/sanitizeRooms'
-import { repairSharedOpenings } from '../utils/sharedOpenings'
+import { fromStoredPlan, toStoredPlan } from '../utils/storedPlan'
 import { unpackPlan } from '../utils/planLink'
 import { supportsLinkControls } from '../utils/shareExpiry'
 
@@ -26,6 +25,7 @@ const useDesignsStore = create((set, get) => ({
   saveError: null, // why the last save failed, until the next one goes through
   savedAt: null, // when this session last saved the design (milliseconds), for the header's "Saved 2:41 pm"
   savedRooms: null, // the rooms as last saved or opened: the plan is "unsaved" once the house is no longer this
+  savedNorth: null, // ...and north as it was then (null: not set)
   deletingAllDesigns: false,
   designsError: null,
   activeDesignId: null,
@@ -50,24 +50,25 @@ const useDesignsStore = create((set, get) => ({
   saveDesign: async (userId, name, { asCopy = false } = {}) => {
     if (!supabase || !userId) return false
     set({ savingDesign: true, designsError: null })
-    const rooms = useHouseStore.getState().rooms
+    const { rooms, north } = useHouseStore.getState()
+    const stored = toStoredPlan(rooms, north)
     const activeDesignId = asCopy ? null : get().activeDesignId
 
     const { data, error } = activeDesignId
       ? await supabase
           .from('designs')
-          .update({ name, rooms })
+          .update({ name, rooms: stored })
           .eq('id', activeDesignId)
           .select('id, name')
           .single()
       : await supabase
           .from('designs')
-          .insert({ user_id: userId, name, rooms })
+          .insert({ user_id: userId, name, rooms: stored })
           .select('id, name')
           .single()
 
     if (!error) {
-      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, savedAt: Date.now(), savedRooms: rooms })
+      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, savedAt: Date.now(), savedRooms: rooms, savedNorth: north })
       get().fetchDesigns(userId)
     }
     set({ savingDesign: false, designsError: error?.message ?? null, saveError: error?.message ?? null })
@@ -115,13 +116,14 @@ const useDesignsStore = create((set, get) => ({
       set({ designsError: error.message })
       return false
     }
-    const rooms = repairSharedOpenings(sanitizeRooms(data.rooms))
-    if (!rooms) {
+    const plan = fromStoredPlan(data.rooms)
+    if (!plan) {
       set({ designsError: DAMAGED_DESIGN })
       return false
     }
-    useHouseStore.getState().loadRooms(rooms)
-    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, saveError: null, savedAt: null, savedRooms: useHouseStore.getState().rooms })
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north)
+    const { rooms, north } = useHouseStore.getState()
+    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, saveError: null, savedAt: null, savedRooms: rooms, savedNorth: north })
     return true
   },
 
@@ -159,12 +161,12 @@ const useDesignsStore = create((set, get) => ({
     if (error?.code === FUNCTION_MISSING) {
       ;({ data, error } = await supabase.from('designs').select('id, name, rooms').eq('id', designId).single())
     }
-    const rooms = error ? null : repairSharedOpenings(sanitizeRooms(data?.rooms))
-    if (!rooms) {
+    const plan = error ? null : fromStoredPlan(data?.rooms)
+    if (!plan) {
       set({ sharedDesignError: "This design isn't available — its link may have expired, been turned off, or the design been deleted." })
       return false
     }
-    useHouseStore.getState().loadRooms(rooms)
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north)
     set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: data.id, name: data.name } })
     return true
   },
@@ -180,15 +182,15 @@ const useDesignsStore = create((set, get) => ({
       set({ sharedDesignError: error.message })
       return false
     }
-    useHouseStore.getState().loadRooms(plan.rooms)
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north)
     set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: null, name: plan.name } })
     return true
   },
 
   // a plan from a file the person saved themselves (see utils/planFile.js): it is their own work, so unlike a shared one it is
   // kept in this browser as they edit, and a save keeps its name; it belongs to no saved design until it is saved
-  openPlanFile: ({ name, rooms }) => {
-    useHouseStore.getState().loadRooms(rooms)
+  openPlanFile: ({ name, rooms, north = null }) => {
+    useHouseStore.getState().loadRooms(rooms, north)
     set({ activeDesignId: null, activeDesignName: name, sharedDesign: null, sharedDesignError: null, saveError: null, savedAt: null, savedRooms: null })
   },
 

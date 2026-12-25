@@ -4,6 +4,7 @@
 // in URL-safe base64; "1." says it is squeezed, "0." (for a browser that cannot) says it is plain JSON.
 import { sanitizeRooms } from './sanitizeRooms'
 import { repairSharedOpenings } from './sharedOpenings'
+import { cleanNorth } from './planKey'
 
 const MARKER = /[#&]plan=([A-Za-z0-9._-]+)/
 export const MAX_PACKED_LENGTH = 20000 // characters: past this a link is too long to travel by message or QR code
@@ -60,19 +61,19 @@ function withoutPictures(rooms) {
   }))
 }
 
-async function pack(name, rooms) {
-  const bytes = new TextEncoder().encode(JSON.stringify({ n: name, r: rooms }))
+async function pack(name, rooms, north) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ n: name, r: rooms, ...(north === null || north === undefined ? {} : { o: north }) }))
   return squeezable() ? `1.${toBase64Url(await through(bytes, new CompressionStream('deflate-raw'), MAX_UNPACKED_BYTES))}` : `0.${toBase64Url(bytes)}`
 }
 
 // -> { url, withoutPictures } for the plan, or null when it is too big for a link even without its pictures.
 // `base` is the address of the app (the page, without any "#…").
-export async function makePlanLink({ name, rooms }, base) {
+export async function makePlanLink({ name, rooms, north = null }, base) {
   const title = name.trim().slice(0, MAX_NAME_LENGTH)
-  let packed = await pack(title, rooms)
+  let packed = await pack(title, rooms, north)
   let dropped = false
   if (packed.length > MAX_PACKED_LENGTH) {
-    packed = await pack(title, withoutPictures(rooms))
+    packed = await pack(title, withoutPictures(rooms), north)
     dropped = true
   }
   if (packed.length > MAX_PACKED_LENGTH) return null
@@ -84,7 +85,7 @@ export function packedPlanIn(text) {
   return MARKER.exec(text ?? '')?.[1] ?? null
 }
 
-// -> { name, rooms } with the rooms checked like any design that comes from outside; throws an Error whose message
+// -> { name, rooms, north } with the rooms checked like any design that comes from outside; throws an Error whose message
 // says, in plain words, why it cannot be opened
 export async function unpackPlan(packed) {
   let json
@@ -108,5 +109,5 @@ export async function unpackPlan(packed) {
   const rooms = repairSharedOpenings(sanitizeRooms(plan?.r))
   if (!rooms) throw new Error(CUT_SHORT)
   const name = typeof plan.n === 'string' ? plan.n.trim().slice(0, MAX_NAME_LENGTH) : ''
-  return { name: name || 'Shared plan', rooms }
+  return { name: name || 'Shared plan', rooms, north: cleanNorth(plan.o) }
 }

@@ -16,6 +16,15 @@ describe('makePlanLink and unpackPlan', () => {
     expect(plan.rooms.map((r) => [r.name, r.width, r.height])).toEqual(INITIAL_ROOMS.map((r) => [r.name, r.width, r.height]))
   })
 
+  it('carries which way north points, and nothing when it is not set', async () => {
+    const north = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, north: 40 }, BASE)
+    expect((await unpackPlan(packedOf(north.url))).north).toBe(40)
+    const straightUp = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, north: 0 }, BASE)
+    expect((await unpackPlan(packedOf(straightUp.url))).north).toBe(0)
+    const unset = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(unset.url))).north).toBeNull()
+  })
+
   it('is short enough to send in a message, and uses only characters that survive a chat app', async () => {
     const { url } = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
     expect(url.length).toBeLessThan(3000)

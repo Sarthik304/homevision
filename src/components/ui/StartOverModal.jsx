@@ -18,8 +18,9 @@ const planText = (rooms) => `${rooms.length} room${rooms.length === 1 ? '' : 's'
 export default function StartOverModal({ onClose, onSample, onBlank, onTemplate, color }) {
   const [view, setView] = useState('choices') // 'choices' | 'homes'
   const rooms = useHouseStore((s) => s.rooms)
+  const north = useHouseStore((s) => s.north)
   const user = useAuthStore((s) => s.user)
-  const { activeDesignId, activeDesignName, savedRooms } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms })))
+  const { activeDesignId, activeDesignName, savedRooms, savedNorth } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth })))
   const [kept, setKept] = useState(null) // null | 'busy' | 'copied' | 'toobig' | 'failed' | { url } (a link the browser would not copy by itself)
   const linkField = useRef(null)
   useEffect(() => {
@@ -38,7 +39,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
           `This replaces your plan (${planText(rooms)}) and clears undo.`,
           !user
             ? 'It is kept only in this browser, so it will be gone.'
-            : savedRooms === rooms
+            : savedRooms === rooms && savedNorth === north
               ? `It is saved in your account${activeDesignName ? ` as “${activeDesignName}”` : ''}, so you can open it again.`
               : activeDesignId
                 ? 'Changes since your last save will be lost.'
@@ -49,7 +50,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
     setKept('busy')
     let url = null
     try {
-      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms }, `${window.location.origin}${window.location.pathname}`)
+      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms, north }, `${window.location.origin}${window.location.pathname}`)
       url = made?.url ?? null
       if (!url) return setKept('toobig')
     } catch {

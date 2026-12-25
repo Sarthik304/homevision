@@ -50,10 +50,11 @@ beforeEach(() => {
     saveError: null,
     savedAt: null,
     savedRooms: null,
+    savedNorth: null,
     sharedDesign: null,
     sharedDesignError: null,
   })
-  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }] })
+  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }], north: null })
 })
 
 describe('fetchDesigns', () => {
@@ -594,5 +595,74 @@ describe('startNewDesign', () => {
       sharedDesign: null,
       sharedDesignError: null,
     })
+  })
+})
+
+describe('north in a saved design', () => {
+  // what a save wrote to the "rooms" column
+  const written = () => {
+    const log = { inserts: [], updates: [] }
+    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    chain.insert = (values) => (log.inserts.push(values), chain)
+    chain.update = (values) => (log.updates.push(values), chain)
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    return log
+  }
+
+  it('saves the rooms exactly as before while north is not set', async () => {
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(log.inserts[0].rooms).toBe(useHouseStore.getState().rooms)
+    expect(Array.isArray(log.inserts[0].rooms)).toBe(true)
+  })
+
+  it('saves north with the rooms once it is set, on an update as on a new design', async () => {
+    useHouseStore.getState().setNorth(40)
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(log.inserts[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, north: 40 })
+    expect(useDesignsStore.getState().savedNorth).toBe(40)
+
+    useDesignsStore.setState({ activeDesignId: 'd1' })
+    const again = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(again.updates[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, north: 40 })
+  })
+
+  it('opens a design with the north it was saved with, and counts it as saved', async () => {
+    const rooms = [validRoom(42, 'Loaded')]
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, north: 270 } }, error: null }))
+    expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
+    expect(useHouseStore.getState().rooms.map((r) => r.name)).toEqual(['Loaded'])
+    expect(useHouseStore.getState().north).toBe(270)
+    expect(useDesignsStore.getState().savedNorth).toBe(270)
+  })
+
+  it('opens an older design, saved as a plain list, with north not set', async () => {
+    useHouseStore.getState().setNorth(90)
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().north).toBeNull()
+  })
+
+  it('shows north on a design opened from its share link', async () => {
+    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], north: 180 } }, error: null }))
+    expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
+    expect(useHouseStore.getState().north).toBe(180)
+  })
+
+  it('refuses a design whose rooms and north are wrapped but the rooms are not a list', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: 'x', north: 10 } }, error: null }))
+    expect(await useDesignsStore.getState().loadDesign('d1')).toBe(false)
+  })
+
+  it('opens a plan file and a plan link with the north they carry', async () => {
+    useDesignsStore.getState().openPlanFile({ name: 'File', rooms: [validRoom(1, 'Hall')], north: 45 })
+    expect(useHouseStore.getState().north).toBe(45)
+    useDesignsStore.getState().openPlanFile({ name: 'Old file', rooms: [validRoom(1, 'Hall')] })
+    expect(useHouseStore.getState().north).toBeNull()
+    const { url } = await planLink.makePlanLink({ name: 'Link', rooms: [validRoom(1, 'Hall')], north: 200 }, 'https://x.example/')
+    await useDesignsStore.getState().openPlanLink(planLink.packedPlanIn(url))
+    expect(useHouseStore.getState().north).toBe(200)
   })
 })
