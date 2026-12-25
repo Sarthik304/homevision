@@ -301,6 +301,42 @@ describe('doors that open the other way', () => {
   })
 })
 
+describe('a room with no walls at all', () => {
+  beforeEach(() => {
+    const { toggleWall, selectRoom } = useHouseStore.getState()
+    ;['top', 'right', 'bottom', 'left'].forEach((key) => toggleWall(LIVING_ROOM_ID, key))
+    selectRoom(LIVING_ROOM_ID)
+  })
+
+  it('says why a doorway or window cannot go in yet, and offers a way to give it a wall, never just a refusal', () => {
+    render(<Sidebar />)
+    expect(screen.queryByText(/No walls to place one on/)).not.toBeInTheDocument()
+    expect(screen.getByText(/no wall for a doorway yet/)).toBeInTheDocument()
+    expect(screen.getByText(/no wall for a window yet/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Switch on the top wall' })).toHaveLength(2) // once under doorways, once under windows
+    expect(screen.getAllByRole('button', { name: 'Add a partial wall inside the room' })).toHaveLength(2)
+  })
+
+  it('switches a wall back on, and then the usual way to add a doorway is there', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Switch on the left wall' })[0])
+    expect(getRoom(LIVING_ROOM_ID).walls.left).toBe(true)
+    expect(screen.queryByText(/no wall for a doorway yet/)).not.toBeInTheDocument()
+    const doorways = within(screen.getByText('Doorways').parentElement)
+    fireEvent.click(doorways.getByRole('button', { name: '+ Add' }))
+    expect(getRoom(LIVING_ROOM_ID).doors[0]).toMatchObject({ wall: 'left' })
+  })
+
+  it('adds a partial wall inside the room, and points to it as the place for the doorway', () => {
+    render(<Sidebar />)
+    expect(getRoom(LIVING_ROOM_ID).interiorWalls).toHaveLength(0)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add a partial wall inside the room' })[0])
+    expect(getRoom(LIVING_ROOM_ID).interiorWalls).toHaveLength(1)
+    expect(screen.getAllByText(/already: a doorway can go on it/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: '+ Add door' })).toBeInTheDocument() // on the partial wall's own card
+  })
+})
+
 describe('openings in the sidebar', () => {
   beforeEach(() => {
     useHouseStore.getState().selectRoom(LIVING_ROOM_ID)

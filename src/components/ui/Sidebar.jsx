@@ -156,7 +156,35 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
   )
 }
 
-function OpeningList({ title, items, presets, tall, firstPreset, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
+// What a room with no wall at all (an open-plan room) offers in place of a dead end: a doorway or window needs a wall, so
+// give it one — switch a side back on, or put a partial wall inside the room (doors and windows go on those too)
+function NoWallsHelp({ noun, help, color }) {
+  const reach = { minHeight: 44, borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, cursor: 'pointer', fontSize: 12, padding: '6px 8px' }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 12, color: color.text, lineHeight: 1.4 }}>
+        This room is open on every side, so there is no wall for {noun} yet. Give it one:
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        {help.wallKeys.map((key) => (
+          <button key={key} className="pixel-btn" onClick={() => help.turnOn(key)} style={reach}>
+            Switch on the {WALL_LABELS[key].toLowerCase()} wall
+          </button>
+        ))}
+      </div>
+      <button className="pixel-btn" onClick={help.addPartialWall} style={reach}>
+        Add a partial wall inside the room
+      </button>
+      {help.hasPartialWall && (
+        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
+          This room has a partial wall already: {noun} can go on it, under Interior walls below.
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OpeningList({ title, noun, help, items, presets, tall, firstPreset, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
   const fieldLabel = getFieldLabel(color)
   const inputStyle = textInputStyle(color)
   const [preset, setPreset] = useState(firstPreset)
@@ -192,7 +220,7 @@ function OpeningList({ title, items, presets, tall, firstPreset, availableWalls,
           </div>
         </div>
       ) : (
-        <div style={{ fontSize: 11, color: color.muted }}>No walls to place one on.</div>
+        <NoWallsHelp noun={noun} help={help} color={color} />
       )}
 
       {items.length > 0 && (
@@ -497,6 +525,12 @@ export default function Sidebar() {
   const levelRooms = roomsOnLevel(rooms, activeLevel)
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
   const availableWalls = selectedRoom ? getWallKeys(selectedRoom).filter((key) => selectedRoom.walls[key]) : []
+  const noWallsHelp = selectedRoom && {
+    wallKeys: getWallKeys(selectedRoom),
+    hasPartialWall: (selectedRoom.interiorWalls ?? []).length > 0,
+    turnOn: (key) => toggleWall(selectedRoom.id, key),
+    addPartialWall: () => addInteriorWall(selectedRoom.id),
+  }
   const doorWall = availableWalls.includes(doorWallChoice) ? doorWallChoice : availableWalls[0]
   const windowWall = availableWalls.includes(windowWallChoice) ? windowWallChoice : availableWalls[0]
 
@@ -891,6 +925,8 @@ export default function Sidebar() {
 
           <OpeningList
             title="Doorways"
+            noun="a doorway"
+            help={noWallsHelp}
             items={selectedRoom.doors}
             presets={DOOR_PRESETS}
             firstPreset="bedroom"
@@ -909,6 +945,8 @@ export default function Sidebar() {
 
           <OpeningList
             title="Windows"
+            noun="a window"
+            help={noWallsHelp}
             items={selectedRoom.windows}
             presets={WINDOW_PRESETS}
             tall

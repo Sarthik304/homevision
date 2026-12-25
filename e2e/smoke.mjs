@@ -103,6 +103,22 @@ await step('doors and windows come in named kinds at their usual size, a window 
   return kinds && named && onFloor && kept && in3d ? 'three door kinds, three window kinds, sill 0 then 1.5, kept after a reload' : `${kinds}/${named}/${onFloor}/${kept}/${in3d} ${doorKinds}`
 })
 
+// ---- an open-plan room: no dead end where it has no walls (in a browser of its own: it changes the sample home)
+await step('Dining has no walls, and says how to give it one instead of just refusing: switch a wall on, or add a partial wall', async () => {
+  const openContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await openContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const open = await openContext.newPage()
+  await open.goto(BASE); await open.waitForTimeout(2500)
+  await open.locator('text=/^Dining$/').first().click(); await open.waitForTimeout(500)
+  const told = (await open.getByText(/no wall for a doorway yet/).count()) === 1 && (await open.getByText(/No walls to place one on/).count()) === 0
+  await open.getByRole('button', { name: 'Add a partial wall inside the room' }).first().click(); await open.waitForTimeout(400)
+  const pointed = (await open.getByText(/already: a doorway can go on it/).count()) >= 1 && (await open.getByRole('button', { name: '+ Add door' }).count()) === 1
+  await open.getByRole('button', { name: 'Switch on the top wall' }).first().click(); await open.waitForTimeout(400)
+  const wallOn = (await open.getByRole('combobox', { name: 'Kind of door to add' }).count()) === 1 && (await open.getByText(/no wall for a doorway yet/).count()) === 0
+  await openContext.close()
+  return told && pointed && wallOn ? 'the message offers walls and a partial wall; both work' : `${told}/${pointed}/${wallOn}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
