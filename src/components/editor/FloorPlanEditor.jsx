@@ -20,6 +20,7 @@ import {
 import { getRoomWallAngles, snapQuadCorner, snapToOtherRooms } from '../../utils/quadGeometry'
 import { MIN_BOUNDARY_WALL_LENGTH, getBoundaryWallLength, resizeQuadWall, resizeRectOrLWall } from '../../utils/boundaryWallGeometry'
 import { resizeFurnitureCorner } from '../../utils/furnitureGeometry'
+import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
@@ -641,9 +642,11 @@ function RoomFurniture({
   onRotateEnd,
 }) {
   const items = room.furniture ?? []
+  const inTheWay = furnitureInTheWay(room) // (pieces standing in front of a door are outlined in red, dashed)
 
   return items.map((item) => {
     const isSelected = item.id === selectedFurnitureId
+    const blocksDoor = inTheWay.has(item.id)
     const pixelX = item.x * SCALE
     const pixelY = item.y * SCALE
     const pixelW = item.width * SCALE
@@ -686,8 +689,9 @@ function RoomFurniture({
           height={pixelD}
           fill={item.color}
           opacity={0.85}
-          stroke={isSelected ? color.brand : color.text}
-          strokeWidth={isSelected ? 2 : 1}
+          stroke={blocksDoor ? color.danger : isSelected ? color.brand : color.text}
+          strokeWidth={isSelected || blocksDoor ? 2 : 1}
+          dash={blocksDoor ? [6, 3] : undefined}
           cornerRadius={3}
           draggable
           onClick={(e) => {
@@ -1887,6 +1891,8 @@ export default function FloorPlanEditor() {
 
   const dimensionPopupRoom = dimensionPopup ? rooms.find((r) => r.id === dimensionPopup.roomId) : null
   const dimensionPopupItem = dimensionPopupRoom?.furniture?.find((f) => f.id === dimensionPopup?.furnitureId)
+  const dimensionPopupBlocks = dimensionPopupRoom && dimensionPopupItem ? furnitureInTheWay(dimensionPopupRoom).get(dimensionPopupItem.id) : null
+  const dimensionPopupWarning = dimensionPopupBlocks ? inTheWayText(dimensionPopupBlocks) : null
 
   const wallLengthPopupRoom = wallLengthPopup ? rooms.find((r) => r.id === wallLengthPopup.roomId) : null
   const wallLengthPopupWall =
@@ -2260,6 +2266,11 @@ export default function FloorPlanEditor() {
             unit={unit}
             color={color}
             onChange={(updates) => updateFurniture(dimensionPopup.roomId, dimensionPopup.furnitureId, updates)}
+            warning={dimensionPopupWarning}
+            onDuplicate={() => {
+              const copyId = useHouseStore.getState().duplicateFurniture(dimensionPopup.roomId, dimensionPopup.furnitureId)
+              if (copyId) setDimensionPopup(null) // the copy is selected; its size popup opens from a click on it
+            }}
             onDelete={() => {
               removeFurniture(dimensionPopup.roomId, dimensionPopup.furnitureId)
               setDimensionPopup(null)

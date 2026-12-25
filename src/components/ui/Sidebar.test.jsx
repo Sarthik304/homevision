@@ -583,3 +583,32 @@ describe('the settings sheet on a portrait phone', () => {
     expect(screen.getByText('Floors')).toBeInTheDocument()
   })
 })
+
+describe('furniture in the room list', () => {
+  const addTable = () => {
+    useHouseStore.getState().addFurniture(LIVING_ROOM_ID, { type: 'table', label: 'Coffee table', width: 1, depth: 0.6, height: 0.4, color: '#a86' })
+  }
+
+  it('each piece can be duplicated or removed', () => {
+    addTable()
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Coffee table' }))
+    expect(getRoom(LIVING_ROOM_ID).furniture).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Remove Coffee table' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove Coffee table' })[0])
+    expect(getRoom(LIVING_ROOM_ID).furniture).toHaveLength(1)
+  })
+
+  it('a piece standing in front of a door says so, and stops saying so once it is moved', () => {
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'top', 'main')
+    addTable() // (centred in the room: the door is on the top wall, so move the table up against it)
+    const table = getRoom(LIVING_ROOM_ID).furniture[0]
+    useHouseStore.getState().updateFurniture(LIVING_ROOM_ID, table.id, { y: 0.1 })
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    expect(screen.getByText(/In the way of the Main door\./)).toBeInTheDocument()
+    act(() => useHouseStore.getState().updateFurniture(LIVING_ROOM_ID, table.id, { y: 5 }))
+    expect(screen.queryByText(/In the way of/)).not.toBeInTheDocument()
+  })
+})

@@ -6,6 +6,7 @@ import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign, wallsToDraw } from '../../utils/wallGeometry'
+import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { NO_HINGE, leafPlacement, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
@@ -203,6 +204,7 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
   const selectFurniture = useHouseStore((s) => s.selectFurniture)
   const updateFurniture = useHouseStore((s) => s.updateFurniture)
   const removeFurniture = useHouseStore((s) => s.removeFurniture)
+  const duplicateFurniture = useHouseStore((s) => s.duplicateFurniture)
   const unit = useHouseStore((s) => s.unit)
   const darkMode = useHouseStore((s) => s.darkMode)
   const color = getColors(darkMode)
@@ -392,6 +394,10 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
               unit={unit}
               color={color}
               onChange={(updates) => updateFurniture(room.id, item.id, updates)}
+              warning={furnitureInTheWay(room).has(item.id) ? inTheWayText(furnitureInTheWay(room).get(item.id)) : null}
+              onDuplicate={() => {
+                if (duplicateFurniture(room.id, item.id)) setShowDimensionPopup(false)
+              }}
               onDelete={() => removeFurniture(room.id, item.id)}
             />
           </div>

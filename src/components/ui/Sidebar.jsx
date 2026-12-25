@@ -13,6 +13,7 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
+import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
@@ -377,11 +378,12 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
   )
 }
 
-function FurnitureRow({ item, onRemove, color }) {
+function FurnitureRow({ item, warning, onDuplicate, onRemove, color }) {
   return (
     <div
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: 6,
         fontSize: 12,
@@ -393,12 +395,21 @@ function FurnitureRow({ item, onRemove, color }) {
       <div style={{ width: 10, height: 10, borderRadius: 2, background: item.color, flexShrink: 0 }} />
       <span style={{ flex: 1, color: color.text }}>{item.label}</span>
       <button
+        onClick={() => onDuplicate(item.id)}
+        style={{ background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
+        aria-label={`Duplicate ${item.label}`}
+        title="Duplicate"
+      >
+        ⧉
+      </button>
+      <button
         onClick={() => onRemove(item.id)}
         style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
         aria-label={`Remove ${item.label}`}
       >
         ×
       </button>
+      {warning && <div style={{ flexBasis: '100%', fontSize: 11, color: color.danger }}>⚠ {warning}</div>}
     </div>
   )
 }
@@ -453,7 +464,7 @@ export default function Sidebar() {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
     duplicateRoom, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
-    removeInteriorWall, addFurniture, removeFurniture,
+    removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture,
   } = useHouseStore.getState()
   const interiorWallActions = { updateInteriorWall, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
@@ -546,6 +557,7 @@ export default function Sidebar() {
     turnOn: (key) => toggleWall(selectedRoom.id, key),
     addPartialWall: () => addInteriorWall(selectedRoom.id),
   }
+  const blockedFurniture = selectedRoom ? furnitureInTheWay(selectedRoom) : new Map() // (pieces standing in front of one of its doors)
   const doorWall = availableWalls.includes(doorWallChoice) ? doorWallChoice : availableWalls[0]
   const windowWall = availableWalls.includes(windowWallChoice) ? windowWallChoice : availableWalls[0]
 
@@ -1062,6 +1074,8 @@ export default function Sidebar() {
                   <FurnitureRow
                     key={item.id}
                     item={item}
+                    warning={blockedFurniture.has(item.id) ? inTheWayText(blockedFurniture.get(item.id)) : null}
+                    onDuplicate={(id) => duplicateFurniture(selectedRoom.id, id)}
                     onRemove={(id) => removeFurniture(selectedRoom.id, id)}
                     color={color}
                   />
@@ -1122,7 +1136,7 @@ export default function Sidebar() {
             <li>In 3D, double-click a wall to add doors, windows or pictures</li>
             <li>In 3D, double-click the floor to drop in furniture</li>
             <li>Select anything and press Backspace to delete it</li>
-            <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates a room</li>
+            <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates the selected furniture or room</li>
           </ul>
         </div>
       )}

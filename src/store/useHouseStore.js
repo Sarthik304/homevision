@@ -21,6 +21,7 @@ const saved = readAutosave()
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
+const DUPLICATE_OFFSET = 0.3 // metres: how far a copy of a piece of furniture lands from the original
 const CLEAR_SUB_SELECTION = { selectedInteriorWallId: null, selectedBoundaryWallKey: null, selectedFurnitureId: null }
 
 // Rooms hold lists of things (doors, windows, pictures, furniture, interior walls), and interior
@@ -643,6 +644,27 @@ const useHouseStore = create((set, get) => ({
         }
       }),
     })),
+
+  // a copy of a piece of furniture a hand's width along, so it does not hide the original (the other way when the
+  // original is at the room's far edge), kept inside the room, and selected; returns the copy's id (null if there is no such piece)
+  duplicateFurniture: (roomId, furnitureId) => {
+    let copyId = null
+    set((state) => ({
+      rooms: state.rooms.map((room) => {
+        const original = room.id === roomId ? (room.furniture ?? []).find((f) => f.id === furnitureId) : null
+        if (!original) return room
+        const nudged = (at, size, extent) => {
+          const forward = Math.min(Math.max(0, at + DUPLICATE_OFFSET), Math.max(0, extent - size))
+          return forward !== at ? forward : Math.max(0, at - DUPLICATE_OFFSET)
+        }
+        copyId = nextId()
+        const copy = { ...original, id: copyId, x: nudged(original.x, original.width, room.width), y: nudged(original.y, original.depth, room.height) }
+        return { ...room, furniture: [...room.furniture, copy] }
+      }),
+      ...(copyId ? { selectedFurnitureId: copyId, selectedInteriorWallId: null, selectedBoundaryWallKey: null } : {}),
+    }))
+    return copyId
+  },
 
   updateFurniture: (roomId, furnitureId, updates) =>
     set((state) => ({ rooms: editList(state.rooms, roomId, 'furniture', patchItem(furnitureId, updates)) })),

@@ -206,6 +206,30 @@ await step('the hint under the plan is one short line, and More tips opens the f
   const shut = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
   return line.length < 120 && closed && tips >= 5 && shut ? `${tips} tips behind the button` : false
 })
+await step('furniture can be duplicated with Ctrl+D, and a piece dragged in front of a door is outlined in red and named in the room list', async () => {
+  await page.goto(BASE); await page.waitForTimeout(2500)
+  // (the coffee table in the Living Room: told apart from the dining table, which has the same colour, by its width)
+  const tables = () => page.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.fill() === '#dda15e' && r.draggable() && Math.abs(r.width() - 19.812) < 0.5).map((r) => { const p = r.getAbsolutePosition(); const box = r.getStage().container().getBoundingClientRect(); return { x: p.x + box.left, y: p.y + box.top, w: r.width() * r.getAbsoluteScale().x, stroke: r.stroke(), dash: r.dash() } }))
+  const before = await tables()
+  await page.mouse.click(before[0].x, before[0].y); await page.waitForTimeout(300)
+  await page.keyboard.press('Control+d'); await page.waitForTimeout(500)
+  const afterCopy = await tables()
+  const copy = afterCopy.find((t) => t.stroke !== before[0].stroke) // (the copy is the selected one, in the brand colour)
+  const metre = copy.w / 0.9906
+  await page.mouse.move(copy.x, copy.y); await page.mouse.down()
+  for (let k = 1; k <= 10; k++) { await page.mouse.move(copy.x - 0.9 * metre * (k / 10), copy.y); await page.waitForTimeout(20) } // (left, into the deck door's patch)
+  await page.mouse.up(); await page.waitForTimeout(400)
+  const afterDrag = await tables()
+  const outlined = afterDrag.filter((t) => t.dash?.length).length
+  await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
+  const said = await page.getByText(/In the way of a doorway\./).count()
+  await page.getByRole('button', { name: 'Duplicate Coffee table' }).first().click(); await page.waitForTimeout(300)
+  const viaList = (await tables()).length
+  await page.waitForTimeout(800) // (past the autosave's delay, so what was just changed is written before it is wiped)
+  await page.evaluate(() => localStorage.removeItem('homevision:autosave'))
+  await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  return before.length === 1 && afterCopy.length === 2 && outlined === 1 && said === 1 && viaList === 3 ? 'copied with Ctrl+D and from the list; the copy in front of the deck door is outlined and named' : false
+})
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
   const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))

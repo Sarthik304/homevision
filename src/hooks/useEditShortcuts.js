@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import useHouseStore from '../store/useHouseStore'
 import { isDialogOpen, isTypingTarget } from '../utils/keyboardTarget'
 
-// Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes, Ctrl/Cmd+D duplicates the selected room.
+// Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes, Ctrl/Cmd+D duplicates the selected piece of furniture, else the selected room.
 export default function useEditShortcuts() {
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -19,7 +19,10 @@ export default function useEditShortcuts() {
         store.redo()
       } else if (key === 'd' && !e.shiftKey && !e.repeat) {
         e.preventDefault() // the browser's own Ctrl+D is "bookmark this page"
-        if (store.selectedRoomId != null) store.duplicateRoom(store.selectedRoomId)
+        // a selected piece of furniture is copied; else the selected room
+        const owner = store.selectedFurnitureId == null ? null : store.rooms.find((r) => (r.furniture ?? []).some((f) => f.id === store.selectedFurnitureId))
+        if (owner) store.duplicateFurniture(owner.id, store.selectedFurnitureId)
+        else if (store.selectedRoomId != null) store.duplicateRoom(store.selectedRoomId)
       }
     }
 

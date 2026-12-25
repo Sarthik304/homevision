@@ -858,3 +858,53 @@ describe('doors, windows and pictures on a wall', () => {
     expect(useHouseStore.getState().rooms).toBe(before)
   })
 })
+
+describe('duplicateFurniture', () => {
+  const SOFA = { type: 'sofa', label: 'Sofa', width: 2, depth: 0.9, height: 0.8, color: '#888' }
+  const addSofa = (at) => {
+    useHouseStore.getState().addFurniture(LIVING_ROOM_ID, SOFA, at)
+    return getRoom(LIVING_ROOM_ID).furniture.at(-1)
+  }
+
+  it('adds a copy a hand\'s width along, with the same size, colour and turn, and selects it', () => {
+    const sofa = addSofa()
+    useHouseStore.getState().updateFurniture(LIVING_ROOM_ID, sofa.id, { rotation: 90 })
+    const copyId = useHouseStore.getState().duplicateFurniture(LIVING_ROOM_ID, sofa.id)
+
+    const furniture = getRoom(LIVING_ROOM_ID).furniture
+    expect(furniture).toHaveLength(2)
+    const copy = furniture.find((f) => f.id === copyId)
+    const original = furniture.find((f) => f.id === sofa.id)
+    expect(copyId).not.toBe(sofa.id)
+    expect(copy).toMatchObject({ type: 'sofa', label: 'Sofa', width: 2, depth: 0.9, height: 0.8, color: '#888', rotation: 90 })
+    expect(copy.x).toBeCloseTo(original.x + 0.3)
+    expect(copy.y).toBeCloseTo(original.y + 0.3)
+    expect(useHouseStore.getState().selectedFurnitureId).toBe(copyId)
+  })
+
+  it('keeps the copy inside the room: at the far edge it goes the other way', () => {
+    const sofa = addSofa({ x: 100, y: 100 }) // (clamped to the bottom-right corner)
+    const room = getRoom(LIVING_ROOM_ID)
+    expect(sofa.x).toBeCloseTo(room.width - 2)
+    const copyId = useHouseStore.getState().duplicateFurniture(LIVING_ROOM_ID, sofa.id)
+    const copy = getRoom(LIVING_ROOM_ID).furniture.find((f) => f.id === copyId)
+    expect(copy.x).toBeCloseTo(sofa.x - 0.3)
+    expect(copy.y).toBeCloseTo(sofa.y - 0.3)
+    expect(copy.x + copy.width).toBeLessThanOrEqual(room.width)
+    expect(copy.y + copy.depth).toBeLessThanOrEqual(room.height)
+  })
+
+  it('leaves the original untouched', () => {
+    const sofa = addSofa()
+    useHouseStore.getState().duplicateFurniture(LIVING_ROOM_ID, sofa.id)
+    expect(getRoom(LIVING_ROOM_ID).furniture.find((f) => f.id === sofa.id)).toEqual(sofa)
+  })
+
+  it('does nothing for a piece or a room that is not there', () => {
+    const before = useHouseStore.getState().rooms
+    expect(useHouseStore.getState().duplicateFurniture(LIVING_ROOM_ID, 'nope')).toBeNull()
+    expect(useHouseStore.getState().duplicateFurniture(999, 'nope')).toBeNull()
+    expect(useHouseStore.getState().rooms).toEqual(before)
+    expect(useHouseStore.getState().selectedFurnitureId).toBeNull()
+  })
+})

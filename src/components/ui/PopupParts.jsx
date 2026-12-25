@@ -35,9 +35,9 @@ export function PopupHeader({ title, onClose, color }) {
   )
 }
 
-// width / depth / height / rotation fields and a Delete button for one piece of furniture;
-// `onChange` receives just the fields that changed
-export function FurnitureSizeForm({ item, unit, color, onChange, onDelete }) {
+// width / depth / height / rotation fields, a Duplicate button (when `onDuplicate` is given) and a Delete button for one
+// piece of furniture, and a warning when it stands in front of a door; `onChange` receives just the fields that changed
+export function FurnitureSizeForm({ item, unit, color, onChange, onDuplicate, onDelete, warning = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {[
@@ -72,6 +72,32 @@ export function FurnitureSizeForm({ item, unit, color, onChange, onDelete }) {
           style={popupInputStyle(color)}
         />
       </div>
+
+      {warning && (
+        <div role="status" style={{ fontSize: 11, color: color.danger, lineHeight: 1.35 }}>
+          ⚠ {warning} Move or turn it to keep the way clear.
+        </div>
+      )}
+
+      {onDuplicate && (
+        <button
+          className="pixel-btn"
+          onClick={onDuplicate}
+          title="Ctrl/Cmd + D"
+          style={{
+            padding: '7px 0',
+            borderRadius: radius.sm,
+            border: `1px solid ${color.border}`,
+            background: color.surface,
+            color: color.text,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          Duplicate {item.label}
+        </button>
+      )}
 
       <button
         className="pixel-btn"
