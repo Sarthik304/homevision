@@ -18,7 +18,7 @@ import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
-import { DEFAULT_SILL } from '../../constants/openings'
+import { DEFAULT_SILL, isDoorless } from '../../constants/openings'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -855,7 +855,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         </mesh>
       )}
 
-      {leafDoors.map((door) => {
+      {leafDoors.filter((door) => !isDoorless(door)).map((door) => {
         const [start, end] = openingRange(length, door)
         const hinge = hinges[door.id] ?? NO_HINGE // (a door at the very end of its wall is hung a little further in, or at its other end, clear of the wall it meets)
         const { edge, reach } = leafPlacement(start, end, hinge)

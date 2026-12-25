@@ -77,7 +77,7 @@ await step('Start over offers a blank plan: an empty plot with quick-add rooms, 
 })
 
 // ---- doors and windows by name (in a browser of its own: it changes the sample home's openings)
-await step('doors and windows come in named kinds at their usual size, a window has a sill down to the floor, and it survives a reload', async () => {
+await step('doors and windows come in named kinds at their usual size (an open doorway has no door), a window has a sill down to the floor, and it survives a reload', async () => {
   const openContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   await openContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
   const open = await openContext.newPage()
@@ -90,6 +90,13 @@ await step('doors and windows come in named kinds at their usual size, a window 
   await windows.getByRole('combobox', { name: /Wall for the new/ }).selectOption('bottom')
   await windows.getByRole('button', { name: '+ Add' }).click(); await open.waitForTimeout(400)
   const named = (await open.getByText('French window · Bottom').count()) === 1
+  // an open doorway is named and sized like the others but has no door, so no "Opens the other way" tick comes with it
+  const doorways = open.getByText('Doorways', { exact: true }).locator('xpath=..')
+  const ticksBefore = await open.getByLabel('Opens the other way').count()
+  await open.getByRole('combobox', { name: 'Kind of door to add' }).selectOption('open')
+  await doorways.getByRole('combobox', { name: /Wall for the new/ }).selectOption('bottom')
+  await doorways.getByRole('button', { name: '+ Add' }).click(); await open.waitForTimeout(400)
+  const doorless = (await open.getByText('Open doorway · Bottom').count()) === 1 && (await open.getByLabel('Opens the other way').count()) === ticksBefore
   const sill = open.getByRole('spinbutton', { name: 'Sill height' }).last()
   const onFloor = (await sill.inputValue()) === '0'
   await sill.fill('1.5'); await sill.blur(); await open.waitForTimeout(300)
@@ -99,8 +106,8 @@ await step('doors and windows come in named kinds at their usual size, a window 
   await open.getByRole('button', { name: '3D View' }).click(); await open.waitForTimeout(3000)
   const in3d = (await open.locator('canvas').count()) > 0
   await openContext.close()
-  const kinds = doorKinds.join('|') === 'Main door · 3.5 ft|Bedroom door · 3 ft|Toilet door · 2.5 ft' && windowKinds.join('|') === 'Window · 4 × 4 ft|Sliding window · 6 × 4 ft|French window · 5 × 7 ft'
-  return kinds && named && onFloor && kept && in3d ? 'three door kinds, three window kinds, sill 0 then 1.5, kept after a reload' : `${kinds}/${named}/${onFloor}/${kept}/${in3d} ${doorKinds}`
+  const kinds = doorKinds.join('|') === 'Main door · 3.5 ft|Bedroom door · 3 ft|Toilet door · 2.5 ft|Open doorway · 4 ft' && windowKinds.join('|') === 'Window · 4 × 4 ft|Sliding window · 6 × 4 ft|French window · 5 × 7 ft'
+  return kinds && named && doorless && onFloor && kept && in3d ? 'four door kinds (one with no door), three window kinds, sill 0 then 1.5, kept after a reload' : `${kinds}/${named}/${doorless}/${onFloor}/${kept}/${in3d} ${doorKinds}`
 })
 
 // ---- an open-plan room: no dead end where it has no walls (in a browser of its own: it changes the sample home)

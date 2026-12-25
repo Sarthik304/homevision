@@ -9,6 +9,8 @@ export const DOOR_PRESETS = [
   { key: 'main', label: 'Main door', metres: { width: 1 }, feet: { width: 3.5 } },
   { key: 'bedroom', label: 'Bedroom door', metres: { width: 0.9 }, feet: { width: 3 } },
   { key: 'toilet', label: 'Toilet door', metres: { width: 0.75 }, feet: { width: 2.5 } },
+  // an opening through the wall with no door in it, for rooms that run into each other: nothing swings, nothing blocks you
+  { key: 'open', label: 'Open doorway', metres: { width: 1.2 }, feet: { width: 4 }, doorless: true },
 ]
 
 export const WINDOW_PRESETS = [
@@ -17,6 +19,9 @@ export const WINDOW_PRESETS = [
   // down to the floor, like a door onto a balcony
   { key: 'french', label: 'French window', metres: { width: 1.5, height: 2.1, sill: 0 }, feet: { width: 5, height: 7, sill: 0 } },
 ]
+
+// a doorway with no door in it: an opening in the wall and that is all (no leaf, no swing drawn, nothing to open or bump into)
+export const isDoorless = (door) => Boolean(DOOR_PRESETS.find((p) => p.key === door?.preset)?.doorless)
 
 // the preset called `key` among `presets`, or undefined
 export const presetNamed = (presets, key) => presets.find((p) => p.key === key)

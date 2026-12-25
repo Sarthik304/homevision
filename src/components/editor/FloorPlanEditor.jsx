@@ -46,6 +46,7 @@ import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { addFootnote } from '../../utils/footnote'
 import { qrPng } from '../../utils/qrCode'
+import { isDoorless } from '../../constants/openings'
 import { linkState } from '../../utils/shareExpiry'
 import { shareLinkFor } from '../../utils/shareLink'
 
@@ -341,6 +342,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
         })}
 
         {wallDoors.map((d) => {
+          if (isDoorless(d)) return null // (an opening with no door has no swing to draw)
           const w = Math.min(d.width * SCALE, lengthPx)
           const start = Math.max(0, d.offset * lengthPx - w / 2)
           const mid = start + w / 2
@@ -462,6 +464,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
         })}
 
         {doors.map((d) => {
+          if (isDoorless(d)) return null
           // the leaf opened square to the wall, to its left-hand side, and the arc it sweeps (as in the 3D view)
           const w = Math.min(d.width * SCALE, lengthPx)
           const { edge, reach, shut } = planLeaf(Math.max(0, d.offset * lengthPx - w / 2), w, lengthPx, hinges[d.id], [ux, uy]) // (hung further in, or at the far end, when the near one is up against a wall)

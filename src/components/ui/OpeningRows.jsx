@@ -2,7 +2,7 @@ import DimensionInput from './DimensionInput'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { radius } from '../../theme'
 import { flexRow, textInputStyle } from './uiStyles'
-import { DEFAULT_SILL, presetText } from '../../constants/openings'
+import { DEFAULT_SILL, isDoorless, presetText } from '../../constants/openings'
 
 // The rows of doors, windows and pictures on a wall, as they appear both in the sidebar and in the 3D view's wall popup.
 
@@ -117,7 +117,7 @@ export function OpeningItemRow({ item, title = null, label = null, onUpdate, onR
         </div>
       )}
 
-      {flippable && (
+      {flippable && !isDoorless(item) && (
         <label style={{ ...flexRow, color: color.muted, fontSize: 11, cursor: 'pointer' }}>
           <input type="checkbox" checked={Boolean(item.flip)} onChange={(e) => onUpdate(item.id, { flip: e.target.checked })} style={{ accentColor: color.brand, width: 18, height: 18 }} />
           Opens the other way

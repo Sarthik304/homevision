@@ -5,6 +5,7 @@
 import { INTERIOR_WALL_THICKNESS, faceDepthAt, farFaceDepth, getRoomWallLayout, wallInwardSign } from './wallGeometry'
 import { isPlannable } from './wallPlan'
 import { DOOR_LEAF_THICKNESS, NO_HINGE, leafPlacement, ownedDoors } from './doorLeaf'
+import { isDoorless } from '../constants/openings'
 import { openingRange } from './wallPlan2d'
 import { levelElevation, levelOf } from '../constants/levels'
 import { allStairs, stairEdges } from './stairs'
@@ -131,7 +132,7 @@ function leafSites(rooms, level) {
       .filter((def) => walls[def.key])
       .forEach((def) => {
         ownedDoors(room, rooms)
-          .filter((d) => d.wall === def.key)
+          .filter((d) => d.wall === def.key && !isDoorless(d)) // (a doorway with no door has no leaf to bump into or to open)
           .forEach((door) => {
             // a door set to open the other way hangs on the far face of the wall and swings out of the room
             const home = wallInwardSign(def.position, def.rotation[1])

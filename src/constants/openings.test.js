@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { METERS_PER_FOOT } from '../utils/units'
-import { DOOR_PRESETS, WINDOW_PRESETS, doorFields, presetLabel, presetSize, presetText, windowFields } from './openings'
+import { DOOR_PRESETS, WINDOW_PRESETS, doorFields, isDoorless, presetLabel, presetSize, presetText, windowFields } from './openings'
 
 describe('door and window presets', () => {
   it('have their own names, and sizes in both systems', () => {
@@ -21,6 +21,21 @@ describe('door and window presets', () => {
     expect(sills.french).toBe(0)
     expect(sills.sliding).toBeGreaterThan(0.5)
     expect(sills.standard).toBe(0.9)
+  })
+})
+
+describe('the open doorway', () => {
+  it('is the one door kind with no door in it, and is wider than any door', () => {
+    expect(DOOR_PRESETS.filter((p) => p.doorless).map((p) => p.key)).toEqual(['open'])
+    const widths = DOOR_PRESETS.map((p) => presetSize(p, 'm').width)
+    expect(presetSize(DOOR_PRESETS.find((p) => p.key === 'open'), 'm').width).toBe(Math.max(...widths))
+  })
+
+  it('is told apart from a door by its kind alone', () => {
+    expect(isDoorless({ preset: 'open' })).toBe(true)
+    expect(isDoorless({ preset: 'bedroom' })).toBe(false)
+    expect(isDoorless({})).toBe(false) // a door made before there were kinds still has its leaf
+    expect(isDoorless(undefined)).toBe(false)
   })
 })
 

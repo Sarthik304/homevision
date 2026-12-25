@@ -293,6 +293,18 @@ describe('doors that open the other way', () => {
     expect(getRoom(LIVING_ROOM_ID).doors[0].flip).toBe(false)
   })
 
+  it('does not offer it on an open doorway, which has no door to swing', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    const doorways = within(screen.getByText('Doorways').parentElement)
+    fireEvent.change(doorways.getByRole('combobox', { name: 'Kind of door to add' }), { target: { value: 'open' } })
+    fireEvent.click(doorways.getByRole('button', { name: '+ Add' }))
+    expect(getRoom(LIVING_ROOM_ID).doors.at(-1)).toMatchObject({ preset: 'open', width: 1.2 })
+    expect(screen.getByText('Open doorway · Top')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Opens the other way')).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText('Position along the wall')).toHaveLength(1) // it can still be moved along the wall
+  })
+
   it('offers it on doors only, not on windows', () => {
     render(<Sidebar />)
     fireEvent.click(screen.getByText('Living Room'))
@@ -379,7 +391,7 @@ describe('openings in the sidebar', () => {
     useHouseStore.getState().setUnit('ft')
     render(<Sidebar />)
     const options = (name) => within(screen.getByRole('combobox', { name })).getAllByRole('option').map((o) => o.textContent)
-    expect(options('Kind of door to add')).toEqual(['Main door · 3.5 ft', 'Bedroom door · 3 ft', 'Toilet door · 2.5 ft'])
+    expect(options('Kind of door to add')).toEqual(['Main door · 3.5 ft', 'Bedroom door · 3 ft', 'Toilet door · 2.5 ft', 'Open doorway · 4 ft'])
     expect(options('Kind of window to add')).toEqual(['Window · 4 × 4 ft', 'Sliding window · 6 × 4 ft', 'French window · 5 × 7 ft'])
   })
 

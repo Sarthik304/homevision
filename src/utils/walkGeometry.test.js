@@ -60,6 +60,15 @@ describe('buildWalkSegments', () => {
     expect(leaf.ax).toBeGreaterThan(room.width) // the hinge is on the outer face, beyond the room's outline
   })
 
+  it('has no leaf for an open doorway, though the wall is still cut for it', () => {
+    const room = makeRoom({ doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 1.2, preset: 'open' }] })
+    const segments = buildWalkSegments([room])
+    expect(segments.filter((s) => s.r === 0.02)).toHaveLength(0)
+    expect(segments).toHaveLength(4 + 2 - 1) // the right wall still runs in two stretches, with the gap between them
+    const doorwayMiddle = { x: room.width, z: room.height / 2 }
+    expect(resolveCollisions(doorwayMiddle, segments)).toEqual(doorwayMiddle)
+  })
+
   it('has one leaf for a doorway two rooms share, not two', () => {
     const a = makeRoom({ id: 1, x: 0, doors: [{ id: 'd', wall: 'right', offset: 0.5, width: 0.9 }] })
     const b = makeRoom({ id: 2, x: a.width, doors: [{ id: 'd', wall: 'left', offset: 0.5, width: 0.9 }] })
@@ -437,6 +446,12 @@ describe('doors you open yourself', () => {
     expect(spot.width).toBeCloseTo(0.9, 9)
     expect(spot.x).toBeCloseTo(doorway().x, 6)
     expect(spot.z).toBeCloseTo(doorway().z, 6)
+  })
+
+  it('does not list an open doorway, which has no door to open', () => {
+    const open = { id: 'o', wall: 'right', offset: 0.5, width: 1.2, preset: 'open' }
+    expect(doorSpots([makeRoom({ doors: [open] })])).toEqual([])
+    expect(doorSpots([withDoor({ doors: [open, { id: 'd', wall: 'left', offset: 0.5, width: 0.9 }] })]).map((s) => s.id)).toEqual(['d'])
   })
 
   it('lists a doorway two rooms share once, and one in an interior wall too', () => {
