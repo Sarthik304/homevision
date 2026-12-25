@@ -16,6 +16,12 @@ describe('sanitizeRooms', () => {
     expect(sanitizeRooms(rooms)).toEqual(rooms)
   })
 
+  it('keeps a lock (only ever `true`), and drops anything else that was put in its place', () => {
+    expect(sanitizeRooms([bare({ locked: true })])[0].locked).toBe(true)
+    ;[false, 'yes', 1, null, {}].forEach((locked) => expect('locked' in sanitizeRooms([bare({ locked })])[0]).toBe(false))
+    expect('locked' in sanitizeRooms([bare()])[0]).toBe(false)
+  })
+
   it('rejects anything that is not a list', () => {
     expect(sanitizeRooms(null)).toBeNull()
     expect(sanitizeRooms({ rooms: [] })).toBeNull()

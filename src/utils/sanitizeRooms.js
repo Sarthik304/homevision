@@ -124,6 +124,8 @@ function cleanRoom(room) {
   if (room.stairs !== undefined) cleaned.stairs = objects(room.stairs).map((stair) => cleanStair(cleaned, stair))
   // a level is a whole number from 0 up; anything else is dropped (the room is then on the ground floor)
   if (!(Number.isInteger(room.level) && room.level >= 0 && room.level < MAX_LEVELS)) delete cleaned.level
+  // locked is only ever true; anything else means the room is not locked
+  if (room.locked !== true) delete cleaned.locked
   // an outside colour is optional, so a bad one is dropped rather than replaced
   if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
   return cleaned

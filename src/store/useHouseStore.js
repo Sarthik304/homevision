@@ -150,10 +150,17 @@ function lowered(room) {
   return level > 1 ? { ...rest, level: level - 1 } : rest
 }
 
+// the room without its lock (a locked room is `locked: true`; an unlocked one has no such key)
+function withoutLock(room) {
+  const rest = { ...room }
+  delete rest.locked
+  return rest
+}
+
 // a room's outline on a new floor: same place, shape, walls and colours, but empty
 function outlineCopy(source, level) {
   return {
-    ...source,
+    ...withoutLock(source),
     id: nextId(),
     level,
     walls: { ...source.walls },
@@ -173,7 +180,7 @@ function outlineCopy(source, level) {
 function copyRoom(source) {
   const fresh = (list = []) => list.map((item) => ({ ...item, id: nextId() }))
   return {
-    ...source,
+    ...withoutLock(source), // (a copy is a new room to place, so it starts unlocked)
     id: nextId(),
     name: `${source.name} copy`,
     x: source.x + 1,
@@ -522,19 +529,27 @@ const useHouseStore = create((set, get) => ({
       rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, corners: defaultQuadCorners(room.width, room.height) })),
     })),
 
-  // batched x/y move for dragging a multi-selected group together
+  // batched x/y move for dragging a multi-selected group together (a locked room stays where it is)
   moveRoomsTo: (positions) =>
     set((state) => {
       const byId = new Map(positions.map((p) => [p.id, p]))
-      let rooms = state.rooms.map((room) =>
-        byId.has(room.id) ? { ...room, x: byId.get(room.id).x, y: byId.get(room.id).y } : room
-      )
+      const moves = (room) => byId.has(room.id) && !room.locked
+      let rooms = state.rooms.map((room) => (moves(room) ? { ...room, x: byId.get(room.id).x, y: byId.get(room.id).y } : room))
       positions.forEach(({ id }) => {
         const moved = rooms.find((r) => r.id === id)
-        if (moved) rooms = resyncSharedOpenings(rooms, moved)
+        if (moved && !moved.locked) rooms = resyncSharedOpenings(rooms, moved)
       })
       return { rooms }
     }),
+
+  // locks a room against being moved, resized or turned by dragging, or unlocks it (an unlocked room has no `locked` key at all)
+  setRoomLocked: (id, locked) =>
+    set((state) => ({
+      rooms: mapRoom(state.rooms, id, (room) => {
+        if (locked) return room.locked === true ? room : { ...room, locked: true }
+        return room.locked ? withoutLock(room) : room
+      }),
+    })),
 
   toggleWall: (roomId, wallKey) =>
     set((state) => {

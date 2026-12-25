@@ -11,7 +11,7 @@ const SAME = 1e-9
 
 const clean = (value) => Math.round(value / SETTLE) * SETTLE
 const isFlat = (room) => !room.rotation && (isPlainRect(room) || room.shape === 'L') // takes part as a neighbour
-const canMove = (room) => !room.rotation && isPlainRect(room)
+const canMove = (room) => !room.rotation && !room.locked && isPlainRect(room) // (a locked room stays where it is)
 
 // the shortest move (within `tolerance`) that lines `from`..`to` up with an edge of a neighbour:
 // flush against it (my end to its start, my start to its end) or in line with it (starts, ends)

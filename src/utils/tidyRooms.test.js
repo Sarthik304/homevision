@@ -13,6 +13,14 @@ describe('tidyRooms', () => {
     expect(movedIds).toEqual([2])
   })
 
+  it('leaves a locked room where it is, though it still counts as a neighbour for the others', () => {
+    const locked = tidyRooms([room(1, 0, 0, 5, 4), room(2, 5.06, 0, 4, 4, { locked: true })])
+    expect(byId(locked.rooms, 2).x).toBe(5.06)
+    expect(locked.movedIds).toEqual([])
+    const beside = tidyRooms([room(1, 0, 0, 5, 4, { locked: true }), room(2, 5.06, 0, 4, 4)])
+    expect(byId(beside.rooms, 2).x).toBeCloseTo(5, 6)
+  })
+
   it('pulls a room back out of a small overlap', () => {
     const { rooms } = tidyRooms([room(1, 0, 0, 5, 4), room(2, 4.95, 0, 4, 4)])
     expect(byId(rooms, 2).x).toBeCloseTo(5, 6)

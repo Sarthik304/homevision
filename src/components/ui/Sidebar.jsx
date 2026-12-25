@@ -462,7 +462,7 @@ export default function Sidebar() {
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
-    duplicateRoom, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
+    duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture,
   } = useHouseStore.getState()
@@ -777,6 +777,11 @@ export default function Sidebar() {
                 }}
               />
               {room.name}
+              {room.locked && (
+                <span role="img" aria-label="locked" title="Locked: it won't move or resize when dragged" style={{ marginLeft: 'auto', fontSize: 12 }}>
+                  🔒
+                </span>
+              )}
             </div>
           )
         })}
@@ -837,6 +842,17 @@ export default function Sidebar() {
           <div style={{ height: 1, background: color.border }} />
 
           <div style={sectionHeader}>Edit: {selectedRoom.name}</div>
+
+          <div>
+            <button className="pixel-btn" onClick={() => setRoomLocked(selectedRoom.id, !selectedRoom.locked)} style={selectedRoom.locked ? { ...secondaryButton, borderColor: color.brand, color: color.brand } : secondaryButton}>
+              {selectedRoom.locked ? 'Unlock this room' : 'Lock this room'}
+            </button>
+            <div style={{ fontSize: 11, color: color.muted, marginTop: 6, lineHeight: 1.4 }}>
+              {selectedRoom.locked
+                ? 'Locked: dragging will not move, resize or turn it. Its furniture, doors and windows can still be edited.'
+                : 'Lock it to stop it being moved or resized by accident while you work on the rooms around it.'}
+            </div>
+          </div>
 
           <div>
             <label style={fieldLabel}>Room name</label>
@@ -1094,18 +1110,21 @@ export default function Sidebar() {
 
           <button
             className="pixel-btn"
+            disabled={selectedRoom.locked === true}
+            title={selectedRoom.locked ? 'Unlock this room to delete it' : undefined}
             onClick={() => {
               if (window.confirm(`Delete "${selectedRoom.name}"? This can't be undone.`)) {
                 removeRoom(selectedRoom.id)
               }
             }}
             style={{
+              opacity: selectedRoom.locked ? 0.45 : 1,
               padding: '9px',
               background: 'transparent',
               border: `1px solid ${color.danger}`,
               borderRadius: radius.pill,
               color: color.danger,
-              cursor: 'pointer',
+              cursor: selectedRoom.locked ? 'default' : 'pointer',
               fontSize: 13,
               fontWeight: 700,
               marginTop: 4,

@@ -319,6 +319,49 @@ await step('double-click and drag over some rooms selects just those', async () 
   return some >= 2 && some < wholeFloor ? `${some} of ${wholeFloor} rooms` : false
 })
 
+// ---- locking a room: it will not drag, resize or turn, says why, and moves again once unlocked
+await step('a room can be locked: it shows a lock, has no handles, will not drag (and says why, also for a group it is in), is remembered, and moves again once unlocked', async () => {
+  const lockContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  try {
+    await lockContext.route('**/env/*.hdr', (r) => r.abort())
+    await lockContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await lockContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const rooms = () => p.evaluate(() => { const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect(); return s.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0).map((g) => { const r = g.getClientRect(); return { x: g.x(), y: g.y(), draggable: g.draggable(), pinned: g.name() === 'pinned-room', cx: b.left + r.x + r.width / 2, cy: b.top + r.y + r.height / 2, w: Math.round(r.width) } }) })
+    const drag = async (at) => { await p.mouse.move(at.cx + 20, at.cy + 20); await p.mouse.down(); await p.mouse.move(at.cx + 80, at.cy + 60, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(500) }
+    const row = p.locator('.room-row', { hasText: 'Bedroom 2' })
+    await row.click(); await p.waitForTimeout(300)
+    const handlesBefore = await p.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.width() === 9 && r.draggable()).length)
+    await p.getByRole('button', { name: 'Lock this room' }).click(); await p.waitForTimeout(400)
+    const locked = (await rooms()).find((g) => g.pinned)
+    const marked = (await row.getByRole('img', { name: 'locked' }).count()) === 1 && await p.getByRole('button', { name: 'Delete room' }).isDisabled()
+    const handlesAfter = await p.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.width() === 9 && r.draggable()).length)
+    await drag(locked)
+    const stayed = (await rooms()).find((g) => g.pinned)
+    const held = stayed.x === locked.x && stayed.y === locked.y
+    const said = (await p.getByRole('status').filter({ hasText: /Bedroom 2.*is locked/ }).count()) > 0
+    // a group with the locked room in it does not move either
+    const canvas = await stage().boundingBox()
+    await p.mouse.dblclick(canvas.x + 14, canvas.y + 160); await p.waitForTimeout(500)
+    const pinnedInGroup = (await rooms()).filter((g) => g.pinned).length
+    await p.mouse.click(canvas.x + 14, canvas.y + 160); await p.waitForTimeout(300)
+    // remembered after a reload
+    await p.waitForTimeout(800); await p.reload(); await p.waitForTimeout(2500)
+    const remembered = (await p.locator('.room-row', { hasText: 'Bedroom 2' }).getByRole('img', { name: 'locked' }).count()) === 1 && (await rooms()).filter((g) => g.pinned).length === 1
+    // unlocked, it drags again
+    await p.locator('.room-row', { hasText: 'Bedroom 2' }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Unlock this room' }).click(); await p.waitForTimeout(400)
+    const free = (await rooms()).find((g) => g.w === locked.w && g.draggable)
+    await drag(free)
+    const moved = (await rooms()).find((g) => g.w === locked.w && g.draggable)
+    const dragsAgain = moved.x !== free.x || moved.y !== free.y
+    if (!(handlesBefore > 0 && handlesAfter === 0 && marked && held && said && pinnedInGroup === 14 && remembered && dragsAgain)) throw new Error(JSON.stringify({ handlesBefore, handlesAfter, marked, held, said, pinnedInGroup, remembered, dragsAgain }))
+    return 'locked: no handles, no drag; a group with it stays put; kept after a reload; free again once unlocked'
+  } finally {
+    await lockContext.close()
+  }
+})
+
 // ---- editing: rooms, floors
 await step('select a room from the list opens its editor', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return (await page.getByText('Room name').count()) > 0 })
 await step('add a floor above makes a second floor with copied outlines', async () => { await page.getByRole('button', { name: '+ Add a floor above' }).click(); await page.waitForTimeout(600); return (await page.getByRole('button', { name: 'Level 1' }).count()) > 0 })

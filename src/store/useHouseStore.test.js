@@ -936,3 +936,56 @@ describe('north', () => {
     expect(useHouseStore.getState().north).toBeNull()
   })
 })
+
+describe('locking a room', () => {
+  it('sets and clears the lock, leaving an unlocked room exactly as it was (no locked key at all)', () => {
+    const before = getRoom(LIVING_ROOM_ID)
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    expect(getRoom(LIVING_ROOM_ID).locked).toBe(true)
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, false)
+    expect(getRoom(LIVING_ROOM_ID)).toEqual(before)
+    expect('locked' in getRoom(LIVING_ROOM_ID)).toBe(false)
+    expect(getRoom(BEDROOM_ID).locked).toBeUndefined() // the other room was never touched
+  })
+
+  it('can be undone like any other change', () => {
+    useHouseStore.getState().loadRooms(twoRoomState().rooms) // (a fresh plan: nothing earlier to join this step)
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    useHouseStore.getState().undo()
+    expect(getRoom(LIVING_ROOM_ID).locked).toBeUndefined()
+  })
+
+  it('keeps a locked room where it is when a group is moved, and moves the rest', () => {
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    useHouseStore.getState().moveRoomsTo([
+      { id: LIVING_ROOM_ID, x: 5, y: 5 },
+      { id: BEDROOM_ID, x: 20, y: 5 },
+    ])
+    expect([getRoom(LIVING_ROOM_ID).x, getRoom(LIVING_ROOM_ID).y]).toEqual([0, 0])
+    expect([getRoom(BEDROOM_ID).x, getRoom(BEDROOM_ID).y]).toEqual([20, 5])
+  })
+
+  it('does not carry the lock into a copy of the room, nor into the outline of a new floor', () => {
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    useHouseStore.getState().duplicateRoom(LIVING_ROOM_ID)
+    const copy = useHouseStore.getState().rooms.find((r) => r.name === 'Living Room copy')
+    expect(copy).toBeDefined()
+    expect('locked' in copy).toBe(false)
+    expect(getRoom(LIVING_ROOM_ID).locked).toBe(true)
+
+    useHouseStore.getState().addLevel()
+    const upstairs = useHouseStore.getState().rooms.filter((r) => r.level === 1)
+    expect(upstairs.length).toBeGreaterThan(0)
+    upstairs.forEach((r) => expect('locked' in r).toBe(false))
+  })
+
+  it('is left alone by Tidy up: a locked room is not nudged', () => {
+    useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, x: r.x + 0.1 } : r)) })
+    useHouseStore.getState().setRoomLocked(BEDROOM_ID, true)
+    expect(useHouseStore.getState().tidyUp()).toBe(0)
+    expect(getRoom(BEDROOM_ID).x).toBeCloseTo(12.1, 6)
+    useHouseStore.getState().setRoomLocked(BEDROOM_ID, false)
+    expect(useHouseStore.getState().tidyUp()).toBe(1)
+    expect(getRoom(BEDROOM_ID).x).toBeCloseTo(12, 6)
+  })
+})

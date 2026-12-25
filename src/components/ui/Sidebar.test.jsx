@@ -120,6 +120,47 @@ describe('editing a selected room', () => {
   })
 })
 
+describe('locking a room', () => {
+  beforeEach(() => {
+    useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
+  })
+
+  it('"Lock this room" locks it, says what that means, marks it in the list, and "Unlock this room" undoes it', () => {
+    render(<Sidebar />)
+    expect(screen.getByText(/Lock it to stop it being moved or resized by accident/)).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'locked' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lock this room' }))
+    expect(getRoom(LIVING_ROOM_ID).locked).toBe(true)
+    expect(screen.getByText(/dragging will not move, resize or turn it. Its furniture, doors and windows can still be edited/)).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /^Living Room/ })).getByRole('img', { name: 'locked' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock this room' }))
+    expect(getRoom(LIVING_ROOM_ID).locked).toBeUndefined()
+    expect(screen.queryByRole('img', { name: 'locked' })).not.toBeInTheDocument()
+  })
+
+  it('cannot be deleted while locked, and the button says to unlock it first', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    render(<Sidebar />)
+    const button = screen.getByRole('button', { name: 'Delete room' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Unlock this room to delete it')
+    fireEvent.click(button)
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(getRoom(LIVING_ROOM_ID)).toBeDefined()
+    confirmSpy.mockRestore()
+  })
+
+  it('still lets the room be renamed and its details typed in (the lock is against dragging)', () => {
+    useHouseStore.getState().setRoomLocked(LIVING_ROOM_ID, true)
+    render(<Sidebar />)
+    fireEvent.change(screen.getByLabelText('Room name'), { target: { value: 'Lounge' } })
+    expect(getRoom(LIVING_ROOM_ID)).toMatchObject({ name: 'Lounge', locked: true })
+  })
+})
+
 describe('unit toggle', () => {
   beforeEach(() => {
     useHouseStore.getState().selectRoom(LIVING_ROOM_ID)

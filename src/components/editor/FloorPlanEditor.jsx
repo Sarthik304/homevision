@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
-import { Stage, Layer, Rect, Group, Line, Circle, Arrow } from 'react-konva'
+import { Stage, Layer, Rect, Group, Line, Circle, Arc, Arrow } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
 import useDesignsStore from '../../store/useDesignsStore'
+import useToastStore from '../../store/useToastStore'
 import { paintAnnotations, planAnnotations, roomSummary, sheetHtml } from '../../utils/planSheet'
 import { getColors, radius } from '../../theme'
 import { SCALE, PADDING, MIN_ROOM_SIZE } from '../../constants/floorPlan'
@@ -491,6 +492,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
 
 function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointMove, onEndpointEnd }) {
   const wallsList = room.interiorWalls ?? []
+  const locked = room.locked === true // (a locked room's walls can still be picked, but not dragged about)
 
   return wallsList.map((wall) => {
     const x1px = wall.x1 * SCALE
@@ -597,7 +599,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
           strokeWidth={Math.max(strokeW * 1.8, 14)}
           lineCap="round"
           hitStrokeWidth={Math.max(strokeW * 1.8, 14)}
-          draggable
+          draggable={!locked}
           onClick={handleSelect}
           onTap={handleSelect}
           onDragStart={() => onBodyStart(room.id, wall.id)}
@@ -606,7 +608,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
           {...hoverCursor('move')}
         />
 
-        {wallSelected &&
+        {wallSelected && !locked &&
           [
             ['a', x1px, y1px],
             ['b', x2px, y2px],
@@ -804,6 +806,18 @@ function lEdgeMidpoint(pixelX, pixelY, pixelW, pixelH, pixelNW, pixelNH, edgeKey
   return [pixelX + (edge.from.x + edge.to.x) / 2, pixelY + (edge.from.y + edge.to.y) / 2]
 }
 
+// a small padlock at a locked room's top-left corner, the same size on the screen at any zoom (the saved picture leaves it out)
+function LockBadge({ zoom, color }) {
+  const s = 1 / zoom
+  return (
+    <Group name="lock-badge" x={14 * s} y={14 * s} scaleX={s} scaleY={s} listening={false}>
+      <Circle radius={10} fill={color.bg} stroke={color.text} strokeWidth={1.5} />
+      <Rect x={-4.5} y={-1} width={9} height={7} cornerRadius={1.5} fill={color.text} />
+      <Arc x={0} y={-1} innerRadius={2.4} outerRadius={4} angle={180} rotation={180} fill={color.text} />
+    </Group>
+  )
+}
+
 // a quad room's corner-drag handle — solid brand-colored; uses plain mousedown/touchstart (see startQuadCornerDrag) rather than Konva's own draggable, which real browsers didn't reliably fire
 function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
   const start = (e) => {
@@ -884,6 +898,8 @@ export default function FloorPlanEditor() {
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
   const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
   // rooms whose stairs reach outside them are drawn last, so those stairs are not hidden under a neighbouring room
+  const lockedSelected = selectedRoomIds.map((id) => rooms.find((r) => r.id === id)).find((r) => r?.locked) ?? null // (a locked room among those selected)
+  const pinnedPressRef = useRef(null) // what to say if the plan starts panning from a press on a room that cannot be dragged
   const drawOrder = useMemo(() => [...rooms].sort((a, b) => Number(stairsReachOutside(a)) - Number(stairsReachOutside(b))), [rooms])
   const guideRooms = useMemo(() => (activeLevel > 0 ? roomsOnLevel(allRooms, activeLevel - 1) : []), [allRooms, activeLevel])
   const color = getColors(darkMode)
@@ -1117,9 +1133,18 @@ export default function FloorPlanEditor() {
   // Double-tap (or double-click) on empty canvas, then drag: a selection box without the Shift key, which a touch screen
   // doesn't have. Pressed the second time and dragged, it stretches a box and selects the rooms the box touches; lifted
   // again without being dragged, the double-tap selects every room on the floor.
+  // the plan starts to pan: if that began on a room that cannot be dragged, say why it did not move
+  function handleStageDragStart(e) {
+    if (e.target !== e.currentTarget) return
+    const message = pinnedPressRef.current
+    pinnedPressRef.current = null
+    if (message) useToastStore.getState().show(message)
+  }
+
   function handleStagePointerDown(e) {
     const stage = e.target.getStage()
     const press = e.evt
+    pinnedPressRef.current = e.target.findAncestor('.pinned-room', true)?.getAttr('pinnedMessage') ?? null
     if (e.target !== stage || isShiftHeld || !press.isPrimary || press.button !== 0) return
     const pointer = stage.getPointerPosition()
     if (!pointer) return
@@ -1804,12 +1829,15 @@ export default function FloorPlanEditor() {
     const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
+    const badges = stage.find('.lock-badge') // (an editing aid, not part of the picture)
+    badges.forEach((badge) => badge.visible(false))
     labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
     dimensionsRef.current?.visible(false)
     stage.draw()
     const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
     labelsRef.current?.visible(true)
     dimensionsRef.current?.visible(true)
+    badges.forEach((badge) => badge.visible(true))
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -1944,6 +1972,7 @@ export default function FloorPlanEditor() {
         x={stagePos.x}
         y={stagePos.y}
         draggable={!isShiftHeld}
+        onDragStart={handleStageDragStart}
         onDragEnd={(e) => {
           if (e.target !== e.currentTarget) return // ignore bubbled drags from a room/wall
           setStagePos({ x: e.target.x(), y: e.target.y() })
@@ -1986,6 +2015,9 @@ export default function FloorPlanEditor() {
                 )
               : null
             const hasAnyWall = Object.values(room.walls ?? DEFAULT_WALLS).some(Boolean)
+            // a locked room does not move, and nor does a group with a locked room in it (a drag there pans the plan, and says why)
+            const lockedInGroup = isSelected && selectedRoomIds.length > 1 ? lockedSelected : null
+            const pinnedMessage = room.locked ? `“${room.name}” is locked — unlock it to move it.` : lockedInGroup ? `“${lockedInGroup.name}” is locked, so the group can’t be moved — unlock it first.` : null
 
             return (
               <Group
@@ -1995,7 +2027,9 @@ export default function FloorPlanEditor() {
                 offsetX={pixelW / 2}
                 offsetY={pixelH / 2}
                 rotation={room.rotation ?? 0}
-                draggable
+                draggable={!pinnedMessage}
+                name={pinnedMessage ? 'pinned-room' : undefined}
+                pinnedMessage={pinnedMessage ?? undefined}
                 onDragStart={(e) => startGroupDrag(e, room.id)}
                 onDragMove={(e) => handleGroupDragMove(e, room.id)}
                 onDragEnd={(e) => handleGroupDragEnd(e, room.id)}
@@ -2094,7 +2128,7 @@ export default function FloorPlanEditor() {
                   />
                 )}
 
-                {isSelected && (
+                {isSelected && !room.locked && (
                   <Line
                     points={[pixelW / 2, 0, pixelW / 2, -ROTATE_HANDLE_DIST]}
                     stroke={color.brand}
@@ -2102,6 +2136,8 @@ export default function FloorPlanEditor() {
                     listening={false}
                   />
                 )}
+
+                {room.locked && <LockBadge zoom={stageScale} color={color} />}
               </Group>
             )
           })}
@@ -2130,7 +2166,7 @@ export default function FloorPlanEditor() {
           )}
 
           {rooms
-            .filter((room) => room.id === selectedRoomId)
+            .filter((room) => room.id === selectedRoomId && !room.locked) // (a locked room has no handles to grab)
             .map((room) => {
               const pixelX = room.x * SCALE + PADDING
               const pixelY = room.y * SCALE + PADDING

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import useHouseStore from '../store/useHouseStore'
+import useToastStore from '../store/useToastStore'
 import { getDeletionTarget } from '../utils/selectionDeletion'
 import { isDialogOpen, isTypingTarget } from '../utils/keyboardTarget'
 
@@ -18,6 +19,12 @@ export default function useDeleteSelectionShortcut() {
       if (!target) return
 
       e.preventDefault() // some browsers treat Backspace as "go back"
+      // a locked room is not deleted by accident: it has to be unlocked first
+      const locked = target.kind === 'rooms' ? target.roomIds.map((id) => store.rooms.find((r) => r.id === id)).find((r) => r?.locked) : null
+      if (locked) {
+        useToastStore.getState().show(`“${locked.name}” is locked — unlock it to delete it.`)
+        return
+      }
       if (!window.confirm(target.message)) return
 
       if (target.kind === 'furniture') store.removeFurniture(target.roomId, target.furnitureId)

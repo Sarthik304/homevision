@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 import useDeleteSelectionShortcut from './useDeleteSelectionShortcut'
 import useHouseStore from '../store/useHouseStore'
+import useToastStore from '../store/useToastStore'
 import { twoRoomState } from '../test/fixtureRooms'
 
 const initialState = useHouseStore.getState()
@@ -37,6 +38,31 @@ describe('Backspace-to-delete', () => {
     expect(confirmSpy.mock.calls[0][0]).toContain('"Bedroom"')
     expect(getRoom(2)).toBeUndefined()
     expect(getRoom(1)).toBeDefined()
+  })
+
+  it('does not delete a locked room, and says why instead of asking', () => {
+    render(<Harness />)
+    useHouseStore.getState().setRoomLocked(2, true)
+    useHouseStore.getState().selectRoom(2)
+    useToastStore.getState().clear()
+
+    fireEvent.keyDown(window, { key: 'Backspace' })
+
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(getRoom(2)).toBeDefined()
+    expect(useToastStore.getState().toast.message).toBe('“Bedroom” is locked — unlock it to delete it.')
+  })
+
+  it('does not delete a group with a locked room in it', () => {
+    render(<Harness />)
+    useHouseStore.getState().setRoomLocked(1, true)
+    useHouseStore.getState().setSelectedRoomIds([1, 2])
+
+    fireEvent.keyDown(window, { key: 'Backspace' })
+
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(getRoom(1)).toBeDefined()
+    expect(getRoom(2)).toBeDefined()
   })
 
   it('keeps everything when the confirmation is declined', () => {
