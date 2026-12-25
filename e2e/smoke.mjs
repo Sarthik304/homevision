@@ -56,6 +56,20 @@ await step('the new room can be undone', async () => {
   return (await planTexts()).every((t) => !/^Room \d+$/.test(t))
 })
 
+// ---- zoom buttons dim at the end of the range
+await step('the zoom buttons switch off at 300% and at 25%, and come back on', async () => {
+  const zoomIn = page.getByRole('button', { name: 'Zoom in' })
+  const zoomOut = page.getByRole('button', { name: 'Zoom out' })
+  for (let i = 0; i < 30 && (await zoomIn.isEnabled()); i++) await zoomIn.click()
+  const atMax = !(await zoomIn.isEnabled()) && (await zoomOut.isEnabled()) && (await page.getByText('300%').count()) > 0
+  await zoomOut.click()
+  const backOn = await zoomIn.isEnabled()
+  for (let i = 0; i < 40 && (await zoomOut.isEnabled()); i++) await zoomOut.click()
+  const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0
+  await page.getByRole('button', { name: 'Reset view' }).click(); await page.waitForTimeout(400) // (back to the framing the next steps expect)
+  return atMax && backOn && atMin ? '300% and 25%' : false
+})
+
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some
 // (the plan's top-left corner is empty: the house is framed with a margin round it)
 const roomsSelected = async () => {

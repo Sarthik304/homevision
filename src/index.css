@@ -82,7 +82,8 @@ input:focus {
 .pixel-btn {
   transition: none;
 }
-.pixel-btn:active {
+/* (not while disabled: a button that can't do anything shouldn't look pressed) */
+.pixel-btn:active:not(:disabled) {
   filter: invert(1);
 }
 

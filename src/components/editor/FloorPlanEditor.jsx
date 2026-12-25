@@ -715,7 +715,7 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
   )
 }
 
-function ZoomButton({ children, onClick, title, color, pressed }) {
+function ZoomButton({ children, onClick, title, color, pressed, disabled }) {
   return (
     <button
       className="pixel-btn zoom-btn"
@@ -723,6 +723,7 @@ function ZoomButton({ children, onClick, title, color, pressed }) {
       title={title}
       aria-label={title}
       aria-pressed={pressed}
+      disabled={disabled}
       style={{
         width: 30,
         height: 30,
@@ -730,7 +731,8 @@ function ZoomButton({ children, onClick, title, color, pressed }) {
         border: `1px solid ${pressed ? color.brand : color.border}`,
         background: pressed ? color.brand : color.bg,
         color: pressed ? color.onBrand : color.text,
-        cursor: 'pointer',
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.4 : 1, // at the end of the zoom range: nothing more for the button to do
         fontSize: 15,
         fontWeight: 700,
         display: 'flex',
@@ -2095,10 +2097,10 @@ export default function FloorPlanEditor() {
       >
         {!touchScreen && (
           <>
-            <ZoomButton title="Zoom in" onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color}>
+            <ZoomButton title="Zoom in" onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color} disabled={stageScale >= MAX_ZOOM - 1e-9}>
               +
             </ZoomButton>
-            <ZoomButton title="Zoom out" onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color}>
+            <ZoomButton title="Zoom out" onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color} disabled={stageScale <= MIN_ZOOM + 1e-9}>
               −
             </ZoomButton>
             <div
