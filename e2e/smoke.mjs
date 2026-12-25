@@ -52,6 +52,16 @@ await step('the measurements button writes the house\'s width and depth, keeps t
   return before === 0 && house === 2 && withRoom > house && kept === 2 && gone === 0 ? `${house} for the house, ${withRoom} with a room selected` : `${before}/${house}/${withRoom}/${kept}/${gone}`
 })
 
+// ---- floor area: carpet and built-up for the home, and how they are worked out
+await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
+  const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
+  const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))
+  await page.getByRole('button', { name: /How these are worked out/ }).click()
+  const explained = (await page.getByText(/is the floor you can walk on/).count()) === 1 && (await page.getByText('Living Room', { exact: true }).count()) >= 1
+  await page.getByRole('button', { name: /Hide how these/ }).click()
+  return text.includes('Whole home') && carpet > 500 && builtUp > carpet && explained ? `${carpet} carpet, ${builtUp} built-up sq ft` : `${text} / ${explained}`
+})
+
 // ---- adding a room: a tidy size, on free space, selected, and in sight
 await step('"+ Add room" adds a 12 ft room on free space, selected and in view', async () => {
   await page.getByRole('button', { name: '+ Add room' }).click(); await page.waitForTimeout(800)

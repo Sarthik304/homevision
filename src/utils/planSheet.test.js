@@ -39,6 +39,17 @@ describe('roomSummary', () => {
     expect(total).toBe('16.0 m²')
   })
 
+  it('gives the floor\'s carpet and built-up areas, in the unit shown', () => {
+    const { carpet, builtUp } = roomSummary([room()], 'm') // 4 x 3 m inside walls 0.23 m thick
+    expect(carpet).toBe('10.4 m²') // (4 - 0.23) x (3 - 0.23)
+    expect(builtUp).toBe('13.7 m²') // (4 + 0.23) x (3 + 0.23)
+    expect(roomSummary([room()], 'ft').carpet).toBe('112 sq ft')
+  })
+
+  it('has no carpet or built-up for a floor with no rooms', () => {
+    expect(roomSummary([], 'm')).toEqual({ rows: [], total: '0.0 m²' })
+  })
+
   it('adds up the sample house', () => {
     const { rows, total } = roomSummary(INITIAL_ROOMS, 'ft')
     expect(rows).toHaveLength(INITIAL_ROOMS.length)
@@ -86,6 +97,17 @@ describe('sheetHtml', () => {
     expect(html).not.toContain('<script>alert(1)</script>')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Den&quot;')
     expect(html).toContain('<title>My &lt;flat&gt;</title>')
+  })
+
+  it('adds the carpet and built-up lines under the total, when the summary has them', () => {
+    const withAreas = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: roomSummary([room()], 'm'), background: '#fff', text: '#000' })
+    expect(withAreas).toContain('Total of the rooms')
+    expect(withAreas).toContain('Carpet area')
+    expect(withAreas).toContain('10.4 m²')
+    expect(withAreas).toContain('Built-up area')
+    expect(withAreas).toContain('13.7 m²')
+    const without = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: { rows: [], total: '0.0 m²' }, background: '#fff', text: '#000' })
+    expect(without).not.toContain('Carpet area')
   })
 
   it('holds the picture, the table and the total', () => {

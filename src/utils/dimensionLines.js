@@ -15,7 +15,7 @@ const HANDLE_REACH = 5.5 // how far a resize handle on a wall reaches into the r
 const MARGIN = 4 // pixels kept between two labels
 
 // the room's outline as edges in its own frame (metres from its top-left), walked clockwise
-function localEdges(room) {
+export function localEdges(room) {
   if (room.shape === 'L') return getLEdges(room.width, room.height, room.notchWidth ?? 0, room.notchHeight ?? 0)
   if (room.shape === 'quad') return getQuadEdges(quadCornersOf(room))
   const { width: w, height: h } = room

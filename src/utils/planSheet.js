@@ -1,25 +1,11 @@
 // The printable plan sheet: the plan with each room's name, size and area written on it, the overall
 // dimensions marked along two edges, and a table of the rooms underneath. This file is the thinking
 // (numbers, text, layout of the labels); the editor draws the picture and opens the page.
-import { getQuadPolygon, quadCornersOf } from '../constants/quad'
 import { toDisplayLength, formatLength } from './units'
 import { houseExtent } from './dimensionLines'
+import { AREA_UNIT, areaText, floorAreas, roomArea } from './areas'
 
-const AREA_UNIT = { m: 'm²', yd: 'yd²', ft: 'sq ft', in: 'sq in' }
-
-// floor area in square metres: a rectangle, an L (the rectangle less its notch), or a quad (shoelace)
-export function roomArea(room) {
-  if (room.shape === 'L') return Math.max(0, room.width * room.height - (room.notchWidth ?? 0) * (room.notchHeight ?? 0))
-  if (room.shape === 'quad') {
-    const points = getQuadPolygon(quadCornersOf(room))
-    const twice = points.reduce((sum, p, i) => {
-      const q = points[(i + 1) % points.length]
-      return sum + (p.x * q.y - q.x * p.y)
-    }, 0)
-    return Math.abs(twice) / 2
-  }
-  return room.width * room.height
-}
+export { roomArea }
 
 // "125.0 sq ft" — a square-metre figure in the display unit's own square
 export function formatArea(squareMeters, unit) {
@@ -27,7 +13,13 @@ export function formatArea(squareMeters, unit) {
   return `${(squareMeters * side * side).toFixed(1)} ${AREA_UNIT[unit] ?? unit}`
 }
 
-// -> { rows: [{ name, size, area }], total } for the table
+// the floor's carpet and built-up areas, written out (see areas.js for what each means)
+function carpetAndBuiltUp(rooms, unit) {
+  const { carpet, builtUp } = floorAreas(rooms)
+  return { carpet: areaText(carpet, unit), builtUp: areaText(builtUp, unit) }
+}
+
+// -> { rows: [{ name, size, area }], total, carpet, builtUp } for the table
 export function roomSummary(rooms, unit) {
   return {
     rows: rooms.map((room) => ({
@@ -36,6 +28,7 @@ export function roomSummary(rooms, unit) {
       area: formatArea(roomArea(room), unit),
     })),
     total: formatArea(rooms.reduce((sum, room) => sum + roomArea(room), 0), unit),
+    ...(rooms.length > 0 ? carpetAndBuiltUp(rooms, unit) : {}),
   }
 }
 
@@ -118,6 +111,11 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
   const rows = summary.rows
     .map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.size)}</td><td>${escapeHtml(row.area)}</td></tr>`)
     .join('')
+  const areaRows = summary.carpet
+    ? `
+      <tr><td colspan="2">Carpet area — the floor you can walk on, inside the walls</td><td>${escapeHtml(summary.carpet)}</td></tr>
+      <tr><td colspan="2">Built-up area — carpet area plus the walls</td><td>${escapeHtml(summary.builtUp)}</td></tr>`
+    : ''
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
@@ -140,7 +138,9 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
   <table>
     <thead><tr><th>Room</th><th>Size</th><th>Floor area</th></tr></thead>
     <tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="2">Total</td><td>${escapeHtml(summary.total)}</td></tr></tfoot>
+    <tfoot>
+      <tr><td colspan="2">Total of the rooms</td><td>${escapeHtml(summary.total)}</td></tr>${areaRows}
+    </tfoot>
   </table>
 </body></html>`
 }

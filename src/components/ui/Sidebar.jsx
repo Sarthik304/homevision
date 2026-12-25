@@ -16,6 +16,7 @@ import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry
 import { choiceButtonStyle, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
+import AreaSummary from './AreaSummary'
 import { OpeningItemRow } from './OpeningRows'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 
@@ -731,6 +732,8 @@ export default function Sidebar() {
             </div>
           )}
         </div>
+
+        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} />
       </div>
 
       {selectedRoom && (
