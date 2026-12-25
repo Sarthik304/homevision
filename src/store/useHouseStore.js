@@ -10,6 +10,7 @@ import { clearAutosave, readAutosave } from '../utils/autosave'
 import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { tidyRooms } from '../utils/tidyRooms'
 import { clampStair, newStair } from '../utils/stairs'
+import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
@@ -189,15 +190,18 @@ function copyRoom(source) {
   }
 }
 
-// shared by addRoom/addFloor: spawns an 8x8 box centered on the current viewport
-function createRoom(namePrefix, count, viewCenter, { floorColor, walls, shape, level = 0 }) {
-  const width = 8
-  const height = 8
+// shared by addRoom/addFloor: a new room of a tidy size, in free space on the floor being edited as near as
+// possible to the middle of the view
+function createRoom(state, namePrefix, { floorColor, walls, shape }) {
+  const width = newRoomSize(state.unit)
+  const height = width
+  const level = state.activeLevel
+  const spot = findFreeSpot(roomsOnLevel(state.rooms, level), width, height, state.viewCenter)
   return {
     id: nextId(),
-    name: `${namePrefix} ${count + 1}`,
-    x: viewCenter.x - width / 2,
-    y: viewCenter.y - height / 2,
+    name: `${namePrefix} ${state.rooms.length + 1}`,
+    x: spot.x,
+    y: spot.y,
     width,
     height,
     shape,
@@ -232,6 +236,7 @@ const useHouseStore = create((set, get) => ({
   canUndo: false, // whether there is a change to step back over / forward again
   canRedo: false,
   activeLevel: 0, // the floor being edited in 2D (and the one new rooms are added to)
+  revealRoomId: null, // a room just added: the 2D view brings it into sight if it landed off-screen, then clears this
   layoutVersion: 0, // goes up whenever a whole new layout is put in place (opened, started over), so views can re-frame it
 
   selectedRoomId: null,
@@ -396,31 +401,26 @@ const useHouseStore = create((set, get) => ({
   updateRoomColor: (id, type, color) =>
     set((state) => ({ rooms: mapRoom(state.rooms, id, (room) => ({ ...room, [type]: color })) })),
 
+  // a new room (or open area) goes in free space and is selected, so it can be renamed or moved straight away
   addRoom: (shape = 'rect') =>
-    set((state) => ({
-      rooms: [
-        ...state.rooms,
-        createRoom('Room', state.rooms.length, state.viewCenter, {
-          floorColor: '#d4c5a9',
-          walls: shape === 'L' ? { ...DEFAULT_L_WALLS } : { ...DEFAULT_WALLS },
-          shape,
-          level: state.activeLevel,
-        }),
-      ],
-    })),
+    set((state) => {
+      const room = createRoom(state, 'Room', {
+        floorColor: '#d4c5a9',
+        walls: shape === 'L' ? { ...DEFAULT_L_WALLS } : { ...DEFAULT_WALLS },
+        shape,
+      })
+      return { rooms: [...state.rooms, room], selectedRoomId: room.id, selectedRoomIds: [room.id], revealRoomId: room.id, ...CLEAR_SUB_SELECTION }
+    }),
 
   addFloor: () =>
-    set((state) => ({
-      rooms: [
-        ...state.rooms,
-        createRoom('Floor', state.rooms.length, state.viewCenter, {
-          floorColor: '#e2d6c1',
-          walls: { top: false, bottom: false, left: false, right: false },
-          shape: 'rect',
-          level: state.activeLevel,
-        }),
-      ],
-    })),
+    set((state) => {
+      const room = createRoom(state, 'Floor', {
+        floorColor: '#e2d6c1',
+        walls: { top: false, bottom: false, left: false, right: false },
+        shape: 'rect',
+      })
+      return { rooms: [...state.rooms, room], selectedRoomId: room.id, selectedRoomIds: [room.id], revealRoomId: room.id, ...CLEAR_SUB_SELECTION }
+    }),
 
   removeRoom: (id) =>
     set((state) => {

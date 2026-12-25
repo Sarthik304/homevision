@@ -19,7 +19,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Furniture** — drop in beds, sofas, tables, chairs, and wardrobes from presets, drag to reposition, resize by dragging a corner, or double-click (double-tap) a piece to type its exact width/depth/height
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
-- **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting)
+- **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away, and the plan re-frames to show it if it landed off-screen
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour and whether room names show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
@@ -177,6 +177,7 @@ src/
 │   ├── quadGeometry.js          # Corner-dragging for four-sided rooms, plus room outline and wall-angle helpers for every shape
 │   ├── boundaryWallGeometry.js  # Changing a room's own wall by typing its length (plain, L-shaped and four-sided rooms)
 │   ├── houseBounds.js           # The box round the whole house (stairs standing outside it count), for framing the view
+│   ├── roomPlacement.js         # Where and how big a new room starts: a tidy size, in free space nearest the view
 │   ├── roomAdjacency.js         # Which plain rooms sit flush edge to edge, so a shared doorway stays in step
 │   ├── wallGeometry.js          # 3D wall/opening layout math (rect, L-shaped and four-sided rooms, mitred corners)
 │   ├── roomLabels.js            # Where each room's name and size go on the 2D plan, and what fits at the current zoom

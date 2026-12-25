@@ -37,6 +37,25 @@ await step('the Aa button hides them, and the choice is kept after a reload', as
   return hidden && keptHidden && (await planTexts()).length > 0
 })
 
+// ---- adding a room: a tidy size, on free space, selected, and in sight
+await step('"+ Add room" adds a 12 ft room on free space, selected and in view', async () => {
+  await page.getByRole('button', { name: '+ Add room' }).click(); await page.waitForTimeout(800)
+  const found = await page.evaluate(() => {
+    const stage = window.Konva.stages[0]
+    const label = stage.find('Text').find((t) => /^Room \d+$/.test(t.text()))
+    const size = label && stage.find('Text').find((t) => t.text() === '12 × 12 ft')
+    if (!label || !size) return null
+    const at = label.getAbsolutePosition()
+    return { x: at.x, y: at.y, width: stage.width(), height: stage.height() }
+  })
+  const selected = await page.getByText(/EDIT: ROOM \d+/i).count()
+  return found && found.x > 0 && found.y > 0 && found.x < found.width && found.y < found.height && selected > 0 ? 'on screen, selected' : false
+})
+await step('the new room can be undone', async () => {
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(400)
+  return (await planTexts()).every((t) => !/^Room \d+$/.test(t))
+})
+
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some
 // (the plan's top-left corner is empty: the house is framed with a margin round it)
 const roomsSelected = async () => {

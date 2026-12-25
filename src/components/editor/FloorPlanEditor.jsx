@@ -1622,6 +1622,20 @@ export default function FloorPlanEditor() {
   }, [])
 
   // a whole new layout (opened from your designs, or started over) may sit anywhere: frame it
+  // a room just added is brought into sight if it landed off-screen (the plan is re-framed to hold every room)
+  const revealRoomId = useHouseStore((s) => s.revealRoomId)
+  useEffect(() => {
+    if (!revealRoomId) return
+    useHouseStore.setState({ revealRoomId: null })
+    const room = rooms.find((r) => r.id === revealRoomId)
+    if (!room) return
+    const box = getRoomAABB(room) ?? room
+    const left = (box.x * SCALE + PADDING) * stageScale + stagePos.x
+    const top = (box.y * SCALE + PADDING) * stageScale + stagePos.y
+    const inSight = left >= 0 && top >= 0 && left + box.width * SCALE * stageScale <= stageSize.width && top + box.height * SCALE * stageScale <= stageSize.height
+    if (!inSight) resetView()
+  }, [revealRoomId]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const layoutVersion = useHouseStore((s) => s.layoutVersion)
   const framedLayout = useRef(layoutVersion)
   useEffect(() => {

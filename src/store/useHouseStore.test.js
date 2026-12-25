@@ -210,6 +210,66 @@ describe('toggleWall closing a gap to a nearby room', () => {
   })
 })
 
+describe('adding a room', () => {
+  const overlap = (a, b) => a.x < b.x + b.width - 1e-6 && a.x + a.width > b.x + 1e-6 && a.y < b.y + b.height - 1e-6 && a.y + a.height > b.y + 1e-6
+
+  it('starts at a round size in the chosen unit: 12 ft, or 4 m', () => {
+    useHouseStore.getState().setUnit('ft')
+    useHouseStore.getState().addRoom()
+    expect(useHouseStore.getState().rooms.at(-1)).toMatchObject({ width: 12 * 0.3048, height: 12 * 0.3048 })
+    useHouseStore.getState().setUnit('m')
+    useHouseStore.getState().addRoom()
+    expect(useHouseStore.getState().rooms.at(-1)).toMatchObject({ width: 4, height: 4 })
+  })
+
+  it('goes in free space rather than on top of a room, even when the view is looking at one', () => {
+    const living = getRoom(LIVING_ROOM_ID)
+    useHouseStore.getState().setViewCenter(living.x + living.width / 2, living.y + living.height / 2)
+    useHouseStore.getState().addRoom()
+    const added = useHouseStore.getState().rooms.at(-1)
+    useHouseStore.getState().rooms.slice(0, -1).forEach((room) => expect(overlap(added, room)).toBe(false))
+  })
+
+  it('goes exactly where the view is looking when that is free, and stays clear of every room however many are added', () => {
+    useHouseStore.getState().setViewCenter(100, 100)
+    useHouseStore.getState().addRoom()
+    const first = useHouseStore.getState().rooms.at(-1)
+    expect(first.x + first.width / 2).toBeCloseTo(100, 0)
+    expect(first.y + first.height / 2).toBeCloseTo(100, 0)
+
+    for (let i = 0; i < 6; i++) useHouseStore.getState().addRoom()
+    const rooms = useHouseStore.getState().rooms
+    rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)))
+  })
+
+  it('only keeps clear of the rooms on the floor being edited', () => {
+    useHouseStore.getState().addLevel()
+    const living = getRoom(LIVING_ROOM_ID)
+    useHouseStore.getState().setViewCenter(living.x + living.width / 2, living.y + living.height / 2)
+    useHouseStore.getState().addRoom()
+    const added = useHouseStore.getState().rooms.at(-1)
+    expect(added.level).toBe(useHouseStore.getState().activeLevel)
+    // the new floor starts as the outline of the one below, so it is clear of those copies, not of the ground floor
+    useHouseStore.getState().rooms.filter((room) => (room.level ?? 0) === added.level && room.id !== added.id).forEach((room) => expect(overlap(added, room)).toBe(false))
+  })
+
+  it('selects the new room, whatever was selected before', () => {
+    useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
+    useHouseStore.getState().selectInteriorWall('w1')
+    useHouseStore.getState().addRoom()
+    const added = useHouseStore.getState().rooms.at(-1)
+    expect(useHouseStore.getState()).toMatchObject({ selectedRoomId: added.id, selectedRoomIds: [added.id], selectedInteriorWallId: null })
+    expect(useHouseStore.getState().revealRoomId).toBe(added.id) // so the 2D view can bring it into sight
+  })
+
+  it('does the same for an open area', () => {
+    useHouseStore.getState().addFloor()
+    const added = useHouseStore.getState().rooms.at(-1)
+    expect(useHouseStore.getState()).toMatchObject({ selectedRoomId: added.id, selectedRoomIds: [added.id], revealRoomId: added.id })
+    expect(Object.values(added.walls).some(Boolean)).toBe(false)
+  })
+})
+
 describe('entity ids', () => {
   it('never collides across rapid, same-tick creations', () => {
     const store = useHouseStore.getState()
@@ -409,14 +469,14 @@ describe('quad room shapes', () => {
   })
 
   it('updateRoom rescales corners proportionally when the bounding box is resized', () => {
-    useHouseStore.getState().addRoom('quad') // spawns at 8x8
+    useHouseStore.getState().addRoom('quad')
     const quad = useHouseStore.getState().rooms.at(-1)
     // pull the top-left corner in — a trapezoid narrower at the top
     useHouseStore.getState().updateQuadCorner(quad.id, 'tl', { x: 2, y: 0 })
 
-    useHouseStore.getState().updateRoom(quad.id, { width: 16, height: 8 }) // double the width
+    useHouseStore.getState().updateRoom(quad.id, { width: quad.width * 2, height: quad.height }) // double the width
 
-    expect(getRoom(quad.id).corners.tl).toEqual({ x: 4, y: 0 }) // 2 scaled by 16/8
+    expect(getRoom(quad.id).corners.tl).toEqual({ x: 4, y: 0 }) // 2 scaled by 2
   })
 
   // Living Room (x 0-12) already sits flush against Bedroom (x 12-22) on its 'right': reshape it into a quad without
