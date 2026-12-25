@@ -543,6 +543,54 @@ await step('north and scale: the scale bar follows the zoom, north is set from t
     await keyContext.close()
   }
 })
+await step('the plan downloads as an SVG drawing: well-formed, drawn to scale with its units written in it, with each room named, a scale bar and north, and nothing of what is selected in it', async () => {
+  const drawingContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await drawingContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await drawingContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    await p.getByRole('button', { name: 'Set which way north points' }).click()
+    await p.getByRole('button', { name: 'Right', exact: true }).click()
+    await p.getByRole('button', { name: 'Done' }).click()
+    const drawing = async () => {
+      await p.getByRole('button', { name: 'Share', exact: true }).click()
+      const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as a drawing (SVG)' }).click()])
+      const text = readFileSync(await download.path(), 'utf8')
+      const saved = await p.getByText(/^Saved as .*\.svg\.$/).count()
+      await p.getByRole('button', { name: 'Close' }).click()
+      await p.waitForTimeout(400)
+      return { text, name: download.suggestedFilename(), saved }
+    }
+    const plain = await drawing() // nothing selected
+    await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+    const withRoom = await drawing() // a room selected: its handles and highlight are on the screen, and must not be in the drawing
+    const stillSelected = (await p.getByText('Room name').count()) > 0
+    const facts = await p.evaluate(({ a, b }) => {
+      const doc = new DOMParser().parseFromString(a, 'image/svg+xml')
+      const root = doc.documentElement
+      const planOf = (text) => new DOMParser().parseFromString(text, 'image/svg+xml').querySelector('#plan').innerHTML
+      const words = [...doc.querySelectorAll('#annotations text')].map((t) => t.textContent)
+      return {
+        wellFormed: !doc.querySelector('parsererror') && root.tagName === 'svg',
+        millimetres: /mm$/.test(root.getAttribute('width')) && /mm$/.test(root.getAttribute('height')),
+        scale: root.getAttribute('data-scale'),
+        unitsWritten: root.getAttribute('data-user-unit') === 'centimetre' && /one centimetre/.test(doc.querySelector('#plan-desc').textContent),
+        titled: doc.querySelector('#plan-title').textContent,
+        shapes: doc.querySelectorAll('#plan > *').length,
+        named: words.includes('Living Room'),
+        sizes: words.some((w) => / × /.test(w)),
+        bar: !!doc.querySelector('#scale-bar'),
+        north: doc.querySelector('#north')?.getAttribute('data-north-degrees'),
+        sameWithARoomSelected: planOf(a) === planOf(b),
+      }
+    }, { a: plain.text, b: withRoom.text })
+    const good = facts.wellFormed && facts.millimetres && /^1:\d+$/.test(facts.scale) && facts.unitsWritten && facts.titled === 'My floor plan' && facts.shapes > 20 && facts.named && facts.sizes && facts.bar && facts.north === '90' && facts.sameWithARoomSelected
+    if (!(good && plain.name === 'my-floor-plan.svg' && plain.saved === 1 && withRoom.saved === 1 && stillSelected)) throw new Error(JSON.stringify({ facts, plainName: plain.name, saved: [plain.saved, withRoom.saved], stillSelected }))
+    return `${facts.scale}, ${facts.shapes} shapes, ${Math.round(plain.text.length / 1024)} KB`
+  } finally {
+    await drawingContext.close()
+  }
+})
 await step('Share makes a link with the plan in it, and someone with no account opens it and is told it is a sketch (a cut-short link says so)', async () => {
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const link = await page.getByLabel('Share link').inputValue()

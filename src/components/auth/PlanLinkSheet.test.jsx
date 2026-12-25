@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import PlanLinkSheet from './PlanLinkSheet'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -8,6 +8,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { packedPlanIn, unpackPlan } from '../../utils/planLink'
 import { INITIAL_ROOMS } from '../../constants/initialLayout'
 import { getColors } from '../../theme'
+import { registerSvgSaver } from '../../utils/planExport'
 
 const color = getColors(false)
 const open = (props = {}) => render(<PlanLinkSheet onClose={() => {}} onNeedAccount={() => {}} color={color} {...props} />)
@@ -15,7 +16,7 @@ const open = (props = {}) => render(<PlanLinkSheet onClose={() => {}} onNeedAcco
 beforeEach(() => {
   useAuthStore.setState({ user: null })
   useDesignsStore.setState({ activeDesignName: null, sharedDesign: null })
-  useHouseStore.setState({ rooms: INITIAL_ROOMS })
+  useHouseStore.setState({ rooms: INITIAL_ROOMS, activeView: '2d' })
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
 afterEach(() => {
@@ -125,3 +126,50 @@ describe('keeping the plan as a file', () => {
   })
 })
 
+
+describe('saving the plan as a drawing', () => {
+  let unregister = null
+  afterEach(() => {
+    unregister?.()
+    unregister = null
+  })
+
+  it('asks the editor for the drawing and says what it was saved as', async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true, name: 'beach-house.svg' })
+    unregister = registerSvgSaver(save)
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download as a drawing (SVG)' }))
+    expect(await screen.findByText('Saved as beach-house.svg.')).toBeInTheDocument()
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('says plainly when it could not be made', async () => {
+    unregister = registerSvgSaver(async () => ({ ok: false, reason: 'failed' }))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download as a drawing (SVG)' }))
+    expect(await screen.findByText(/Couldn't make the drawing/)).toBeInTheDocument()
+  })
+
+  it('is switched off in 3D, and says to go to the 2D plan', async () => {
+    useHouseStore.setState({ activeView: '3d' })
+    open()
+    expect(await screen.findByRole('button', { name: 'Download as a drawing (SVG)' })).toBeDisabled()
+    expect(screen.getByText('Switch to the 2D plan to save it as a drawing.')).toBeInTheDocument()
+  })
+
+  it('says it has the floor being looked at only when the house has more than one', async () => {
+    open()
+    await screen.findByLabelText('Share link')
+    expect(screen.queryByText(/It has the floor you are looking at/)).not.toBeInTheDocument()
+    cleanup()
+    useHouseStore.setState({ rooms: [...INITIAL_ROOMS, { ...INITIAL_ROOMS[0], id: 999, level: 1 }] })
+    open()
+    expect(await screen.findByText(/It has the floor you are looking at/)).toBeInTheDocument()
+  })
+
+  it('is not offered when there is nothing in the plan', () => {
+    useHouseStore.setState({ rooms: [] })
+    open()
+    expect(screen.queryByRole('button', { name: 'Download as a drawing (SVG)' })).not.toBeInTheDocument()
+  })
+})

@@ -50,6 +50,9 @@ import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { addFootnote } from '../../utils/footnote'
 import { addPlanKey } from '../../utils/planKey'
+import { konvaToSvg } from '../../utils/konvaSvg'
+import { planSvg, planSvgName } from '../../utils/planSvg'
+import { registerSvgSaver } from '../../utils/planExport'
 import { qrPng } from '../../utils/qrCode'
 import { isDoorless } from '../../constants/openings'
 import { linkState } from '../../utils/shareExpiry'
@@ -1873,6 +1876,46 @@ export default function FloorPlanEditor() {
     link.click()
   }
 
+  // the floor on screen as an SVG drawing (see utils/planSvg.js), handed to the browser. Made with nothing selected, so the
+  // drawing has no handles or highlights in it: the selection is put back as soon as it is made.
+  async function savePlanSvg() {
+    const stage = stageRef.current
+    if (!stage || rooms.length === 0) return { ok: false, reason: 'empty' }
+    const { selectedRoomId: room, selectedRoomIds: group, selectedInteriorWallId: wall, selectedBoundaryWallKey: side, selectedFurnitureId: furniture } = useHouseStore.getState()
+    useHouseStore.setState({ selectedRoomId: null, selectedRoomIds: [], selectedInteriorWallId: null, selectedBoundaryWallKey: null, selectedFurnitureId: null })
+    await new Promise((resolve) => {
+      const giveUp = setTimeout(resolve, 150) // (a frame never comes in a hidden tab)
+      requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(giveUp), resolve())))
+    })
+    try {
+      const writtenOnTheDrawing = [labelsRef.current, dimensionsRef.current].filter(Boolean) // (their text is set properly for a drawing, not sized for the screen)
+      writtenOnTheDrawing.forEach((node) => node.visible(false))
+      let shapes
+      try {
+        shapes = stage.getLayers().flatMap((layer) => konvaToSvg(layer, { skip: ['lock-badge', 'editing-aid'] }))
+      } finally {
+        writtenOnTheDrawing.forEach((node) => node.visible(true))
+      }
+      const name = useDesignsStore.getState().activeDesignName ?? 'My floor plan'
+      const title = `${name}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`
+      const { svg } = planSvg({ rooms, shapes, unit, north, title, colors: { text: color.text, muted: color.muted, background: color.workspace } })
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = planSvgName(name)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return { ok: true, name: link.download }
+    } finally {
+      useHouseStore.setState({ selectedRoomId: room, selectedRoomIds: group, selectedInteriorWallId: wall, selectedBoundaryWallKey: side, selectedFurnitureId: furniture })
+    }
+  }
+  const svgSaverRef = useRef(null)
+  svgSaverRef.current = savePlanSvg
+  useEffect(() => registerSvgSaver(() => svgSaverRef.current()), [])
+
   // a QR code for the link of the design being edited, for the printed sheet: only when it is a saved design whose link
   // is switched on and has not run out (there is no link to point to otherwise). Null when there is none, or it fails.
   async function sharedDesignQr() {
@@ -1990,7 +2033,7 @@ export default function FloorPlanEditor() {
           {guideRooms.map((room) => {
             const box = getRoomAABB(room) ?? { x: room.x, y: room.y, width: room.width, height: room.height }
             return (
-              <Group key={`guide-${room.id}`} listening={false} opacity={0.55}>
+              <Group key={`guide-${room.id}`} name="editing-aid" listening={false} opacity={0.55}>
                 <Rect x={box.x * SCALE + PADDING} y={box.y * SCALE + PADDING} width={box.width * SCALE} height={box.height * SCALE} stroke={color.muted} strokeWidth={1.5} dash={[6, 5]} />
               </Group>
             )

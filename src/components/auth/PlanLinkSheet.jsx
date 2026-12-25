@@ -6,6 +6,8 @@ import Modal from '../ui/Modal'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
 import { downloadPlanFile } from '../../utils/planFile'
+import { saveSvg } from '../../utils/planExport'
+import { levelCount } from '../../constants/levels'
 import { textInputStyle } from '../ui/uiStyles'
 import ShareActions from './ShareActions'
 
@@ -19,10 +21,18 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
   const north = useHouseStore((s) => s.north)
+  const in2d = useHouseStore((s) => s.activeView === '2d') // (a drawing is made from the 2D plan)
+  const floors = useHouseStore((s) => levelCount(s.rooms))
   const knownName = useDesignsStore((s) => s.activeDesignName ?? s.sharedDesign?.name ?? null)
   const [name, setName] = useState(knownName ?? DEFAULT_NAME)
+  const [drawing, setDrawing] = useState(null) // null | 'busy' | { ok, name } | { ok: false, reason }
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
   const shownName = name.trim() || DEFAULT_NAME
+
+  const saveDrawing = async () => {
+    setDrawing('busy')
+    setDrawing(await saveSvg())
+  }
 
   useEffect(() => {
     if (rooms.length === 0) return undefined
@@ -88,6 +98,24 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             >
               Download the plan as a file
             </button>
+            <p style={{ ...note, margin: '12px 0 8px' }}>
+              Or a drawing for a document or a design tool: an SVG stays sharp at any size and is drawn to scale (1:100 where it fits).
+              {floors > 1 ? ' It has the floor you are looking at.' : ''}
+            </p>
+            <button
+              className="pixel-btn"
+              onClick={saveDrawing}
+              disabled={!in2d || drawing === 'busy'}
+              style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: in2d ? 'pointer' : 'default', opacity: in2d ? 1 : 0.5 }}
+            >
+              Download as a drawing (SVG)
+            </button>
+            {!in2d && <p style={{ ...note, margin: '8px 0 0' }}>Switch to the 2D plan to save it as a drawing.</p>}
+            {drawing && drawing !== 'busy' && (
+              <p role="status" style={{ ...note, margin: '8px 0 0', color: drawing.ok ? color.text : color.danger }}>
+                {drawing.ok ? `Saved as ${drawing.name}.` : drawing.reason === 'not-2d' ? 'Switch to the 2D plan to save it as a drawing.' : "Couldn't make the drawing. Close this and try again from the 2D plan."}
+              </p>
+            )}
           </div>
 
           {user ? (
