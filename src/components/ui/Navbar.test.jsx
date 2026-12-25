@@ -5,11 +5,12 @@ import Navbar from './Navbar'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
+import { INITIAL_ROOMS } from '../../constants/initialLayout'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
 
 beforeEach(() => {
-  useHouseStore.setState({ activeView: '2d', darkMode: false, lightTone: 'neutral', unit: 'm' })
+  useHouseStore.setState({ rooms: INITIAL_ROOMS, activeLevel: 0, activeView: '2d', darkMode: false, lightTone: 'neutral', unit: 'm' })
   useAuthStore.setState({ user: null, initializing: false, signOut: vi.fn() })
   useDesignsStore.setState({
     activeDesignId: null,
@@ -91,6 +92,33 @@ describe('Navbar Share button', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create a free account' }))
     expect(screen.queryByText('Share this plan')).not.toBeInTheDocument()
     expect(document.querySelector('[data-modal]')).not.toBeNull() // the account dialog (or, where no database is set up, its notice saying so)
+  })
+})
+
+describe('Navbar Start over', () => {
+  it('asks whether to start blank or from the sample, and does what is chosen', () => {
+    useHouseStore.getState().addRoomOfKind('bedroom')
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: /A blank plan/ }))
+    expect(useHouseStore.getState().rooms).toEqual([])
+    expect(screen.queryByText(/This replaces the plan you have open now/)).not.toBeInTheDocument()
+  })
+
+  it('goes back to the sample home when that is chosen', () => {
+    useHouseStore.getState().startBlank()
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: /The sample home/ }))
+    expect(useHouseStore.getState().rooms.length).toBeGreaterThan(5)
+  })
+
+  it('forgets the open design either way, so the next Save makes a new one', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Mine' })
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: /A blank plan/ }))
+    expect(useDesignsStore.getState().activeDesignId).toBeNull()
   })
 })
 

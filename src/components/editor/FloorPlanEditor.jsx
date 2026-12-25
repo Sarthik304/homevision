@@ -27,6 +27,7 @@ import { DIMENSION_REACH, houseExtent } from '../../utils/dimensionLines'
 import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
 import DimensionLines from './DimensionLines'
+import EmptyPlanCard from './EmptyPlanCard'
 import RoomFlash from './RoomFlash'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -52,6 +53,7 @@ if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').ma
 const PICTURE_RATIO = 2 // saved and printed pictures are drawn at twice the screen's detail
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
+const FIRST_ROOM_ZOOM = 1.5 // how close the first room of an empty plot is shown
 const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
 // a phone has little room to spare, so the plan gets a thin margin instead of the roomy desktop one
 const PHONE_FIT_OPTIONS = { ...FIT_OPTIONS, margin: 12 }
@@ -773,7 +775,7 @@ export default function FloorPlanEditor() {
   const {
     updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
     updateInteriorWall, selectBoundaryWall, selectFurniture, updateFurniture, removeFurniture, updateQuadCorner,
-    setViewCenter, toggleRoomLabels, toggleDimensionLines,
+    setViewCenter, toggleRoomLabels, toggleDimensionLines, addRoomOfKind,
   } = useHouseStore.getState()
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
@@ -1657,6 +1659,13 @@ export default function FloorPlanEditor() {
     const room = rooms.find((r) => r.id === revealRoomId)
     if (!room) return
     setFlashRoomId(revealRoomId)
+    if (allRooms.length === 1) {
+      // the first room of an empty plot: framed at a comfortable size (not the full close-up a lone room would get)
+      const fit = fitView(rooms, stageSize, { ...fitOptions(), maxZoom: FIRST_ROOM_ZOOM })
+      setStageScale(fit.scale)
+      setStagePos({ x: fit.x, y: fit.y })
+      return
+    }
     const box = getRoomAABB(room) ?? room
     const left = (box.x * SCALE + PADDING) * stageScale + stagePos.x
     const top = (box.y * SCALE + PADDING) * stageScale + stagePos.y
@@ -2104,6 +2113,18 @@ export default function FloorPlanEditor() {
           )}
         </Layer>
       </Stage>
+
+      {allRooms.length === 0 && (
+        <EmptyPlanCard
+          unit={unit}
+          color={color}
+          onAdd={addRoomOfKind}
+          onUseSample={() => {
+            useHouseStore.getState().startOver()
+            useDesignsStore.getState().startNewDesign()
+          }}
+        />
+      )}
 
       {dimensionPopup && dimensionPopupItem && (
         <PopupCard x={dimensionPopup.x} y={dimensionPopup.y} width={dimensionPopupWidth} color={color}>

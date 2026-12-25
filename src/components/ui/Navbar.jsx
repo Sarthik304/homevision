@@ -7,6 +7,7 @@ import AuthModal from '../auth/AuthModal'
 import DesignsPanel from '../auth/DesignsPanel'
 import OpenDesignModal from './OpenDesignModal'
 import PlanLinkSheet from '../auth/PlanLinkSheet'
+import StartOverModal from './StartOverModal'
 import SaveButton from './SaveButton'
 import Modal from './Modal'
 import { getColors, radius } from '../../theme'
@@ -90,7 +91,7 @@ export default function Navbar() {
     useShallow((s) => ({ activeDesignId: s.activeDesignId, designs: s.designs, fetchDesigns: s.fetchDesigns }))
   )
   const color = getColors(darkMode)
-  const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'share' | 'open-design' | 'import-photo'
+  const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'share' | 'start-over' | 'open-design' | 'import-photo'
   const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
   const [saveAfterSignIn, setSaveAfterSignIn] = useState(false)
   const isMobile = useIsMobile()
@@ -150,6 +151,13 @@ export default function Navbar() {
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [lightMenuOpen])
+
+  // replaces the open plan with a blank one or the sample home
+  const startAgain = (action) => {
+    useHouseStore.getState()[action]()
+    useDesignsStore.getState().startNewDesign() // the next Save makes a new design instead of overwriting the open one
+    setModal(null)
+  }
 
   const openModalFromMenu = (name) => {
     setMenuOpen(false)
@@ -255,13 +263,8 @@ export default function Navbar() {
 
       <button
         className="pixel-btn"
-        onClick={() => {
-          setMenuOpen(false)
-          if (!window.confirm('Start over with the sample layout? Your current layout will be replaced (designs saved to your account are not touched).')) return
-          useHouseStore.getState().startOver()
-          useDesignsStore.getState().startNewDesign() // the next Save makes a new design instead of overwriting the open one
-        }}
-        title="Replace the current layout with the sample layout"
+        onClick={() => openModalFromMenu('start-over')}
+        title="Replace the current layout with a blank plan or the sample home"
         style={secondaryBtn}
       >
         Start over
@@ -519,6 +522,14 @@ export default function Navbar() {
             setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
             setModal('auth')
           }}
+        />
+      )}
+      {modal === 'start-over' && (
+        <StartOverModal
+          onClose={() => setModal(null)}
+          color={color}
+          onBlank={() => startAgain('startBlank')}
+          onSample={() => startAgain('startOver')}
         />
       )}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}

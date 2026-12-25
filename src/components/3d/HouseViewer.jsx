@@ -596,6 +596,20 @@ export default function HouseViewer() {
         )
       )}
 
+      {rooms.length === 0 && !walking && (
+        <div
+          className="pixel-shadow"
+          role="status"
+          style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'min(340px, calc(100% - 32px))', boxSizing: 'border-box', zIndex: 10, background: color.bg, border: `1.5px solid ${color.text}`, borderRadius: radius.md, '--pixel-shadow-color': color.text, padding: '14px 16px', textAlign: 'center' }}
+        >
+          <div style={{ fontSize: 14, fontWeight: 700, color: color.text, marginBottom: 6 }}>Nothing to show in 3D yet</div>
+          <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 10px' }}>Add a room on the 2D plan and it will stand up here.</p>
+          <button className="pixel-btn" onClick={() => useHouseStore.getState().setActiveView('2d')} style={{ ...overlayButton, minHeight: 44, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
+            Go to the 2D plan
+          </button>
+        </div>
+      )}
+
       {levels > 1 && !walking && (
         <div style={{ position: 'absolute', top: 12, left: 'calc(12px + var(--safe-left))', zIndex: 10, display: 'flex', alignItems: 'center', gap: 4, background: color.bg, border: `1.5px solid ${color.text}`, borderRadius: radius.pill, padding: 3 }}>
           <span style={{ fontSize: 11, color: color.muted, padding: '0 6px' }}>Show</span>

@@ -439,6 +439,11 @@ export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const keepClosed = useRef(false) // set when a room is added from the sheet: it folds away to show the room, and stays down
+  // a room added from the plan itself (the empty plot's buttons) is selected and brought into view in the same step: the sheet
+  // stays where it is, as it does for the Add buttons above
+  const revealRoomId = useHouseStore((s) => s.revealRoomId)
+  const justAdded = useRef(null)
+  justAdded.current = revealRoomId
   // opens the drawer automatically when a room gets selected on the 2D plan. Not in 3D: there, double-
   // tapping a wall selects its room and opens a popup the drawer would cover. Not in the side panel
   // either: it would slide over half the plan on every tap, so there it opens from the ⚙ button
@@ -447,6 +452,7 @@ export default function Sidebar() {
       keepClosed.current = false
       return
     }
+    if (justAdded.current && justAdded.current === selectedRoomId) return
     if (isMobile && !sidePanel && selectedRoomId && activeView === '2d') setMobileOpen(true)
   }, [isMobile, sidePanel, selectedRoomId, activeView])
 

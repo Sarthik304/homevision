@@ -52,6 +52,30 @@ await step('the measurements button writes the house\'s width and depth, keeps t
   return before === 0 && house === 2 && withRoom > house && kept === 2 && gone === 0 ? `${house} for the house, ${withRoom} with a room selected` : `${before}/${house}/${withRoom}/${kept}/${gone}`
 })
 
+// ---- starting from a blank plot (in a browser of its own, so the sample home the other checks use is untouched)
+await step('Start over offers a blank plan: an empty plot with quick-add rooms, a 3D view that says what to do, and a way back to the sample', async () => {
+  const blankContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await blankContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const blank = await blankContext.newPage()
+  await blank.goto(BASE); await blank.waitForTimeout(2500)
+  await blank.getByRole('button', { name: 'Start over' }).click()
+  await blank.getByRole('button', { name: /A blank plan/ }).click(); await blank.waitForTimeout(600)
+  const prompted = (await blank.getByText('Your plot is empty').count()) === 1
+  await blank.getByRole('button', { name: '3D View' }).click(); await blank.waitForTimeout(1500)
+  const told3d = (await blank.getByText('Nothing to show in 3D yet').count()) === 1
+  await blank.getByRole('button', { name: 'Go to the 2D plan' }).click(); await blank.waitForTimeout(500)
+  await blank.getByRole('button', { name: /Bedroom/ }).click(); await blank.waitForTimeout(700)
+  await blank.getByRole('button', { name: /Kitchen/ }).click({ timeout: 1000 }).catch(() => {}) // (the card has gone: add the next one from the side panel)
+  await blank.getByRole('button', { name: '+ Add room' }).click(); await blank.waitForTimeout(500)
+  const names = await blank.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
+  const added = names.includes('Bedroom') && names.some((t) => /^12 × 12 ft$/.test(t)) && (await blank.getByText('Your plot is empty').count()) === 0
+  await blank.getByRole('button', { name: 'Start over' }).click()
+  await blank.getByRole('button', { name: /The sample home/ }).click(); await blank.waitForTimeout(800)
+  const sample = (await blank.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))).includes('Living Room')
+  await blankContext.close()
+  return prompted && told3d && added && sample ? 'blank, 3D note, first room, back to sample' : `${prompted}/${told3d}/${added}/${sample}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')

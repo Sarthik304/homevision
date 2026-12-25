@@ -18,6 +18,74 @@ function getRoom(id) {
   return useHouseStore.getState().rooms.find((r) => r.id === id)
 }
 
+describe('startBlank', () => {
+  it('empties the plot, back on the ground floor, with nothing selected', () => {
+    useHouseStore.setState({ activeLevel: 1, selectedRoomId: LIVING_ROOM_ID, selectedRoomIds: [LIVING_ROOM_ID] })
+    useHouseStore.getState().startBlank()
+    const state = useHouseStore.getState()
+    expect(state.rooms).toEqual([])
+    expect(state.activeLevel).toBe(0)
+    expect(state.selectedRoomId).toBeNull()
+    expect(state.selectedRoomIds).toEqual([])
+  })
+
+  it('leaves nothing to undo back into the old plan, and the first room can be added after it', () => {
+    useHouseStore.getState().startBlank()
+    expect(useHouseStore.getState().canUndo).toBe(false)
+    useHouseStore.getState().addRoomOfKind('living')
+    expect(useHouseStore.getState().rooms).toHaveLength(1)
+  })
+})
+
+describe('addRoomOfKind', () => {
+  const blank = (unit) => {
+    useHouseStore.getState().startBlank()
+    useHouseStore.setState({ unit })
+  }
+
+  it('adds a named room of a sensible size in the plan\'s unit, selected and ready to be shown', () => {
+    blank('ft')
+    useHouseStore.getState().addRoomOfKind('bedroom')
+    const { rooms, selectedRoomId, revealRoomId } = useHouseStore.getState()
+    expect(rooms).toHaveLength(1)
+    expect(rooms[0]).toMatchObject({ name: 'Bedroom', shape: 'rect' })
+    expect(rooms[0].width).toBeCloseTo(12 * 0.3048, 6)
+    expect(rooms[0].height).toBeCloseTo(12 * 0.3048, 6)
+    expect(selectedRoomId).toBe(rooms[0].id)
+    expect(revealRoomId).toBe(rooms[0].id)
+  })
+
+  it('uses metres when the plan is in metres', () => {
+    blank('m')
+    useHouseStore.getState().addRoomOfKind('living')
+    expect(useHouseStore.getState().rooms[0]).toMatchObject({ name: 'Living room', width: 5, height: 4 })
+  })
+
+  it('numbers a second one of the same kind and never lands on the first', () => {
+    blank('m')
+    useHouseStore.getState().addRoomOfKind('bedroom')
+    useHouseStore.getState().addRoomOfKind('bedroom')
+    const [first, second] = useHouseStore.getState().rooms
+    expect(second.name).toBe('Bedroom 2')
+    const apart = second.x >= first.x + first.width - 1e-6 || second.x + second.width <= first.x + 1e-6 || second.y >= first.y + first.height - 1e-6 || second.y + second.height <= first.y + 1e-6
+    expect(apart).toBe(true)
+  })
+
+  it('puts the room on the floor being edited', () => {
+    blank('m')
+    useHouseStore.getState().addRoomOfKind('kitchen')
+    useHouseStore.getState().addLevel()
+    useHouseStore.getState().addRoomOfKind('toilet')
+    expect(useHouseStore.getState().rooms.find((r) => r.name === 'Toilet').level).toBe(1)
+  })
+
+  it('does nothing for a kind it does not know', () => {
+    blank('m')
+    useHouseStore.getState().addRoomOfKind('swimming-pool')
+    expect(useHouseStore.getState().rooms).toEqual([])
+  })
+})
+
 describe('toggleDimensionLines', () => {
   it('starts off and flips the measurements on the plan on and off', () => {
     expect(useHouseStore.getState().dimensionLines).toBe(false)

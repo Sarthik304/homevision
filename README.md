@@ -19,6 +19,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Furniture** — drop in beds, sofas, tables, chairs, and wardrobes from presets, drag to reposition, resize by dragging a corner, or double-click (double-tap) a piece to type its exact width/depth/height
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
+- **Start blank** — **Start over** in the top bar asks whether to begin again from a blank plan or from the sample home (replacing the old browser pop-up; saved designs are never touched). A blank plan shows "Your plot is empty" over the plan with one-tap Living room, Bedroom, Kitchen and Toilet buttons, each already a usual size for that room in the unit you use (15 × 12 ft, 12 × 12 ft, 10 × 10 ft, 5 × 7 ft; or 5 × 4 m, 3.5 × 3.5 m, 3 × 3 m, 1.5 × 2 m) and numbered if you add a second one; the first room is framed at a comfortable size. The 3D view of an empty plot says what to do instead of showing an empty grid
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away with a brief highlight on the plan, its name ready to type over (on a computer; on a phone the settings sheet folds away so you can see where it landed, and ⚙ brings it back), and the plan re-frames to show it if it landed off-screen
 - **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1400 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
@@ -133,6 +134,7 @@ src/
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
 │   │   ├── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
+│   │   ├── EmptyPlanCard.jsx    # "Your plot is empty": the quick-add rooms for a blank plan
 │   │   ├── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
 │   │   ├── DimensionLines.jsx   # The house's width and depth, and the selected rooms' wall lengths, drawn on the 2D plan
 │   │   └── RoomFlash.jsx        # The brief highlight that fades over a room just added
@@ -142,6 +144,7 @@ src/
 │   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)
 │   │   ├── AreaSummary.jsx      # The Area card: carpet and built-up per floor and for the whole home, and how they are worked out
+│   │   ├── StartOverModal.jsx   # Start over: a blank plan or the sample home
 │   │   ├── OpenDesignModal.jsx  # Paste a plan link, a shared design link (or bare id) to open someone else's design
 │   │   ├── SaveButton.jsx       # The top bar's Save: offers a free account when signed out, shows Saving… / Saved 2:41 pm when signed in
 │   │   ├── SharedDesignBanner.jsx # Shown when viewing a design via share link; lets the visitor save their own copy
@@ -180,6 +183,7 @@ src/
 │   ├── levels.js                # Floors: a room's level, floor heights, how many levels a house has
 │   ├── lshape.js                # L-shaped room edge/wall-key geometry
 │   ├── quad.js                  # Four-sided (freeform) room corners: the keys, and the starting rectangle
+│   ├── roomKinds.js             # The rooms a blank plan offers (living room, bedroom, kitchen, toilet): names, usual sizes, numbering
 │   ├── environment.js           # Where the 3D view's soft reflected lighting file lives (public/env)
 │   ├── initialLayout.js         # The sample house the app opens with (a 3-bedroom flat redrawn from its plan)
 │   └── furniture.js             # Furniture presets (type, size, color) offered in the sidebar

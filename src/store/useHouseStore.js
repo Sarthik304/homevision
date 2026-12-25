@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DEFAULT_L_WALLS } from '../constants/lshape'
 import { INITIAL_ROOMS, INITIAL_VIEW_CENTER } from '../constants/initialLayout'
+import { ROOM_KINDS, kindSize, uniqueRoomName } from '../constants/roomKinds'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
 import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
@@ -192,14 +193,13 @@ function copyRoom(source) {
 
 // shared by addRoom/addFloor: a new room of a tidy size, in free space on the floor being edited as near as
 // possible to the middle of the view
-function createRoom(state, namePrefix, { floorColor, walls, shape }) {
-  const width = newRoomSize(state.unit)
-  const height = width
+function createRoom(state, namePrefix, { floorColor, walls, shape, size, name }) {
+  const [width, height] = size ?? [newRoomSize(state.unit), newRoomSize(state.unit)]
   const level = state.activeLevel
   const spot = findFreeSpot(roomsOnLevel(state.rooms, level), width, height, state.viewCenter)
   return {
     id: nextId(),
-    name: `${namePrefix} ${state.rooms.length + 1}`,
+    name: name ?? `${namePrefix} ${state.rooms.length + 1}`,
     x: spot.x,
     y: spot.y,
     width,
@@ -308,6 +308,13 @@ const useHouseStore = create((set, get) => ({
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
   },
 
+  // an empty plot, forgetting the saved copy in this browser
+  startBlank: () => {
+    get().loadRooms([])
+    set({ viewCenter: INITIAL_VIEW_CENTER })
+    clearAutosave()
+  },
+
   // back to the sample layout, forgetting the saved copy in this browser
   startOver: () => {
     get().loadRooms(INITIAL_ROOMS)
@@ -411,6 +418,21 @@ const useHouseStore = create((set, get) => ({
         floorColor: '#d4c5a9',
         walls: shape === 'L' ? { ...DEFAULT_L_WALLS } : { ...DEFAULT_WALLS },
         shape,
+      })
+      return { rooms: [...state.rooms, room], selectedRoomId: room.id, selectedRoomIds: [room.id], revealRoomId: room.id, ...CLEAR_SUB_SELECTION }
+    }),
+
+  // a room of a familiar kind (living room, bedroom, kitchen, toilet): named and sized the way people expect, in free space
+  addRoomOfKind: (key) =>
+    set((state) => {
+      const kind = ROOM_KINDS.find((k) => k.key === key)
+      if (!kind) return {}
+      const room = createRoom(state, 'Room', {
+        floorColor: '#d4c5a9',
+        walls: { ...DEFAULT_WALLS },
+        shape: 'rect',
+        size: kindSize(kind, state.unit),
+        name: uniqueRoomName(kind.name, state.rooms),
       })
       return { rooms: [...state.rooms, room], selectedRoomId: room.id, selectedRoomIds: [room.id], revealRoomId: room.id, ...CLEAR_SUB_SELECTION }
     }),
