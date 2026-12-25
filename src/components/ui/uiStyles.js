@@ -83,3 +83,19 @@ export const hintPillStyle = (color) => ({
   boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
   pointerEvents: 'none',
 })
+
+// a big choice in a dialog that asks where to begin: a title and a line under it (or a picture beside them)
+export const startChoiceStyle = (color) => ({
+  width: '100%',
+  minHeight: 64,
+  padding: '10px 14px',
+  borderRadius: radius.sm,
+  border: `1px solid ${color.border}`,
+  background: color.surface,
+  color: color.text,
+  cursor: 'pointer',
+  textAlign: 'left',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+})

@@ -173,6 +173,26 @@ await step('Start over offers ready-made 1 to 4 BHK homes with plot, area and ro
   return listed && placed && kept ? 'four homes listed, the 2 BHK loaded, kept after a reload' : `${listed}/${placed}/${kept} ${cards.join(' | ')}`
 })
 
+// ---- the first-visit start screen (a fresh browser: no "already seen" mark)
+await step('a first visit asks where to begin; the blank plot starts empty and the question does not come back, and a shared link skips it', async () => {
+  const freshContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  const fresh = await freshContext.newPage()
+  await fresh.goto(BASE); await fresh.waitForTimeout(2500)
+  const asked = (await fresh.getByText('Welcome to HomeVision').count()) === 1
+  const cards = (await fresh.getByRole('button', { name: /Start from a ready-made home|Start with a blank plot|Explore the sample home/ }).count()) === 3 && (await fresh.getByText('Upload my floor plan').count()) === 1
+  await fresh.getByRole('button', { name: /Start with a blank plot/ }).click(); await fresh.waitForTimeout(800)
+  const blank = (await fresh.getByText('Your plot is empty').count()) === 1
+  await fresh.reload(); await fresh.waitForTimeout(2000)
+  const quiet = (await fresh.getByText('Welcome to HomeVision').count()) === 0
+  await freshContext.close()
+  const linkContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  const link = await linkContext.newPage()
+  await link.goto(BASE + '?design=00000000-0000-4000-8000-000000000000'); await link.waitForTimeout(2500)
+  const skipped = (await link.getByText('Welcome to HomeVision').count()) === 0
+  await linkContext.close()
+  return asked && cards && blank && quiet && skipped ? 'asked once with four cards, blank plot starts empty, not asked again, skipped for a shared link' : `${asked}/${cards}/${blank}/${quiet}/${skipped}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')

@@ -3,7 +3,7 @@ import Navbar from './components/ui/Navbar'
 import Sidebar from './components/ui/Sidebar'
 import FloorPlanEditor from './components/editor/FloorPlanEditor'
 import SharedDesignBanner from './components/ui/SharedDesignBanner'
-import WelcomeTip from './components/ui/WelcomeTip'
+import StartScreen from './components/ui/StartScreen'
 import useHouseStore from './store/useHouseStore'
 import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
@@ -106,7 +106,7 @@ export default function App() {
           ) : (
             <FloorPlanEditor />
           )}
-          <WelcomeTip />
+          <StartScreen />
         </div>
 
         <Sidebar />
