@@ -28,6 +28,7 @@ import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
 import DimensionLines from './DimensionLines'
 import EmptyPlanCard from './EmptyPlanCard'
+import PlanHint from './PlanHint'
 import RoomFlash from './RoomFlash'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -2373,24 +2374,7 @@ export default function FloorPlanEditor() {
         </div>
       )}
 
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 'calc(12px + var(--safe-bottom))',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          maxWidth: 'calc(100% - 24px)',
-          textAlign: 'center',
-          fontSize: 12,
-          color: color.muted,
-        }}
-      >
-        {landscapePhone
-          ? 'Pinch to zoom · Drag to pan · Tap ⚙ for room options'
-          : isMobile
-          ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-tap empty space to select every room, or double-tap and drag a box over some · Tap a wall, then drag the round handle on one of its doors or windows to slide it along'
-          : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-click empty space to select every room, or double-click and drag a box over some (Shift-click and shift-drag work too), then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match, or drag the round handle on one of its doors or windows to slide it along · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
-      </div>
+      <PlanHint color={color} isMobile={isMobile} landscapePhone={landscapePhone} />
     </div>
   )
 }

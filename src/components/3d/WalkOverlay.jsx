@@ -89,10 +89,10 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
       style={{ position: 'absolute', inset: 0, zIndex: 20, cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
     >
       <div
-        style={{ ...hintPillStyle(color), maxWidth: 'calc(100% - 120px)', textAlign: 'center' }}
+        style={{ ...hintPillStyle(color), borderRadius: radius.md, maxWidth: 'calc(100% - 120px)', textAlign: 'center' }}
       >
         {showStick
-          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Use the joystick to walk · Tap the door button to open a door'
+          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Joystick to walk · Door button opens a door'
           : 'Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · Esc to exit'}
       </div>
 

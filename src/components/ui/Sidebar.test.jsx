@@ -551,6 +551,15 @@ describe('the settings sheet on a portrait phone', () => {
     expect(screen.getByRole('button', { name: 'Open room properties' })).toBeInTheDocument()
   })
 
+  it('steps aside while walking through the house, where its ⚙ button would sit on the Run button', () => {
+    render(<Sidebar />)
+    expect(screen.getByRole('button', { name: 'Open room properties' })).toBeInTheDocument()
+    act(() => useHouseStore.getState().setWalking(true))
+    expect(screen.queryByRole('button', { name: 'Open room properties' })).not.toBeInTheDocument()
+    act(() => useHouseStore.getState().setWalking(false))
+    expect(screen.getByRole('button', { name: 'Open room properties' })).toBeInTheDocument()
+  })
+
   it('folds away when its top bar is swiped down, but not for a small nudge or an upward swipe', () => {
     openSheet()
     const bar = screen.getByRole('button', { name: 'Close' }).parentElement

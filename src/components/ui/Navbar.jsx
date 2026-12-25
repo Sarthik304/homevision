@@ -104,6 +104,7 @@ export default function Navbar() {
   const narrowDesktop = useMediaQuery(`(max-width: ${user ? (activeDesignIsPublic ? 1529 : 1409) : 1349}px)`)
   const collapsed = isMobile || narrowDesktop
   const roomyDesktop = useMediaQuery('(min-width: 1700px)') // wide enough for a hint about the plan in the bar too
+  const tinyScreen = useMediaQuery('(max-width: 350px)') // the smallest phones: the logo gives its room to the buttons
   const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
   const [menuOpen, setMenuOpen] = useState(false)
   const [unitMenuOpen, setUnitMenuOpen] = useState(false)
@@ -388,7 +389,7 @@ export default function Navbar() {
             marginRight: isMobile ? 0 : 12,
           }}
         >
-          <img src="/logo-small.png" alt="" width={28} height={28} style={{ display: 'block', objectFit: 'contain' }} />
+          {!tinyScreen && <img src="/logo-small.png" alt="" width={28} height={28} style={{ display: 'block', objectFit: 'contain' }} />}
           {!isMobile && (
             <span style={{ fontSize: 16, fontWeight: 700, color: color.text, letterSpacing: -0.2 }}>HomeVision</span>
           )}

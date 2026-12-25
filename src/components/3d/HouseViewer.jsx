@@ -228,6 +228,11 @@ export default function HouseViewer() {
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
+  const setWalking = useHouseStore((s) => s.setWalking)
+  useEffect(() => {
+    setWalking(walking)
+    return () => setWalking(false)
+  }, [walking, setWalking])
   const [openDoors, setOpenDoors] = useState(() => new Set()) // the doors opened so far in this walk: every door starts shut
   const [nearDoor, setNearDoor] = useState(null) // the id of the doorway E would work right now, else null
   const doorStates = useMemo(() => ({ open: openDoors }), [openDoors])
@@ -590,7 +595,7 @@ export default function HouseViewer() {
         )
       ) : (
         rooms.length > 0 && (
-          <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap', maxWidth: isMobile ? 'calc(100% - 100px - var(--safe-left) - var(--safe-right))' : undefined }}>
             <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
               🚶 Walk through
             </button>

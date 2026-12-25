@@ -474,6 +474,7 @@ export default function Sidebar() {
   // it, instead of a bottom sheet covering most of a screen that is only ~390px tall
   const sidePanel = useIsLandscapePhone()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const walking = useHouseStore((s) => s.walking)
 
   // a finger dragged down the sheet's top bar folds it away (touch-action none on that bar keeps the page from scrolling instead)
   const swipeStart = useRef(null)
@@ -557,6 +558,7 @@ export default function Sidebar() {
   }, [selectedInteriorWallId])
 
   if (isMobile && !mobileOpen) {
+    if (walking) return null // the Run button lives where ⚙ does, and there is nothing to edit while walking
     return (
       <button
         className="pixel-btn"

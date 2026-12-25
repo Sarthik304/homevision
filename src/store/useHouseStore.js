@@ -248,6 +248,7 @@ const useHouseStore = create((set, get) => ({
   selectedBoundaryWallKey: null,
   selectedFurnitureId: null,
   activeView: '2d',
+  walking: false, // set by the 3D view while someone walks through the house in first person: the phone's ⚙ button steps aside for the Run button
   darkMode: saved?.darkMode ?? false,
   lightTone: saved?.lightTone ?? DEFAULT_LIGHT_TONE, // colour of the light in 3D: 'neutral' | 'warm' | 'cold' (see utils/lighting.js)
   roomLabels: saved?.roomLabels ?? true, // write each room's name and size on the 2D plan
@@ -304,6 +305,7 @@ const useHouseStore = create((set, get) => ({
     set({ selectedFurnitureId: id, selectedInteriorWallId: null, selectedBoundaryWallKey: null }),
 
   setActiveView: (view) => set({ activeView: view }),
+  setWalking: (walking) => set({ walking }),
 
   // replaces the whole house with a loaded design, resetting selection
   loadRooms: (rooms) => {

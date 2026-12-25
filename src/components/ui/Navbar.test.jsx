@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Navbar from './Navbar'
 import useHouseStore from '../../store/useHouseStore'
@@ -265,5 +265,29 @@ describe('Navbar lighting menu', () => {
     open()
     fireEvent.pointerDown(document.body)
     expect(screen.queryByRole('button', { name: /Warm/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Navbar on the smallest phones', () => {
+  const originalMatchMedia = window.matchMedia
+  const logo = (container) => container.querySelector('img[src="/logo-small.png"]')
+  const phoneWidths = (...matching) => {
+    window.matchMedia = (query) => ({ matches: matching.includes(query), media: query, addEventListener: () => {}, removeEventListener: () => {} })
+  }
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it('keeps the logo on a usual phone', () => {
+    phoneWidths('(max-width: 760px), (pointer: coarse) and (max-height: 500px)')
+    const { container } = render(<Navbar />)
+    expect(logo(container)).not.toBeNull()
+  })
+
+  it('drops the logo at 350px or less, so the ⋯ menu button is not pushed off the edge', () => {
+    phoneWidths('(max-width: 760px), (pointer: coarse) and (max-height: 500px)', '(max-width: 350px)')
+    const { container } = render(<Navbar />)
+    expect(logo(container)).toBeNull()
+    expect(screen.getByRole('button', { name: 'More options' })).toBeInTheDocument()
   })
 })

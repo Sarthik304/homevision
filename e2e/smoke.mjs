@@ -196,6 +196,16 @@ await step('a first visit asks where to begin; the blank plot starts empty and t
 })
 
 // ---- floor area: carpet and built-up for the home, and how they are worked out
+await step('the hint under the plan is one short line, and More tips opens the full list and closes again', async () => {
+  await page.goto(BASE); await page.waitForTimeout(2500)
+  const line = await page.getByText(/Scroll to zoom · Drag empty space to pan/).first().textContent()
+  const closed = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
+  await page.getByRole('button', { name: 'More tips' }).click(); await page.waitForTimeout(200)
+  const tips = await page.getByRole('list', { name: 'Tips for the plan' }).locator('li').count()
+  await page.getByRole('button', { name: 'Hide tips' }).click(); await page.waitForTimeout(200)
+  const shut = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
+  return line.length < 120 && closed && tips >= 5 && shut ? `${tips} tips behind the button` : false
+})
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
   const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))
@@ -582,6 +592,14 @@ await step('phone: loads, opens the settings sheet, switches to 3D and into the 
   await mobile.getByRole('button', { name: '3D', exact: true }).tap(); await mobile.waitForTimeout(5000)
   await mobile.getByRole('button', { name: /walk through/i }).tap(); await mobile.waitForTimeout(3000)
   const joystick = (await mobile.getByText(/joystick/i).count()) > 0
+  // the Run button is reachable: nothing (the ⚙ button used to) sits on top of it, and the ⚙ is gone while walking
+  const run = await mobile.getByRole('button', { name: 'Run' }).evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const at = (fx, fy) => { const t = document.elementFromPoint(r.x + r.width * fx, r.y + r.height * fy); return t === el || el.contains(t) }
+    return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([fx, fy]) => at(fx, fy))
+  })
+  const noGear = (await mobile.getByRole('button', { name: 'Open room properties' }).count()) === 0
+  if (!(run && noGear)) throw new Error(JSON.stringify({ run, noGear }))
     return sheet && joystick
 })
 
