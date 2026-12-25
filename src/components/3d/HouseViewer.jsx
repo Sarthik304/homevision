@@ -28,6 +28,8 @@ import useIsMobile from '../../hooks/useIsMobile'
 import { ENVIRONMENT_FILE } from '../../constants/environment'
 import { lightingFor } from '../../utils/lighting'
 import { houseBounds } from '../../utils/houseBounds'
+import { DISCLAIMER } from '../../constants/disclaimer'
+import { withFootnote } from '../../utils/footnote'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -340,11 +342,11 @@ export default function HouseViewer() {
 
   // starts the glide back out; FirstPersonControls calls finishWalking once the camera is home
   const captureRef = useRef(null)
-  const saveImage = () => {
+  const saveImage = async () => {
     const url = captureRef.current?.()
     if (!url) return
     const link = document.createElement('a')
-    link.href = url
+    link.href = await withFootnote(url, DISCLAIMER, { background: color.workspace, color: color.muted })
     link.download = 'homevision-3d.png'
     link.click()
   }

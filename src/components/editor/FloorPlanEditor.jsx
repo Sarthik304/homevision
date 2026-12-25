@@ -43,6 +43,8 @@ import { placeStair, snapBoxes, stairColumn, stairOutline, stairParts, stairPath
 import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
+import { DISCLAIMER } from '../../constants/disclaimer'
+import { addFootnote } from '../../utils/footnote'
 
 // phones report a pixel ratio of 3, which makes every redraw push nine times the pixels of a plain
 // screen; 2 still looks sharp at phone size and redraws far faster
@@ -1732,7 +1734,7 @@ export default function FloorPlanEditor() {
       paintAnnotations(ctx, { labels: roomLabels ? labels : [], dimensions: dimensionLines ? dimensions : [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
     }
     const link = document.createElement('a')
-    link.href = picture.toDataURL('image/png')
+    link.href = addFootnote(picture, DISCLAIMER, { background: color.workspace, color: color.muted }).toDataURL('image/png')
     link.download = 'homevision-plan.png'
     link.click()
   }

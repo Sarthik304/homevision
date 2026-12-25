@@ -6,6 +6,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import AuthModal from '../auth/AuthModal'
 import { getColors, radius } from '../../theme'
 import { solidButtonStyle } from './uiStyles'
+import { DISCLAIMER_SHORT } from '../../constants/disclaimer'
 
 // Shown when viewing a design loaded from someone else's shareable link; lets the visitor save their own copy
 export default function SharedDesignBanner() {
@@ -61,6 +62,9 @@ export default function SharedDesignBanner() {
             (savedName
               ? `Saved "${savedName}" to your designs — it's yours to edit freely now.`
               : `Viewing "${sharedDesign.name}" — shared with you. Changes here won't affect the original.`)}
+          {sharedDesign && !savedName && !sharedDesignError && (
+            <span style={{ display: 'block', color: color.muted, fontSize: 11, marginTop: 2 }}>{DISCLAIMER_SHORT}</span>
+          )}
         </span>
         {!savedName && !sharedDesignError && (
           <button

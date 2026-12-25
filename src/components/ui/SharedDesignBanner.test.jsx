@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { DISCLAIMER_SHORT } from '../../constants/disclaimer'
 import SharedDesignBanner from './SharedDesignBanner'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
@@ -36,6 +37,12 @@ describe('SharedDesignBanner', () => {
 
     expect(screen.getByText(/Jane's Apartment/)).toBeInTheDocument()
     expect(screen.getByText('Sign in to save a copy')).toBeInTheDocument()
+  })
+
+  it('tells whoever opens a shared plan that it is a sketch and not a construction drawing', () => {
+    useDesignsStore.setState({ sharedDesign: SHARED })
+    render(<SharedDesignBanner />)
+    expect(screen.getByText(DISCLAIMER_SHORT)).toBeInTheDocument()
   })
 
   it('opens the sign-in modal instead of saving when signed out', () => {

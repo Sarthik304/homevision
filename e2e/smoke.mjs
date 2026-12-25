@@ -271,13 +271,13 @@ await step('undo removes the last edit and redo brings it back', async () => {
 })
 
 // ---- sharing with no account: the plan travels inside the link
-await step('Share makes a link with the plan in it, and someone with no account opens it (a cut-short link says so)', async () => {
+await step('Share makes a link with the plan in it, and someone with no account opens it and is told it is a sketch (a cut-short link says so)', async () => {
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const link = await page.getByLabel('Share link').inputValue()
   await page.getByRole('button', { name: 'Close' }).click()
   const guest = await context.newPage()
   await guest.goto(link); await guest.waitForTimeout(2500)
-  const opened = (await guest.getByText(/Viewing .* shared with you/).count()) === 1 && !guest.url().includes('#')
+  const opened = (await guest.getByText(/Viewing .* shared with you/).count()) === 1 && !guest.url().includes('#') && (await guest.getByText(/not a construction drawing/).count()) === 1
   await guest.close()
   const broken = await context.newPage()
   await broken.goto(link.slice(0, -300)); await broken.waitForTimeout(2000)
@@ -287,13 +287,13 @@ await step('Share makes a link with the plan in it, and someone with no account 
 })
 
 // ---- printing (the sheet now prints from the app, not from a script inside it)
-await step('the print button opens the sheet and asks the browser to print it', async () => {
+await step('the print button opens the sheet, with the not-a-construction-drawing note, and asks the browser to print it', async () => {
   await page.evaluate(() => { const open = window.open; window.__printCalls = 0; window.open = (...a) => { const w = open.apply(window, a); if (w) w.print = () => { window.__printCalls++ }; return w } })
   const popupPromise = page.waitForEvent('popup', { timeout: 8000 })
   await page.getByTitle(/Print the plan/i).click()
   const popup = await popupPromise
   await popup.waitForLoadState('load'); await page.waitForTimeout(1200)
-  const hasPlan = await popup.evaluate(() => !!document.querySelector('img[alt="Floor plan"]') && document.querySelectorAll('tbody tr').length > 0)
+  const hasPlan = await popup.evaluate(() => !!document.querySelector('img[alt="Floor plan"]') && document.querySelectorAll('tbody tr').length > 0 && /not a construction drawing/.test(document.querySelector('.note')?.textContent ?? ''))
   const printed = await page.evaluate(() => window.__printCalls)
   await popup.close()
   return hasPlan && printed === 1

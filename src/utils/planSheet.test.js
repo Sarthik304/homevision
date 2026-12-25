@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DISCLAIMER } from '../constants/disclaimer'
 import { escapeHtml, formatArea, planAnnotations, roomArea, roomSummary, sheetHtml } from './planSheet'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 
@@ -97,6 +98,15 @@ describe('sheetHtml', () => {
     expect(html).not.toContain('<script>alert(1)</script>')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Den&quot;')
     expect(html).toContain('<title>My &lt;flat&gt;</title>')
+  })
+
+  it('ends with the note that this is not a construction drawing', () => {
+    expect(html).toContain(DISCLAIMER)
+    expect(html.indexOf(DISCLAIMER)).toBeGreaterThan(html.indexOf('</table>'))
+  })
+
+  it('prints the totals once, at the end of the table, not at the foot of every page', () => {
+    expect(html).toMatch(/tfoot \{ display: table-row-group/)
   })
 
   it('adds the carpet and built-up lines under the total, when the summary has them', () => {

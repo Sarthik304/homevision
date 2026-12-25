@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DISCLAIMER_SHORT } from '../constants/disclaimer'
 import { mailtoUrl, shareMessage, whatsappUrl } from './shareMessage'
 
 const LINK = 'https://homevision-beta.vercel.app/?design=abc-123'
@@ -31,6 +32,11 @@ describe('mailtoUrl', () => {
     expect(query.get('subject')).toBe('My flat — my home plan')
     expect(query.get('body')).toContain(LINK)
     expect(query.get('body')).toContain('"My flat"')
+  })
+
+  it('says the plan is a sketch to look at, not a construction drawing', () => {
+    const query = new URLSearchParams(mailtoUrl(LINK, 'My flat').slice('mailto:?'.length))
+    expect(query.get('body')).toContain(DISCLAIMER_SHORT)
   })
 
   it('stays one address however the name is written', () => {

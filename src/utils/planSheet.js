@@ -4,6 +4,7 @@
 import { toDisplayLength, formatLength } from './units'
 import { houseExtent } from './dimensionLines'
 import { AREA_UNIT, areaText, floorAreas, roomArea } from './areas'
+import { DISCLAIMER } from '../constants/disclaimer'
 
 export { roomArea }
 
@@ -129,7 +130,10 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
   table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 12px; }
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgba(128,128,128,0.35); }
   th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; }
+  tfoot { display: table-row-group; } /* the totals once, at the end, not at the foot of every page */
+  tr, .note { break-inside: avoid; }
   tfoot td { font-weight: 700; border-bottom: none; }
+  .note { margin: 12px 0 0; font-size: 11px; line-height: 1.5; opacity: 0.75; }
   @media screen { body { padding: 16px; } }
 </style></head>
 <body>
@@ -142,5 +146,6 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
       <tr><td colspan="2">Total of the rooms</td><td>${escapeHtml(summary.total)}</td></tr>${areaRows}
     </tfoot>
   </table>
+  <p class="note">${escapeHtml(DISCLAIMER)}</p>
 </body></html>`
 }

@@ -62,7 +62,8 @@ export default function ImportPhotoModal({ onClose, color }) {
         <p style={{ fontSize: 12, color: color.muted, margin: 0 }}>
           Upload a photo of a floor plan and HomeVision will generate a starting 2D and 3D layout
           from it. This replaces your current layout. Treat the result as a rough starting point —
-          photos don't carry reliable dimensions, so room sizes are estimated.
+          photos don't carry reliable dimensions, so room sizes are estimated. HomeVision is for
+          showing an idea, not for building from: measure on site before you rely on any size.
         </p>
 
         {preview ? (
