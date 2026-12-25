@@ -584,6 +584,55 @@ await step('phone: the settings sheet has a × and folds away with a swipe down,
   }
   return 'the × and a swipe down fold it, a nudge does not, the ⋯ menu and 3D work with it open'
 })
+// every control a finger has to hit is 44px to the touch: in the top bar by an invisible hit area, in the sheet and dialogs by its real size
+const smallTargets = (page) => page.evaluate(() => {
+  const sel = 'button, a[href], input:not([type=hidden]), select, textarea, [role="button"], [role="slider"]'
+  const label = (el) => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 30)
+  const isControl = (n) => n && n.closest && n.closest(sel)
+  return [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' }).flatMap((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center' })
+    const r = el.getBoundingClientRect(); const cx = r.x + r.width / 2; const cy = r.y + r.height / 2
+    const reach = (dx, dy) => { const x = cx + dx; const y = cy + dy; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight - 1) return true; const t = document.elementFromPoint(x, y); return !!t && (el === t || el.contains(t) || t.contains(el) || !!isControl(t)) }
+    const ok = (r.width >= 44 || (reach(-21, 0) && reach(21, 0))) && (r.height >= 44 || (reach(0, -21) && reach(0, 21)))
+    return ok || (el.closest('label')?.getBoundingClientRect().height ?? 0) >= 44 ? [] : [`${label(el)} ${Math.round(r.width)}x${Math.round(r.height)}`]
+  })
+})
+await step('phone: the top bar, the settings sheet (with a doorway added) and the menu have 44px touch targets', async () => {
+  await mobile.goto(BASE); await mobile.waitForTimeout(2500)
+  const bar = await smallTargets(mobile)
+  await mobile.getByRole('button', { name: 'Open room properties' }).tap(); await mobile.waitForTimeout(600)
+  await mobile.getByText('Living Room').first().tap(); await mobile.waitForTimeout(500)
+  const add = mobile.getByText('Doorways', { exact: true }).first().locator('xpath=..').getByRole('button', { name: '+ Add' }).first()
+  await add.scrollIntoViewIfNeeded(); await add.tap(); await mobile.waitForTimeout(400)
+  const sheet = await smallTargets(mobile)
+  await mobile.getByRole('button', { name: 'Close' }).tap(); await mobile.waitForTimeout(400)
+  await mobile.getByRole('button', { name: 'More options' }).tap(); await mobile.waitForTimeout(400)
+  const menu = await smallTargets(mobile)
+  const all = [...bar, ...sheet, ...menu]
+  if (all.length) throw new Error(`small: ${all.join('; ')}`)
+  return 'bar, sheet and menu all reach 44px'
+})
+await step('a phone held sideways: the side panel starts under the top bar, so its ⋯ menu is still reachable with the panel open', async () => {
+  const sideways = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  try {
+    await sideways.route('**/env/*.hdr', (r) => r.abort())
+    await sideways.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const side = await sideways.newPage()
+    await side.goto(BASE); await side.waitForTimeout(2500)
+    await side.getByRole('button', { name: 'Open room properties' }).tap(); await side.waitForTimeout(600)
+    const panelOpen = (await side.getByText('Floors', { exact: true }).count()) > 0
+    const panelTop = await side.getByRole('button', { name: 'Close' }).evaluate((el) => { let p = el; while (p && getComputedStyle(p).position !== 'fixed') p = p.parentElement; return p.getBoundingClientRect().top })
+    const menu = side.getByRole('button', { name: 'More options' })
+    const reachable = await menu.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t === el || el.contains(t) })
+    await menu.tap(); await side.waitForTimeout(400)
+    const opened = (await side.getByRole('button', { name: 'Start over' }).count()) > 0
+    const small = await smallTargets(side)
+    if (!(panelOpen && panelTop >= 42 && reachable && opened && small.length === 0)) throw new Error(JSON.stringify({ panelOpen, panelTop, reachable, opened, small }))
+    return `panel starts ${Math.round(panelTop)}px down; the menu opens over it`
+  } finally {
+    await sideways.close()
+  }
+})
 await step('phone: loads, opens the settings sheet, switches to 3D and into the walkthrough', async () => {
   await mobile.goto(BASE); await mobile.waitForTimeout(2500)
   await mobile.touchscreen.tap(345, 799); await mobile.waitForTimeout(800)

@@ -33,6 +33,7 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
 
   return (
     <div
+      data-roomy // (on a touch screen the button is 44 px high, see index.css)
       style={{
         position: 'absolute',
         bottom: 'calc(12px + var(--safe-bottom))',
@@ -64,7 +65,7 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
         className="pixel-btn"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        style={{ pointerEvents: 'auto', minHeight: isMobile ? 44 : 24, padding: '0 14px', background: 'transparent', border: 'none', borderRadius: radius.pill, color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 700, textDecoration: 'underline' }}
+        style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', borderRadius: radius.pill, color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 700, textDecoration: 'underline' }}
       >
         {open ? 'Hide tips' : 'More tips'}
       </button>

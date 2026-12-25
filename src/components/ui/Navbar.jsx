@@ -11,7 +11,7 @@ import StartOverModal from './StartOverModal'
 import SaveButton from './SaveButton'
 import Modal from './Modal'
 import { getColors, radius } from '../../theme'
-import { smallSolidButtonStyle } from './uiStyles'
+import { SLIM_BAR_HEIGHT, smallSolidButtonStyle } from './uiStyles'
 import { shareLinkFor } from '../../utils/shareLink'
 import { UNIT_OPTIONS } from '../../utils/units'
 import { LIGHT_TONES } from '../../utils/lighting'
@@ -371,8 +371,9 @@ export default function Navbar() {
     // on a portrait phone the settings sheet dims the plan behind it: the bar stays above that, bright and tappable
     <div style={{ position: 'relative', flexShrink: 0, zIndex: isMobile && !slimBar ? 32 : undefined }}>
       <div
+        data-hitarea
         style={{
-          height: slimBar ? 42 : 56,
+          height: slimBar ? SLIM_BAR_HEIGHT : 56,
           background: color.bg,
           borderBottom: `3px solid ${color.accent}`, // IKEA-style yellow rule under the blue-and-white bar
           display: 'flex',
@@ -488,6 +489,7 @@ export default function Navbar() {
       {collapsed && menuOpen && (
         <div
           className="pixel-shadow"
+          data-roomy
           style={{
             position: 'absolute',
             top: '100%',

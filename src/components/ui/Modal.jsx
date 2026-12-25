@@ -28,6 +28,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        data-roomy
         className="pixel-shadow"
         style={{
           width,

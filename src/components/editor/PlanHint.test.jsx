@@ -44,8 +44,8 @@ describe('the hint under the plan', () => {
     expect(screen.getByText(/Tap ⚙ for room options/)).toBeInTheDocument()
   })
 
-  it('gives the tips button a full-size touch target on a phone', () => {
+  it('sits in the part of the page where touch screens get 44 px controls', () => {
     show({ isMobile: true })
-    expect(screen.getByRole('button', { name: 'More tips' }).style.minHeight).toBe('44px')
+    expect(screen.getByRole('button', { name: 'More tips' }).closest('[data-roomy]')).not.toBeNull()
   })
 })

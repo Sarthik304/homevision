@@ -68,6 +68,9 @@ export const choiceButtonStyle = (color, active, padding) => ({
   fontWeight: active ? 700 : 500,
 })
 
+// the top bar's height on a phone held sideways (the side panel starts right under it)
+export const SLIM_BAR_HEIGHT = 42
+
 // a small caption floating at the top of the 3D view
 export const hintPillStyle = (color) => ({
   position: 'absolute',

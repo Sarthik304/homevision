@@ -92,6 +92,34 @@ input:focus {
   box-shadow: 3px 3px 0 0 var(--pixel-shadow-color, currentColor) !important;
 }
 
+/* touch screens: a finger needs about 44 px. In the settings panel, dialogs and the bar's menu, controls are that tall
+   (and the small icon buttons that wide); the top bar keeps its look and gets an invisible 44 px hit area around each button,
+   since its height is fixed and every pixel of a sideways phone's height goes to the plan */
+@media (pointer: coarse) {
+  [data-roomy] button,
+  [data-roomy] select,
+  [data-roomy] input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='hidden']),
+  [data-roomy] .room-row,
+  [data-roomy] label:has(input[type='checkbox'], input[type='radio']) {
+    min-height: 44px !important; /* (!important: some buttons set a smaller minimum inline) */
+    box-sizing: border-box;
+  }
+  [data-roomy] button {
+    min-width: 44px !important;
+  }
+  [data-hitarea] button {
+    position: relative;
+  }
+  [data-hitarea] button::after {
+    content: '';
+    position: absolute;
+    top: min(0px, calc((100% - 44px) / 2));
+    bottom: min(0px, calc((100% - 44px) / 2));
+    left: min(0px, calc((100% - 44px) / 2));
+    right: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
 .react-colorful {
   height: 160px;
   border: 1px solid #dfdfdf;
@@ -131,16 +159,16 @@ button {
 
   /* bigger things to grab: the slider handle, the little × and close buttons, the zoom buttons */
   input[type='range'] {
-    height: 32px;
+    height: 44px;
   }
   button[aria-label^='Remove'],
   button[aria-label='Close'] {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .zoom-btn {
-    width: 42px !important;
-    height: 42px !important;
+    width: 44px !important;
+    height: 44px !important;
     font-size: 18px !important;
   }
 

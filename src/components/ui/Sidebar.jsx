@@ -13,7 +13,7 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
-import { choiceButtonStyle, smallSolidButtonStyle, textInputStyle } from './uiStyles'
+import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
 import AreaSummary from './AreaSummary'
@@ -597,18 +597,19 @@ export default function Sidebar() {
         />
       )}
       <div
+      data-roomy
       style={{
         ...(sidePanel
           ? {
-              // full-height panel on the right, clear of the notch and home bar
+              // a panel down the right side, from under the top bar (so its ⋯ menu button stays reachable) to the home bar
               width: 'min(320px, 50vw)',
               position: 'fixed',
-              top: 0,
+              top: `calc(var(--safe-top) + ${SLIM_BAR_HEIGHT}px)`,
               right: 0,
               bottom: 0,
-              borderRadius: '16px 0 0 16px',
+              borderRadius: '16px 0 0 0',
               borderLeft: `1px solid ${color.border}`,
-              padding: 'calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) 16px',
+              padding: '12px calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) 16px',
               zIndex: 31,
             }
           : {
@@ -716,9 +717,20 @@ export default function Sidebar() {
           return (
             <div
               key={room.id}
+              className="room-row"
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
               onClick={() => {
                 selectRoom(room.id)
                 setColorTarget(null)
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                  e.preventDefault()
+                  selectRoom(room.id)
+                  setColorTarget(null)
+                }
               }}
               onMouseEnter={() => setHoveredRoomId(room.id)}
               onMouseLeave={() => setHoveredRoomId(null)}
