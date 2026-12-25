@@ -22,9 +22,11 @@ import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnL
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
-import { DimensionField, ItemCard, OffsetSlider, OpeningItemRow, RemoveItemButton } from '../ui/OpeningRows'
+import { DimensionField, ItemCard, OffsetSlider, OpeningItemRow, PresetPicker, RemoveItemButton } from '../ui/OpeningRows'
+import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
 import { flexRow, hintPillStyle, popupCardStyle, smallSolidButtonStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
+import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { ENVIRONMENT_FILE } from '../../constants/environment'
 import { lightingFor } from '../../utils/lighting'
 import { houseBounds } from '../../utils/houseBounds'
@@ -118,25 +120,26 @@ function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
   )
 }
 
-// "Doors" / "Windows" header with a + Add button, then a row per opening on this wall
-function OpeningSection({ title, label, items, onAdd, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
+// "Doors" / "Windows" header, a choice of which kind to add with its + Add button, then a row per opening on this wall
+function OpeningSection({ title, label, items, presets, tall, firstPreset, onAdd, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }) {
+  const [preset, setPreset] = useState(firstPreset)
+  const touch = useIsTouchScreen()
   return (
     <>
       <div style={{ height: 1, background: color.border, margin: '10px 0' }} />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: color.text }}>{title}</span>
-        <button
-          className="pixel-btn"
-          onClick={onAdd}
-          style={smallSolidButtonStyle(color)}
-        >
+      <div style={{ fontSize: 12, fontWeight: 700, color: color.text, marginBottom: 6 }}>{title}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <PresetPicker presets={presets} value={preset} onChange={setPreset} label={`Kind of ${label} to add`} tall={tall} compact color={color} unit={unit} />
+        </div>
+        <button className="pixel-btn" onClick={() => onAdd(preset)} style={{ ...smallSolidButtonStyle(color), ...(touch ? { minHeight: 44, padding: '4px 14px' } : {}) }}>
           + Add
         </button>
       </div>
       {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {items.map((item) => (
-            <OpeningItemRow key={item.id} compact showPosition removeLabel={`Remove ${label}`} {...{ item, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }} />
+            <OpeningItemRow key={item.id} compact showPosition label={presetLabel(presets, item)} removeLabel={`Remove ${label}`} {...{ item, onUpdate, onRemove, minWidth, minHeight, flippable, color, unit }} />
           ))}
         </div>
       )}
@@ -456,10 +459,10 @@ export default function HouseViewer() {
   const handleUploadPicture = (src) => onWall && addPicture(onWall.roomId, onWall.wall, src)
   const handleUpdatePicture = (pictureId, updates) => onWall && updatePicture(onWall.roomId, pictureId, updates)
   const handleRemovePicture = (pictureId) => onWall && removePicture(onWall.roomId, pictureId)
-  const handleAddDoor = () => onWall && addDoor(onWall.roomId, onWall.wall)
+  const handleAddDoor = (preset) => onWall && addDoor(onWall.roomId, onWall.wall, preset)
   const handleUpdateDoor = (doorId, updates) => onWall && updateDoor(onWall.roomId, doorId, updates)
   const handleRemoveDoor = (doorId) => onWall && removeDoor(onWall.roomId, doorId)
-  const handleAddWindow = () => onWall && addWindow(onWall.roomId, onWall.wall)
+  const handleAddWindow = (preset) => onWall && addWindow(onWall.roomId, onWall.wall, preset)
   const handleUpdateWindow = (windowId, updates) => onWall && updateWindow(onWall.roomId, windowId, updates)
   const handleRemoveWindow = (windowId) => onWall && removeWindow(onWall.roomId, windowId)
 
@@ -765,6 +768,8 @@ export default function HouseViewer() {
           <OpeningSection
             title="Doors"
             label="door"
+            presets={DOOR_PRESETS}
+            firstPreset="bedroom"
             items={activeWallDoors}
             onAdd={handleAddDoor}
             onUpdate={handleUpdateDoor}
@@ -778,6 +783,9 @@ export default function HouseViewer() {
           <OpeningSection
             title="Windows"
             label="window"
+            presets={WINDOW_PRESETS}
+            tall
+            firstPreset="standard"
             items={activeWallWindows}
             onAdd={handleAddWindow}
             onUpdate={handleUpdateWindow}

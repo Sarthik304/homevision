@@ -114,6 +114,13 @@ describe('a doorway slid along a wall that borders a room and open space', () =>
     const slid = updateSharedOpening(rooms, 3, 'windows', 'w', { offset: 0.1 })
     expect(slid.find((r) => r.name === 'Toilet').windows).toHaveLength(0)
   })
+
+  it('carries a window\'s sill and kind to the other half, and a change of sill after it', () => {
+    const rooms = withSharedOpening(house(), 3, 'top', 'windows', { id: 'w', offset: 0.6, width: 1, height: 1.2, sill: 0.9, preset: 'sliding' })
+    const half = (list) => list.find((r) => r.name === 'Toilet').windows[0]
+    expect(half(rooms)).toMatchObject({ sill: 0.9, preset: 'sliding' })
+    expect(half(updateSharedOpening(rooms, 3, 'windows', 'w', { sill: 0.3 })).sill).toBe(0.3)
+  })
 })
 
 describe('rooms of any shape', () => {

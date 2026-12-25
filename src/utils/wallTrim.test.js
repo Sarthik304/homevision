@@ -38,6 +38,16 @@ describe('wallTrimPieces', () => {
     expect(ofKind(wallTrimPieces(6, [window], [0, 6]), 'skirting')).toHaveLength(1)
   })
 
+  it('trims a window that comes down to the floor like a doorway: framed, no sill, no skirting across it', () => {
+    const french = { start: 3, end: 4.5, bottom: 0, top: 2.1, type: 'window' }
+    const pieces = wallTrimPieces(6, [french], [0, 6])
+    expect(ofKind(pieces, 'sill')).toHaveLength(0)
+    expect(ofKind(pieces, 'frame').filter((f) => f.y === 0)).toHaveLength(2)
+    const skirting = ofKind(pieces, 'skirting')
+    expect(skirting).toHaveLength(2)
+    skirting.forEach((s) => expect(s.x + s.w <= french.start - FRAME_WIDTH + 1e-9 || s.x >= french.end + FRAME_WIDTH - 1e-9).toBe(true))
+  })
+
   it('only trims the stretch that faces the room', () => {
     const [skirting] = ofKind(wallTrimPieces(6, [], [1, 4]), 'skirting')
     expect(skirting).toMatchObject({ x: 1, w: 3 })

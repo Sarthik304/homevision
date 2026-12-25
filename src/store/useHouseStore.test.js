@@ -162,6 +162,51 @@ describe('addDoor', () => {
   })
 })
 
+describe('doors and windows of a named kind', () => {
+  it('starts a door at its kind\'s size in metres on a metre plan, and tags it', () => {
+    useHouseStore.getState().setUnit('m')
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'left', 'main')
+    expect(getRoom(LIVING_ROOM_ID).doors[0]).toMatchObject({ preset: 'main', width: 1, wall: 'left' })
+  })
+
+  it('starts it at its kind\'s size in feet on a feet plan', () => {
+    useHouseStore.getState().setUnit('ft')
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'left', 'toilet')
+    expect(getRoom(LIVING_ROOM_ID).doors[0].width).toBeCloseTo(2.5 * 0.3048, 9)
+  })
+
+  it('gives a window its width, height and sill, and a French window the floor', () => {
+    useHouseStore.getState().setUnit('m')
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'left', 'sliding')
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'top', 'french')
+    const [sliding, french] = getRoom(LIVING_ROOM_ID).windows
+    expect(sliding).toMatchObject({ preset: 'sliding', width: 1.8, height: 1.2, sill: 0.9 })
+    expect(french).toMatchObject({ preset: 'french', width: 1.5, height: 2.1, sill: 0 })
+  })
+
+  it('still adds the plain door and window when no kind is given, or one nobody knows', () => {
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'left')
+    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'top', 'nonsense')
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'left')
+    const room = getRoom(LIVING_ROOM_ID)
+    room.doors.forEach((d) => {
+      expect(d.width).toBe(0.9)
+      expect(d.preset).toBeUndefined()
+    })
+    expect(room.windows[0]).toMatchObject({ width: 1.2, height: 1.2 })
+    expect(room.windows[0].sill).toBeUndefined()
+  })
+
+  it('keeps a window\'s sill and kind the same in both rooms of a shared wall', () => {
+    useHouseStore.getState().setUnit('m')
+    useHouseStore.getState().addWindow(LIVING_ROOM_ID, 'right', 'sliding')
+    const id = getRoom(LIVING_ROOM_ID).windows[0].id
+    expect(getRoom(BEDROOM_ID).windows[0]).toMatchObject({ id, preset: 'sliding', sill: 0.9 })
+    useHouseStore.getState().updateWindow(BEDROOM_ID, id, { sill: 0.4 })
+    expect(getRoom(LIVING_ROOM_ID).windows[0].sill).toBe(0.4)
+  })
+})
+
 describe('updateDoor', () => {
   it('propagates an offset/width change to the mirrored half', () => {
     useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')

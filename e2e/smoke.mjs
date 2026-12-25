@@ -76,6 +76,33 @@ await step('Start over offers a blank plan: an empty plot with quick-add rooms, 
   return prompted && told3d && added && sample ? 'blank, 3D note, first room, back to sample' : `${prompted}/${told3d}/${added}/${sample}`
 })
 
+// ---- doors and windows by name (in a browser of its own: it changes the sample home's openings)
+await step('doors and windows come in named kinds at their usual size, a window has a sill down to the floor, and it survives a reload', async () => {
+  const openContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await openContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const open = await openContext.newPage()
+  await open.goto(BASE); await open.waitForTimeout(2500)
+  await open.locator('text=/Bedroom 3/').first().click(); await open.waitForTimeout(500)
+  const doorKinds = await open.getByRole('combobox', { name: 'Kind of door to add' }).locator('option').allTextContents()
+  const windowKinds = await open.getByRole('combobox', { name: 'Kind of window to add' }).locator('option').allTextContents()
+  const windows = open.getByText('Windows', { exact: true }).locator('xpath=..')
+  await open.getByRole('combobox', { name: 'Kind of window to add' }).selectOption('french')
+  await windows.getByRole('combobox', { name: /Wall for the new/ }).selectOption('bottom')
+  await windows.getByRole('button', { name: '+ Add' }).click(); await open.waitForTimeout(400)
+  const named = (await open.getByText('French window · Bottom').count()) === 1
+  const sill = open.getByRole('spinbutton', { name: 'Sill height' }).last()
+  const onFloor = (await sill.inputValue()) === '0'
+  await sill.fill('1.5'); await sill.blur(); await open.waitForTimeout(300)
+  await open.reload(); await open.waitForTimeout(2500) // the plan is kept on this device
+  await open.locator('text=/Bedroom 3/').first().click(); await open.waitForTimeout(500)
+  const kept = (await open.getByText('French window · Bottom').count()) === 1 && (await open.getByRole('spinbutton', { name: 'Sill height' }).last().inputValue()) === '1.5'
+  await open.getByRole('button', { name: '3D View' }).click(); await open.waitForTimeout(3000)
+  const in3d = (await open.locator('canvas').count()) > 0
+  await openContext.close()
+  const kinds = doorKinds.join('|') === 'Main door · 3.5 ft|Bedroom door · 3 ft|Toilet door · 2.5 ft' && windowKinds.join('|') === 'Window · 4 × 4 ft|Sliding window · 6 × 4 ft|French window · 5 × 7 ft'
+  return kinds && named && onFloor && kept && in3d ? 'three door kinds, three window kinds, sill 0 then 1.5, kept after a reload' : `${kinds}/${named}/${onFloor}/${kept}/${in3d} ${doorKinds}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')

@@ -47,6 +47,32 @@ describe('sanitizeRooms', () => {
     expect(room.windows[0].width).toBeGreaterThan(0)
   })
 
+  it('keeps a door or window\'s kind and a window\'s sill, and drops what is not a kind we have or a number', () => {
+    const [room] = sanitizeRooms([
+      bare({
+        doors: [{ id: 'a', wall: 'top', offset: 0.5, width: 1, preset: 'main' }, { id: 'b', wall: 'top', offset: 0.5, width: 1, preset: 'castle-gate' }, { id: 'c', wall: 'top', offset: 0.5, width: 1, preset: 'sliding' }],
+        windows: [
+          { id: 'w1', wall: 'top', offset: 0.5, width: 1.5, height: 2.1, preset: 'french', sill: 0 },
+          { id: 'w2', wall: 'top', offset: 0.5, width: 1, height: 1, sill: 'high', preset: 7 },
+          { id: 'w3', wall: 'top', offset: 0.5, width: 1, height: 1, sill: -4 },
+          { id: 'w4', wall: 'top', offset: 0.5, width: 1, height: 1, sill: 1e9 },
+        ],
+      }),
+    ])
+    expect(room.doors.map((d) => d.preset)).toEqual(['main', undefined, undefined])
+    expect(room.windows[0]).toMatchObject({ preset: 'french', sill: 0 })
+    expect(room.windows[1].preset).toBeUndefined()
+    expect(room.windows[1].sill).toBeUndefined() // not a number: the usual sill applies
+    expect(room.windows[2].sill).toBe(0)
+    expect(room.windows[3].sill).toBe(500)
+  })
+
+  it('leaves a design saved before kinds and sills as it was', () => {
+    const [room] = sanitizeRooms([bare({ doors: [{ id: 'd', wall: 'top', offset: 0.5, width: 0.9 }], windows: [{ id: 'w', wall: 'top', offset: 0.5, width: 1.2, height: 1.2 }] })])
+    expect(room.doors[0]).toEqual({ id: 'd', wall: 'top', offset: 0.5, width: 0.9 })
+    expect(room.windows[0]).toEqual({ id: 'w', wall: 'top', offset: 0.5, width: 1.2, height: 1.2 })
+  })
+
   it('only keeps pictures embedded in the design, not web addresses', () => {
     const [room] = sanitizeRooms([
       bare({

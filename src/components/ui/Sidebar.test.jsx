@@ -90,7 +90,7 @@ describe('editing a selected room', () => {
     expect(getRoom(LIVING_ROOM_ID).walls.top).toBe(false)
     const doorwaysLabel = screen.getByText('Doorways')
     const doorwaysSection = within(doorwaysLabel.parentElement)
-    const wallSelect = doorwaysSection.getByRole('combobox')
+    const wallSelect = doorwaysSection.getByRole('combobox', { name: 'Wall for the new doorways' })
     const optionValues = within(wallSelect)
       .getAllByRole('option')
       .map((o) => o.value)
@@ -165,7 +165,7 @@ describe('doorways', () => {
   it("adding a door on Living Room's shared wall mirrors one into Bedroom", () => {
     render(<Sidebar />)
     const doorwaysSection = within(screen.getByText('Doorways').parentElement)
-    fireEvent.change(doorwaysSection.getByRole('combobox'), { target: { value: 'right' } })
+    fireEvent.change(doorwaysSection.getByRole('combobox', { name: 'Wall for the new doorways' }), { target: { value: 'right' } })
     fireEvent.click(doorwaysSection.getByRole('button', { name: '+ Add' }))
 
     expect(getRoom(LIVING_ROOM_ID).doors).toHaveLength(1)
@@ -319,9 +319,50 @@ describe('openings in the sidebar', () => {
   it('names the wall each one is on, and shows the unit', () => {
     render(<Sidebar />)
     fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
-    const row = screen.getByRole('button', { name: 'Remove doorways' }).parentElement
-    expect(within(row).getByText('Top')).toBeInTheDocument()
+    const row = screen.getByRole('button', { name: 'Remove doorways' }).parentElement.parentElement
+    expect(within(row).getByText('Bedroom door · Top')).toBeInTheDocument()
     expect(within(row).getByText('m')).toBeInTheDocument()
+  })
+
+  it('adds the kind of door or window chosen, at its usual size in the plan unit, and names it', () => {
+    render(<Sidebar />)
+    const doorways = within(screen.getByText('Doorways').parentElement)
+    fireEvent.change(doorways.getByRole('combobox', { name: 'Kind of door to add' }), { target: { value: 'main' } })
+    fireEvent.click(doorways.getByRole('button', { name: '+ Add' }))
+    expect(getRoom(LIVING_ROOM_ID).doors.at(-1)).toMatchObject({ preset: 'main', width: 1 })
+    expect(screen.getByText('Main door · Top')).toBeInTheDocument()
+
+    const windows = within(screen.getByText('Windows').parentElement)
+    fireEvent.change(windows.getByRole('combobox', { name: 'Kind of window to add' }), { target: { value: 'french' } })
+    fireEvent.click(windows.getByRole('button', { name: '+ Add' }))
+    expect(getRoom(LIVING_ROOM_ID).windows.at(-1)).toMatchObject({ preset: 'french', width: 1.5, height: 2.1, sill: 0 })
+    expect(screen.getByText('French window · Top')).toBeInTheDocument()
+  })
+
+  it('writes each kind with its size, in the unit the plan is in', () => {
+    useHouseStore.getState().setUnit('ft')
+    render(<Sidebar />)
+    const options = (name) => within(screen.getByRole('combobox', { name })).getAllByRole('option').map((o) => o.textContent)
+    expect(options('Kind of door to add')).toEqual(['Main door · 3.5 ft', 'Bedroom door · 3 ft', 'Toilet door · 2.5 ft'])
+    expect(options('Kind of window to add')).toEqual(['Window · 4 × 4 ft', 'Sliding window · 6 × 4 ft', 'French window · 5 × 7 ft'])
+  })
+
+  it('gives a window a sill height, which can be changed down to the floor', () => {
+    render(<Sidebar />)
+    fireEvent.click(within(screen.getByText('Windows').parentElement).getByRole('button', { name: '+ Add' }))
+    const sill = screen.getByRole('spinbutton', { name: 'Sill height' })
+    expect(sill.value).toBe('0.9')
+    fireEvent.change(sill, { target: { value: '0' } })
+    expect(getRoom(LIVING_ROOM_ID).windows[0].sill).toBe(0)
+    fireEvent.change(sill, { target: { value: '-1' } })
+    fireEvent.blur(sill)
+    expect(getRoom(LIVING_ROOM_ID).windows[0].sill).toBe(0) // not below the floor
+  })
+
+  it('has no sill on a door', () => {
+    render(<Sidebar />)
+    fireEvent.click(within(screen.getByText('Doorways').parentElement).getByRole('button', { name: '+ Add' }))
+    expect(screen.queryByRole('spinbutton', { name: 'Sill height' })).not.toBeInTheDocument()
   })
 
   it('shows doors and windows on an interior wall with a position slider each, and a flip checkbox for the door', () => {

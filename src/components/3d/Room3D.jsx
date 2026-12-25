@@ -18,6 +18,7 @@ import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
+import { DEFAULT_SILL } from '../../constants/openings'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -29,7 +30,6 @@ import {
 } from '../../utils/pictureGeometry'
 
 const DOOR_HEIGHT = 2.1
-const WINDOW_SILL = 0.9
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
 const SLAB_SINK = 0.003 // the slab's top sits this far under the room's floor, so the two surfaces don't flicker
@@ -420,7 +420,7 @@ function computeOpenings(length, doors, windows) {
     const end = Math.min(length, start + w)
     // tall windows push the sill down rather than getting truncated
     const requestedHeight = Math.min(win.height, WALL_HEIGHT)
-    const top = Math.min(WALL_HEIGHT, WINDOW_SILL + requestedHeight)
+    const top = Math.min(WALL_HEIGHT, (win.sill ?? DEFAULT_SILL) + requestedHeight)
     const bottom = Math.max(0, top - requestedHeight)
     openings.push({ start, end, bottom, top, type: 'window', id: win.id })
   })

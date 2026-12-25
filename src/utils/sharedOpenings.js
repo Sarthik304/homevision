@@ -8,7 +8,7 @@ import { findFlushWalls } from './sharedDoors'
 import { openingRange } from './wallPlan2d'
 
 // what a shared doorway or window has in common in both rooms (its place along each wall is worked out, not copied)
-export const SHARED_FIELDS = { doors: ['width', 'flip'], windows: ['width', 'height'] }
+export const SHARED_FIELDS = { doors: ['width', 'flip', 'preset'], windows: ['width', 'height', 'sill', 'preset'] }
 export const OPENING_KINDS = Object.keys(SHARED_FIELDS)
 
 const FIT_TOLERANCE = 0.02 // metres: how far an opening may overhang a neighbour's stretch of the wall and still be through to it

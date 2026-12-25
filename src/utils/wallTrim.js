@@ -11,6 +11,7 @@ export const FRAME_PROUD = 0.015
 export const SILL_PROUD = 0.05
 export const SILL_HEIGHT = 0.03
 const EPS = 1e-6
+const FLOOR_REACH = 0.05 // a window whose bottom is lower than this comes down to the floor
 
 // the parts of [from, to] that no gap in `gaps` ([[start, end], ...]) covers
 export function leftOver(from, to, gaps) {
@@ -34,8 +35,10 @@ export function wallTrimPieces(length, openings, [from, to]) {
   const hi = Math.min(length, to)
   if (hi - lo < EPS) return []
   const inside = (o) => o.end > lo && o.start < hi
-  const doors = openings.filter((o) => o.type === 'door' && inside(o))
-  const windows = openings.filter((o) => o.type === 'window' && inside(o))
+  // a window that comes down to the floor (a French window) is framed like a door: no sill under it, no skirting across it
+  const toFloor = (o) => o.type === 'door' || o.bottom < FLOOR_REACH
+  const doors = openings.filter((o) => toFloor(o) && inside(o))
+  const windows = openings.filter((o) => !toFloor(o) && inside(o))
   const pieces = []
 
   // skirting runs between the doors' frames (a door has no skirting across it)

@@ -12,6 +12,7 @@ import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { tidyRooms } from '../utils/tidyRooms'
 import { clampStair, newStair } from '../utils/stairs'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
+import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
@@ -36,8 +37,9 @@ const patchItem = (id, updates) => (list) => list.map((item) => (item.id === id 
 const dropItem = (id) => (list) => list.filter((item) => item.id !== id)
 
 // a fresh door / window in the middle of its wall
-const newDoor = () => ({ id: nextId(), offset: 0.5, width: 0.9 })
-const newWindow = () => ({ id: nextId(), offset: 0.5, width: 1.2, height: 1.2 })
+// a new door or window: of a named preset (constants/openings.js) in the unit the plan is shown in, else the plain one
+const newDoor = (preset, unit) => ({ id: nextId(), offset: 0.5, width: 0.9, ...doorFields(preset, unit) })
+const newWindow = (preset, unit) => ({ id: nextId(), offset: 0.5, width: 1.2, height: 1.2, ...windowFields(preset, unit) })
 
 // Doors, windows and pictures go on a wall that is either one of a room's boundary walls (named by its key, 'top'…) or an
 // interior wall (named by its id), and are found again by their own id alone. A boundary wall's are kept in the room's own
@@ -563,11 +565,11 @@ const useHouseStore = create((set, get) => ({
 
   // doors, windows and pictures: `wall` is a boundary wall's key or an interior wall's id (see addToWall). A door or window on
   // a wall two rooms share is one opening through both halves of it, added, changed and removed together
-  addDoor: (roomId, wall) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'doors', newDoor()) })),
+  addDoor: (roomId, wall, preset) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'doors', newDoor(preset, state.unit)) })),
   updateDoor: (roomId, doorId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'doors', doorId, updates) })),
   removeDoor: (roomId, doorId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'doors', doorId) })),
 
-  addWindow: (roomId, wall) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'windows', newWindow()) })),
+  addWindow: (roomId, wall, preset) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'windows', newWindow(preset, state.unit)) })),
   updateWindow: (roomId, windowId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'windows', windowId, updates) })),
   removeWindow: (roomId, windowId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'windows', windowId) })),
 

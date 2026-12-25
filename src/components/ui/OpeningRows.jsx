@@ -1,10 +1,13 @@
 import DimensionInput from './DimensionInput'
+import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { radius } from '../../theme'
-import { flexRow } from './uiStyles'
+import { flexRow, textInputStyle } from './uiStyles'
+import { DEFAULT_SILL, presetText } from '../../constants/openings'
 
 // The rows of doors, windows and pictures on a wall, as they appear both in the sidebar and in the 3D view's wall popup.
 
-const dimensionInputStyle = (color, width, grow) => ({
+const dimensionInputStyle = (color, width, grow, minHeight) => ({
+  ...(minHeight ? { minHeight } : {}),
   width,
   padding: '4px 6px',
   fontSize: 12,
@@ -14,6 +17,23 @@ const dimensionInputStyle = (color, width, grow) => ({
   color: color.text,
   ...(grow ? { flex: 1 } : {}),
 })
+
+// Which kind of door or window the next "+ Add" puts in, each named with the size it usually is in the plan's unit
+// ("Main door · 3.5 ft"). `tall` writes a window's height too. `compact`, for a narrow popup, gives just the names (the
+// size is there on the row once one is added).
+export function PresetPicker({ presets, value, onChange, label, tall = false, compact = false, color, unit }) {
+  const touch = useIsTouchScreen()
+  const style = { ...textInputStyle(color), ...(compact ? { fontSize: 12, padding: '6px 4px' } : {}), ...(touch ? { minHeight: 44 } : {}) }
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} style={style}>
+      {presets.map((p) => (
+        <option key={p.key} value={p.key}>
+          {compact ? p.label : presetText(p, unit, tall)}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 // the shared look of one item row (a picture, door or window)
 export function ItemCard({ color, children }) {
@@ -25,11 +45,11 @@ export function ItemCard({ color, children }) {
 }
 
 // a small "W" / "H" / "Off floor" caption followed by its dimension field (named `name` to a screen reader, else by its caption)
-export function DimensionField({ caption, name = caption, valueMeters, min, width, grow = false, onCommit, color, unit }) {
+export function DimensionField({ caption, name = caption, valueMeters, min, width, grow = false, minHeight, onCommit, color, unit }) {
   return (
     <>
       <span style={{ color: color.muted, fontSize: 11 }}>{caption}</span>
-      <DimensionInput label={name} valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width, grow)} />
+      <DimensionInput label={name} valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width, grow, minHeight)} />
     </>
   )
 }
@@ -66,22 +86,36 @@ export function OffsetSlider({ item, onUpdate, color }) {
   )
 }
 
-// One door or window already cut into a wall: its width (and height, when `minHeight` is given: windows), a remove button,
+// One door or window already cut into a wall: its width (and height and sill, when `minHeight` is given: windows), a remove button,
 // for a door whether it opens the other way (`flippable`), and where along the wall it is. The sidebar names the wall
 // it is on (`title`) and shows the unit; the 3D view's popup is for one wall and is tighter (`compact`).
-export function OpeningItemRow({ item, title = null, onUpdate, onRemove, minWidth, minHeight, flippable, showPosition = false, compact = false, removeLabel, color, unit }) {
+export function OpeningItemRow({ item, title = null, label = null, onUpdate, onRemove, minWidth, minHeight, flippable, showPosition = false, compact = false, removeLabel, color, unit }) {
+  const touch = useIsTouchScreen()
   const field = { color, unit, width: compact ? 44 : 48 }
   return (
     <ItemCard color={color}>
+      {title == null && label && <span style={{ color: color.muted, fontSize: 11 }}>{label}</span>}
+      {title != null && (
+        <div style={flexRow}>
+          <span style={{ flex: 1, color: color.text }}>{title}</span>
+          <RemoveItemButton label={removeLabel} onClick={() => onRemove(item.id)} color={color} />
+        </div>
+      )}
       <div style={flexRow}>
-        {title != null && <span style={{ flex: 1, color: color.text }}>{title}</span>}
         <DimensionField {...field} caption="W" name="Width" grow={title == null && !compact} min={minWidth} valueMeters={item.width} onCommit={(meters) => onUpdate(item.id, { width: meters })} />
         {minHeight != null && (
           <DimensionField {...field} caption="H" name="Height" min={minHeight} valueMeters={item.height} onCommit={(meters) => onUpdate(item.id, { height: meters })} />
         )}
         {!compact && <span style={{ color: color.muted }}>{unit}</span>}
-        <RemoveItemButton label={removeLabel} onClick={() => onRemove(item.id)} color={color} />
+        {title == null && <RemoveItemButton label={removeLabel} onClick={() => onRemove(item.id)} color={color} />}
       </div>
+
+      {minHeight != null && (
+        <div style={flexRow}>
+          <DimensionField {...field} minHeight={touch ? 44 : undefined} caption="Sill" name="Sill height" min={0} valueMeters={item.sill ?? DEFAULT_SILL} onCommit={(meters) => onUpdate(item.id, { sill: meters })} />
+          <span style={{ color: color.muted, fontSize: 11 }}>{unit} up from the floor</span>
+        </div>
+      )}
 
       {flippable && (
         <label style={{ ...flexRow, color: color.muted, fontSize: 11, cursor: 'pointer' }}>

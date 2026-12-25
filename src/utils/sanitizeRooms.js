@@ -3,6 +3,7 @@ import { L_WALL_KEYS, RECT_WALL_KEYS } from '../constants/lshape'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { MAX_LEVELS } from '../constants/levels'
 import { clampStair } from './stairs'
+import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/openings'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -37,10 +38,19 @@ function cleanOpening(item, { height = false } = {}) {
   }
 }
 
+// the preset a door or window was made from, when it is one we still have (else it is a plain door or window)
+const presetOr = (value, presets) => (presets.some((p) => p.key === value) ? value : undefined)
+
 // a door: the opening, and whether it opens the other way (only ever true; absent means the usual way)
 function cleanDoor(door) {
-  const { flip, ...rest } = cleanOpening(door)
-  return flip === true ? { ...rest, flip: true } : rest
+  const { flip, preset, ...rest } = cleanOpening(door)
+  return { ...rest, ...(presetOr(preset, DOOR_PRESETS) ? { preset } : {}), ...(flip === true ? { flip: true } : {}) }
+}
+
+// a window: the opening and its height, how far up the wall it starts (absent means the usual 3 ft) and its preset
+function cleanWindow(win) {
+  const { sill, preset, ...rest } = cleanOpening(win, { height: true })
+  return { ...rest, ...(presetOr(preset, WINDOW_PRESETS) ? { preset } : {}), ...(isNumber(sill) ? { sill: numberIn(sill, 0, MAX_SIZE, DEFAULT_SILL) } : {}) }
 }
 
 function cleanPictures(list, { wallKeys }) {
@@ -63,7 +73,7 @@ function cleanInteriorWall(wall) {
     y2: numberIn(wall.y2, -MAX_COORD, MAX_COORD, 0),
     thickness: numberIn(wall.thickness, 0.02, 1, 0.1),
     doors: objects(wall.doors).map(cleanDoor),
-    windows: objects(wall.windows).map((w) => cleanOpening(w, { height: true })),
+    windows: objects(wall.windows).map(cleanWindow),
     pictures: cleanPictures(wall.pictures, {}),
   }
 }
@@ -106,7 +116,7 @@ function cleanRoom(room) {
     walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
     wallColors: isObject(room.wallColors) ? room.wallColors : {},
     doors: objects(room.doors).map((d) => ({ ...cleanDoor(d), wall: wallOr(d.wall, wallKeys) })),
-    windows: objects(room.windows).map((w) => ({ ...cleanOpening(w, { height: true }), wall: wallOr(w.wall, wallKeys) })),
+    windows: objects(room.windows).map((w) => ({ ...cleanWindow(w), wall: wallOr(w.wall, wallKeys) })),
     pictures: cleanPictures(room.pictures, { wallKeys }),
     interiorWalls: objects(room.interiorWalls).map(cleanInteriorWall),
     furniture: objects(room.furniture).map(cleanFurniture),

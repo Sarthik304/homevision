@@ -17,7 +17,8 @@ import { choiceButtonStyle, smallSolidButtonStyle, textInputStyle } from './uiSt
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
 import AreaSummary from './AreaSummary'
-import { OpeningItemRow } from './OpeningRows'
+import { OpeningItemRow, PresetPicker } from './OpeningRows'
+import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 
 const getSectionHeader = (color) => ({
@@ -155,35 +156,40 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
   )
 }
 
-function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
+function OpeningList({ title, items, presets, tall, firstPreset, availableWalls, onAdd, onUpdate, onRemove, wallChoice, setWallChoice, minWidth, minHeight, showPosition, flippable, color, unit }) {
   const fieldLabel = getFieldLabel(color)
   const inputStyle = textInputStyle(color)
+  const [preset, setPreset] = useState(firstPreset)
+  const reach = useIsTouchScreen() ? { minHeight: 44 } : {} // a fingertip's height, where there is a finger
 
   return (
     <div>
       <label style={fieldLabel}>{title}</label>
 
       {availableWalls.length > 0 ? (
-        <div style={{ display: 'flex', gap: 6 }}>
-          <select
-            aria-label={`Wall for the new ${title.toLowerCase()}`}
-            value={wallChoice}
-            onChange={(e) => setWallChoice(e.target.value)}
-            style={{ ...inputStyle, flex: 1 }}
-          >
-            {availableWalls.map((key) => (
-              <option key={key} value={key}>
-                {WALL_LABELS[key]} wall
-              </option>
-            ))}
-          </select>
-          <button
-            className="pixel-btn"
-            onClick={() => onAdd(wallChoice)}
-            style={smallSolidButtonStyle(color, '0 12px')}
-          >
-            + Add
-          </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <PresetPicker presets={presets} value={preset} onChange={setPreset} label={`Kind of ${title === 'Windows' ? 'window' : 'door'} to add`} tall={tall} color={color} unit={unit} />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <select
+              aria-label={`Wall for the new ${title.toLowerCase()}`}
+              value={wallChoice}
+              onChange={(e) => setWallChoice(e.target.value)}
+              style={{ ...inputStyle, ...reach, flex: 1 }}
+            >
+              {availableWalls.map((key) => (
+                <option key={key} value={key}>
+                  {WALL_LABELS[key]} wall
+                </option>
+              ))}
+            </select>
+            <button
+              className="pixel-btn"
+              onClick={() => onAdd(wallChoice, preset)}
+              style={{ ...smallSolidButtonStyle(color, '0 12px'), ...reach }}
+            >
+              + Add
+            </button>
+          </div>
         </div>
       ) : (
         <div style={{ fontSize: 11, color: color.muted }}>No walls to place one on.</div>
@@ -195,7 +201,7 @@ function OpeningList({ title, items, availableWalls, onAdd, onUpdate, onRemove, 
             <OpeningItemRow
               key={item.id}
               item={item}
-              title={WALL_LABELS[item.wall]}
+              title={[presetLabel(presets, item), WALL_LABELS[item.wall]].filter(Boolean).join(' · ')}
               onUpdate={onUpdate}
               onRemove={onRemove}
               minWidth={minWidth}
@@ -886,8 +892,10 @@ export default function Sidebar() {
           <OpeningList
             title="Doorways"
             items={selectedRoom.doors}
+            presets={DOOR_PRESETS}
+            firstPreset="bedroom"
             availableWalls={availableWalls}
-            onAdd={(wall) => addDoor(selectedRoom.id, wall)}
+            onAdd={(wall, preset) => addDoor(selectedRoom.id, wall, preset)}
             onUpdate={(id, updates) => updateDoor(selectedRoom.id, id, updates)}
             onRemove={(id) => removeDoor(selectedRoom.id, id)}
             wallChoice={doorWall}
@@ -902,8 +910,11 @@ export default function Sidebar() {
           <OpeningList
             title="Windows"
             items={selectedRoom.windows}
+            presets={WINDOW_PRESETS}
+            tall
+            firstPreset="standard"
             availableWalls={availableWalls}
-            onAdd={(wall) => addWindow(selectedRoom.id, wall)}
+            onAdd={(wall, preset) => addWindow(selectedRoom.id, wall, preset)}
             onUpdate={(id, updates) => updateWindow(selectedRoom.id, id, updates)}
             onRemove={(id) => removeWindow(selectedRoom.id, id)}
             wallChoice={windowWall}
