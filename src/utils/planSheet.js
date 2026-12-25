@@ -3,6 +3,7 @@
 // (numbers, text, layout of the labels); the editor draws the picture and opens the page.
 import { getQuadPolygon, quadCornersOf } from '../constants/quad'
 import { toDisplayLength, formatLength } from './units'
+import { houseExtent } from './dimensionLines'
 
 const AREA_UNIT = { m: 'm²', yd: 'yd²', ft: 'sq ft', in: 'sq in' }
 
@@ -52,10 +53,7 @@ export function planAnnotations(rooms, view, unit) {
     lines: [room.name, `${formatLength(room.width, unit)} × ${formatLength(room.height, unit)}`, formatArea(roomArea(room), unit)],
   }))
 
-  const left = Math.min(...rooms.map((r) => r.x))
-  const right = Math.max(...rooms.map((r) => r.x + r.width))
-  const top = Math.min(...rooms.map((r) => r.y))
-  const bottom = Math.max(...rooms.map((r) => r.y + r.height))
+  const { left, right, top, bottom } = houseExtent(rooms) // where the rooms really reach, turned ones included
   const gap = 28 * view.pixelRatio // how far outside the plan the dimension lines sit
   const dimensions = [
     { from: [toX(left), toY(top) - gap], to: [toX(right), toY(top) - gap], text: formatLength(right - left, unit), vertical: false },

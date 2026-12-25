@@ -23,8 +23,10 @@ import { resizeFurnitureCorner } from '../../utils/furnitureGeometry'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
+import { DIMENSION_REACH, houseExtent } from '../../utils/dimensionLines'
 import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
+import DimensionLines from './DimensionLines'
 import RoomFlash from './RoomFlash'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -53,7 +55,11 @@ const MAX_ZOOM = 3
 const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
 // a phone has little room to spare, so the plan gets a thin margin instead of the roomy desktop one
 const PHONE_FIT_OPTIONS = { ...FIT_OPTIONS, margin: 12 }
-const fitOptions = () => (window.matchMedia?.('(pointer: coarse)').matches ? PHONE_FIT_OPTIONS : FIT_OPTIONS)
+const fitOptions = () => {
+  const base = window.matchMedia?.('(pointer: coarse)').matches ? PHONE_FIT_OPTIONS : FIT_OPTIONS
+  // with the dimension lines showing, the plan keeps clear of them
+  return useHouseStore.getState().dimensionLines ? { ...base, margin: Math.max(base.margin ?? 40, DIMENSION_REACH + 12) } : base
+}
 const ZOOM_STEP = 1.15
 const HANDLE_SIZE = 9 // px, edge resize handle size
 const EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', left: 'ew-resize', right: 'ew-resize' }
@@ -758,15 +764,16 @@ const selectFloorPlanState = (s) => ({
   darkMode: s.darkMode,
   unit: s.unit,
   roomLabels: s.roomLabels,
+  dimensionLines: s.dimensionLines,
 })
 
 export default function FloorPlanEditor() {
-  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels } = useHouseStore(useShallow(selectFloorPlanState))
+  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels, dimensionLines } = useHouseStore(useShallow(selectFloorPlanState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
     updateInteriorWall, selectBoundaryWall, selectFurniture, updateFurniture, removeFurniture, updateQuadCorner,
-    setViewCenter, toggleRoomLabels,
+    setViewCenter, toggleRoomLabels, toggleDimensionLines,
   } = useHouseStore.getState()
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
@@ -798,6 +805,11 @@ export default function FloorPlanEditor() {
   shiftHeldRef.current = isShiftHeld
   const stageRef = useRef(null)
   const labelsRef = useRef(null)
+  // where a room being dragged is right now: the room itself only moves in the store when it is let go (so that it
+  // can snap and tidy its doorways first), but its name and measurements follow it as it goes
+  const [dragPreview, setDragPreview] = useState(null)
+  const previewRooms = useMemo(() => (dragPreview ? rooms.map((r) => (r.id === dragPreview.id ? { ...r, x: dragPreview.x, y: dragPreview.y } : r)) : rooms), [rooms, dragPreview])
+  const dimensionsRef = useRef(null)
   const stageScaleRef = useRef(stageScale) // mirrors state for the native touch listeners' stable closures
   const stagePosRef = useRef(stagePos)
   stageScaleRef.current = stageScale
@@ -857,19 +869,28 @@ export default function FloorPlanEditor() {
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return
     const selfAABB = getRoomAABB(room)
-    if (!selfAABB) return
     const centerX = (e.target.x() - PADDING) / SCALE
     const centerY = (e.target.y() - PADDING) / SCALE
+    if (!selfAABB) {
+      showDragged(room, centerX - room.width / 2, centerY - room.height / 2) // turned off the grid: no snapping
+      return
+    }
     const rawX = centerX - selfAABB.width / 2
     const rawY = centerY - selfAABB.height / 2
     const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
     const snapped = getSnappedPosition(selfAABB, others, rawX, rawY)
     e.target.x((snapped.x + selfAABB.width / 2) * SCALE + PADDING)
     e.target.y((snapped.y + selfAABB.height / 2) * SCALE + PADDING)
+    showDragged(room, snapped.x + selfAABB.width / 2 - room.width / 2, snapped.y + selfAABB.height / 2 - room.height / 2)
+  }
+
+  function showDragged(room, x, y) {
+    setDragPreview((previous) => (previous && previous.id === room.id && previous.x === x && previous.y === y ? previous : { id: room.id, x, y }))
   }
 
   function handleDragEnd(e, roomId) {
     if (e.target !== e.currentTarget) return
+    setDragPreview(null)
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return
     const selfAABB = getRoomAABB(room)
@@ -1643,6 +1664,18 @@ export default function FloorPlanEditor() {
     if (!inSight) resetView()
   }, [revealRoomId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // turning the dimension lines on brings them into sight when they would sit off the edge of the canvas
+  const framedDimensions = useRef(dimensionLines)
+  useEffect(() => {
+    if (framedDimensions.current === dimensionLines) return
+    framedDimensions.current = dimensionLines
+    if (!dimensionLines || rooms.length === 0) return
+    const house = houseExtent(rooms)
+    const left = (house.left * SCALE + PADDING) * stageScale + stagePos.x - DIMENSION_REACH
+    const top = (house.top * SCALE + PADDING) * stageScale + stagePos.y - DIMENSION_REACH
+    if (left < 0 || top < 0) resetView()
+  }, [dimensionLines]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const layoutVersion = useHouseStore((s) => s.layoutVersion)
   const framedLayout = useRef(layoutVersion)
   useEffect(() => {
@@ -1660,9 +1693,11 @@ export default function FloorPlanEditor() {
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
     labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
+    dimensionsRef.current?.visible(false)
     stage.draw()
     const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
     labelsRef.current?.visible(true)
+    dimensionsRef.current?.visible(true)
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -1677,13 +1712,15 @@ export default function FloorPlanEditor() {
     return { picture, ctx, fit }
   }
 
-  // downloads the whole plan as a PNG (with each room's name and size on it, when those are showing on the plan)
+  // downloads the whole plan as a PNG (with each room's name and size on it, and the house's width and depth,
+  // when those are showing on the plan)
   function savePlanImage() {
     if (!stageRef.current || rooms.length === 0) return
     const { picture, ctx, fit } = renderPlanPicture(48)
-    if (roomLabels) {
+    if (roomLabels || dimensionLines) {
       const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
-      paintAnnotations(ctx, { labels: planAnnotations(rooms, view, unit).labels, dimensions: [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+      const { labels, dimensions } = planAnnotations(rooms, view, unit)
+      paintAnnotations(ctx, { labels: roomLabels ? labels : [], dimensions: dimensionLines ? dimensions : [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
     }
     const link = document.createElement('a')
     link.href = picture.toDataURL('image/png')
@@ -1920,7 +1957,8 @@ export default function FloorPlanEditor() {
             )
           })}
 
-          {roomLabels && <RoomLabels ref={labelsRef} rooms={rooms} unit={unit} zoom={stageScale} color={color} />}
+          {roomLabels && <RoomLabels ref={labelsRef} rooms={previewRooms} unit={unit} zoom={stageScale} color={color} />}
+          {dimensionLines && <DimensionLines ref={dimensionsRef} rooms={previewRooms} selectedRoomIds={selectedRoomIds} unit={unit} zoom={stageScale} color={color} showRoomLabels={roomLabels} />}
 
           {/* where the stairs below come up through this floor, drawn over the rooms so the opening can be left clear */}
           {guideRooms.flatMap((room) =>
@@ -2136,6 +2174,9 @@ export default function FloorPlanEditor() {
         )}
         <ZoomButton title={roomLabels ? 'Hide room names and sizes' : 'Show room names and sizes'} onClick={toggleRoomLabels} color={color} pressed={roomLabels}>
           Aa
+        </ZoomButton>
+        <ZoomButton title={dimensionLines ? 'Hide measurements' : 'Show measurements: the house, and the walls of the selected rooms'} onClick={toggleDimensionLines} color={color} pressed={dimensionLines}>
+          ↔
         </ZoomButton>
         <ZoomButton title="Reset view" onClick={resetView} color={color}>
           ⤢

@@ -37,6 +37,21 @@ await step('the Aa button hides them, and the choice is kept after a reload', as
   return hidden && keptHidden && (await planTexts()).length > 0
 })
 
+// ---- measurements on the plan: the house's width and depth, and the walls of the selected rooms
+const lengthTexts = async () => (await planTexts()).filter((t) => /^[\d.]+ ft$/.test(t))
+await step('the measurements button writes the house\'s width and depth, keeps them after a reload, and hides them again', async () => {
+  const before = (await lengthTexts()).length
+  await page.getByRole('button', { name: /Show measurements/ }).click(); await page.waitForTimeout(400)
+  const house = (await lengthTexts()).length
+  await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500)
+  const withRoom = (await lengthTexts()).length
+  await page.reload(); await page.waitForTimeout(2000)
+  const kept = (await lengthTexts()).length
+  await page.getByRole('button', { name: 'Hide measurements' }).click(); await page.waitForTimeout(300)
+  const gone = (await lengthTexts()).length
+  return before === 0 && house === 2 && withRoom > house && kept === 2 && gone === 0 ? `${house} for the house, ${withRoom} with a room selected` : `${before}/${house}/${withRoom}/${kept}/${gone}`
+})
+
 // ---- adding a room: a tidy size, on free space, selected, and in sight
 await step('"+ Add room" adds a 12 ft room on free space, selected and in view', async () => {
   await page.getByRole('button', { name: '+ Add room' }).click(); await page.waitForTimeout(800)

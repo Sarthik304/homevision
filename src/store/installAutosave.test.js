@@ -54,6 +54,12 @@ describe('installAutosave', () => {
     expect(readAutosave()).toMatchObject({ roomLabels: false })
   })
 
+  it('also saves whether the dimension lines are showing', () => {
+    useHouseStore.getState().toggleDimensionLines()
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ dimensionLines: true })
+  })
+
   it('does not save for changes that are not part of the house', () => {
     useHouseStore.getState().selectRoom(1)
     useHouseStore.getState().setActiveView('3d')

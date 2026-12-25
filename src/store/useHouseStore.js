@@ -248,12 +248,15 @@ const useHouseStore = create((set, get) => ({
   darkMode: saved?.darkMode ?? false,
   lightTone: saved?.lightTone ?? DEFAULT_LIGHT_TONE, // colour of the light in 3D: 'neutral' | 'warm' | 'cold' (see utils/lighting.js)
   roomLabels: saved?.roomLabels ?? true, // write each room's name and size on the 2D plan
+  dimensionLines: saved?.dimensionLines ?? false, // measure the house, and the walls of the selected rooms, on the 2D plan
   unit: saved?.unit ?? 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
   viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
   toggleDarkMode: () => set((state) => ({ darkMode: !state.darkMode })),
 
   toggleRoomLabels: () => set((state) => ({ roomLabels: !state.roomLabels })),
+
+  toggleDimensionLines: () => set((state) => ({ dimensionLines: !state.dimensionLines })),
 
   setLightTone: (tone) => {
     if (isLightTone(tone)) set({ lightTone: tone })

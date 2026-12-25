@@ -18,6 +18,16 @@ function getRoom(id) {
   return useHouseStore.getState().rooms.find((r) => r.id === id)
 }
 
+describe('toggleDimensionLines', () => {
+  it('starts off and flips the measurements on the plan on and off', () => {
+    expect(useHouseStore.getState().dimensionLines).toBe(false)
+    useHouseStore.getState().toggleDimensionLines()
+    expect(useHouseStore.getState().dimensionLines).toBe(true)
+    useHouseStore.getState().toggleDimensionLines()
+    expect(useHouseStore.getState().dimensionLines).toBe(false)
+  })
+})
+
 describe('toggleRoomLabels', () => {
   it('starts on and flips the names and sizes on the plan off and on', () => {
     expect(useHouseStore.getState().roomLabels).toBe(true)

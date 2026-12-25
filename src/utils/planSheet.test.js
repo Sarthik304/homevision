@@ -67,6 +67,12 @@ describe('planAnnotations', () => {
     expect(down.from[0]).toBeLessThan((40 * 2 + 10) * 2) // left of the plan's left edge
   })
 
+  it('measures a room turned a quarter-turn by where it really reaches', () => {
+    const { dimensions } = planAnnotations([room({ rotation: 90 })], view, 'm') // 4 x 3 turned: 3 across, 4 down
+    expect(dimensions[0].text).toBe('3.0m')
+    expect(dimensions[1].text).toBe('4.0m')
+  })
+
   it('has nothing to say for an empty house', () => {
     expect(planAnnotations([], view, 'm')).toEqual({ labels: [], dimensions: [] })
   })

@@ -45,6 +45,16 @@ describe('autosave', () => {
     expect(readAutosave().roomLabels).toBe(true)
   })
 
+  it('brings back whether the dimension lines are showing, which is off for an old save', () => {
+    writeAutosave({ ...house(), dimensionLines: true })
+    expect(readAutosave().dimensionLines).toBe(true)
+    writeAutosave({ ...house(), dimensionLines: false })
+    expect(readAutosave().dimensionLines).toBe(false)
+
+    localStorage.setItem('homevision:autosave', JSON.stringify({ rooms: [] })) // saved before the dimension lines existed
+    expect(readAutosave().dimensionLines).toBe(false)
+  })
+
   it('can be cleared', () => {
     writeAutosave(house())
     clearAutosave()
