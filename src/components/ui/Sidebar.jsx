@@ -1,5 +1,5 @@
 import { HexColorPicker } from 'react-colorful'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
@@ -11,6 +11,7 @@ import DimensionInput from './DimensionInput'
 import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
+import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { choiceButtonStyle, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
@@ -436,12 +437,38 @@ export default function Sidebar() {
   const sidePanel = useIsLandscapePhone()
   const [mobileOpen, setMobileOpen] = useState(false)
 
+  const keepClosed = useRef(false) // set when a room is added from the sheet: it folds away to show the room, and stays down
   // opens the drawer automatically when a room gets selected on the 2D plan. Not in 3D: there, double-
   // tapping a wall selects its room and opens a popup the drawer would cover. Not in the side panel
   // either: it would slide over half the plan on every tap, so there it opens from the ⚙ button
   useEffect(() => {
+    if (keepClosed.current) {
+      keepClosed.current = false
+      return
+    }
     if (isMobile && !sidePanel && selectedRoomId && activeView === '2d') setMobileOpen(true)
   }, [isMobile, sidePanel, selectedRoomId, activeView])
+
+  // a room just added is ready to be named: its name field takes focus (not on a touch screen, where that would
+  // raise the keyboard over the plan before you have seen the new room)
+  const touchScreen = useIsTouchScreen()
+  const nameField = useRef(null)
+  const [renameNext, setRenameNext] = useState(false)
+  useEffect(() => {
+    if (!renameNext || !nameField.current) return
+    nameField.current.focus()
+    nameField.current.select()
+    setRenameNext(false)
+  }, [renameNext, selectedRoomId])
+  const addAndRename = (add) => {
+    add()
+    setRenameNext(!touchScreen)
+    if (isMobile && !sidePanel) {
+      // the bottom sheet covers most of the plan: fold it away so the new room can be seen where it landed
+      keepClosed.current = true
+      setMobileOpen(false)
+    }
+  }
 
   useEffect(() => {
     if (activeView === '3d') setMobileOpen(false)
@@ -681,10 +708,10 @@ export default function Sidebar() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <button className="pixel-btn" onClick={() => addRoom(newRoomShape)} style={secondaryButton}>
+          <button className="pixel-btn" onClick={() => addAndRename(() => addRoom(newRoomShape))} style={secondaryButton}>
             + Add room
           </button>
-          <button className="pixel-btn" onClick={addFloor} style={secondaryButton}>
+          <button className="pixel-btn" onClick={() => addAndRename(addFloor)} style={secondaryButton}>
             + Add open area (no walls)
           </button>
           <button
@@ -715,6 +742,7 @@ export default function Sidebar() {
           <div>
             <label style={fieldLabel}>Room name</label>
             <input
+              ref={nameField}
               aria-label="Room name"
               value={selectedRoom.name}
               onChange={(e) => updateRoom(selectedRoom.id, { name: e.target.value })}

@@ -196,6 +196,16 @@ describe('adding and removing rooms', () => {
     expect(useHouseStore.getState().rooms).toHaveLength(before + 1)
   })
 
+  it('a room just added has its name field focused and selected, ready to be renamed', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add room' }))
+
+    const field = screen.getByLabelText('Room name')
+    expect(document.activeElement).toBe(field)
+    expect(field.selectionStart).toBe(0)
+    expect(field.selectionEnd).toBe(field.value.length)
+  })
+
   it('"+ Add open area (no walls)" appends a room with every wall off', () => {
     render(<Sidebar />)
     fireEvent.click(screen.getByRole('button', { name: '+ Add open area (no walls)' }))

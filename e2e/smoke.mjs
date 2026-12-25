@@ -49,10 +49,14 @@ await step('"+ Add room" adds a 12 ft room on free space, selected and in view',
     return { x: at.x, y: at.y, width: stage.width(), height: stage.height() }
   })
   const selected = await page.getByText(/EDIT: ROOM \d+/i).count()
-  return found && found.x > 0 && found.y > 0 && found.x < found.width && found.y < found.height && selected > 0 ? 'on screen, selected' : false
+  const flashed = await page.evaluate(() => window.Konva.stages[0].find('.room-flash').length) // (the highlight fades out over a second)
+  const renameReady = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Room name')
+  await page.waitForTimeout(1300)
+  const flashGone = (await page.evaluate(() => window.Konva.stages[0].find('.room-flash').length)) === 0
+  return found && found.x > 0 && found.y > 0 && found.x < found.width && found.y < found.height && selected > 0 && flashed === 1 && flashGone && renameReady ? 'on screen, selected, highlighted, name ready to edit' : false
 })
 await step('the new room can be undone', async () => {
-  await page.keyboard.press('Control+z'); await page.waitForTimeout(400)
+  await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(400) // (the shortcut would undo typing in the name field, which has the focus)
   return (await planTexts()).every((t) => !/^Room \d+$/.test(t))
 })
 
@@ -61,11 +65,11 @@ await step('the zoom buttons switch off at 300% and at 25%, and come back on', a
   const zoomIn = page.getByRole('button', { name: 'Zoom in' })
   const zoomOut = page.getByRole('button', { name: 'Zoom out' })
   for (let i = 0; i < 30 && (await zoomIn.isEnabled()); i++) await zoomIn.click()
-  const atMax = !(await zoomIn.isEnabled()) && (await zoomOut.isEnabled()) && (await page.getByText('300%').count()) > 0
+  const atMax = !(await zoomIn.isEnabled()) && (await zoomOut.isEnabled()) && (await page.getByText('300%').count()) > 0 && (await page.getByText('max', { exact: true }).isVisible()) && /Already as close/.test(await zoomIn.getAttribute('title'))
   await zoomOut.click()
   const backOn = await zoomIn.isEnabled()
   for (let i = 0; i < 40 && (await zoomOut.isEnabled()); i++) await zoomOut.click()
-  const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0
+  const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0 && (await page.getByText('min', { exact: true }).isVisible()) && /Already as far/.test(await zoomOut.getAttribute('title'))
   await page.getByRole('button', { name: 'Reset view' }).click(); await page.waitForTimeout(400) // (back to the framing the next steps expect)
   return atMax && backOn && atMin ? '300% and 25%' : false
 })
@@ -330,6 +334,20 @@ await step('phone: one finger drags the plan, and double-tap-and-drag selects ro
   const planStayed = afterBox.x === panned.x && afterBox.y === panned.y && afterBox.draggable // the box did not pan the plan, and panning is back
   if (!(dragged && chip && planStayed && all)) throw new Error(JSON.stringify({ dragged, chip, planStayed, all })) // (so a failure says which part)
   return `${chip.match(/\d+/)[0]} rooms in the box, ${all.match(/\d+/)[0]} on a double-tap`
+})
+await step('phone: adding a room folds the settings sheet away, and the new room is in view', async () => {
+  await mobile.goto(BASE); await mobile.waitForTimeout(2500)
+  await mobile.getByRole('button', { name: 'Open room properties' }).tap(); await mobile.waitForTimeout(600)
+  await mobile.getByRole('button', { name: '+ Add room' }).tap(); await mobile.waitForTimeout(900)
+  const folded = (await mobile.getByText('Room shape').count()) === 0 // (the sheet is gone, the plan is clear)
+  const at = await mobile.evaluate(() => {
+    const stage = window.Konva.stages[0]
+    const label = stage.find('Text').find((t) => /^Room \d+$/.test(t.text()))
+    const p = label?.getAbsolutePosition()
+    return p ? { x: p.x, y: p.y, width: stage.width(), height: stage.height() } : null
+  })
+  await mobile.evaluate(() => localStorage.removeItem('homevision:autosave')) // (the next steps start from the sample home again)
+  return folded && at && at.x > 0 && at.y > 0 && at.x < at.width && at.y < at.height ? 'sheet folded, room in view' : false
 })
 await step('phone: loads, opens the settings sheet, switches to 3D and into the walkthrough', async () => {
   await mobile.goto(BASE); await mobile.waitForTimeout(2500)

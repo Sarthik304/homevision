@@ -7,7 +7,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 ## What it does right now
 
 - **Starts with a sample home** — a 3-bedroom apartment (living room, open kitchen/dining, three bedrooms, toilets, deck) pre-built from a real floor plan drawn in feet (the app starts in feet; switch units from the navbar), with doors, windows and furniture. The 2D canvas shows just the plan — no room or furniture labels, so there's something to explore straight away. The 2D view opens framed on the whole house, and the ⤢ button re-frames it
-- **2D floor plan editor** — drag rooms to reposition them, resize via edge handles, pan and zoom the canvas
+- **2D floor plan editor** — drag rooms to reposition them, resize via edge handles, pan and zoom the canvas (the + and − buttons switch off, with a tooltip and a "max"/"min" note, at the 300% and 25% limits)
 - **Rectangle, L-shaped and four-sided rooms** — pick a shape when adding a room; L-shaped rooms get a draggable notch with its own resize handles, and four-sided ("Quad") rooms let you drag each of the four corners anywhere. Their walls meet in clean mitred corners at any angle, and where such a room sits flush against a neighbour (even a rotated one) the two share one wall instead of doubling it
 - **Rotation** — spin a room in 45° clicks via its drag handle, or type an exact degree in the sidebar
 - **Multi-select** — double-click (on a touch screen, double-tap) empty space to select every room on the floor, or double-click and drag a box over some rooms to select just those; shift-click rooms and shift-drag a box work too. Then drag any one of them to move the whole group together
@@ -19,7 +19,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Furniture** — drop in beds, sofas, tables, chairs, and wardrobes from presets, drag to reposition, resize by dragging a corner, or double-click (double-tap) a piece to type its exact width/depth/height
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
-- **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away, and the plan re-frames to show it if it landed off-screen
+- **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away with a brief highlight on the plan, its name ready to type over (on a computer; on a phone the settings sheet folds away so you can see where it landed, and ⚙ brings it back), and the plan re-frames to show it if it landed off-screen
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour and whether room names show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
@@ -129,7 +129,8 @@ src/
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
 │   │   ├── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
-│   │   └── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
+│   │   ├── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
+│   │   └── RoomFlash.jsx        # The brief highlight that fades over a room just added
 │   ├── ui/
 │   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), account controls (collapses to a menu on mobile)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)

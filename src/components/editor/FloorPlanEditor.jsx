@@ -25,6 +25,7 @@ import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
 import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
+import RoomFlash from './RoomFlash'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
@@ -715,12 +716,12 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
   )
 }
 
-function ZoomButton({ children, onClick, title, color, pressed, disabled }) {
+function ZoomButton({ children, onClick, title, hint, color, pressed, disabled }) {
   return (
     <button
       className="pixel-btn zoom-btn"
       onClick={onClick}
-      title={title}
+      title={hint ?? title}
       aria-label={title}
       aria-pressed={pressed}
       disabled={disabled}
@@ -777,6 +778,8 @@ export default function FloorPlanEditor() {
   const containerRef = useRef(null)
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 })
   const [stageScale, setStageScale] = useState(1)
+  const atMaxZoom = stageScale >= MAX_ZOOM - 1e-9 // the ends of the zoom range, for the buttons and the readout
+  const atMinZoom = stageScale <= MIN_ZOOM + 1e-9
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 })
   const [isShiftHeld, setIsShiftHeld] = useState(false)
   const [marquee, setMarquee] = useState(null) // rubber-band selection box, world-pixel space
@@ -1626,11 +1629,13 @@ export default function FloorPlanEditor() {
   // a whole new layout (opened from your designs, or started over) may sit anywhere: frame it
   // a room just added is brought into sight if it landed off-screen (the plan is re-framed to hold every room)
   const revealRoomId = useHouseStore((s) => s.revealRoomId)
+  const [flashRoomId, setFlashRoomId] = useState(null) // the room that is fading in its brief highlight
   useEffect(() => {
     if (!revealRoomId) return
     useHouseStore.setState({ revealRoomId: null })
     const room = rooms.find((r) => r.id === revealRoomId)
     if (!room) return
+    setFlashRoomId(revealRoomId)
     const box = getRoomAABB(room) ?? room
     const left = (box.x * SCALE + PADDING) * stageScale + stagePos.x
     const top = (box.y * SCALE + PADDING) * stageScale + stagePos.y
@@ -1890,6 +1895,19 @@ export default function FloorPlanEditor() {
                   onRotateEnd={handleFurnitureRotateEnd}
                 />
 
+                {flashRoomId === room.id && (
+                  <RoomFlash
+                    points={(isL
+                      ? getLPolygon(pixelW, pixelH, pixelNW, pixelNH)
+                      : isQuad
+                        ? getQuadPolygon(pixelCorners)
+                        : [{ x: 0, y: 0 }, { x: pixelW, y: 0 }, { x: pixelW, y: pixelH }, { x: 0, y: pixelH }]
+                    ).flatMap((p) => [p.x, p.y])}
+                    color={color.brand}
+                    onDone={() => setFlashRoomId(null)}
+                  />
+                )}
+
                 {isSelected && (
                   <Line
                     points={[pixelW / 2, 0, pixelW / 2, -ROTATE_HANDLE_DIST]}
@@ -2097,10 +2115,10 @@ export default function FloorPlanEditor() {
       >
         {!touchScreen && (
           <>
-            <ZoomButton title="Zoom in" onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color} disabled={stageScale >= MAX_ZOOM - 1e-9}>
+            <ZoomButton title="Zoom in" hint={atMaxZoom ? `Already as close as it goes (${MAX_ZOOM * 100}%)` : undefined} onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color} disabled={atMaxZoom}>
               +
             </ZoomButton>
-            <ZoomButton title="Zoom out" onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color} disabled={stageScale <= MIN_ZOOM + 1e-9}>
+            <ZoomButton title="Zoom out" hint={atMinZoom ? `Already as far out as it goes (${MIN_ZOOM * 100}%)` : undefined} onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color} disabled={atMinZoom}>
               −
             </ZoomButton>
             <div
@@ -2112,6 +2130,7 @@ export default function FloorPlanEditor() {
               }}
             >
               {Math.round(stageScale * 100)}%
+              <div style={{ visibility: atMaxZoom || atMinZoom ? 'visible' : 'hidden', fontWeight: 700 }}>{atMinZoom ? 'min' : 'max'}</div>
             </div>
           </>
         )}
