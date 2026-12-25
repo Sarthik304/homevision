@@ -416,6 +416,31 @@ describe('loadPublicDesign on a database without get_public_design', () => {
   })
 })
 
+describe('openPlanFile', () => {
+  it('loads the plan as the person\'s own: named, owned by no saved design yet, and not a shared one', () => {
+    useDesignsStore.setState({ activeDesignId: 'old', sharedDesign: { id: 'x', name: 'Theirs' } })
+    const rooms = [validRoom(1, 'Hall')]
+    useDesignsStore.getState().openPlanFile({ name: 'From a file', rooms })
+
+    expect(useHouseStore.getState().rooms).toBe(rooms)
+    const state = useDesignsStore.getState()
+    expect(state.activeDesignId).toBeNull()
+    expect(state.activeDesignName).toBe('From a file')
+    expect(state.sharedDesign).toBeNull()
+    expect(state.savedAt).toBeNull()
+  })
+
+  it('a later Save keeps the file\'s name', async () => {
+    useDesignsStore.getState().openPlanFile({ name: 'From a file', rooms: [validRoom(1, 'Hall')] })
+    mockFrom
+      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'From a file' }, error: null }))
+      .mockReturnValueOnce(chainable({ data: [], error: null }))
+    await useDesignsStore.getState().saveCurrentDesign(USER_ID)
+    expect(useDesignsStore.getState().activeDesignName).toBe('From a file')
+    expect(useDesignsStore.getState().activeDesignId).toBe('new-id')
+  })
+})
+
 describe('openPlanLink', () => {
   const { makePlanLink, packedPlanIn } = planLink
   const linkFor = async (name, rooms) => packedPlanIn((await makePlanLink({ name, rooms }, 'https://x.example/')).url)

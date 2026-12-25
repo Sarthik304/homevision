@@ -5,6 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import Modal from '../ui/Modal'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
+import { downloadPlanFile } from '../../utils/planFile'
 import { textInputStyle } from '../ui/uiStyles'
 import ShareActions from './ShareActions'
 
@@ -16,6 +17,7 @@ const DEFAULT_NAME = 'My floor plan'
 export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const user = useAuthStore((s) => s.user)
   const rooms = useHouseStore((s) => s.rooms)
+  const unit = useHouseStore((s) => s.unit)
   const knownName = useDesignsStore((s) => s.activeDesignName ?? s.sharedDesign?.name ?? null)
   const [name, setName] = useState(knownName ?? DEFAULT_NAME)
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
@@ -70,9 +72,22 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
               </p>
             </>
           )}
-          {made?.tooBig && <p style={{ ...note, color: color.danger }}>This plan is too big to fit in a link.</p>}
+          {made?.tooBig && <p style={{ ...note, color: color.danger }}>This plan is too big to fit in a link. Download it as a file below and send that instead.</p>}
           {made?.failed && <p style={{ ...note, color: color.danger }}>Couldn't make the link. Close this and try again.</p>}
           {!made && <p style={{ ...note, minHeight: 40 }}>Making your link…</p>}
+
+          <div style={{ margin: '0 0 12px', paddingTop: 12, borderTop: `1px solid ${color.border}` }}>
+            <p style={{ ...note, margin: '0 0 8px' }}>
+              Or keep the whole plan as a file: a backup, or something to send. Open it again from Open design. It lists every size in metres.
+            </p>
+            <button
+              className="pixel-btn"
+              onClick={() => downloadPlanFile({ name: shownName, rooms, unit })}
+              style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Download the plan as a file
+            </button>
+          </div>
 
           {user ? (
             <p style={{ ...note, margin: 0 }}>Want a link you can switch off? Save the plan, then use Share in My designs.</p>

@@ -97,3 +97,31 @@ describe('PlanLinkSheet', () => {
     expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument()
   })
 })
+
+describe('keeping the plan as a file', () => {
+  it('offers a download of the whole plan, named after the link\'s name', async () => {
+    useDesignsStore.setState({ activeDesignName: 'Beach house' })
+    let blob = null
+    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
+    URL.revokeObjectURL = vi.fn()
+    let fileName = null
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      fileName = this.download
+    })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download the plan as a file' }))
+
+    expect(fileName).toBe('beach-house.homevision.json')
+    const file = JSON.parse(await blob.text())
+    expect(file).toMatchObject({ format: 'homevision-plan', name: 'Beach house' })
+    expect(file.rooms).toHaveLength(INITIAL_ROOMS.length)
+    click.mockRestore()
+  })
+
+  it('is not offered when there is nothing in the plan', () => {
+    useHouseStore.setState({ rooms: [] })
+    open()
+    expect(screen.queryByRole('button', { name: 'Download the plan as a file' })).not.toBeInTheDocument()
+  })
+})
+

@@ -185,6 +185,13 @@ const useDesignsStore = create((set, get) => ({
     return true
   },
 
+  // a plan from a file the person saved themselves (see utils/planFile.js): it is their own work, so unlike a shared one it is
+  // kept in this browser as they edit, and a save keeps its name; it belongs to no saved design until it is saved
+  openPlanFile: ({ name, rooms }) => {
+    useHouseStore.getState().loadRooms(rooms)
+    set({ activeDesignId: null, activeDesignName: name, sharedDesign: null, sharedDesignError: null, saveError: null, savedAt: null, savedRooms: null })
+  },
+
   clearSharedDesign: () => set({ sharedDesign: null, sharedDesignError: null }),
 
   deleteDesign: async (userId, designId) => {

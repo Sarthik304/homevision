@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { readFileSync } from 'node:fs'
 // A browser walk through the whole app, run against a built copy of it: `npm run build && npm run preview`, then `npm run e2e`.
 // It uses the Chrome installed on the machine (GitHub's Ubuntu runners have one); E2E_URL points it at another address.
 // The 3D lighting file is blocked on purpose: it makes no difference to what is checked, and a computer without a graphics
@@ -424,6 +425,34 @@ await step('undo removes the last edit and redo brings it back', async () => {
 })
 
 // ---- sharing with no account: the plan travels inside the link
+await step('the plan downloads as a file (units and scale written in it), and Open design brings it back after starting over; a wrong file is told why', async () => {
+  const fileContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await fileContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await fileContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const roomsBefore = await p.locator('.room-row').count()
+    await p.getByRole('button', { name: 'Share', exact: true }).click()
+    const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download the plan as a file' }).click()])
+    const path = await download.path()
+    const file = JSON.parse(readFileSync(path, 'utf8'))
+    await p.getByRole('button', { name: 'Close' }).click()
+    const written = file.format === 'homevision-plan' && file.units?.geometry === 'metres' && /1 unit = 1 metre/.test(file.scale) && file.rooms.length === roomsBefore
+    await p.getByRole('button', { name: 'Start over' }).click()
+    await p.getByRole('button', { name: /A blank plan/ }).click(); await p.waitForTimeout(600)
+    const emptied = (await p.locator('.room-row').count()) === 0
+    await p.getByRole('button', { name: 'Open design' }).click()
+    await p.getByLabel('Plan file').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('this is not a plan') })
+    const told = (await p.getByText(/isn't a HomeVision plan file/).count()) === 1
+    await p.getByLabel('Plan file').setInputFiles(path); await p.waitForTimeout(800)
+    const restored = (await p.locator('.room-row').count()) === roomsBefore
+    const named = (await p.getByText('Living Room').count()) > 0
+    if (!(written && emptied && told && restored && named)) throw new Error(JSON.stringify({ written, emptied, told, restored, named }))
+    return `${roomsBefore} rooms written to the file and read back`
+  } finally {
+    await fileContext.close()
+  }
+})
 await step('Share makes a link with the plan in it, and someone with no account opens it and is told it is a sketch (a cut-short link says so)', async () => {
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const link = await page.getByLabel('Share link').inputValue()

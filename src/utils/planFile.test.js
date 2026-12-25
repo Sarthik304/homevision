@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { downloadPlanFile, planFileName, planFileText, readPlanFile, PLAN_FILE_VERSION } from './planFile'
+import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { buildTemplate } from '../constants/templates'
+
+const NOW = new Date('2026-12-26T10:00:00Z')
+
+describe('planFileText', () => {
+  it('says what it is, what its numbers mean, and carries every room', () => {
+    const data = JSON.parse(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW))
+    expect(data).toMatchObject({ format: 'homevision-plan', version: PLAN_FILE_VERSION, name: 'Plan A', exportedAt: '2026-12-26T10:00:00.000Z', units: { geometry: 'metres', shownIn: 'ft' } })
+    expect(data.scale).toMatch(/1 unit = 1 metre/)
+    expect(data.rooms).toHaveLength(INITIAL_ROOMS.length)
+  })
+
+  it('names a plan with no name', () => {
+    expect(JSON.parse(planFileText({ name: '  ', rooms: [], unit: 'm' }, NOW)).name).toBe('My floor plan')
+  })
+
+  it('is spread over lines, so a person can read it', () => {
+    expect(planFileText({ name: 'A', rooms: [], unit: 'm' }, NOW).split('\n').length).toBeGreaterThan(5)
+  })
+})
+
+describe('planFileName', () => {
+  it('is safe on any disk', () => {
+    expect(planFileName('My floor plan')).toBe('my-floor-plan.homevision.json')
+    expect(planFileName('  Plan: A/B?  ')).toBe('plan-a-b.homevision.json')
+    expect(planFileName('')).toBe('floor-plan.homevision.json')
+    expect(planFileName('日本語')).toBe('floor-plan.homevision.json')
+  })
+})
+
+describe('readPlanFile', () => {
+  const file = (rooms, extra = {}) => JSON.stringify({ format: 'homevision-plan', version: 1, name: 'Plan A', units: { shownIn: 'ft' }, rooms, ...extra })
+
+  it('gives back what was written: the sample home and each ready-made home survive a trip through a file', () => {
+    for (const rooms of [INITIAL_ROOMS, buildTemplate('2bhk'), buildTemplate('4bhk')]) {
+      const back = readPlanFile(planFileText({ name: 'Plan A', rooms, unit: 'ft' }, NOW))
+      expect(back.name).toBe('Plan A')
+      expect(back.unit).toBe('ft')
+      expect(back.rooms).toEqual(rooms)
+    }
+  })
+
+  it('opens a plain list of rooms too', () => {
+    const back = readPlanFile(JSON.stringify(INITIAL_ROOMS))
+    expect(back.rooms).toHaveLength(INITIAL_ROOMS.length)
+    expect(back.name).toBe('My floor plan')
+    expect(back.unit).toBeNull()
+  })
+
+  it('keeps an empty plan', () => {
+    expect(readPlanFile(file([])).rooms).toEqual([])
+  })
+
+  it('says so when it is not JSON, or not a plan', () => {
+    expect(() => readPlanFile('hello')).toThrow(/isn't a HomeVision plan file/)
+    expect(() => readPlanFile('42')).toThrow(/isn't a HomeVision plan file/)
+    expect(() => readPlanFile('null')).toThrow(/isn't a HomeVision plan file/)
+    expect(() => readPlanFile(JSON.stringify({ format: 'something-else', rooms: [] }))).toThrow(/isn't a HomeVision plan file/)
+  })
+
+  it('says to update for a file from a newer version', () => {
+    expect(() => readPlanFile(file([], { version: 99 }))).toThrow(/newer version/)
+  })
+
+  it('says the plan is damaged when it has no list of rooms', () => {
+    expect(() => readPlanFile(file(null))).toThrow(/damaged/)
+    expect(() => readPlanFile(JSON.stringify({ format: 'homevision-plan', version: 1 }))).toThrow(/damaged/)
+  })
+
+  it('cleans what it reads, like a design from a link: a room with a missing list or a nonsense size does not get through as it was', () => {
+    const back = readPlanFile(file([{ id: 'r1', name: 'Hall', x: 0, y: 0, width: 'wide', height: 4 }]))
+    expect(Number.isFinite(back.rooms[0].width)).toBe(true)
+    expect(Array.isArray(back.rooms[0].doors)).toBe(true)
+  })
+
+  it('ignores a unit it does not know, and cuts a long name', () => {
+    const back = readPlanFile(file([], { units: { shownIn: 'furlongs' }, name: 'x'.repeat(200) }))
+    expect(back.unit).toBeNull()
+    expect(back.name).toHaveLength(80)
+  })
+
+  it('refuses a file too big to be a plan', () => {
+    expect(() => readPlanFile('x'.repeat(26_000_000))).toThrow(/too big/)
+  })
+})
+
+describe('downloadPlanFile', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('hands the browser a .homevision.json file holding the plan', async () => {
+    let blob = null
+    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      expect(this.download).toBe('plan-a.homevision.json')
+      expect(this.href).toContain('blob:test')
+    })
+    downloadPlanFile({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'm' })
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(blob.type).toBe('application/json')
+    expect(JSON.parse(await blob.text()).rooms).toHaveLength(INITIAL_ROOMS.length)
+  })
+})
