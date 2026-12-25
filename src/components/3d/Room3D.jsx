@@ -9,12 +9,14 @@ import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, w
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
-import { NO_HINGE, leafPlacement, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
+import { DOOR_LEAF_HEIGHT, NO_HINGE, leafPlacement, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import { doorHinges } from '../../utils/walkGeometry'
 import DoorLeaf from './DoorLeaf'
 import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
+import { cutPictures, cutTrim, cutWindows, wallTopFor } from '../../utils/cutaway'
+import { buildSolidSegments } from '../../utils/wallSolids'
 import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
@@ -449,50 +451,6 @@ function clipSegments(segments, trimStart, trimEnd, length) {
     .filter(Boolean)
 }
 
-// splits a wall rectangle into solid boxes around its door/window openings
-// (`top` is where the wall ends; interior walls stop a few millimetres short — see Room3D's use of it)
-function buildSolidSegments(length, openings, top = WALL_HEIGHT) {
-  const bounds = new Set([0, length])
-  openings.forEach((o) => {
-    bounds.add(Math.max(0, Math.min(length, o.start)))
-    bounds.add(Math.max(0, Math.min(length, o.end)))
-  })
-  const sorted = Array.from(bounds).sort((a, b) => a - b)
-
-  const segments = []
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const xa = sorted[i]
-    const xb = sorted[i + 1]
-    if (xb - xa < EPS) continue
-    const mid = (xa + xb) / 2
-
-    const blocked = openings
-      .filter((o) => o.start <= mid && o.end >= mid)
-      .map((o) => [o.bottom, o.top])
-      .sort((a, b) => a[0] - b[0])
-
-    const merged = []
-    blocked.forEach(([b, t]) => {
-      const last = merged[merged.length - 1]
-      if (last && b <= last[1] + EPS) {
-        last[1] = Math.max(last[1], t)
-      } else {
-        merged.push([b, t])
-      }
-    })
-
-    let cursor = 0
-    merged.forEach(([b, t]) => {
-      if (b - cursor > EPS) segments.push({ x: xa, w: xb - xa, y: cursor, h: b - cursor })
-      cursor = Math.max(cursor, t)
-    })
-    if (top - cursor > EPS) {
-      segments.push({ x: xa, w: xb - xa, y: cursor, h: top - cursor })
-    }
-  }
-  return segments
-}
-
 // flat non-rectangular mesh for floor/ceiling — any ordered polygon works (flipY handles their opposite X rotations)
 function buildPolygonShape(points, width, height, flipY, holes = []) {
   const toShape = (list) => {
@@ -726,7 +684,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, cut = null, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -736,21 +694,24 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
   // with a separate outside colour, each box is cut at the wall's centre so the two faces can differ
   const faces = useMemo(() => (exteriorColor ? splitByFace(layers, insideSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, insideSign, exteriorColor])
+  // where the wall ends: its full height, or the cut height when the 3D view is cut away like a dollhouse
+  const wallTop = wallTopFor(cut)
   const builtLayers = useMemo(() => {
-    const solid = buildSolidSegments(length, openings, WALL_HEIGHT - topTrim)
+    const solid = buildSolidSegments(length, openings, wallTop - topTrim)
     return faces.map((layer) => {
       const boxes = clipSegments(solid, Math.max(0, layer.s0), Math.max(0, length - layer.s1), length)
       // the part of a layer that runs past the wall's ends is plain masonry (a corner), no openings
-      if (layer.i0 === undefined && layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: WALL_HEIGHT - topTrim })
-      if (layer.i0 === undefined && layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: WALL_HEIGHT - topTrim })
+      if (layer.i0 === undefined && layer.s0 < -EPS) boxes.push({ x: layer.s0, w: -layer.s0, y: 0, h: wallTop - topTrim })
+      if (layer.i0 === undefined && layer.s1 > length + EPS) boxes.push({ x: length, w: layer.s1 - length, y: 0, h: wallTop - topTrim })
       return { ...layer, boxes }
     })
-  }, [length, openings, faces, topTrim])
+  }, [length, openings, faces, topTrim, wallTop])
   // (a wall with nothing built of its own, where a neighbour builds the shared wall, still has its middle as a surface)
   const depthLow = layers.length > 0 ? Math.min(...layers.map((l) => l.d0)) : 0
   const depthHigh = layers.length > 0 ? Math.max(...layers.map((l) => l.d1)) : 0
   // (a window two rooms share is cut through both halves of the wall, but has one pane of glass: the owner's)
-  const windowOpenings = openings.filter((o) => o.type === 'window' && (!glassIds || glassIds.has(o.id)))
+  // (a lowered wall has only the part of a window that is still below its top)
+  const windowOpenings = cutWindows(openings.filter((o) => o.type === 'window' && (!glassIds || glassIds.has(o.id))), cut)
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = layers.length === 0 ? 0 : insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
@@ -765,8 +726,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
     const faces = plannedLayers ? [{ sign: insideSign, extents: facing(insideSign) }] : [{ sign: 1, extents: facing(1) }, { sign: -1, extents: facing(-1) }]
     return faces.flatMap(({ sign, extents }) =>
       extents.flatMap(({ extent, depth }) => wallTrimPieces(length, openings, extent).map((piece) => ({ ...piece, sign, depth })))
-    )
-  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings]) // eslint-disable-line react-hooks/exhaustive-deps
+    ).flatMap((piece) => cutTrim(piece, cut))
+  }, [plannedLayers, layers, insideSign, pictureDepth, length, openings, cut]) // eslint-disable-line react-hooks/exhaustive-deps
   // a soft shadow on the floor where it meets each room-facing wall (ambient occlusion, drawn flat): without
   // it walls look pasted onto the floor. Not across doorways.
   const floorShadows = useMemo(() => {
@@ -878,6 +839,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
             doorId={door.id}
             position={[edge - length / 2, 0, leafSide * hingeDepth]}
             reach={reach}
+            height={Math.min(DOOR_LEAF_HEIGHT, wallTop)}
             insideSign={leafSide}
             hingeEnd={hinge.end}
             color={doorColor}
@@ -897,7 +859,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         </mesh>
       ))}
 
-      {pictures.map((pic) => (
+      {cutPictures(pictures, cut).map((pic) => (
         <PictureFrame
           key={pic.id}
           picture={pic}
@@ -921,7 +883,7 @@ function useFloorTexture(kind, repeatX, repeatY) {
   return texture
 }
 
-export default function Room3D({ room, rooms = [], isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
+export default function Room3D({ room, rooms = [], cut = null, isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
   const lastFloorClickRef = useRef(0)
   const darkMode = useHouseStore((s) => s.darkMode)
   const selectedFurnitureId = useHouseStore((s) => s.selectedFurnitureId)
@@ -1024,7 +986,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
         <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} />
       </mesh>
 
-      {anyWalls && (
+      {anyWalls && cut === null && (
         <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
           {ceilingUsesShape ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
           <meshStandardMaterial color={palette.ceiling} />
@@ -1036,6 +998,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
           <WallWithOpenings
             key={w.key}
             topTrim={isPlannable(room) ? 0 : CORNER_TOP_STEP * (index + 1)}
+            cut={cut}
             length={w.length}
             position={w.position}
             rotation={w.rotation}
@@ -1082,6 +1045,7 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
             // where interior walls cross each other or meet a room wall their tops would sit in exactly the
             // same plane and flicker; each stops a different couple of millimetres short, which nobody can see
             topTrim={INTERIOR_TOP_STEP * (index + 1)}
+            cut={cut}
             color={wall.color ?? wallColor}
             glassColor={palette.glass}
             trimColor={palette.trim}
@@ -1121,8 +1085,8 @@ export default function Room3D({ room, rooms = [], isSelected, onClick, onSelect
       ))}
 
       {isSelected && (
-        <mesh position={[0, WALL_HEIGHT / 2, 0]} raycast={() => null}>
-          <boxGeometry args={[width, WALL_HEIGHT, height]} />
+        <mesh position={[0, wallTopFor(cut) / 2, 0]} raycast={() => null}>
+          <boxGeometry args={[width, wallTopFor(cut), height]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           <Edges color={palette.brand} lineWidth={2} />
         </mesh>

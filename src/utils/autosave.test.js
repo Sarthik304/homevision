@@ -107,4 +107,16 @@ describe('autosave', () => {
     localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, north: 'up' }))
     expect(readAutosave().north).toBeNull()
   })
+
+  it('brings back how far the walls are lowered in 3D, and full walls for an old save or a nonsense one', () => {
+    writeAutosave({ ...house(), cutHeight: 1.2 })
+    expect(readAutosave().cutHeight).toBe(1.2)
+    writeAutosave(house())
+    expect(readAutosave().cutHeight).toBeNull()
+    const saved = JSON.parse(localStorage.getItem('homevision:autosave'))
+    localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, cutHeight: 'low' }))
+    expect(readAutosave().cutHeight).toBeNull()
+    localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, cutHeight: 9 }))
+    expect(readAutosave().cutHeight).toBeNull()
+  })
 })

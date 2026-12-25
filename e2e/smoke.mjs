@@ -622,6 +622,22 @@ await step('the print button opens the sheet, with the not-a-construction-drawin
 // ---- 3D
 await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')
 await step('hide the upper floor, then show all again', async () => { await page.mouse.click(143, 84); await page.waitForTimeout(800); await page.getByRole('button', { name: 'All', exact: true }).click(); await page.waitForTimeout(800); return true })
+await step('3D: the Walls slider lowers the walls to see into the house, says how high they are, is remembered after a reload, and goes back to full height', async () => {
+  const walls = page.getByRole('slider', { name: 'Walls' })
+  const said = () => page.locator('[data-wall-height]').innerText()
+  if ((await said()) !== 'Full height') throw new Error(`starts as "${await said()}"`)
+  const full = await snap()
+  await walls.fill('1.2'); await page.waitForTimeout(1500)
+  const lowered = await snap(); const height = await said()
+  if (!/ high$/.test(height)) throw new Error(`says "${height}"`)
+  await page.reload(); await page.waitForTimeout(2500) // (the lowered walls are kept in this browser with the plan)
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000)
+  const kept = (await walls.inputValue()) === '1.2' && (await said()) === height
+  await walls.fill('3'); await page.waitForTimeout(1500)
+  const back = (await said()) === 'Full height'
+  if (!(full !== lowered && kept && back)) throw new Error(JSON.stringify({ viewChanged: full !== lowered, kept, back }))
+  return `${height}`
+})
 for (const shape of ['u-left', 'spiral-right', 'left', '']) {
   await step(`3D draws the "${shape || 'straight'}" stair without errors`, async () => { await page.getByRole('button', { name: '2D Plan' }).click(); await page.waitForTimeout(500); await page.locator('text=/Living Room/').first().click(); await pickShape(shape); await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(3500); return (await snap()) > 20000 })
 }

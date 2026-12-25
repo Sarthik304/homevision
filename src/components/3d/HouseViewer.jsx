@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
 import { HexColorPicker } from 'react-colorful'
@@ -8,6 +8,7 @@ import FirstPersonControls from './FirstPersonControls'
 import { DoorStates, WalkerPresence } from './walkerPresence'
 import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
+import WallCutSlider from './WallCutSlider'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
 import { eventClientXY } from '../../utils/pointerPosition'
@@ -201,14 +202,15 @@ const selectHouseViewerState = (s) => ({
   darkMode: s.darkMode,
   lightTone: s.lightTone,
   unit: s.unit,
+  cutHeight: s.cutHeight,
 })
 
 export default function HouseViewer() {
-  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit } = useHouseStore(useShallow(selectHouseViewerState))
+  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, updateRoom, addFurniture,
-    addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow,
+    addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
   const light = lightingFor(lightTone, darkMode)
@@ -228,6 +230,9 @@ export default function HouseViewer() {
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
   const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
+  // the dollhouse cut: the slider follows the finger at once, the walls catch up when they can; a walk always has full walls
+  const deferredCut = useDeferredValue(cutHeight)
+  const wallCut = walking ? null : deferredCut
   const setWalking = useHouseStore((s) => s.setWalking)
   useEffect(() => {
     setWalking(walking)
@@ -535,6 +540,7 @@ export default function HouseViewer() {
                 key={room.id}
                 room={room}
                 rooms={rooms}
+                cut={wallCut}
                 isSelected={room.id === selectedRoomId}
                 onClick={selectRoom}
                 onSelectWall={handleSelectWall}
@@ -595,13 +601,16 @@ export default function HouseViewer() {
         )
       ) : (
         rooms.length > 0 && (
-          <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', gap: 8, flexWrap: 'wrap', maxWidth: isMobile ? 'calc(100% - 100px - var(--safe-left) - var(--safe-right))' : undefined }}>
-            <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
-              🚶 Walk through
-            </button>
-            <button className="pixel-btn" onClick={saveImage} title="Save this view as a picture" style={{ ...overlayButton, background: color.bg, border: `1px solid ${color.text}`, color: color.text }}>
-              📷 Save image
-            </button>
+          <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, maxWidth: isMobile ? 'calc(100% - 100px - var(--safe-left) - var(--safe-right))' : undefined }}>
+            <WallCutSlider cutHeight={cutHeight} unit={unit} onChange={setCutHeight} color={color} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
+                🚶 Walk through
+              </button>
+              <button className="pixel-btn" onClick={saveImage} title="Save this view as a picture" style={{ ...overlayButton, background: color.bg, border: `1px solid ${color.text}`, color: color.text }}>
+                📷 Save image
+              </button>
+            </div>
           </div>
         )
       )}

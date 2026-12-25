@@ -63,6 +63,15 @@ describe('installAutosave', () => {
     expect(readAutosave().north).toBeNull()
   })
 
+  it('also saves how far the walls are lowered in 3D', () => {
+    useHouseStore.getState().setCutHeight(1.2)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ cutHeight: 1.2 })
+    useHouseStore.getState().setCutHeight(null)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave().cutHeight).toBeNull()
+  })
+
   it('also saves whether the dimension lines are showing', () => {
     useHouseStore.getState().toggleDimensionLines()
     vi.advanceTimersByTime(600)

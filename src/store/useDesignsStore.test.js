@@ -51,10 +51,11 @@ beforeEach(() => {
     savedAt: null,
     savedRooms: null,
     savedNorth: null,
+    savedCutHeight: null,
     sharedDesign: null,
     sharedDesignError: null,
   })
-  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }], north: null })
+  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }], north: null, cutHeight: null })
 })
 
 describe('fetchDesigns', () => {
@@ -664,5 +665,82 @@ describe('north in a saved design', () => {
     const { url } = await planLink.makePlanLink({ name: 'Link', rooms: [validRoom(1, 'Hall')], north: 200 }, 'https://x.example/')
     await useDesignsStore.getState().openPlanLink(planLink.packedPlanIn(url))
     expect(useHouseStore.getState().north).toBe(200)
+  })
+})
+
+describe('the 3D cut height in a saved design', () => {
+  // what a save wrote to the "rooms" column
+  const written = () => {
+    const log = { inserts: [], updates: [] }
+    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    chain.insert = (values) => (log.inserts.push(values), chain)
+    chain.update = (values) => (log.updates.push(values), chain)
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    return log
+  }
+
+  it('saves the rooms exactly as before while the walls are full height', async () => {
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(Array.isArray(log.inserts[0].rooms)).toBe(true)
+    expect(useDesignsStore.getState().savedCutHeight).toBeNull()
+  })
+
+  it('saves the cut height with the rooms once it is set, on a new design and on an update, with north when that is set too', async () => {
+    useHouseStore.getState().setCutHeight(1.2)
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(log.inserts[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, cutHeight: 1.2 })
+    expect(useDesignsStore.getState().savedCutHeight).toBe(1.2)
+
+    useHouseStore.getState().setNorth(40)
+    useDesignsStore.setState({ activeDesignId: 'd1' })
+    const again = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(again.updates[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, north: 40, cutHeight: 1.2 })
+  })
+
+  it('opens a design with the cut height it was saved with, and counts it as saved', async () => {
+    const rooms = [validRoom(42, 'Loaded')]
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, cutHeight: 0.9 } }, error: null }))
+    expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
+    expect(useHouseStore.getState().cutHeight).toBe(0.9)
+    expect(useDesignsStore.getState().savedCutHeight).toBe(0.9)
+    expect(useHouseStore.getState().north).toBeNull()
+  })
+
+  it('opens an older design, saved as a plain list, or one with north only, with full walls', async () => {
+    useHouseStore.getState().setCutHeight(1)
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+
+    useHouseStore.getState().setCutHeight(1)
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    expect(useDesignsStore.getState().savedCutHeight).toBeNull()
+  })
+
+  it('treats a cut height that makes no sense as full walls', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], cutHeight: 'low' } }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+  })
+
+  it('shows the cut height on a design opened from its share link', async () => {
+    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], cutHeight: 1.5 } }, error: null }))
+    expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
+    expect(useHouseStore.getState().cutHeight).toBe(1.5)
+  })
+
+  it('opens a plan file and a plan link with the cut height they carry', async () => {
+    useDesignsStore.getState().openPlanFile({ name: 'File', rooms: [validRoom(1, 'Hall')], cutHeight: 1.1 })
+    expect(useHouseStore.getState().cutHeight).toBe(1.1)
+    useDesignsStore.getState().openPlanFile({ name: 'Old file', rooms: [validRoom(1, 'Hall')] })
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    const { url } = await planLink.makePlanLink({ name: 'Link', rooms: [validRoom(1, 'Hall')], cutHeight: 0.6 }, 'https://x.example/')
+    await useDesignsStore.getState().openPlanLink(planLink.packedPlanIn(url))
+    expect(useHouseStore.getState().cutHeight).toBe(0.6)
   })
 })

@@ -25,6 +25,15 @@ describe('makePlanLink and unpackPlan', () => {
     expect((await unpackPlan(packedOf(unset.url))).north).toBeNull()
   })
 
+  it('carries how far the walls are lowered in 3D, and nothing when they are full height', async () => {
+    const cut = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, cutHeight: 1.2 }, BASE)
+    expect((await unpackPlan(packedOf(cut.url))).cutHeight).toBe(1.2)
+    const both = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, north: 40, cutHeight: 0.5 }, BASE)
+    expect(await unpackPlan(packedOf(both.url))).toMatchObject({ north: 40, cutHeight: 0.5 })
+    const full = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(full.url))).cutHeight).toBeNull()
+  })
+
   it('is short enough to send in a message, and uses only characters that survive a chat app', async () => {
     const { url } = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
     expect(url.length).toBeLessThan(3000)

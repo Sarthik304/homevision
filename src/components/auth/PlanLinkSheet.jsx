@@ -21,6 +21,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
   const north = useHouseStore((s) => s.north)
+  const cutHeight = useHouseStore((s) => s.cutHeight)
   const in2d = useHouseStore((s) => s.activeView === '2d') // (a drawing is made from the 2D plan)
   const floors = useHouseStore((s) => levelCount(s.rooms))
   const knownName = useDesignsStore((s) => s.activeDesignName ?? s.sharedDesign?.name ?? null)
@@ -37,13 +38,13 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   useEffect(() => {
     if (rooms.length === 0) return undefined
     let stale = false
-    makePlanLink({ name: shownName, rooms, north }, `${window.location.origin}${window.location.pathname}`)
+    makePlanLink({ name: shownName, rooms, north, cutHeight }, `${window.location.origin}${window.location.pathname}`)
       .then((result) => !stale && setMade(result ?? { tooBig: true }))
       .catch(() => !stale && setMade({ failed: true }))
     return () => {
       stale = true
     }
-  }, [shownName, rooms, north])
+  }, [shownName, rooms, north, cutHeight])
 
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }
   const accountButton = (label) => (
@@ -93,7 +94,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             </p>
             <button
               className="pixel-btn"
-              onClick={() => downloadPlanFile({ name: shownName, rooms, unit, north })}
+              onClick={() => downloadPlanFile({ name: shownName, rooms, unit, north, cutHeight })}
               style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               Download the plan as a file

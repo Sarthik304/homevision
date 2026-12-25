@@ -11,6 +11,7 @@ import { resyncSharedOpenings, updateSharedOpening, withSharedOpening, withoutOp
 import { clearAutosave, readAutosave } from '../utils/autosave'
 import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
+import { cleanCutHeight } from '../utils/cutaway'
 import { tidyRooms } from '../utils/tidyRooms'
 import { clampStair, newStair } from '../utils/stairs'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
@@ -263,6 +264,7 @@ const useHouseStore = create((set, get) => ({
   roomLabels: saved?.roomLabels ?? true, // write each room's name and size on the 2D plan
   dimensionLines: saved?.dimensionLines ?? false, // measure the house, and the walls of the selected rooms, on the 2D plan
   north: saved?.north ?? null, // which way north points: whole degrees clockwise from the top of the plan, or null until the person says (see utils/planKey.js)
+  cutHeight: saved?.cutHeight ?? null, // how far the walls are lowered in the 3D view (dollhouse cutaway), in metres above each floor, or null for full walls (see utils/cutaway.js)
   unit: saved?.unit ?? 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
   viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
@@ -273,6 +275,8 @@ const useHouseStore = create((set, get) => ({
   toggleDimensionLines: () => set((state) => ({ dimensionLines: !state.dimensionLines })),
 
   setNorth: (degrees) => set({ north: cleanNorth(degrees) }),
+
+  setCutHeight: (metres) => set({ cutHeight: cleanCutHeight(metres) }),
 
   setLightTone: (tone) => {
     if (isLightTone(tone)) set({ lightTone: tone })
@@ -319,9 +323,9 @@ const useHouseStore = create((set, get) => ({
   setActiveView: (view) => set({ activeView: view }),
   setWalking: (walking) => set({ walking }),
 
-  // replaces the whole house with a loaded design, resetting selection (and putting north where that design had it)
-  loadRooms: (rooms, north = null) => {
-    set((state) => ({ rooms, north: cleanNorth(north), activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
+  // replaces the whole house with a loaded design, resetting selection (and putting north and the 3D cut height where that design had them)
+  loadRooms: (rooms, north = null, cutHeight = null) => {
+    set((state) => ({ rooms, north: cleanNorth(north), cutHeight: cleanCutHeight(cutHeight), activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
   },
 

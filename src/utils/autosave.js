@@ -3,6 +3,7 @@ import { repairSharedOpenings } from './sharedOpenings'
 import { UNIT_OPTIONS } from './units'
 import { DEFAULT_LIGHT_TONE, isLightTone } from './lighting'
 import { cleanNorth } from './planKey'
+import { cleanCutHeight } from './cutaway'
 
 // The house you're working on is kept in the browser (localStorage) as you edit, so a refresh, a
 // closed tab or a phone that reclaims the page doesn't throw it away. Storage can be blocked
@@ -10,7 +11,7 @@ import { cleanNorth } from './planKey'
 // carries on without saving.
 const KEY = 'homevision:autosave'
 
-// -> { rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north } as last saved, or null when there is nothing usable
+// -> { rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north, cutHeight } as last saved, or null when there is nothing usable
 export function readAutosave() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY))
@@ -24,15 +25,16 @@ export function readAutosave() {
       roomLabels: data.roomLabels !== false,
       dimensionLines: data.dimensionLines === true,
       north: cleanNorth(data.north),
+      cutHeight: cleanCutHeight(data.cutHeight),
     }
   } catch {
     return null
   }
 }
 
-export function writeAutosave({ rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north }) {
+export function writeAutosave({ rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north, cutHeight }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north: north ?? null }))
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, rooms, unit, darkMode, lightTone, roomLabels, dimensionLines, north: north ?? null, cutHeight: cutHeight ?? null }))
     return true
   } catch {
     return false

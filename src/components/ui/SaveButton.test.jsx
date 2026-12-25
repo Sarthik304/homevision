@@ -14,9 +14,9 @@ const ROOMS = [{ id: 1, name: 'Hall' }]
 
 beforeEach(() => {
   saveCurrentDesign.mockReset()
-  useHouseStore.setState({ rooms: ROOMS, north: null })
+  useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null })
   useAuthStore.setState({ user: null })
-  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, saveCurrentDesign })
+  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, savedCutHeight: null, saveCurrentDesign })
 })
 
 describe('SaveButton signed out', () => {
@@ -71,6 +71,17 @@ describe('SaveButton signed in', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
 
     useHouseStore.setState({ north: 40 })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
+  })
+
+  it('counts lowering the walls in 3D as an unsaved change, since it is saved with the design', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: Date.now(), savedRooms: ROOMS, savedCutHeight: null })
+    useHouseStore.setState({ cutHeight: null })
+    const { rerender } = render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ cutHeight: 1.2 })
     rerender(<SaveButton color={color} />)
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
   })

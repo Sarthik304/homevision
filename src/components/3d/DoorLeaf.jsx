@@ -11,8 +11,9 @@ import { DoorStates, WalkerPresence } from './walkerPresence'
 //   doorId — which door it is, for the doors opened so far in the walk
 //   reach — the leaf's own length (the doorway less a gap at the hinge, and less any distance the hinge is moved in
 //   from the doorway's end, see leafPlacement)
+//   height — how tall the leaf stands (a lowered wall, in the dollhouse view, has a lower door)
 //   hingeEnd — hinged at the far end of the doorway instead of the near one, so the leaf shuts back towards the near end
-export default function DoorLeaf({ doorId, position, reach, insideSign, hingeEnd = false, color, onClick }) {
+export default function DoorLeaf({ doorId, position, reach, height = DOOR_LEAF_HEIGHT, insideSign, hingeEnd = false, color, onClick }) {
   const along = hingeEnd ? -1 : 1 // which way along the wall the shut leaf runs from its hinge
   const presence = useContext(WalkerPresence)
   const doors = useContext(DoorStates)
@@ -45,8 +46,8 @@ export default function DoorLeaf({ doorId, position, reach, insideSign, hingeEnd
   return (
     <group position={position}>
       <group ref={leaf} name="door-leaf">
-        <mesh position={[(along * reach) / 2, DOOR_LEAF_HEIGHT / 2, 0]} castShadow receiveShadow onClick={onClick}>
-          <boxGeometry args={[reach, DOOR_LEAF_HEIGHT, DOOR_LEAF_THICKNESS]} />
+        <mesh position={[(along * reach) / 2, height / 2, 0]} castShadow receiveShadow onClick={onClick}>
+          <boxGeometry args={[reach, height, DOOR_LEAF_THICKNESS]} />
           <meshStandardMaterial color={color} />
         </mesh>
       </group>

@@ -989,3 +989,49 @@ describe('locking a room', () => {
     expect(getRoom(BEDROOM_ID).x).toBeCloseTo(12, 6)
   })
 })
+
+describe('cutHeight (the dollhouse cutaway in 3D)', () => {
+  it('is full walls (null) until the person lowers them, and is kept in metres from the lowest cut up to just under a full wall', () => {
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    useHouseStore.getState().setCutHeight(1.2)
+    expect(useHouseStore.getState().cutHeight).toBe(1.2)
+    useHouseStore.getState().setCutHeight(0.05)
+    expect(useHouseStore.getState().cutHeight).toBe(0.3)
+    useHouseStore.getState().setCutHeight(2.95)
+    expect(useHouseStore.getState().cutHeight).toBe(2.95)
+  })
+
+  it('goes back to full walls when it is set to the full height, to null, or to nonsense', () => {
+    useHouseStore.getState().setCutHeight(1.2)
+    useHouseStore.getState().setCutHeight(3)
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    useHouseStore.getState().setCutHeight(1.2)
+    useHouseStore.getState().setCutHeight(null)
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    useHouseStore.getState().setCutHeight(1.2)
+    useHouseStore.getState().setCutHeight('low')
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+  })
+
+  it('goes with the plan: a plan loaded with a cut has it, one loaded without clears it, and starting over forgets it', () => {
+    useHouseStore.getState().loadRooms([], null, 1.5)
+    expect(useHouseStore.getState().cutHeight).toBe(1.5)
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    useHouseStore.getState().setCutHeight(1)
+    useHouseStore.getState().startOver()
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+    useHouseStore.getState().setCutHeight(1)
+    useHouseStore.getState().startBlank()
+    expect(useHouseStore.getState().cutHeight).toBeNull()
+  })
+
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
+    useHouseStore.getState().loadRooms([])
+    const before = useHouseStore.getState().rooms
+    useHouseStore.getState().setCutHeight(1)
+    expect(useHouseStore.getState().rooms).toBe(before)
+    expect(useHouseStore.getState().canUndo).toBe(false)
+  })
+})

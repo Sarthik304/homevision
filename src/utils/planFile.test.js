@@ -56,6 +56,18 @@ describe('readPlanFile', () => {
     expect(readPlanFile(file(INITIAL_ROOMS)).north).toBeNull() // a file from before north
   })
 
+  it('writes how far the walls are lowered in 3D, in words a person can follow, and reads it back', () => {
+    const text = planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft', cutHeight: 1.2 }, NOW)
+    expect(JSON.parse(text).cutHeight).toBe(1.2)
+    expect(JSON.parse(text).scale).toMatch(/cutHeight.*3D view.*metres above each floor/)
+    expect(readPlanFile(text).cutHeight).toBe(1.2)
+    expect(JSON.parse(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).cutHeight).toBeNull()
+    expect(readPlanFile(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).cutHeight).toBeNull()
+    expect(readPlanFile(file(INITIAL_ROOMS, { cutHeight: 'low' })).cutHeight).toBeNull() // a file edited by hand
+    expect(readPlanFile(file(INITIAL_ROOMS, { cutHeight: 40 })).cutHeight).toBeNull() // (higher than the walls: full walls)
+    expect(readPlanFile(file(INITIAL_ROOMS)).cutHeight).toBeNull() // a file from before the cutaway
+  })
+
   it('opens a plain list of rooms too', () => {
     const back = readPlanFile(JSON.stringify(INITIAL_ROOMS))
     expect(back.rooms).toHaveLength(INITIAL_ROOMS.length)
