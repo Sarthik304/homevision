@@ -4,8 +4,8 @@ import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from '../ui/Modal'
 import DeleteAccountSection from './DeleteAccountSection'
+import ShareSheet from './ShareSheet'
 import { radius } from '../../theme'
-import { shareLinkFor } from '../../utils/shareLink'
 import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
 const selectDesignsState = (s) => ({
@@ -22,7 +22,6 @@ const selectDesignsState = (s) => ({
   loadDesign: s.loadDesign,
   deleteDesign: s.deleteDesign,
   deleteAllDesigns: s.deleteAllDesigns,
-  setDesignPublic: s.setDesignPublic,
   startNewDesign: s.startNewDesign,
 })
 
@@ -42,23 +41,10 @@ export default function DesignsPanel({ onClose, color }) {
     loadDesign,
     deleteDesign,
     deleteAllDesigns,
-    setDesignPublic,
     startNewDesign,
   } = useDesignsStore(useShallow(selectDesignsState))
   const [nameDraft, setNameDraft] = useState(activeDesignName ?? sharedDesign?.name ?? 'Untitled design')
-  const [copiedId, setCopiedId] = useState(null)
-
-  const copyShareLink = async (designId) => {
-    const link = shareLinkFor(designId)
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopiedId(designId)
-      setTimeout(() => setCopiedId((id) => (id === designId ? null : id)), 2000)
-    } catch {
-      // clipboard unavailable — fall back to a manual-copy prompt
-      window.prompt('Copy this link:', link)
-    }
-  }
+  const [sharingId, setSharingId] = useState(null) // the design whose share sheet is open
 
   useEffect(() => {
     fetchDesigns(user.id)
@@ -81,7 +67,7 @@ export default function DesignsPanel({ onClose, color }) {
   }
 
   return (
-    <Modal title="My designs" onClose={onClose} color={color} width={380}>
+    <Modal title="My designs" onClose={sharingId ? () => setSharingId(null) : onClose} color={color} width={380}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
         <input
           value={nameDraft}
@@ -203,30 +189,12 @@ export default function DesignsPanel({ onClose, color }) {
                 <span style={{ fontSize: 10, color: d.is_public ? color.brand : color.muted, flex: 1, minWidth: '50%' }}>
                   {d.is_public ? '🔗 Shared — anyone with the link can view it' : 'Not shared'}
                 </span>
-                {d.is_public && (
-                  <>
-                    <button
-                      className="pixel-btn"
-                      onClick={() => window.open(shareLinkFor(d.id), '_blank', 'noopener')}
-                      style={{ ...smallButton, color: color.brand, borderColor: color.brand, flexShrink: 0 }}
-                    >
-                      Open
-                    </button>
-                    <button
-                      className="pixel-btn"
-                      onClick={() => copyShareLink(d.id)}
-                      style={{ ...smallButton, color: color.brand, borderColor: color.brand, flexShrink: 0 }}
-                    >
-                      {copiedId === d.id ? 'Copied!' : 'Copy link'}
-                    </button>
-                  </>
-                )}
                 <button
                   className="pixel-btn"
-                  onClick={() => setDesignPublic(user.id, d.id, !d.is_public)}
-                  style={{ ...smallButton, flexShrink: 0 }}
+                  onClick={() => setSharingId(d.id)}
+                  style={{ ...smallButton, ...(d.is_public ? { color: color.brand, borderColor: color.brand } : {}), flexShrink: 0 }}
                 >
-                  {d.is_public ? 'Unshare' : 'Share'}
+                  Share…
                 </button>
               </div>
             </div>
@@ -235,6 +203,8 @@ export default function DesignsPanel({ onClose, color }) {
       )}
 
       <DeleteAccountSection savedDesignCount={designs.length} onDeleted={onClose} color={color} />
+
+      {sharingId && <ShareSheet designId={sharingId} onClose={() => setSharingId(null)} color={color} />}
     </Modal>
   )
 }

@@ -39,7 +39,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Drawn like an architect's plan** — in 2D, walls are solid masonry at their real thickness (the same walls the 3D view builds, so two rooms share one wall), doors show their swing, and windows are drawn as three thin lines across the gap
 - **Undo, redo and duplicate** — buttons in the top bar, or Ctrl/Cmd + Z undoes, Ctrl/Cmd + Shift + Z (or Ctrl + Y) redoes, and Ctrl/Cmd + D (or the sidebar button) duplicates the selected room. A whole drag counts as one step, and the last 100 steps are kept
 - **Save a 3D picture** — "Save image" in the 3D view downloads the current view as a PNG
-- **Shareable design links** — mark a saved design public to get a link anyone can open (and fork their own copy of) without needing an account
+- **Shareable design links** — "Share…" on a saved design (in "My designs") opens one share sheet: turn sharing on for a link anyone can open (and fork their own copy of) without needing an account, then Copy link (it says "Link copied"), send it by WhatsApp or email with a short message already written, or use the phone's own share menu. "Stop sharing" turns the link off again
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
 - **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: tap or click the floor to walk there (any key, the joystick or a look-drag stops it), drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
 - **Lighting** — one navbar button: neutral, warm or cold light in the 3D view and walkthrough, and dark mode (applied across both views; at night a soft lamp, tinted to match, goes with you in the walkthrough so rooms stay visible)
@@ -150,6 +150,7 @@ src/
 │   ├── auth/
 │   │   ├── AuthModal.jsx            # Sign in / create account form (or a Supabase setup hint if unconfigured)
 │   │   ├── DesignsPanel.jsx         # Save the current design; list/load/delete/share your saved designs
+│   │   ├── ShareSheet.jsx           # One place to send a design from: copy link, WhatsApp, email, the phone's share menu; turn sharing on or off
 │   │   └── DeleteAccountSection.jsx # "Danger zone" account deletion, gated behind typing a confirmation word
 │   └── ErrorBoundary.jsx        # Catches render crashes, offers retry/reload instead of a blank page
 ├── store/
@@ -216,6 +217,7 @@ src/
 │   ├── doubleTap.js             # Tells a double-tap or double-click from two separate taps (2D: double-tap empty space, then drag to select rooms)
 │   ├── units.js                 # Meters <-> feet conversion/formatting for display
 │   ├── shareLink.js             # Builds a design's shareable URL
+│   ├── shareMessage.js          # The short message that goes with a share link, and the WhatsApp and email addresses that carry it
 │   ├── sanitizeRooms.js         # Validates a loaded design (saved or shared) before it reaches the editor
 │   ├── imageResize.js           # Shrinks uploaded pictures/photos in the browser before they're stored or sent
 │   ├── importLayout.js          # Photo import: turns the rooms the AI found into full HomeVision rooms (kept for when import is switched on)
