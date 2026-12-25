@@ -46,12 +46,12 @@ const useDesignsStore = create((set, get) => ({
     })
   },
 
-  // updates the active design if one is loaded, otherwise inserts a new one
-  saveDesign: async (userId, name) => {
+  // updates the active design if one is loaded, otherwise inserts a new one (`asCopy`: always a new one, and the editor moves to it)
+  saveDesign: async (userId, name, { asCopy = false } = {}) => {
     if (!supabase || !userId) return false
     set({ savingDesign: true, designsError: null })
     const rooms = useHouseStore.getState().rooms
-    const { activeDesignId } = get()
+    const activeDesignId = asCopy ? null : get().activeDesignId
 
     const { data, error } = activeDesignId
       ? await supabase
@@ -72,6 +72,29 @@ const useDesignsStore = create((set, get) => ({
     }
     set({ savingDesign: false, designsError: error?.message ?? null, saveError: error?.message ?? null })
     return !error
+  },
+
+  // the plan on screen (edits not yet saved included) as a new design beside the open one, which keeps what it had been
+  // saved with; the editor carries on with the copy
+  saveAsCopy: (userId, name) => get().saveDesign(userId, name, { asCopy: true }),
+
+  // a copy of a saved design as it was last saved, under a new name; the editor stays where it is.
+  // Returns the copy's id, or null (with the reason in designsError) when it could not be made
+  copyDesign: async (userId, designId, name) => {
+    if (!supabase || !userId) return null
+    set({ designsError: null })
+    const { data: source, error: readError } = await supabase.from('designs').select('rooms').eq('id', designId).single()
+    if (readError) {
+      set({ designsError: readError.message })
+      return null
+    }
+    const { data, error } = await supabase.from('designs').insert({ user_id: userId, name, rooms: source.rooms }).select('id, name').single()
+    if (error) {
+      set({ designsError: error.message })
+      return null
+    }
+    get().fetchDesigns(userId)
+    return data.id
   },
 
   // the header's Save: the open design keeps its name; a new one (or a copy of someone's shared design) gets one

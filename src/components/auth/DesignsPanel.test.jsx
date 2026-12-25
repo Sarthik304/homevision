@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import DesignsPanel from './DesignsPanel'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
+import useToastStore from '../../store/useToastStore'
 import { getColors } from '../../theme'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
@@ -100,5 +101,84 @@ describe('sharing a design', () => {
     expect(screen.queryByLabelText('Share link')).not.toBeInTheDocument()
     expect(screen.getByText('My designs')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('copying a design to try an option', () => {
+  beforeEach(() => {
+    useToastStore.setState({ toast: null })
+  })
+
+  it('a saved design is copied under a name asked for, filled in as "… copy"', async () => {
+    const copyDesign = vi.fn().mockResolvedValue('new-id')
+    useDesignsStore.setState({ copyDesign })
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
+    const field = screen.getByRole('textbox', { name: 'Name for the copy of First floor' })
+    expect(field).toHaveValue('First floor copy')
+    fireEvent.change(field, { target: { value: 'Option B' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Make copy' }))
+
+    expect(copyDesign).toHaveBeenCalledWith(USER.id, 'd1', 'Option B')
+    await waitFor(() => expect(useToastStore.getState().toast?.message).toMatch(/Made “Option B”/))
+    expect(screen.queryByRole('textbox', { name: /Name for the copy/ })).not.toBeInTheDocument()
+  })
+
+  it('numbers the suggested name when it is taken', () => {
+    useDesignsStore.setState({ designs: [{ id: 'd1', name: 'Plan', updated_at: '2026-01-01T00:00:00Z' }, { id: 'd2', name: 'Plan copy', updated_at: '2026-01-02T00:00:00Z' }] })
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Plan' }))
+    expect(screen.getByRole('textbox', { name: 'Name for the copy of Plan' })).toHaveValue('Plan copy 2')
+  })
+
+  it('cancelling makes nothing, and a failed copy keeps the form open for another try', async () => {
+    const copyDesign = vi.fn().mockResolvedValue(null)
+    useDesignsStore.setState({ copyDesign })
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(copyDesign).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make copy' }))
+    await waitFor(() => expect(copyDesign).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Make copy' })).not.toBeDisabled())
+    expect(screen.getByRole('textbox', { name: /Name for the copy of First floor/ })).toBeInTheDocument()
+    expect(useToastStore.getState().toast).toBeNull()
+  })
+
+  it('will not make a copy with no name', () => {
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Name for the copy/ }), { target: { value: '   ' } })
+    expect(screen.getByRole('button', { name: 'Make copy' })).toBeDisabled()
+  })
+
+  it('the plan on screen can be saved as a copy of the open design, which says what that means', async () => {
+    const saveAsCopy = vi.fn().mockResolvedValue(true)
+    useDesignsStore.setState({ saveAsCopy, activeDesignId: 'd1', activeDesignName: 'First floor' })
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+
+    expect(screen.queryByRole('textbox', { name: 'Name for the copy' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a copy…' }))
+    expect(screen.getByText(/changes not yet saved included/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Name for the copy' })).toHaveValue('First floor copy')
+    fireEvent.click(screen.getByRole('button', { name: 'Make copy' }))
+
+    expect(saveAsCopy).toHaveBeenCalledWith(USER.id, 'First floor copy')
+    await waitFor(() => expect(useToastStore.getState().toast?.message).toMatch(/You are now editing the copy/))
+  })
+
+  it('offers "Save as a copy" only for an open saved design, and warns that copying the open one takes what was saved', () => {
+    const { unmount } = render(<DesignsPanel onClose={() => {}} color={color} />)
+    expect(screen.queryByRole('button', { name: 'Save as a copy…' })).not.toBeInTheDocument()
+    unmount()
+
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'First floor' })
+    render(<DesignsPanel onClose={() => {}} color={color} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
+    expect(screen.getByText(/changes you have not saved yet are not in it/)).toBeInTheDocument()
   })
 })

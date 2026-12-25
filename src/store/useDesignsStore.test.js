@@ -125,6 +125,66 @@ describe('saveDesign', () => {
   })
 })
 
+describe('saveAsCopy', () => {
+  it('inserts a new design even while one is open, and the editor moves to the copy', async () => {
+    useDesignsStore.setState({ activeDesignId: 'original', activeDesignName: 'Plan A' })
+    const log = { selects: [], updates: [], inserts: [] }
+    const insertChain = recording({ data: { id: 'copy-id', name: 'Plan A copy' }, error: null }, log)
+    insertChain.insert = (values) => (log.inserts.push(values), insertChain)
+    mockFrom.mockReturnValueOnce(insertChain).mockReturnValueOnce(chainable({ data: [], error: null }))
+
+    const ok = await useDesignsStore.getState().saveAsCopy(USER_ID, 'Plan A copy')
+
+    expect(ok).toBe(true)
+    expect(log.inserts).toHaveLength(1)
+    expect(log.updates).toHaveLength(0) // (the original is not overwritten)
+    expect(log.inserts[0]).toMatchObject({ user_id: USER_ID, name: 'Plan A copy', rooms: [{ id: 1, name: 'Living Room' }] })
+    expect(useDesignsStore.getState().activeDesignId).toBe('copy-id')
+    expect(useDesignsStore.getState().activeDesignName).toBe('Plan A copy')
+  })
+
+  it('leaves the open design open when the copy could not be saved', async () => {
+    useDesignsStore.setState({ activeDesignId: 'original', activeDesignName: 'Plan A' })
+    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'storage is full' } }))
+    const ok = await useDesignsStore.getState().saveAsCopy(USER_ID, 'Plan A copy')
+    expect(ok).toBe(false)
+    expect(useDesignsStore.getState().activeDesignId).toBe('original')
+    expect(useDesignsStore.getState().saveError).toBe('storage is full')
+  })
+})
+
+describe('copyDesign', () => {
+  const sourceRooms = [validRoom(1, 'Kitchen'), validRoom(2, 'Hall')]
+
+  it('writes the saved design\'s rooms under the new name, refreshes the list and leaves the editor alone', async () => {
+    useDesignsStore.setState({ activeDesignId: 'open-one', activeDesignName: 'Open one' })
+    const log = { selects: [], updates: [], inserts: [] }
+    const read = recording({ data: { rooms: sourceRooms }, error: null }, log)
+    const write = recording({ data: { id: 'copy-id', name: 'Plan B copy' }, error: null }, log)
+    write.insert = (values) => (log.inserts.push(values), write)
+    mockFrom.mockReturnValueOnce(read).mockReturnValueOnce(write).mockReturnValueOnce(chainable({ data: [], error: null }))
+
+    const id = await useDesignsStore.getState().copyDesign(USER_ID, 'plan-b', 'Plan B copy')
+
+    expect(id).toBe('copy-id')
+    expect(log.inserts[0]).toEqual({ user_id: USER_ID, name: 'Plan B copy', rooms: sourceRooms })
+    expect(useDesignsStore.getState().activeDesignId).toBe('open-one')
+    expect(useHouseStore.getState().rooms).toEqual([{ id: 1, name: 'Living Room' }])
+  })
+
+  it('reports why, and returns null, when the design cannot be read', async () => {
+    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'not found' } }))
+    expect(await useDesignsStore.getState().copyDesign(USER_ID, 'gone', 'X copy')).toBeNull()
+    expect(useDesignsStore.getState().designsError).toBe('not found')
+  })
+
+  it('reports why, and returns null, when the copy cannot be written', async () => {
+    mockFrom.mockReturnValueOnce(chainable({ data: { rooms: sourceRooms }, error: null })).mockReturnValueOnce(chainable({ data: null, error: { message: 'storage is full' } }))
+    expect(await useDesignsStore.getState().copyDesign(USER_ID, 'plan-b', 'X copy')).toBeNull()
+    expect(useDesignsStore.getState().designsError).toBe('storage is full')
+  })
+})
+
 describe('what the header\'s Save button shows', () => {
   it('remembers when, and what, was saved, so a later edit can be told from it', async () => {
     mockFrom
