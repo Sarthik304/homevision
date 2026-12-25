@@ -27,6 +27,16 @@ export function openingRange(length, { offset, width }) {
   return [start, Math.min(length, start + w)]
 }
 
+// The `offset` (0 to 1, the middle of the opening along its wall) for an opening of `width` that has been dragged so its middle
+// is `along` from the wall's start (all in the same units as `length`): kept wholly on the wall, to the thousandth.
+// An opening as wide as the wall can only be in the middle.
+export function slidOffset(length, width, along) {
+  if (length <= 0) return 0.5
+  const half = Math.min(width, length) / 2
+  const centre = Math.min(length - half, Math.max(half, along))
+  return Math.round((centre / length) * 1000) / 1000
+}
+
 // -> [{ x, y, w, h }] in metres, measured from the room's top-left corner (the origin of its group in
 // the plan), covering the wall's masonry except where `openings` ([{ offset, width }]) cut through it
 export function wallMasonryRects(room, def, openings = []) {

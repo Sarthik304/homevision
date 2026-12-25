@@ -126,6 +126,33 @@ await step('Dining has no walls, and says how to give it one instead of just ref
   return told && pointed && wallOn ? 'the message offers walls and a partial wall; both work' : `${told}/${pointed}/${wallOn}`
 })
 
+// ---- sliding a door along its wall on the plan (in a browser of its own: it changes the sample home)
+await step('a selected wall shows a round handle on each of its doors and windows; dragging one slides it along the wall and it stops at the wall\'s end', async () => {
+  const dragContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await dragContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const drag = await dragContext.newPage()
+  await drag.goto(BASE); await drag.waitForTimeout(2500)
+  const handles = () => drag.evaluate(() => window.Konva.stages[0].find('Circle').filter((c) => c.strokeWidth() === 2.5 && c.draggable()).map((c) => { const p = c.getAbsolutePosition(); const r = c.getStage().container().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top } }))
+  const sliders = () => drag.getByLabel('Position along the wall').evaluateAll((els) => els.map((e) => Number(e.value)))
+  const hidden = (await handles()).length === 0
+  await drag.mouse.click(260, 651); await drag.waitForTimeout(500) // the Living Room's bottom wall, which has a door
+  const shown = (await handles()).length === 1
+  const before = await sliders()
+  const pull = async (dx) => {
+    const [h] = await handles()
+    await drag.mouse.move(h.x, h.y); await drag.mouse.down()
+    await drag.mouse.move(h.x + dx / 2, h.y, { steps: 6 }); await drag.mouse.move(h.x + dx, h.y, { steps: 6 })
+    await drag.mouse.up(); await drag.waitForTimeout(400)
+    return sliders()
+  }
+  const left = await pull(-80)
+  const slid = left.length === before.length && left.filter((v, i) => Math.abs(v - before[i]) > 0.1).length === 1
+  const far = await pull(-700)
+  const stopped = far.filter((v) => v > 0.02 && v < 0.2).length >= 1 && far.every((v) => v >= 0 && v <= 1) // (wholly on the wall: a little in from its start)
+  await dragContext.close()
+  return hidden && shown && slid && stopped ? 'no handles until a wall is selected; one drag slid the door, a long drag stopped it at the wall\'s end' : `${hidden}/${shown}/${slid}/${stopped} ${before} -> ${left} -> ${far}`
+})
+
 // ---- floor area: carpet and built-up for the home, and how they are worked out
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')

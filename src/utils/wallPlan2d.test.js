@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doorSwingPoints, openingRange, wallMasonryPolygons, wallMasonryRects } from './wallPlan2d'
+import { doorSwingPoints, openingRange, slidOffset, wallMasonryPolygons, wallMasonryRects } from './wallPlan2d'
 import { getRoomWallLayout } from './wallGeometry'
 
 const H = 0.115
@@ -132,5 +132,28 @@ describe('wallMasonryPolygons', () => {
     const rects = wallMasonryRects(turned, def)
     const polygons = wallMasonryPolygons(turned, def)
     expect(polygons.reduce((sum, p) => sum + polygonArea(p), 0)).toBeCloseTo(rects.reduce((sum, r) => sum + r.w * r.h, 0), 9)
+  })
+})
+
+describe('slidOffset', () => {
+  it('turns where an opening was dragged to into its place along the wall, as a fraction', () => {
+    expect(slidOffset(10, 2, 5)).toBe(0.5)
+    expect(slidOffset(10, 2, 2.5)).toBe(0.25)
+    expect(slidOffset(10, 2, 3.3333)).toBe(0.333) // to the thousandth
+  })
+
+  it('stops the opening at the ends of the wall, wholly on it', () => {
+    expect(slidOffset(10, 2, -50)).toBe(0.1) // its left side against the start
+    expect(slidOffset(10, 2, 0.4)).toBe(0.1)
+    expect(slidOffset(10, 2, 99)).toBe(0.9) // its right side against the end
+  })
+
+  it('keeps an opening as wide as its wall, or wider, in the middle', () => {
+    expect(slidOffset(2, 2, 0.3)).toBe(0.5)
+    expect(slidOffset(2, 5, 1.9)).toBe(0.5)
+  })
+
+  it('has nothing to say for a wall with no length', () => {
+    expect(slidOffset(0, 1, 3)).toBe(0.5)
   })
 })

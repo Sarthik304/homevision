@@ -40,7 +40,7 @@ import { doorHinges, withHinges } from '../../utils/walkGeometry'
 import { roomPointToHouse } from '../../utils/sharedWalls'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { placeStair, snapBoxes, stairColumn, stairOutline, stairParts, stairPath, stairTreadLines, stairsReachOutside } from '../../utils/stairs'
-import { doorSwingPoints, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
+import { doorSwingPoints, openingRange, slidOffset, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
 import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
@@ -73,6 +73,8 @@ const HANDLE_SIZE = 9 // px, edge resize handle size
 const EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', left: 'ew-resize', right: 'ew-resize' }
 const L_EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', notchH: 'ns-resize', left: 'ew-resize', right: 'ew-resize', notchV: 'ew-resize' }
 const INTERIOR_HANDLE_RADIUS = 7 // px, interior wall endpoint handle
+const OPENING_HANDLE_RADIUS = 7 // px, the grab handle on a door or window of a selected wall
+const OPENING_HANDLE_LIFT = 15 // px, how far into the room it sits from a room's own wall, clear of the room's resize handle
 const PICTURE_MARKER_DEPTH = 10 // px, how far a picture's 2D marker sits in from the wall line
 const ROTATE_SNAP_DEG = 45 // degrees per rotation handle "click"
 const ROTATE_HANDLE_DIST = 24 // px above the room's top edge for its rotation handle
@@ -223,18 +225,21 @@ function plannedMasonry(room, rooms) {
 
 // a room's walls, doors and windows on the plan, whatever its shape: the edges of a rectangle, of an L (`pixelNW` x
 // `pixelNH` notch) or of a four-sided room (`pixelCorners`)
+function roomEdges(room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners) {
+  return room.shape === 'L'
+    ? getLEdges(pixelW, pixelH, pixelNW, pixelNH)
+    : room.shape === 'quad'
+      ? getQuadEdges(pixelCorners)
+      : [
+          { key: 'top', from: { x: 0, y: 0 }, to: { x: pixelW, y: 0 }, inward: 1 },
+          { key: 'bottom', from: { x: 0, y: pixelH }, to: { x: pixelW, y: pixelH }, inward: -1 },
+          { key: 'left', from: { x: 0, y: 0 }, to: { x: 0, y: pixelH }, inward: -1 },
+          { key: 'right', from: { x: pixelW, y: 0 }, to: { x: pixelW, y: pixelH }, inward: 1 },
+        ]
+}
+
 function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
-  const edges =
-    room.shape === 'L'
-      ? getLEdges(pixelW, pixelH, pixelNW, pixelNH)
-      : room.shape === 'quad'
-        ? getQuadEdges(pixelCorners)
-        : [
-            { key: 'top', from: { x: 0, y: 0 }, to: { x: pixelW, y: 0 }, inward: 1 },
-            { key: 'bottom', from: { x: 0, y: pixelH }, to: { x: pixelW, y: pixelH }, inward: -1 },
-            { key: 'left', from: { x: 0, y: 0 }, to: { x: 0, y: pixelH }, inward: -1 },
-            { key: 'right', from: { x: pixelW, y: 0 }, to: { x: pixelW, y: pixelH }, inward: 1 },
-          ]
+  const edges = roomEdges(room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners)
   return (
     <EdgeWalls
       edges={edges}
@@ -248,6 +253,88 @@ function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners
       selectedWallKey={selectedWallKey}
       onSelectWall={onSelectWall}
     />
+  )
+}
+
+// A round grab handle for each door and window of the selected wall: drag it along the wall to slide the opening there (the
+// same `offset` the position slider sets), kept wholly on the wall. `from` is where the wall starts and `u` the unit vector along
+// it; `lift` holds the handle that far off the wall (into the room, on a short stem) so it is not lost under the room's own
+// resize handle, which sits in the middle of each side. `openings` is the room's own doors and windows on the wall, so a doorway
+// two rooms share can be moved from either.
+function OpeningHandles({ roomId, openings, from, u, lift = [0, 0], lengthPx, color }) {
+  const touch = useIsTouchScreen()
+  return openings.map(({ kind, item }) => {
+    const width = Math.min(item.width * SCALE, lengthPx)
+    const [start, end] = openingRange(lengthPx, { offset: item.offset, width })
+    const middle = (start + end) / 2
+    const onWall = (t) => [from.x + u[0] * t, from.y + u[1] * t]
+    const [wallX, wallY] = onWall(middle)
+    const slide = (e) => {
+      const along = (e.target.x() - lift[0] - from.x) * u[0] + (e.target.y() - lift[1] - from.y) * u[1]
+      const offset = slidOffset(lengthPx, width, along)
+      const [x, y] = onWall(offset * lengthPx)
+      e.target.position({ x: x + lift[0], y: y + lift[1] }) // (it stays beside the wall)
+      const { updateDoor, updateWindow } = useHouseStore.getState()
+      ;(kind === 'doors' ? updateDoor : updateWindow)(roomId, item.id, { offset })
+    }
+    const keepSelection = (e) => {
+      e.cancelBubble = true // (a tap on the handle is not a click on the room behind it)
+    }
+    return (
+      <Group key={`${kind}-${item.id}`}>
+        {(lift[0] !== 0 || lift[1] !== 0) && <Line points={[wallX, wallY, wallX + lift[0], wallY + lift[1]]} stroke={color.brand} strokeWidth={1.5} listening={false} />}
+        <Circle
+          x={wallX + lift[0]}
+          y={wallY + lift[1]}
+          radius={touch ? 10 : OPENING_HANDLE_RADIUS}
+          fill={color.bg}
+          stroke={color.brand}
+          strokeWidth={2.5}
+          draggable
+          hitStrokeWidth={touch ? 36 : 20}
+          onDragMove={slide}
+          onDragEnd={slide}
+          onClick={keepSelection}
+          onTap={keepSelection}
+          {...hoverCursor('grab')}
+        />
+      </Group>
+    )
+  })
+}
+
+// The grab handles of the doors and windows on the room's selected wall (a side of the room, or one of its interior walls).
+// Drawn last, over the furniture, so a sofa against the wall cannot cover them.
+function RoomOpeningHandles({ room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners, isSelected, selectedWallKey, selectedInteriorWallId, color }) {
+  const withKind = (list, kind) => (list ?? []).map((item) => ({ kind, item }))
+  const edge = isSelected && selectedWallKey ? roomEdges(room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners).find((e) => e.key === selectedWallKey) : null
+  const edgeLength = edge ? Math.hypot(edge.to.x - edge.from.x, edge.to.y - edge.from.y) : 0
+  const inner = selectedInteriorWallId ? (room.interiorWalls ?? []).find((w) => w.id === selectedInteriorWallId) : null
+  const innerLength = inner ? Math.hypot((inner.x2 - inner.x1) * SCALE, (inner.y2 - inner.y1) * SCALE) : 0
+  return (
+    <>
+      {edge && (room.walls ?? (room.shape === 'L' ? DEFAULT_L_WALLS : DEFAULT_WALLS))[edge.key] && edgeLength >= 1 && (
+        <OpeningHandles
+          roomId={room.id}
+          openings={[...withKind(room.doors, 'doors'), ...withKind(room.windows, 'windows')].filter((o) => o.item.wall === edge.key)}
+          from={edge.from}
+          u={[(edge.to.x - edge.from.x) / edgeLength, (edge.to.y - edge.from.y) / edgeLength]}
+          lift={[(-(edge.to.y - edge.from.y) / edgeLength) * (edge.inward ?? 1) * OPENING_HANDLE_LIFT, (((edge.to.x - edge.from.x) / edgeLength) * (edge.inward ?? 1)) * OPENING_HANDLE_LIFT]} // (into the room)
+          lengthPx={edgeLength}
+          color={color}
+        />
+      )}
+      {inner && innerLength >= 1 && (
+        <OpeningHandles
+          roomId={room.id}
+          openings={[...withKind(inner.doors, 'doors'), ...withKind(inner.windows, 'windows')]}
+          from={{ x: inner.x1 * SCALE, y: inner.y1 * SCALE }}
+          u={[((inner.x2 - inner.x1) * SCALE) / innerLength, ((inner.y2 - inner.y1) * SCALE) / innerLength]}
+          lengthPx={innerLength}
+          color={color}
+        />
+      )}
+    </>
   )
 }
 
@@ -1966,6 +2053,19 @@ export default function FloorPlanEditor() {
                   onRotateEnd={handleFurnitureRotateEnd}
                 />
 
+                <RoomOpeningHandles
+                  room={room}
+                  pixelW={pixelW}
+                  pixelH={pixelH}
+                  pixelNW={pixelNW}
+                  pixelNH={pixelNH}
+                  pixelCorners={pixelCorners}
+                  isSelected={isSelected}
+                  selectedWallKey={selectedBoundaryWallKey}
+                  selectedInteriorWallId={selectedInteriorWallId}
+                  color={color}
+                />
+
                 {flashRoomId === room.id && (
                   <RoomFlash
                     points={(isL
@@ -2288,8 +2388,8 @@ export default function FloorPlanEditor() {
         {landscapePhone
           ? 'Pinch to zoom · Drag to pan · Tap ⚙ for room options'
           : isMobile
-          ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-tap empty space to select every room, or double-tap and drag a box over some'
-          : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-click empty space to select every room, or double-click and drag a box over some (Shift-click and shift-drag work too), then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
+          ? 'Pinch to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-tap empty space to select every room, or double-tap and drag a box over some · Tap a wall, then drag the round handle on one of its doors or windows to slide it along'
+          : 'Scroll to zoom · Drag empty space to pan · Drag a room to reposition or its edge handles to resize it · Double-click empty space to select every room, or double-click and drag a box over some (Shift-click and shift-drag work too), then drag any of them to move the group · Click any wall (boundary or interior) to select it, then double-click it to type an exact length — its far end moves to match, or drag the round handle on one of its doors or windows to slide it along · Interior walls can also be dragged to move, or their round end handles to rotate/stretch'}
       </div>
     </div>
   )
