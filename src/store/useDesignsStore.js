@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabaseClient'
 import useHouseStore from './useHouseStore'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { repairSharedOpenings } from '../utils/sharedOpenings'
+import { unpackPlan } from '../utils/planLink'
 
 const DAMAGED_DESIGN = "This design's data couldn't be read."
 // PostgREST's code for "no such function" — the database hasn't had supabase/schema.sql re-run yet
@@ -122,6 +123,22 @@ const useDesignsStore = create((set, get) => ({
     }
     useHouseStore.getState().loadRooms(rooms)
     set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: data.id, name: data.name } })
+    return true
+  },
+
+  // opens a plan carried in its own link (see utils/planLink.js): no account or database involved, and, as with a design
+  // opened from its link, nothing here is the viewer's own until they save a copy
+  openPlanLink: async (packed) => {
+    set({ sharedDesignError: null })
+    let plan
+    try {
+      plan = await unpackPlan(packed)
+    } catch (error) {
+      set({ sharedDesignError: error.message })
+      return false
+    }
+    useHouseStore.getState().loadRooms(plan.rooms)
+    set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: null, name: plan.name } })
     return true
   },
 

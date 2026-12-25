@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import PlanLinkSheet from './PlanLinkSheet'
+import useAuthStore from '../../store/useAuthStore'
+import useDesignsStore from '../../store/useDesignsStore'
+import useHouseStore from '../../store/useHouseStore'
+import { packedPlanIn, unpackPlan } from '../../utils/planLink'
+import { INITIAL_ROOMS } from '../../constants/initialLayout'
+import { getColors } from '../../theme'
+
+const color = getColors(false)
+const open = (props = {}) => render(<PlanLinkSheet onClose={() => {}} onNeedAccount={() => {}} color={color} {...props} />)
+
+beforeEach(() => {
+  useAuthStore.setState({ user: null })
+  useDesignsStore.setState({ activeDesignName: null, sharedDesign: null })
+  useHouseStore.setState({ rooms: INITIAL_ROOMS })
+  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+})
+afterEach(() => {
+  delete navigator.share
+})
+
+describe('PlanLinkSheet', () => {
+  it('makes a link carrying the plan, for someone who is not signed in', async () => {
+    open()
+    const field = await screen.findByLabelText('Share link')
+    const plan = await unpackPlan(packedPlanIn(field.value))
+    expect(field.value.startsWith(`${window.location.origin}${window.location.pathname}#plan=`)).toBe(true)
+    expect(plan.name).toBe('My floor plan')
+    expect(plan.rooms).toHaveLength(INITIAL_ROOMS.length)
+  })
+
+  it('names the link after the design that is open', async () => {
+    useDesignsStore.setState({ activeDesignName: 'Beach house' })
+    open()
+    const plan = await unpackPlan(packedPlanIn((await screen.findByLabelText('Share link')).value))
+    expect(plan.name).toBe('Beach house')
+    expect(screen.getByLabelText('Name shown with the link')).toHaveValue('Beach house')
+  })
+
+  it('makes the link again with the name that is typed', async () => {
+    open()
+    await screen.findByLabelText('Share link')
+    fireEvent.change(screen.getByLabelText('Name shown with the link'), { target: { value: 'Mum and Dad flat' } })
+    await vi.waitFor(async () => {
+      const plan = await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))
+      expect(plan.name).toBe('Mum and Dad flat')
+    })
+  })
+
+  it('copies it and confirms', async () => {
+    open()
+    await screen.findByLabelText('Share link')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('#plan='))
+    expect(await screen.findByText('Link copied')).toBeInTheDocument()
+  })
+
+  it('says plainly what a link like this cannot do', async () => {
+    open()
+    await screen.findByLabelText('Share link')
+    expect(screen.getByText(/Changes you make later aren't in it/)).toBeInTheDocument()
+    expect(screen.getByText(/can't be switched off once it's out/)).toBeInTheDocument()
+  })
+
+  it('offers an account only for keeping the plan and managing sharing later', async () => {
+    const onNeedAccount = vi.fn()
+    open({ onNeedAccount })
+    await screen.findByLabelText('Share link') // the link is already there without one
+    fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }))
+    expect(onNeedAccount).toHaveBeenCalled()
+  })
+
+  it('does not ask a signed-in person to create an account, but points to My designs', async () => {
+    useAuthStore.setState({ user: { id: 'u', email: 'a@b.com' } })
+    open()
+    await screen.findByLabelText('Share link')
+    expect(screen.queryByRole('button', { name: 'Create a free account' })).not.toBeInTheDocument()
+    expect(screen.getByText(/use Share in My designs/)).toBeInTheDocument()
+  })
+
+  it('has nothing to share for a plan with no rooms', () => {
+    useHouseStore.setState({ rooms: [] })
+    open()
+    expect(screen.getByText(/nothing to share yet/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Share link')).not.toBeInTheDocument()
+  })
+
+  it('says so when the plan is too big for a link', async () => {
+    const noise = Array.from({ length: 6000 }, () => Math.random().toString(36).slice(2)).join('')
+    useHouseStore.setState({ rooms: INITIAL_ROOMS.map((room, i) => (i === 0 ? { ...room, name: noise } : room)) })
+    open()
+    expect(await screen.findByText(/too big to fit in a link/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Share link')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument()
+  })
+})

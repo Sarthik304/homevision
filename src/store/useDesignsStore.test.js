@@ -24,6 +24,7 @@ vi.mock('../lib/supabaseClient', () => ({
 }))
 
 const { default: useDesignsStore } = await import('./useDesignsStore')
+const planLink = await import('../utils/planLink')
 
 const USER_ID = 'user-1'
 const validRoom = (id, name) => ({ id, name, x: 0, y: 0, width: 4, height: 4 })
@@ -271,6 +272,39 @@ describe('loadPublicDesign on a database without get_public_design', () => {
 
     expect(await useDesignsStore.getState().loadPublicDesign('s')).toBe(false)
     expect(useDesignsStore.getState().sharedDesign).toBeNull()
+  })
+})
+
+describe('openPlanLink', () => {
+  const { makePlanLink, packedPlanIn } = planLink
+  const linkFor = async (name, rooms) => packedPlanIn((await makePlanLink({ name, rooms }, 'https://x.example/')).url)
+
+  it('opens a plan from its link without any database, as a shared design nobody owns yet', async () => {
+    const packed = await linkFor('Jane flat', [validRoom(7, 'Her room')])
+
+    expect(await useDesignsStore.getState().openPlanLink(packed)).toBe(true)
+
+    expect(mockFrom).not.toHaveBeenCalled()
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(useHouseStore.getState().rooms.map((r) => r.name)).toEqual(['Her room'])
+    expect(useDesignsStore.getState().sharedDesign).toEqual({ id: null, name: 'Jane flat' })
+    expect(useDesignsStore.getState().activeDesignId).toBeNull() // a later save makes a copy, never overwrites anything
+  })
+
+  it('says why, and leaves the house alone, when the link is damaged', async () => {
+    const before = useHouseStore.getState().rooms
+
+    expect(await useDesignsStore.getState().openPlanLink('1.not-a-plan')).toBe(false)
+
+    expect(useDesignsStore.getState().sharedDesignError).toMatch(/cut short/)
+    expect(useDesignsStore.getState().sharedDesign).toBeNull()
+    expect(useHouseStore.getState().rooms).toBe(before)
+  })
+
+  it('clears an earlier error when a good link is opened', async () => {
+    useDesignsStore.setState({ sharedDesignError: 'old trouble' })
+    expect(await useDesignsStore.getState().openPlanLink(await linkFor('ok', [validRoom(1, 'A')]))).toBe(true)
+    expect(useDesignsStore.getState().sharedDesignError).toBeNull()
   })
 })
 

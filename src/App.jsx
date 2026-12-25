@@ -12,6 +12,7 @@ import useEditShortcuts from './hooks/useEditShortcuts'
 import installAutosave from './store/installAutosave'
 import { getColors } from './theme'
 import { ENVIRONMENT_FILE } from './constants/environment'
+import { packedPlanIn } from './utils/planLink'
 
 // lazy-load the 3D view — three.js/fiber/drei are ~5MB, only needed once opened
 const HouseViewer = lazy(() => import('./components/3d/HouseViewer'))
@@ -48,11 +49,13 @@ export default function App() {
     return () => cancelIdle(id)
   }, [])
 
-  // load a shared design from ?design=<uuid>, then strip it from the URL
+  // load a shared design from ?design=<uuid>, or a plan carried in the link itself (#plan=…), then strip it from the URL
   useEffect(() => {
     const designId = new URLSearchParams(window.location.search).get('design')
-    if (!designId) return
-    useDesignsStore.getState().loadPublicDesign(designId)
+    const packedPlan = packedPlanIn(window.location.hash)
+    if (!designId && !packedPlan) return
+    if (packedPlan) useDesignsStore.getState().openPlanLink(packedPlan)
+    else useDesignsStore.getState().loadPublicDesign(designId)
     window.history.replaceState(null, '', window.location.pathname)
   }, [])
 

@@ -20,11 +20,12 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Meters or feet** — toggle the display unit from the navbar; room geometry is still stored in meters underneath
 - **Delete with Backspace** — select a room, wall, interior wall or piece of furniture (in 2D or 3D) and press Backspace (or Delete); you're asked to confirm first. Shift-select several rooms to delete them together
 - **Room management** — add rooms or open areas (no walls), rename, resize, and delete them from the sidebar (with a confirmation before deleting). A new room starts at a round size (12 ft, or 4 m when the plan is in metres), in free space as near as possible to where you are looking, flush against a neighbour if that is the nearest free place and never on top of another room; it is selected straight away with a brief highlight on the plan, its name ready to type over (on a computer; on a phone the settings sheet folds away so you can see where it landed, and ⚙ brings it back), and the plan re-frames to show it if it landed off-screen
-- **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1300 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
+- **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1400 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour, and whether room names and measurements show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Room names and sizes on the plan** — each room on the 2D view has its name and size (like "12 × 10 ft") written on it, in the chosen unit, at a size that stays readable as you zoom; a room too small to hold them at the current zoom is left blank until you zoom in. The **Aa** button above the zoom controls hides and shows them (the choice is kept), and the saved picture has them on when they are showing
+- **Share a plan with no account** — **Share** in the top bar makes a link that carries the plan itself (squeezed into the part after the "#", so no server or account is involved and the browser never sends it to the site): copy it, send it by WhatsApp or email, or use the phone's own share menu, with a short message already written and a name you can change. Whoever opens it lands on the plan in 2D and 3D, with "Sign in to save a copy"; their own work is untouched until they save one. The link holds the plan as it is when it is made, so later changes need a new link, and it cannot be switched off once sent (signed-in people can still share a design from My designs with a link that can be turned off). A plan with pictures on its walls drops them if they would make the link too long to send; a plan too big for any link says so and points to an account. "Open design" accepts these links too
 - **Measurements on the plan** — the **↔** button above the zoom controls writes the house's overall width (along the top) and depth (down the left) outside it, and the length of every wall of the selected rooms just inside them; they follow a room as it is dragged, resized or turned (and so do the room names, which used to wait for the room to be let go), keep clear of the room names, and drop out of walls too short on screen to hold them. The choice is kept, and the saved picture carries the house's width and depth when they are showing (the printed sheet always does)
 - **Print the plan with dimensions** — the ⎙ button on the 2D view opens a printable sheet (use the browser's print dialog to "Save as PDF"): the plan with each room's name, size and floor area written on it, the overall width and depth marked along its edges, and a table of rooms with the total area
 - **Save the plan** — a button on the 2D view downloads the whole plan as a PNG (and 3D has "Save image" too)
@@ -135,11 +136,11 @@ src/
 │   │   ├── DimensionLines.jsx   # The house's width and depth, and the selected rooms' wall lengths, drawn on the 2D plan
 │   │   └── RoomFlash.jsx        # The brief highlight that fades over a room just added
 │   ├── ui/
-│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), the Save button, account controls (the rest collapses to a menu on phones and below ~1300 px)
+│   │   ├── Navbar.jsx           # Top bar: 2D/3D toggle, unit toggle, lighting menu (warm/cold/neutral light, dark mode), the Save button, account controls (the rest collapses to a menu on phones and below ~1400 px)
 │   │   ├── Sidebar.jsx          # Room list, color/size/rotation controls, doors/windows/interior walls, furniture (a bottom-sheet drawer on mobile)
 │   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)
-│   │   ├── OpenDesignModal.jsx  # Paste a shared design link (or bare id) to open someone else's design
+│   │   ├── OpenDesignModal.jsx  # Paste a plan link, a shared design link (or bare id) to open someone else's design
 │   │   ├── SaveButton.jsx       # The top bar's Save: offers a free account when signed out, shows Saving… / Saved 2:41 pm when signed in
 │   │   ├── SharedDesignBanner.jsx # Shown when viewing a design via share link; lets the visitor save their own copy
 │   │   ├── DimensionInput.jsx   # Number input for exact width/depth/height, clamped on blur
@@ -153,6 +154,8 @@ src/
 │   │   ├── AuthModal.jsx            # Sign in / create account form (or a Supabase setup hint if unconfigured)
 │   │   ├── DesignsPanel.jsx         # Save the current design; list/load/delete/share your saved designs
 │   │   ├── ShareSheet.jsx           # One place to send a design from: copy link, WhatsApp, email, the phone's share menu; turn sharing on or off
+│   │   ├── ShareActions.jsx         # The link field and the ways to send it (copy, WhatsApp, email, the phone's share menu), used by both share sheets
+│   │   ├── PlanLinkSheet.jsx        # Share this plan with no account: a link that carries the plan itself, and what such a link cannot do
 │   │   └── DeleteAccountSection.jsx # "Danger zone" account deletion, gated behind typing a confirmation word
 │   └── ErrorBoundary.jsx        # Catches render crashes, offers retry/reload instead of a blank page
 ├── store/
@@ -220,6 +223,7 @@ src/
 │   ├── doubleTap.js             # Tells a double-tap or double-click from two separate taps (2D: double-tap empty space, then drag to select rooms)
 │   ├── units.js                 # Meters <-> feet conversion/formatting for display
 │   ├── shareLink.js             # Builds a design's shareable URL
+│   ├── planLink.js              # Packs a plan into a link (#plan=…) and opens one again, checked like any design from outside
 │   ├── shareMessage.js          # The short message that goes with a share link, and the WhatsApp and email addresses that carry it
 │   ├── sanitizeRooms.js         # Validates a loaded design (saved or shared) before it reaches the editor
 │   ├── imageResize.js           # Shrinks uploaded pictures/photos in the browser before they're stored or sent

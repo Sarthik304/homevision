@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import { CUT_SHORT, MAX_PACKED_LENGTH, makePlanLink, packedPlanIn, unpackPlan } from './planLink'
+import { INITIAL_ROOMS } from '../constants/initialLayout'
+
+const BASE = 'https://homevision.example/'
+const packedOf = (url) => packedPlanIn(url)
+
+describe('makePlanLink and unpackPlan', () => {
+  it('carries the sample home through a link and back, name and rooms intact', async () => {
+    const { url, withoutPictures } = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect(url.startsWith(`${BASE}#plan=1.`)).toBe(true)
+    expect(withoutPictures).toBe(false)
+    const plan = await unpackPlan(packedOf(url))
+    expect(plan.name).toBe('Our flat')
+    expect(plan.rooms).toHaveLength(INITIAL_ROOMS.length)
+    expect(plan.rooms.map((r) => [r.name, r.width, r.height])).toEqual(INITIAL_ROOMS.map((r) => [r.name, r.width, r.height]))
+  })
+
+  it('is short enough to send in a message, and uses only characters that survive a chat app', async () => {
+    const { url } = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect(url.length).toBeLessThan(3000)
+    expect(url.slice(BASE.length)).toMatch(/^#plan=[A-Za-z0-9._-]+$/)
+  })
+
+  it('keeps names with accents, emoji and quotes', async () => {
+    const { url } = await makePlanLink({ name: '  Café "Nîd" 🏠  ', rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(url))).name).toBe('Café "Nîd" 🏠')
+  })
+
+  it('shortens a very long name', async () => {
+    const { url } = await makePlanLink({ name: 'x'.repeat(300), rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(url))).name).toHaveLength(80)
+  })
+
+  it('leaves out the pictures when they are what makes it too long, and says so', async () => {
+    const noise = Array.from({ length: 4000 }, () => Math.random().toString(36).slice(2)).join('') // does not squeeze
+    const picture = { id: 'p1', wall: 'top', offset: 1, width: 1, height: 1, bottom: 1, src: `data:image/png;base64,${noise}` }
+    const rooms = INITIAL_ROOMS.map((room, i) => (i === 0 ? { ...room, pictures: [picture] } : room))
+    const made = await makePlanLink({ name: 'With a picture', rooms }, BASE)
+    expect(made.withoutPictures).toBe(true)
+    expect(made.url.length).toBeLessThan(MAX_PACKED_LENGTH + 100)
+    const plan = await unpackPlan(packedOf(made.url))
+    expect(plan.rooms[0].pictures ?? []).toEqual([])
+    expect(plan.rooms).toHaveLength(rooms.length)
+  })
+
+  it('gives up (null) when the plan is too big for a link even without pictures', async () => {
+    const noise = Array.from({ length: 6000 }, () => Math.random().toString(36).slice(2)).join('')
+    const rooms = INITIAL_ROOMS.map((room, i) => (i === 0 ? { ...room, name: noise } : room))
+    // (a room's name is cut short when the plan is read, but it still goes into the link as typed)
+    expect(await makePlanLink({ name: 'Huge', rooms }, BASE)).toBeNull()
+  })
+})
+
+describe('packedPlanIn', () => {
+  it('finds the plan in a link, a bare fragment, or a link with other things in it', () => {
+    expect(packedPlanIn('https://a.example/#plan=1.abc_-9')).toBe('1.abc_-9')
+    expect(packedPlanIn('#plan=0.xyz')).toBe('0.xyz')
+    expect(packedPlanIn('https://a.example/?x=1#plan=1.q')).toBe('1.q')
+    expect(packedPlanIn('see this: https://a.example/#plan=1.q ok?')).toBe('1.q')
+  })
+
+  it('is null when there is none', () => {
+    expect(packedPlanIn('https://a.example/?design=123')).toBeNull()
+    expect(packedPlanIn('')).toBeNull()
+    expect(packedPlanIn(undefined)).toBeNull()
+  })
+})
+
+describe('unpackPlan on links that were cut short or made up', () => {
+  const failing = async (packed) => {
+    try {
+      await unpackPlan(packed)
+    } catch (error) {
+      return error.message
+    }
+    return null
+  }
+
+  it('says the link was cut short for a half-copied one', async () => {
+    const { url } = await makePlanLink({ name: 'x', rooms: INITIAL_ROOMS }, BASE)
+    const packed = packedOf(url)
+    expect(await failing(packed.slice(0, Math.floor(packed.length / 2)))).toBe(CUT_SHORT)
+  })
+
+  it('says it for junk, an unknown version and an empty plan', async () => {
+    expect(await failing('1.!!!')).toBe(CUT_SHORT)
+    expect(await failing('9.abcd')).toBe(CUT_SHORT)
+    expect(await failing('')).toBe(CUT_SHORT)
+    expect(await failing(`0.${btoa('{"n":"x"}')}`)).toBe(CUT_SHORT) // no rooms at all
+    expect(await failing(`0.${btoa('not json')}`)).toBe(CUT_SHORT)
+  })
+
+  it('cleans what it opens like any design from outside: a picture that is a web address is dropped', async () => {
+    const rooms = [{ ...INITIAL_ROOMS[0], pictures: [{ id: 'p', wall: 'top', offset: 1, width: 1, height: 1, bottom: 1, src: 'https://evil.example/x.png' }] }]
+    const json = JSON.stringify({ n: 'x', r: rooms })
+    const plan = await unpackPlan(`0.${btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`)
+    expect(plan.rooms[0].pictures).toEqual([])
+  })
+
+  it('does not unpack a bomb: a tiny link that would unpack to a huge plan is refused', async () => {
+    const huge = new TextEncoder().encode(JSON.stringify({ n: 'x', r: [], pad: 'a'.repeat(8 * 1024 * 1024) }))
+    const squeezed = new Uint8Array(await new Response(new Response(huge).body.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+    let text = ''
+    squeezed.forEach((b) => { text += String.fromCharCode(b) })
+    const packed = `1.${btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`
+    expect(packed.length).toBeLessThan(20000)
+    expect(await failing(packed)).toBe(CUT_SHORT)
+  })
+})

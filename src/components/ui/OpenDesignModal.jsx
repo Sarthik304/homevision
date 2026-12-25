@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import useDesignsStore from '../../store/useDesignsStore'
+import { packedPlanIn } from '../../utils/planLink'
 import Modal from './Modal'
 import { solidButtonStyle, textInputStyle } from './uiStyles'
 
-// accepts either a full share link (?design=<uuid>) or a bare design id
+// accepts a plan link (#plan=…), a full share link (?design=<uuid>) or a bare design id
 function extractDesignId(input) {
   const trimmed = input.trim()
   if (!trimmed) return null
@@ -15,24 +17,25 @@ function extractDesignId(input) {
 }
 
 export default function OpenDesignModal({ onClose, color }) {
-  const loadPublicDesign = useDesignsStore((s) => s.loadPublicDesign)
+  const { loadPublicDesign, openPlanLink } = useDesignsStore(useShallow((s) => ({ loadPublicDesign: s.loadPublicDesign, openPlanLink: s.openPlanLink })))
   const [link, setLink] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const designId = extractDesignId(link)
-    if (!designId) {
+    const packedPlan = packedPlanIn(link)
+    const designId = packedPlan ? null : extractDesignId(link)
+    if (!packedPlan && !designId) {
       setError('Paste a design link to open it.')
       return
     }
     setLoading(true)
     setError(null)
-    const ok = await loadPublicDesign(designId)
+    const ok = packedPlan ? await openPlanLink(packedPlan) : await loadPublicDesign(designId)
     setLoading(false)
     if (ok) onClose()
-    else setError("This design isn't available — it may have been unshared or deleted.")
+    else setError(packedPlan ? useDesignsStore.getState().sharedDesignError : "This design isn't available — it may have been unshared or deleted.")
   }
 
   return (

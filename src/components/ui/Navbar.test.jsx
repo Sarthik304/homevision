@@ -70,6 +70,30 @@ describe('Navbar "Open share link" button', () => {
   })
 })
 
+describe('Navbar Share button', () => {
+  it('is there for someone who is not signed in, and opens the sheet that makes a link', async () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    expect(screen.getByText('Share this plan')).toBeInTheDocument()
+    expect((await screen.findByLabelText('Share link')).value).toContain('#plan=')
+  })
+
+  it('closes with the sheet\'s close button', () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Share this plan')).not.toBeInTheDocument()
+  })
+
+  it('"Create a free account" in the sheet opens the sign-up', async () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a free account' }))
+    expect(screen.queryByText('Share this plan')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-modal]')).not.toBeNull() // the account dialog (or, where no database is set up, its notice saying so)
+  })
+})
+
 describe('Navbar undo / redo buttons', () => {
   it('are disabled until there is something to undo, then step through the history', () => {
     useHouseStore.setState({ canUndo: false, canRedo: false })

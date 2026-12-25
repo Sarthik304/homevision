@@ -10,7 +10,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok),
 const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 160)) } }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1280px, below that it folds into a menu)
+const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1350px, below that it folds into a menu)
 await context.route('**/env/*.hdr', (r) => r.abort())
 const page = await context.newPage()
 page.setDefaultTimeout(90000) // drawing in 3D without a graphics card can be slow: wait for things rather than guess how long they take
@@ -234,6 +234,22 @@ await step('undo removes the last edit and redo brings it back', async () => {
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(700)
   const afterRedo = await page.getByRole('button', { name: 'Remove windows' }).count()
   return afterUndo < windowsBefore && afterRedo === windowsBefore
+})
+
+// ---- sharing with no account: the plan travels inside the link
+await step('Share makes a link with the plan in it, and someone with no account opens it (a cut-short link says so)', async () => {
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const link = await page.getByLabel('Share link').inputValue()
+  await page.getByRole('button', { name: 'Close' }).click()
+  const guest = await context.newPage()
+  await guest.goto(link); await guest.waitForTimeout(2500)
+  const opened = (await guest.getByText(/Viewing .* shared with you/).count()) === 1 && !guest.url().includes('#')
+  await guest.close()
+  const broken = await context.newPage()
+  await broken.goto(link.slice(0, -300)); await broken.waitForTimeout(2000)
+  const said = (await broken.getByText(/cut short/).count()) >= 1
+  await broken.close()
+  return link.includes('#plan=') && opened && said ? `${link.length} characters` : `${link.includes('#plan=')}/${opened}/${said}`
 })
 
 // ---- printing (the sheet now prints from the app, not from a script inside it)

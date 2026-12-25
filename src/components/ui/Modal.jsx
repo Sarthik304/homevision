@@ -63,6 +63,9 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
               fontSize: 18,
               lineHeight: 1,
               padding: '2px 4px',
+              minWidth: 44, // a finger-sized target, without making the header any taller
+              minHeight: 44,
+              margin: '-14px -12px -14px 0',
             }}
           >
             ×

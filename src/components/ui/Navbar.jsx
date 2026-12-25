@@ -6,6 +6,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import AuthModal from '../auth/AuthModal'
 import DesignsPanel from '../auth/DesignsPanel'
 import OpenDesignModal from './OpenDesignModal'
+import PlanLinkSheet from '../auth/PlanLinkSheet'
 import SaveButton from './SaveButton'
 import Modal from './Modal'
 import { getColors, radius } from '../../theme'
@@ -89,15 +90,15 @@ export default function Navbar() {
     useShallow((s) => ({ activeDesignId: s.activeDesignId, designs: s.designs, fetchDesigns: s.fetchDesigns }))
   )
   const color = getColors(darkMode)
-  const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'open-design' | 'import-photo'
+  const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'share' | 'open-design' | 'import-photo'
   const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
   const [saveAfterSignIn, setSaveAfterSignIn] = useState(false)
   const isMobile = useIsMobile()
-  // Everything fits across the bar from 1280px signed out, 1340px signed in (a public design's "Open share link" button
+  // Everything fits across the bar from 1350px signed out, 1410px signed in (a public design's "Open share link" button
   // needs 120px more); narrower than that — a small laptop, a tablet — the controls fold into the ⋯ menu as on a phone,
   // with Save always in sight.
   const activeDesignIsPublic = designs.find((d) => d.id === activeDesignId)?.is_public ?? false
-  const narrowDesktop = useMediaQuery(`(max-width: ${user ? (activeDesignIsPublic ? 1459 : 1339) : 1279}px)`)
+  const narrowDesktop = useMediaQuery(`(max-width: ${user ? (activeDesignIsPublic ? 1529 : 1409) : 1349}px)`)
   const collapsed = isMobile || narrowDesktop
   const roomyDesktop = useMediaQuery('(min-width: 1700px)') // wide enough for a hint about the plan in the bar too
   const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
@@ -233,6 +234,15 @@ export default function Navbar() {
           </MenuPanel>
         )}
       </div>
+
+      <button
+        className="pixel-btn"
+        onClick={() => openModalFromMenu('share')}
+        title="Send this plan to someone as a link — no account needed"
+        style={secondaryBtn}
+      >
+        Share
+      </button>
 
       <button
         className="pixel-btn"
@@ -501,6 +511,16 @@ export default function Navbar() {
         />
       )}
       {modal === 'designs' && user && <DesignsPanel onClose={() => setModal(null)} color={color} />}
+      {modal === 'share' && (
+        <PlanLinkSheet
+          onClose={() => setModal(null)}
+          color={color}
+          onNeedAccount={() => {
+            setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
+            setModal('auth')
+          }}
+        />
+      )}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}
       {/* import-from-photo is paused for now — swap this back to <ImportPhotoModal /> (still in
           ./ImportPhotoModal.jsx, backed by api/analyze-layout.js) once it's ready */}
