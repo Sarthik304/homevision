@@ -22,12 +22,13 @@ function paramsIn({ hash = '', search = '' }) {
   return params
 }
 
-// -> { kind: 'recovery' } for a password-reset link that carries its sign-in, { kind: 'problem' } for a link that failed,
-// or null for any other address
+// -> { kind: 'recovery' } for a password-reset link that carries its sign-in, { kind: 'confirmed' } for the link in the email that
+// confirms a new account (it signs the person in), { kind: 'problem' } for a link that failed, or null for any other address
 export function readAuthLink(location) {
   const params = paramsIn(location ?? {})
   if (params.error || params.error_code || params.error_description) return { kind: 'problem' }
   if (params.access_token && params.type === 'recovery') return { kind: 'recovery' }
+  if (params.access_token && params.type === 'signup') return { kind: 'confirmed' }
   return null
 }
 

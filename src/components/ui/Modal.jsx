@@ -57,6 +57,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
             className="pixel-btn"
             onClick={onClose}
             aria-label="Close"
+            title="Close"
             style={{
               background: 'transparent',
               border: 'none',

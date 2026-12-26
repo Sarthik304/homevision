@@ -207,6 +207,35 @@ await step('the hint under the plan is one short line, and More tips opens the f
   const shut = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
   return line.length < 120 && closed && tips >= 5 && shut ? `${tips} tips behind the button` : false
 })
+await step('the first-run tour shows after a first choice, one short step at a time, never over the control it explains; Done ends it for good, Escape skips it, and More tips shows it again', async () => {
+  const tourContext = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a fresh browser, with no "already seen" mark of any kind)
+  const tour = await tourContext.newPage()
+  const rectOf = (loc) => loc.evaluate((el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } })
+  const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
+  await tour.goto(BASE); await tour.waitForTimeout(2500)
+  const quiet = (await tour.getByText(/^Step \d of \d$/).count()) === 0 // (the welcome comes first: no tour on top of it)
+  await tour.getByRole('button', { name: /Explore the sample home/ }).click(); await tour.waitForTimeout(1500)
+  const card = tour.locator('[data-tour-card]')
+  const opened = (await tour.getByText('Step 1 of 5').count()) === 1
+  let steps = 0; let covered = 0
+  while ((await card.count()) === 1 && steps < 8) {
+    steps += 1; await tour.waitForTimeout(400)
+    const box = await rectOf(card); const rings = tour.locator('[data-tour-ring]')
+    for (let i = 0; i < await rings.count(); i++) { const ring = await rectOf(rings.nth(i)); const area = (ring.r - ring.l) * (ring.b - ring.t); if (overlap(box, ring) > (area > 50000 ? area / 3 : 0)) covered += 1 } // (the plan itself is big: a corner of it may be under the card, a button may not)
+    await card.getByRole('button', { name: /^(Next|Done)$/ }).click()
+  }
+  await tour.waitForTimeout(300)
+  const ended = (await card.count()) === 0
+  await tour.reload(); await tour.waitForTimeout(2000)
+  const stays = (await card.count()) === 0 && (await tour.getByText('Welcome to HomeVision').count()) === 0
+  await tour.getByRole('button', { name: 'More tips' }).click(); await tour.getByRole('button', { name: 'Show the tour again' }).click(); await tour.waitForTimeout(1200)
+  const again = (await tour.getByText('Step 1 of 5').count()) === 1
+  await tour.keyboard.press('Escape'); await tour.waitForTimeout(300)
+  const skipped = (await card.count()) === 0
+  await tourContext.close()
+  if (!(quiet && opened && steps === 5 && covered === 0 && ended && stays && again && skipped)) throw new Error(`quiet ${quiet}, opened ${opened}, steps ${steps}, covered ${covered}, ended ${ended}, stays gone ${stays}, again ${again}, skipped ${skipped}`) // (thrown: a returned line would count as a pass)
+  return `${steps} steps, none over what it explains; shown once, and again from More tips`
+})
 await step('furniture can be duplicated with Ctrl+D, and a piece dragged in front of a door is outlined in red and named in the room list', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
   // (the coffee table in the Living Room: told apart from the dining table, which has the same colour, by its width)

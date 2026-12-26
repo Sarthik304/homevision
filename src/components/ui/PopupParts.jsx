@@ -29,6 +29,7 @@ export function PopupHeader({ title, onClose, color }) {
       <button
         onClick={onClose}
         aria-label="Close"
+        title="Close"
         style={{ background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: '2px 4px' }}
       >
         ×

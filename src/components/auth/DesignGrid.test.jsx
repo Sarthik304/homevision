@@ -6,6 +6,7 @@ import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import useToastStore from '../../store/useToastStore'
+import { INITIAL_ROOMS } from '../../constants/initialLayout'
 import { getColors } from '../../theme'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
@@ -365,6 +366,95 @@ describe('opening a design', () => {
     expect(await screen.findByRole('button', { name: 'Open First floor' })).toHaveTextContent('Opening…')
     expect(screen.getByRole('button', { name: 'Open First floor' })).toBeDisabled()
     await act(async () => finish(true))
+  })
+})
+
+describe('opening a design while the plan on screen is only in this browser', () => {
+  const mine = [{ id: 'm1', name: 'My study', x: 0, y: 0, width: 4, height: 3 }]
+  const atRisk = (fields = {}) => {
+    useHouseStore.setState({ rooms: mine })
+    useDesignsStore.setState({ savedRooms: null, savedNorth: null, savedCutHeight: null, ...fields })
+  }
+  afterEach(() => useHouseStore.setState({ rooms: INITIAL_ROOMS }))
+
+  it('asks first, on the card, and opens nothing until the answer', () => {
+    atRisk()
+    const loadDesign = vi.fn().mockResolvedValue(true)
+    useDesignsStore.setState({ loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+
+    const question = within(card('Beach house')).getByRole('group', { name: 'Replace your plan with Beach house?' })
+    expect(question).toHaveTextContent('has changes that are not saved to your account')
+    expect(question).toHaveTextContent('Opening “Beach house” replaces it')
+    expect(loadDesign).not.toHaveBeenCalled()
+    expect(useHouseStore.getState().rooms).toBe(mine)
+    expect(within(question).getByRole('button', { name: 'Save it first, then open' })).toHaveFocus()
+  })
+
+  it('Cancel (and Escape) leave the plan and the panel alone', () => {
+    atRisk()
+    const loadDesign = vi.fn()
+    useDesignsStore.setState({ loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: /Replace your plan/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Save it first, then open' }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: /Replace your plan/ })).not.toBeInTheDocument()
+    expect(loadDesign).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(useHouseStore.getState().rooms).toBe(mine)
+  })
+
+  it('"Save it first, then open" saves the plan, and only then opens the design', async () => {
+    atRisk()
+    const order = []
+    const saveCurrentDesign = vi.fn(async () => (order.push('saved'), true))
+    const loadDesign = vi.fn(async () => (order.push('opened'), true))
+    useDesignsStore.setState({ saveCurrentDesign, loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it first, then open' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(saveCurrentDesign).toHaveBeenCalledWith(USER.id)
+    expect(loadDesign).toHaveBeenCalledWith('d2')
+    expect(order).toEqual(['saved', 'opened'])
+  })
+
+  it('opens nothing, and says why, when the plan could not be saved first', async () => {
+    atRisk()
+    const loadDesign = vi.fn()
+    useDesignsStore.setState({ saveCurrentDesign: vi.fn(async () => (useDesignsStore.setState({ saveError: 'offline' }), false)), loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it first, then open' }))
+    expect(await within(card('Beach house')).findByRole('alert')).toHaveTextContent('Couldn’t save your plan, so nothing was opened and your plan is still on screen. offline')
+    expect(loadDesign).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(useHouseStore.getState().rooms).toBe(mine)
+  })
+
+  it('"Open without saving" replaces the plan, because that is what was asked for', async () => {
+    atRisk()
+    const loadDesign = vi.fn().mockResolvedValue(true)
+    useDesignsStore.setState({ loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open without saving' }))
+    expect(loadDesign).toHaveBeenCalledWith('d2')
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not ask when the plan on screen is exactly what is saved', () => {
+    atRisk({ savedRooms: mine })
+    const loadDesign = vi.fn().mockResolvedValue(true)
+    useDesignsStore.setState({ loadDesign })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
+    expect(screen.queryByRole('group', { name: /Replace your plan/ })).not.toBeInTheDocument()
+    expect(loadDesign).toHaveBeenCalledWith('d2')
   })
 })
 

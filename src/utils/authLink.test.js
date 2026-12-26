@@ -15,8 +15,12 @@ describe('readAuthLink', () => {
     expect(readAuthLink({ hash: '', search: '?error=access_denied&error_code=otp_expired' })).toEqual({ kind: 'problem' })
   })
 
-  it('does not take a sign-in link for another purpose (a confirmed sign-up) for a password reset', () => {
-    expect(readAuthLink({ hash: '#access_token=abc&refresh_token=def&token_type=bearer&type=signup', search: '' })).toBeNull()
+  it('knows the link in the email that confirms a new account, and does not take it for a password reset', () => {
+    expect(readAuthLink({ hash: '#access_token=abc&refresh_token=def&token_type=bearer&type=signup', search: '' })).toEqual({ kind: 'confirmed' })
+  })
+
+  it('does not call a link confirmed when it carries no sign-in', () => {
+    expect(readAuthLink({ hash: '#type=signup', search: '' })).toBeNull()
   })
 
   it('leaves every other address alone: a plain one, a shared plan, a shared design', () => {

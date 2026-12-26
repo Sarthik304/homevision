@@ -69,7 +69,7 @@ describe('StartOverModal: what will be lost', () => {
 
   it('names the plan that goes, and says a signed-out plan is only in this browser', () => {
     show()
-    expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser, so it will be gone\./)).toBeInTheDocument()
+    expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser, so it will be gone\. A free account keeps it safe\./)).toBeInTheDocument()
   })
 
   it('counts floors when there is more than one, and one room as a room', () => {
@@ -134,5 +134,45 @@ describe('StartOverModal: a link to the plan first', () => {
     await screen.findByText(/Link copied/)
     fireEvent.click(screen.getByRole('button', { name: /A blank plan/ }))
     expect(onBlank).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('StartOverModal: a plan of your own that no account has', () => {
+  const mine = [{ id: 'm1', name: 'My study', x: 0, y: 0, width: 4, height: 3 }]
+  beforeEach(() => useHouseStore.setState({ rooms: mine }))
+  afterEach(() => useHouseStore.setState({ rooms: INITIAL_ROOMS }))
+  const show = (props = {}) => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} {...props} />)
+
+  it('signed out: offers a free account first, which hands over to the sign-up', () => {
+    const onNeedAccount = vi.fn()
+    show({ onNeedAccount })
+    fireEvent.click(screen.getByRole('button', { name: 'Save it to a free account first' }))
+    expect(onNeedAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it('signed out, with the sample home nobody changed: nothing to rescue, so no such offer', () => {
+    useHouseStore.setState({ rooms: INITIAL_ROOMS })
+    show({ onNeedAccount: () => {} })
+    expect(screen.queryByRole('button', { name: 'Save it to a free account first' })).not.toBeInTheDocument()
+  })
+
+  it('signed in: saves it to the account first, and says so', async () => {
+    const saveCurrentDesign = vi.fn(async () => (useDesignsStore.setState({ savedRooms: mine }), true))
+    useAuthStore.setState({ user: { id: 'u1' } })
+    useDesignsStore.setState({ saveCurrentDesign })
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Save it to my account first' }))
+    expect(await screen.findByText('Saved to your account. You can open it again from My designs.')).toBeInTheDocument()
+    expect(saveCurrentDesign).toHaveBeenCalledWith('u1')
+    expect(screen.queryByRole('button', { name: 'Save it to my account first' })).not.toBeInTheDocument()
+  })
+
+  it('signed in: says plainly when that save did not work, and the choices are still there', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } })
+    useDesignsStore.setState({ saveCurrentDesign: vi.fn().mockResolvedValue(false) })
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Save it to my account first' }))
+    expect(await screen.findByText(/Couldn’t save it just now\. Your plan is still here\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
   })
 })

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
 import useDesignsStore from './useDesignsStore'
+import usePlanPromptStore from './usePlanPromptStore'
 import { clearAuthLink, readAuthLink } from '../utils/authLink'
 import { passwordUpdateOutcome, resetRequestOutcome } from '../utils/authMessages'
 
@@ -9,7 +10,7 @@ import { passwordUpdateOutcome, resetRequestOutcome } from '../utils/authMessage
 const arrivalLink = typeof window === 'undefined' ? null : readAuthLink(window.location)
 
 // Auth state, backed by Supabase Auth. Kept separate from useHouseStore (house geometry).
-const useAuthStore = create((set) => ({
+const useAuthStore = create((set, get) => ({
   user: null,
   initializing: true, // true until initial session check resolves (avoids a "Sign in" flash)
   authLoading: false,
@@ -30,6 +31,12 @@ const useAuthStore = create((set) => ({
       const user = data.session?.user ?? null
       // a reset link signs the person in; if no session came out of it, the link was no good
       set({ user, initializing: false, ...(arrival?.kind === 'recovery' ? { recovery: user ? 'set-password' : 'link-problem' } : {}) })
+      // the email that confirms a new account has signed the person in: the plan they were working on (kept in this browser
+      // while they went to their email) is still on screen, and they are asked what to do with it
+      if (arrival?.kind === 'confirmed') {
+        if (user) usePlanPromptStore.getState().ask('ask')
+        if (typeof window !== 'undefined') clearAuthLink(window) // (so a refresh does not ask again)
+      }
     })
     const {
       data: { subscription },
@@ -38,7 +45,9 @@ const useAuthStore = create((set) => ({
       set({ user })
       if (event === 'PASSWORD_RECOVERY' && user) set({ recovery: 'set-password' })
       if (event === 'SIGNED_OUT') set({ recovery: null })
-      if (!user) useDesignsStore.getState().reset()
+      // only a sign-out clears what was loaded for the account: the first report of "nobody is signed in" (INITIAL_SESSION) has
+      // nothing to clear, and arrives at a moment when a shared design may already be on screen
+      if (!user && event === 'SIGNED_OUT') useDesignsStore.getState().reset()
     })
     return () => subscription.unsubscribe()
   },
@@ -96,8 +105,10 @@ const useAuthStore = create((set) => ({
   // leaves the "choose a new password" / "link no longer works" screen (a person who leaves the first stays signed in, and can
   // change the password later in Account)
   dismissRecovery: () => {
+    const cameInByLink = get().recovery === 'set-password' && get().user
     set({ recovery: null, authError: null })
     if (typeof window !== 'undefined') clearAuthLink(window)
+    if (cameInByLink) usePlanPromptStore.getState().ask('ask') // (the plan they had open is still there: what should happen to it?)
   },
 
   // the sign-in from a reset link has run out: the way forward is a new link

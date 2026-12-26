@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useAuthStore from '../../store/useAuthStore'
 import { supabase } from '../../lib/supabaseClient'
@@ -10,8 +10,9 @@ import PasswordField from './PasswordField'
 
 // `initialMode` is which tab opens first; `onSignedIn` is called once someone is in (signed in, or signed up with no email to confirm)
 export default function AuthModal({ onClose, color, initialMode = 'sign-in', onSignedIn }) {
-  const { signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
+  const { user, signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
     useShallow((s) => ({
+      user: s.user,
       signIn: s.signIn,
       signUp: s.signUp,
       authLoading: s.authLoading,
@@ -23,6 +24,24 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState(null)
+
+  // someone is in: say so once, and get out of the way. When they got in through this form, the screen is told (it asks what to do
+  // with the plan they have open). When the link in the email was followed in another tab of this browser, that tab is the one
+  // that asks, so this one only closes: the same plan is not offered twice.
+  const callbacks = useRef({ onSignedIn, onClose })
+  callbacks.current = { onSignedIn, onClose }
+  const finished = useRef(false)
+  const finish = useCallback((announce = true) => {
+    if (finished.current) return
+    finished.current = true
+    if (announce) callbacks.current.onSignedIn?.()
+    callbacks.current.onClose()
+  }, [])
+  const wasSignedOut = useRef(user == null)
+  const submitting = useRef(false) // (Supabase reports the sign-in a moment before the form's own answer comes back: that one is not "another tab")
+  useEffect(() => {
+    if (user && wasSignedOut.current && !submitting.current) finish(false)
+  }, [user, finish])
 
   if (!supabase) {
     return (
@@ -51,19 +70,18 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
   const handleSubmit = async (e) => {
     e.preventDefault()
     setNotice(null)
+    submitting.current = true
     if (mode === 'sign-in') {
       const { ok } = await signIn(email, password)
-      if (ok) {
-        onSignedIn?.()
-        onClose()
-      }
+      if (ok) finish()
+      else submitting.current = false
     } else {
       const { ok, needsConfirmation } = await signUp(email, password)
+      submitting.current = false
       if (ok && needsConfirmation) {
-        setNotice('Check your email to confirm your account, then sign in.')
+        setNotice('Check your email and follow the link to confirm your account. Your plan stays safe in this browser meanwhile, and when you are back you can save it to your account.')
       } else if (ok) {
-        onSignedIn?.()
-        onClose()
+        finish()
       }
     }
   }

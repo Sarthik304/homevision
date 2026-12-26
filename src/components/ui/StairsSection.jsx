@@ -33,6 +33,7 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
               <button
                 className="pixel-btn"
                 aria-label="Remove stairs"
+                title="Remove stairs"
                 onClick={() => onRemove(stair.id)}
                 style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '2px 6px', minWidth: 28, minHeight: 28 }}
               >

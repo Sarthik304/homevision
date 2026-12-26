@@ -6,18 +6,15 @@ import { startChoiceStyle, textInputStyle } from './uiStyles'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
-import { levelCount } from '../../constants/levels'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
 import { blankPlot, plotSizeText, samePlot } from '../../utils/plot'
 import { sameBrief } from '../../utils/brief'
-
-// "14 rooms on 2 floors"
-const planText = (rooms) => `${rooms.length} room${rooms.length === 1 ? '' : 's'}${levelCount(rooms) > 1 ? ` on ${levelCount(rooms)} floors` : ''}`
+import { planOnlyHere, planSizeText as planText } from '../../utils/planAtRisk'
 
 // Start again from an empty plot, the sample home or a ready-made home. Says what that will cost (what is in the plan now and
 // whether it is kept anywhere), and offers a link to the plan to keep first. (Designs saved to an account are never touched.)
-export default function StartOverModal({ onClose, onSample, onBlank, onTemplate, color }) {
+export default function StartOverModal({ onClose, onSample, onBlank, onTemplate, onNeedAccount, color }) {
   const [view, setView] = useState('choices') // 'choices' | 'homes'
   const rooms = useHouseStore((s) => s.rooms)
   const north = useHouseStore((s) => s.north)
@@ -26,8 +23,9 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   const brief = useHouseStore((s) => s.brief)
   const unit = useHouseStore((s) => s.unit)
   const user = useAuthStore((s) => s.user)
-  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot, savedBrief: s.savedBrief })))
+  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, sharedDesign } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot, savedBrief: s.savedBrief, sharedDesign: s.sharedDesign })))
   const [kept, setKept] = useState(null) // null | 'busy' | 'copied' | 'toobig' | 'failed' | { url } (a link the browser would not copy by itself)
+  const [saved, setSaved] = useState(null) // null | 'busy' | 'done' | 'failed': saving the plan to the account first
   const linkField = useRef(null)
   useEffect(() => {
     if (kept?.url) linkField.current?.select()
@@ -44,13 +42,26 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
       : [
           `This replaces your plan (${planText(rooms)}) and clears undo.`,
           !user
-            ? 'It is kept only in this browser, so it will be gone.'
+            ? 'It is kept only in this browser, so it will be gone. A free account keeps it safe.'
             : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight && samePlot(savedPlot, plot) && sameBrief(savedBrief, brief)
               ? `It is saved in your account${activeDesignName ? ` as “${activeDesignName}”` : ''}, so you can open it again.`
               : activeDesignId
                 ? 'Changes since your last save will be lost.'
                 : "It isn't saved to your account yet, so it will be gone.",
         ].join(' ')
+
+  // a plan of the person's own that the account does not have (or has changes it does not have): it can be saved here, before it goes
+  const atRisk = planOnlyHere({ rooms, north, cutHeight, plot, brief, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, sharedDesign })
+  const saveFirst = async () => {
+    setSaved('busy')
+    let ok = false
+    try {
+      ok = await useDesignsStore.getState().saveCurrentDesign(user.id)
+    } catch {
+      ok = false
+    }
+    setSaved(ok ? 'done' : 'failed')
+  }
 
   const keepALink = async () => {
     setKept('busy')
@@ -86,7 +97,22 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
     <Modal title="Start over" onClose={onClose} color={color} width={360}>
       <p style={note}>{loss} Designs saved to your account are not touched.</p>
       {rooms.length > 0 && (
-        <div style={{ margin: '0 0 12px' }}>
+        <div style={{ margin: '0 0 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {!user && onNeedAccount && atRisk && (
+            <button className="pixel-btn" onClick={onNeedAccount} style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, background: color.brand, color: color.onBrand, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+              Save it to a free account first
+            </button>
+          )}
+          {user && atRisk && saved !== 'done' && (
+            <button className="pixel-btn" onClick={saveFirst} disabled={saved === 'busy'} style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, background: color.brand, color: color.onBrand, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saved === 'busy' ? 0.7 : 1 }}>
+              {saved === 'busy' ? 'Saving…' : 'Save it to my account first'}
+            </button>
+          )}
+          {(saved === 'done' || saved === 'failed') && (
+            <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: saved === 'failed' ? color.danger : color.muted }}>
+              {saved === 'done' ? 'Saved to your account. You can open it again from My designs.' : 'Couldn’t save it just now. Your plan is still here. Try again, or copy a link to it instead.'}
+            </div>
+          )}
           <button
             className="pixel-btn"
             onClick={keepALink}
@@ -95,7 +121,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
           >
             Copy a link to this plan first
           </button>
-          <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, marginTop: 6 }}>
+          <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, marginTop: -2 }}>
             {kept === 'copied' && 'Link copied. To bring this plan back, paste it into Open design.'}
             {kept === 'toobig' && 'This plan is too big for a link. Save it to your account first, with Save.'}
             {kept === 'failed' && "Couldn't make the link. Try again, or save the plan to your account first."}

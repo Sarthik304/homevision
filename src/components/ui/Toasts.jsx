@@ -49,6 +49,7 @@ export default function Toasts() {
             className="pixel-btn"
             onClick={() => useToastStore.getState().clear()}
             aria-label="Dismiss"
+            title="Dismiss"
             style={{ minWidth: 44, minHeight: 44, background: 'transparent', border: 'none', color: color.muted, fontSize: 18, lineHeight: 1, cursor: 'pointer' }}
           >
             ×

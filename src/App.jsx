@@ -6,6 +6,8 @@ import SharedDesignBanner from './components/ui/SharedDesignBanner'
 import StartScreen from './components/ui/StartScreen'
 import Toasts from './components/ui/Toasts'
 import AuthLinkHandler from './components/auth/AuthLinkHandler'
+import KeepPlanPrompt from './components/auth/KeepPlanPrompt'
+import Tour from './components/ui/Tour'
 import useHouseStore from './store/useHouseStore'
 import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
@@ -86,6 +88,8 @@ export default function App() {
       <SharedDesignBanner />
       <Toasts />
       <AuthLinkHandler />
+      <KeepPlanPrompt />
+      <Tour />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>

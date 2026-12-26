@@ -7,6 +7,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import { getColors, radius } from '../../theme'
 import { readAutosave } from '../../utils/autosave'
 import { packedPlanIn } from '../../utils/planLink'
+import { startFirstRunTour } from '../../store/useTourStore'
 
 const STORAGE_KEY = 'homevision:welcome-dismissed'
 
@@ -39,6 +40,7 @@ export default function StartScreen() {
     } catch {
       // not persisted — fine
     }
+    startFirstRunTour() // (a short tour, once, for someone who has just chosen where to begin)
   }
   // starts the plan the way Start over does, then gets out of the way
   const begin = (action, ...args) => {

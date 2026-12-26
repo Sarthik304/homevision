@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { radius } from '../../theme'
 import { popupCardStyle } from '../ui/uiStyles'
+import useTourStore from '../../store/useTourStore'
 
 // the gestures the plan understands, for a finger and for a mouse; the short line is always in view,
 // the rest opens from "More tips" so the plan is not buried under a paragraph
@@ -61,6 +62,18 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
             <li key={tip}>{tip}</li>
           ))}
         </ul>
+      )}
+      {open && (
+        <button
+          className="pixel-btn"
+          onClick={() => {
+            setOpen(false)
+            useTourStore.getState().replay()
+          }}
+          style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
+        >
+          Show the tour again
+        </button>
       )}
       <div>{line}</div>
       <button

@@ -86,6 +86,7 @@ export default function SharedDesignBanner() {
           className="pixel-btn"
           onClick={handleDismiss}
           aria-label="Dismiss"
+          title="Dismiss"
           style={{
             background: 'transparent',
             border: 'none',

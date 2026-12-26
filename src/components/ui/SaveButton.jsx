@@ -37,6 +37,7 @@ export default function SaveButton({ color, compact, onNeedAccount }) {
     return (
       <button
         className="pixel-btn"
+        data-tour="save"
         onClick={onNeedAccount}
         aria-label="Save free — create account"
         title="Your plan is already kept in this browser. Create a free account to save it online and share it."
@@ -60,6 +61,7 @@ export default function SaveButton({ color, compact, onNeedAccount }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         className="pixel-btn"
+        data-tour="save"
         onClick={() => saveCurrentDesign(user.id)}
         disabled={savingDesign}
         aria-label={`Save — ${status.text}`}

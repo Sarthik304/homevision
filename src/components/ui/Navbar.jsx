@@ -19,6 +19,8 @@ import { UNIT_OPTIONS } from '../../utils/units'
 import { LIGHT_TONES } from '../../utils/lighting'
 import { TEMPLATE_CARDS } from '../../constants/templates'
 import useToastStore from '../../store/useToastStore'
+import usePlanPromptStore from '../../store/usePlanPromptStore'
+import useTourStore from '../../store/useTourStore'
 import useIsMobile from '../../hooks/useIsMobile'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -97,7 +99,6 @@ export default function Navbar() {
   const color = getColors(darkMode)
   const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'account' | 'share' | 'start-over' | 'open-design' | 'import-photo'
   const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
-  const [saveAfterSignIn, setSaveAfterSignIn] = useState(false)
   const isMobile = useIsMobile()
   // Everything fits across the bar from 1350px signed out, 1496px signed in (a public design's "Open share link" button
   // needs 120px more); narrower than that — a small laptop, a tablet — the controls fold into the ⋯ menu as on a phone,
@@ -119,13 +120,6 @@ export default function Navbar() {
   useEffect(() => {
     if (user) fetchDesigns(user.id)
   }, [user, fetchDesigns])
-
-  // someone who came in through "Save free" gets what they came for, without having to press Save again
-  useEffect(() => {
-    if (!saveAfterSignIn || !user) return
-    setSaveAfterSignIn(false)
-    useDesignsStore.getState().saveCurrentDesign(user.id)
-  }, [saveAfterSignIn, user])
 
   // close the overflow menu whenever the viewport grows back to desktop width
   useEffect(() => {
@@ -252,6 +246,7 @@ export default function Navbar() {
 
       <button
         className="pixel-btn"
+        data-tour="share"
         onClick={() => openModalFromMenu('share')}
         title="Send this plan to someone as a link — no account needed"
         style={secondaryBtn}
@@ -285,6 +280,20 @@ export default function Navbar() {
       >
         Import from photo
       </button>
+
+      {collapsed && ( // (across the bar there is no room for it: it is under More tips below the plan)
+        <button
+          className="pixel-btn"
+          onClick={() => {
+            setMenuOpen(false)
+            useTourStore.getState().replay()
+          }}
+          title="A short tour of the plan, 3D, Save and Share"
+          style={secondaryBtn}
+        >
+          Show the tour again
+        </button>
+      )}
 
       {!initializing && (
         <div
@@ -402,6 +411,7 @@ export default function Navbar() {
         </div>
 
         <div
+          data-tour="view-switch"
           style={{
             display: 'flex',
             background: color.surface,
@@ -482,6 +492,7 @@ export default function Navbar() {
             className="pixel-btn"
             onClick={() => setMenuOpen((o) => !o)}
             aria-label="More options"
+            title="More options"
             aria-expanded={menuOpen}
             style={{ ...secondaryBtn, marginLeft: 'auto', fontSize: 16, padding: '6px 10px' }}
           >
@@ -524,7 +535,8 @@ export default function Navbar() {
           onClose={() => setModal(null)}
           color={color}
           initialMode={authFromSave ? 'sign-up' : 'sign-in'}
-          onSignedIn={() => authFromSave && setSaveAfterSignIn(true)}
+          // (KeepPlanPrompt takes it from here: saves the plan at once for someone who came in through Save, asks anyone else)
+          onSignedIn={() => usePlanPromptStore.getState().ask(authFromSave ? 'save' : 'ask')}
         />
       )}
       {modal === 'designs' && user && <DesignsPanel onClose={() => setModal(null)} color={color} onOpenAccount={() => setModal('account')} />}
@@ -546,6 +558,10 @@ export default function Navbar() {
           onBlank={() => startAgain('startBlank')}
           onSample={() => startAgain('startOver')}
           onTemplate={(key) => startAgain('startTemplate', key)}
+          onNeedAccount={() => {
+            setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
+            setModal('auth')
+          }}
         />
       )}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}

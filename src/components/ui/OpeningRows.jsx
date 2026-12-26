@@ -59,6 +59,7 @@ export function RemoveItemButton({ label, onClick, color }) {
     <button
       onClick={onClick}
       aria-label={label}
+      title={label}
       style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px', minWidth: 28, minHeight: 28 }}
     >
       ×

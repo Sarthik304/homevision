@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useDesignsStore from '../../store/useDesignsStore'
 import useToastStore from '../../store/useToastStore'
+import { planIsAtRisk } from '../../store/usePlanPromptStore'
 import useWhenSeen from '../../hooks/useWhenSeen'
 import PlanThumb from '../ui/PlanThumb'
 import CopyForm from './CopyForm'
@@ -12,7 +13,7 @@ import { radius } from '../../theme'
 import { smallSolidButtonStyle, textInputStyle } from '../ui/uiStyles'
 import './designGrid.css'
 
-const selectActions = (s) => ({ loadDesign: s.loadDesign, copyDesign: s.copyDesign, deleteDesign: s.deleteDesign, renameDesign: s.renameDesign, loadPlans: s.loadPlans })
+const selectActions = (s) => ({ saveCurrentDesign: s.saveCurrentDesign, loadDesign: s.loadDesign, copyDesign: s.copyDesign, deleteDesign: s.deleteDesign, renameDesign: s.renameDesign, loadPlans: s.loadPlans })
 
 // what sits where the picture will be: while it is read, when it cannot be drawn, or when it did not arrive (with a way to try again)
 function ThumbNote({ children }) {
@@ -46,7 +47,7 @@ function Picture({ plan, name, color, onRetry }) {
 // One saved design as a card: its picture, name, area, when it was last edited and whether its link is on, with Open, Rename,
 // Copy, Share and Delete. `mode` is which of rename / copy / delete is open on this card (the grid lets only one card have one).
 export default function DesignCard({ design, color, unit, now, userId, active, mode, setMode, takenNames, onSeen, onShare, onClose }) {
-  const { loadDesign, copyDesign, deleteDesign, renameDesign, loadPlans } = useDesignsStore(useShallow(selectActions))
+  const { saveCurrentDesign, loadDesign, copyDesign, deleteDesign, renameDesign, loadPlans } = useDesignsStore(useShallow(selectActions))
   const plan = useDesignsStore((s) => s.plans[design.id])
   const [busy, setBusy] = useState(null) // 'open' | 'rename' | 'copy' | 'delete' while that is being done
   const [error, setError] = useState(null)
@@ -81,7 +82,31 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
     cancel()
   }
 
-  const open = async () => {
+  // opening replaces the plan on screen, so when that plan is only in this browser (or has changes the account does not have) the
+  // card asks first
+  const open = () => {
+    if (planIsAtRisk()) begin('replace')
+    else openNow()
+  }
+
+  const saveThenOpen = async () => {
+    setBusy('open')
+    setError(null)
+    let saved = false
+    try {
+      saved = await saveCurrentDesign(userId)
+    } catch {
+      saved = false
+    }
+    if (!saved) {
+      setBusy(null)
+      setError(`Couldn’t save your plan, so nothing was opened and your plan is still on screen. ${useDesignsStore.getState().saveError ?? ''}`.trim())
+      return
+    }
+    await openNow()
+  }
+
+  const openNow = async () => {
     setBusy('open')
     setError(null)
     if (await loadDesign(design.id)) {
@@ -240,6 +265,26 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
         </div>
       )}
 
+      {mode === 'replace' && (
+        <div className="design-panel" role="group" aria-label={`Replace your plan with ${design.name}?`} data-own-escape onKeyDown={cancelOnEscape}>
+          <p>
+            The plan on your screen has changes that are not saved to your account. Opening “{design.name}” replaces it.
+          </p>
+          <div className="design-buttons">
+            <button type="button" className="pixel-btn" autoFocus onClick={saveThenOpen} disabled={busy === 'open'} style={{ ...smallSolidButtonStyle(color, '5px 12px'), opacity: busy === 'open' ? 0.7 : 1 }}>
+              {busy === 'open' ? 'Please wait…' : 'Save it first, then open'}
+            </button>
+            <button type="button" className="pixel-btn" onClick={openNow} disabled={busy === 'open'} style={{ ...buttonStyle, color: color.danger, borderColor: color.danger }}>
+              Open without saving
+            </button>
+            <button type="button" className="pixel-btn" onClick={cancel} disabled={busy === 'open'} style={buttonStyle}>
+              Cancel
+            </button>
+          </div>
+          {errorLine}
+        </div>
+      )}
+
       {mode === 'delete' && (
         <div className="design-panel" role="group" aria-label={`Delete ${design.name}?`} data-own-escape onKeyDown={cancelOnEscape}>
           <p>
@@ -268,6 +313,7 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
         <div className="design-actions">
           <button
             className="pixel-btn design-open"
+            ref={(el) => (buttons.current.replace = el)}
             onClick={open}
             disabled={busy === 'open'}
             aria-label={`Open ${design.name}`}

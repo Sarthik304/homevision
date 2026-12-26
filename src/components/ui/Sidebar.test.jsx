@@ -684,3 +684,71 @@ describe('furniture in the room list', () => {
     expect(screen.queryByText(/In the way of/)).not.toBeInTheDocument()
   })
 })
+
+describe('empty states', () => {
+  it('says what to do when the plan has no rooms, and the panel below does not tell you to click one', () => {
+    useHouseStore.setState({ rooms: [] })
+    render(<Sidebar />)
+    expect(screen.getByRole('status')).toHaveTextContent('No rooms on the plan yet. Pick a shape and press + Add room below.')
+    expect(screen.getByText('Nothing to edit yet')).toBeInTheDocument()
+    expect(screen.getByText(/Add a room first\./)).toBeInTheDocument()
+    expect(screen.queryByText('Click a room to edit it')).not.toBeInTheDocument()
+  })
+
+  it('says "this floor" when the house has several and the one on show has no rooms, and goes away once a room is added', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a floor above' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ground floor' }))
+    act(() => { for (const room of useHouseStore.getState().rooms.filter((r) => (r.level ?? 0) === 0)) useHouseStore.getState().removeRoom(room.id) }) // (the upper floor keeps the house at two floors)
+    expect(screen.getByRole('status')).toHaveTextContent('No rooms on this floor yet.')
+    fireEvent.click(screen.getByRole('button', { name: '+ Add room' }))
+    expect(screen.queryByText(/No rooms on this floor yet/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the usual hints when there are rooms and none is picked', () => {
+    render(<Sidebar />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByText('Click a room to edit it')).toBeInTheDocument()
+  })
+
+  it('says a room has no furniture yet and how to add some, then goes back to the dragging hint once it has some', () => {
+    useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
+    render(<Sidebar />)
+    expect(screen.getByText(/No furniture in this room yet\. Pick a piece above to add it/)).toBeInTheDocument()
+    act(() => useHouseStore.getState().addFurniture(LIVING_ROOM_ID, { type: 'table', label: 'Coffee table', width: 1, depth: 0.6, height: 0.4, color: '#a86' }))
+    expect(screen.queryByText(/No furniture in this room yet/)).not.toBeInTheDocument()
+    expect(screen.getByText('Drag furniture in the 2D view to position it.')).toBeInTheDocument()
+  })
+})
+
+describe('tooltips on the small icon buttons', () => {
+  it('gives each piece of furniture a Duplicate and a Remove tooltip, and the colour swatches theirs', () => {
+    useHouseStore.getState().addFurniture(LIVING_ROOM_ID, { type: 'table', label: 'Coffee table', width: 1, depth: 0.6, height: 0.4, color: '#a86' })
+    render(<Sidebar />)
+    fireEvent.click(screen.getByText('Living Room'))
+    expect(screen.getByRole('button', { name: 'Duplicate Coffee table' })).toHaveAttribute('title', 'Duplicate')
+    expect(screen.getByRole('button', { name: 'Remove Coffee table' })).toHaveAttribute('title', 'Remove')
+    expect(screen.getByRole('button', { name: 'Wall colour: choose a colour' })).toHaveAttribute('title', 'Wall colour: choose a colour')
+  })
+
+  it('names the ⚙ button on a phone, and the × that folds the sheet away', () => {
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = (query) => ({ matches: query === '(max-width: 760px), (pointer: coarse) and (max-height: 500px)', media: query, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      render(<Sidebar />)
+      const gear = screen.getByRole('button', { name: 'Open room properties' })
+      expect(gear).toHaveAttribute('title', 'Room options')
+      fireEvent.click(gear)
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveAttribute('title', 'Close')
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
+  })
+
+  it('names the × that takes an interior wall away', () => {
+    useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
+    act(() => useHouseStore.getState().addInteriorWall(LIVING_ROOM_ID))
+    render(<Sidebar />)
+    expect(screen.getByRole('button', { name: 'Remove interior wall' })).toHaveAttribute('title', 'Remove interior wall')
+  })
+})

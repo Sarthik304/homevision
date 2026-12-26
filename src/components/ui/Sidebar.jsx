@@ -318,6 +318,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
           onClick={() => actions.removeInteriorWall(room.id, wall.id)}
           style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
           aria-label="Remove interior wall"
+          title="Remove interior wall"
         >
           ×
         </button>
@@ -411,6 +412,7 @@ function FurnitureRow({ item, warning, onDuplicate, onRemove, color }) {
         onClick={() => onRemove(item.id)}
         style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
         aria-label={`Remove ${item.label}`}
+        title="Remove"
       >
         ×
       </button>
@@ -429,6 +431,7 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
       <button
         type="button"
         aria-label={`${label}: choose a colour`}
+        title={`${label}: choose a colour`}
         aria-expanded={open}
         onClick={() => setColorTarget(open ? null : target)}
         style={{
@@ -587,6 +590,7 @@ export default function Sidebar() {
         className="pixel-btn"
         onClick={() => setMobileOpen(true)}
         aria-label="Open room properties"
+        title="Room options"
         style={{
           position: 'fixed',
           right: 'calc(16px + var(--safe-right))',
@@ -663,6 +667,7 @@ export default function Sidebar() {
           className="pixel-btn"
           onClick={() => setMobileOpen(false)}
           aria-label="Close"
+          title="Close"
           style={{ alignSelf: 'flex-end', margin: '-4px 0 -12px', background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 22, lineHeight: 1, padding: '2px 6px' }}
         >
           ×
@@ -680,6 +685,7 @@ export default function Sidebar() {
             className="pixel-btn"
             onClick={(e) => { e.stopPropagation(); setMobileOpen(false) }}
             aria-label="Close"
+            title="Close"
             style={{ position: 'absolute', right: -8, top: -4, width: 44, height: 44, background: 'transparent', border: 'none', color: color.muted, cursor: 'pointer', fontSize: 24, lineHeight: 1, padding: 0 }}
           >
             ×
@@ -735,6 +741,12 @@ export default function Sidebar() {
         </div>
 
         <div style={{ ...sectionHeader, marginBottom: 10 }}>Rooms{levels > 1 ? ` — ${levelName(activeLevel)}` : ''}</div>
+
+        {levelRooms.length === 0 && (
+          <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, padding: '2px 12px 6px' }}>
+            No rooms on {levels > 1 ? 'this floor' : 'the plan'} yet. Pick a shape and press + Add room below.
+          </div>
+        )}
 
         {levelRooms.map((room) => {
           const isSelected = room.id === selectedRoomId
@@ -824,7 +836,7 @@ export default function Sidebar() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <button className="pixel-btn" onClick={() => addAndRename(() => addRoom(newRoomShape))} style={secondaryButton}>
+          <button className="pixel-btn" data-tour="add-room" onClick={() => addAndRename(() => addRoom(newRoomShape))} style={secondaryButton}>
             + Add room
           </button>
           <button className="pixel-btn" onClick={() => addAndRename(addFloor)} style={secondaryButton}>
@@ -1126,7 +1138,9 @@ export default function Sidebar() {
             )}
 
             <div style={{ fontSize: 11, color: color.muted }}>
-              Drag furniture in the 2D view to position it.
+              {(selectedRoom.furniture ?? []).length === 0
+                ? 'No furniture in this room yet. Pick a piece above to add it, then drag it into place in the 2D view.'
+                : 'Drag furniture in the 2D view to position it.'}
             </div>
           </div>
 
@@ -1173,16 +1187,27 @@ export default function Sidebar() {
             background: color.surface,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
-            Click a room to edit it
-          </div>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: color.muted, lineHeight: 1.6 }}>
-            <li>Drag a room in 2D to move it, or its edge handles to resize it</li>
-            <li>In 3D, double-click a wall to add doors, windows or pictures</li>
-            <li>In 3D, double-click the floor to drop in furniture</li>
-            <li>Select anything and press Backspace to delete it</li>
-            <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates the selected furniture or room</li>
-          </ul>
+          {levelRooms.length === 0 ? (
+            <>
+              <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>Nothing to edit yet</div>
+              <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.6, textAlign: 'center' }}>
+                Add a room first. Then click it to change its name, size, doors, windows and furniture.
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
+                Click a room to edit it
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: color.muted, lineHeight: 1.6 }}>
+                <li>Drag a room in 2D to move it, or its edge handles to resize it</li>
+                <li>In 3D, double-click a wall to add doors, windows or pictures</li>
+                <li>In 3D, double-click the floor to drop in furniture</li>
+                <li>Select anything and press Backspace to delete it</li>
+                <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates the selected furniture or room</li>
+              </ul>
+            </>
+          )}
         </div>
       )}
       </div>
