@@ -33,6 +33,8 @@ import LightAirCard from './LightAirCard'
 import VastuCard from './VastuCard'
 import WallThickness, { RoomWallThickness } from './WallThickness'
 import { RoomWallHeights, WallHeightControl } from './WallHeight'
+import { LoadBearingToggle, RoomLoadBearing, RoomStructure } from './Structure'
+import { boundaryWallPhrase, deleteRoomsQuestion, interiorWallPhrase, isBoundaryLoadBearing, isInteriorLoadBearing } from '../../utils/structure'
 import { interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
@@ -90,7 +92,11 @@ function WallToggles({ room, toggleWall, color }) {
             <button
               key={key}
               className="pixel-btn"
-              onClick={() => toggleWall(room.id, key)}
+              onClick={() => {
+                // a wall marked load-bearing is only taken away when the person says so
+                if (present && isBoundaryLoadBearing(room, key) && !window.confirm(`This wall is marked load-bearing (${boundaryWallPhrase(room, key)}). Remove it anyway? Its doors and windows go with it.`)) return
+                toggleWall(room.id, key)
+              }}
               style={{
                 padding: '7px 0',
                 borderRadius: radius.sm,
@@ -346,7 +352,10 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
           style={{ width: 52, padding: '4px 6px', fontSize: 12, border: `1px solid ${color.borderInput}`, borderRadius: radius.sm, background: color.surface, color: color.text }}
         />
         <button
-          onClick={() => actions.removeInteriorWall(room.id, wall.id)}
+          onClick={() => {
+            if (isInteriorLoadBearing(wall) && !window.confirm(`This wall is marked load-bearing (${interiorWallPhrase(room, wall)}). Delete it anyway? Its doors, windows and pictures go with it.`)) return
+            actions.removeInteriorWall(room.id, wall.id)
+          }}
           style={{ background: 'transparent', border: 'none', color: color.danger, cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '2px 4px' }}
           aria-label="Remove interior wall"
           title="Remove interior wall"
@@ -373,6 +382,8 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
         onChange={(meters) => actions.setInteriorWallHeight(room.id, wall.id, meters)}
         note={noteFor(wall, interiorHeight(wall), [])}
       />
+
+      <LoadBearingToggle name="Wall inside the room" marked={isInteriorLoadBearing(wall)} color={color} onChange={(on) => actions.setInteriorLoadBearing(room.id, wall.id, on)} />
 
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="pixel-btn" onClick={() => actions.addDoor(room.id, wall.id)} style={addButtonStyle}>
@@ -522,9 +533,9 @@ export default function Sidebar() {
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
-    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setColourNote, copyColourToRooms, applyFloorFinish,
+    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish,
   } = useHouseStore.getState()
-  const interiorWallActions = { updateInteriorWall, setInteriorWallHeight, setColourNote, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
+  const interiorWallActions = { updateInteriorWall, setInteriorWallHeight, setInteriorLoadBearing, setColourNote, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
   const color = getColors(darkMode)
   const sectionHeader = getSectionHeader(color)
@@ -1146,6 +1157,13 @@ export default function Sidebar() {
             onSet={(key, meters) => setWallHeight(selectedRoom.id, key, meters)}
             partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
           />
+
+          <RoomLoadBearing
+            room={selectedRoom}
+            color={color}
+            onChange={(key, on) => setWallLoadBearing(selectedRoom.id, key, on)}
+            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
+          />
           </CollapsibleSection>
 
           <CollapsibleSection id="openings" title="Doors and windows" {...section}>
@@ -1218,6 +1236,12 @@ export default function Sidebar() {
 
           <div style={{ height: 1, background: color.border }} />
 
+          <CollapsibleSection id="structure" title="Structure" plainHeader gap={8} {...section}>
+            <RoomStructure room={selectedRoom} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} secondaryButton={secondaryButton} />
+          </CollapsibleSection>
+
+          <div style={{ height: 1, background: color.border }} />
+
           <CollapsibleSection id="stairs" title="Stairs" plainHeader gap={8} {...section}>
           <StairsSection
             room={selectedRoom}
@@ -1281,7 +1305,7 @@ export default function Sidebar() {
             disabled={selectedRoom.locked === true}
             title={selectedRoom.locked ? 'Unlock this room to delete it' : undefined}
             onClick={() => {
-              if (window.confirm(`Delete "${selectedRoom.name}"? This can't be undone.`)) {
+              if (window.confirm(deleteRoomsQuestion([selectedRoom]) || `Delete "${selectedRoom.name}"? This can't be undone.`)) {
                 removeRoom(selectedRoom.id)
               }
             }}

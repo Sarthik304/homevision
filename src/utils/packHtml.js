@@ -8,6 +8,7 @@ import { briefSections } from './brief'
 import { AREA_UNIT, areaText, houseAreas } from './areas'
 import { GROUP_TITLES, STANDARD_DOOR_HEIGHT, groupedItems, measureItems, openingSchedule } from './measureList'
 import { escapeHtml, formatArea } from './planSheet'
+import { LOAD_BEARING_NOTE, structuralNotes } from './structure'
 import { planQuantities } from './quantities'
 import { quantitiesHtml } from './quantitiesHtml'
 import { formatLength } from './units'
@@ -212,6 +213,25 @@ function openingsHtml(rooms, unit) {
 </section>`
 }
 
+// the columns and walls marked load-bearing, room by room, with the plain note that they are the person's own marks and not an engineering check;
+// nothing at all (no page) when nothing is marked
+export function structureHtml(rooms, unit) {
+  const rows = structuralNotes(rooms, unit).flatMap(({ room, floor, columns, walls }) => [
+    ...columns.map(({ text }) => `<tr><td>${esc(floor + room.name)}</td><td>Column</td><td>${esc(cap(text))}</td></tr>`),
+    ...walls.map(({ name }) => `<tr><td>${esc(floor + room.name)}</td><td>Wall marked load-bearing</td><td>${esc(name)}: do not move</td></tr>`),
+  ])
+  if (rows.length === 0) return ''
+  return `<section class="page">
+  <h2>Structural notes</h2>
+  <p class="small muted">The columns drawn on the plan, and the walls marked "load-bearing — do not move", room by room. Columns are measured to their middle, from the room's left and top walls.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Room</th><th>What</th><th>Where, and how big</th></tr></thead>
+    <tbody>${rows.join('')}</tbody>
+  </table></div>
+  <p class="small" style="margin-top:8px"><b>${esc(LOAD_BEARING_NOTE)}</b></p>
+</section>`
+}
+
 // the measuring checklist as a section: a box to tick and a line to write what was found, or what has already been ticked and written
 export function checklistHtml(rooms, unit, checks = {}, plot = null) {
   const items = measureItems(rooms, unit, plot)
@@ -231,7 +251,8 @@ export function checklistHtml(rooms, unit, checks = {}, plot = null) {
   <div class="scroll"><table class="checks">
     <thead><tr><th></th><th>What to measure</th><th>The plan says</th><th>Measured on site</th></tr></thead>
     <tbody>${body}</tbody>
-  </table></div>
+  </table></div>${items.some((item) => item.group === 'structure') ? `
+  <p class="small muted" style="margin-top:8px">${esc(LOAD_BEARING_NOTE)}</p>` : ''}
 </section>`
 }
 
@@ -279,6 +300,7 @@ export function packHtml({ title, dateText, rooms, unit, north, brief, plot = nu
       }),
       roomsHtml(rooms, unit),
       openingsHtml(rooms, unit),
+      structureHtml(rooms, unit),
       quantitiesHtml(planQuantities(rooms, unit)),
       checklistHtml(rooms, unit, checks, plot),
     ].join('\n')

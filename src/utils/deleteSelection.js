@@ -13,6 +13,7 @@ export function deleteTarget(store, target) {
   if (!window.confirm(target.message)) return false
 
   if (target.kind === 'furniture') store.removeFurniture(target.roomId, target.furnitureId)
+  else if (target.kind === 'column') store.removeColumn(target.roomId, target.columnId)
   else if (target.kind === 'interior-wall') store.removeInteriorWall(target.roomId, target.wallId)
   else if (target.kind === 'boundary-wall') store.toggleWall(target.roomId, target.wallKey)
   else target.roomIds.forEach((id) => store.removeRoom(id))

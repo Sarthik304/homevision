@@ -12,6 +12,8 @@ import { bottomOf, mountOf } from '../../utils/furnitureMount'
 import { holdPiece, isFigure, isOutside } from '../../utils/furnitureOutside'
 import usePeopleStore from '../../store/usePeopleStore'
 import FurnitureParts from './FurnitureParts'
+import RoomColumns3D from './RoomColumns3D'
+import { isBoundaryLoadBearing, isInteriorLoadBearing } from '../../utils/structure'
 import { RoomLightContext } from './roomLightContext'
 import { LIGHT_FITTINGS, hasCeilingLight, lightSpot } from '../../utils/roomLights'
 import BoxLabel from './BoxLabel'
@@ -43,6 +45,8 @@ import {
 
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
+const MARK_3D = '#e07b00' // a wall marked load-bearing wears a band of this on its top
+const MARK_BAND = 0.06 // metres: how deep the band is
 const SLAB_SINK = 0.003 // the slab's top sits this far under the room's floor, so the two surfaces don't flicker
 // a rotated or four-sided room's walls overlap at its corners (they aren't planned like other rooms');
 // each stops a fraction of a millimetre short of the last so their tops don't flicker against each other,
@@ -724,7 +728,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
   // view's cut lowers it further only where the cut is lower than the wall
@@ -849,6 +853,13 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
           <boxGeometry args={[length + 0.06, wallTop + 0.06, depthHigh - depthLow + 0.06]} />
           <meshBasicMaterial color={highlightColor} transparent opacity={0.22} depthWrite={false} />
           <Edges color={highlightColor} raycast={() => null} />
+        </mesh>
+      )}
+      {loadBearing && layers.length > 0 && wallTop > MARK_BAND && (
+        // a wall marked load-bearing: an orange band round its top (part of the model, so it is in the saved picture; it follows the cut)
+        <mesh position={[0, wallTop - topTrim - MARK_BAND / 2 + 0.002, (depthLow + depthHigh) / 2]} raycast={() => null}>
+          <boxGeometry args={[length, MARK_BAND + 0.004, depthHigh - depthLow + 0.02]} />
+          <meshStandardMaterial color={MARK_3D} />
         </mesh>
       )}
       {[
@@ -1073,6 +1084,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             layers={w.layers}
             stepped={Boolean(w.halves)}
             wallHeight={boundaryHeight(room, w.key)}
+            loadBearing={isBoundaryLoadBearing(room, w.key)}
             selected={pickedSide === w.key}
             highlightColor={palette.brand}
             exteriorColor={room.exteriorColor}
@@ -1120,6 +1132,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             topTrim={INTERIOR_TOP_STEP * (index + 1)}
             cut={cut}
             wallHeight={interiorHeight(wall)}
+            loadBearing={isInteriorLoadBearing(wall)}
             selected={pickedInner === wall.id}
             highlightColor={palette.brand}
             color={wall.color ?? wallColor}
@@ -1162,6 +1175,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           lamp={night ? { on: lit, color: lamp } : null}
         />
       ))}
+
+      <RoomColumns3D room={room} cut={cut} onClick={onClick} />
 
       {isSelected && (
         <mesh position={[0, wallTopFor(cut) / 2, 0]} raycast={() => null}>

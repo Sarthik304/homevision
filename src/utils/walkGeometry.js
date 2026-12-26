@@ -10,6 +10,7 @@ import { openingRange } from './wallPlan2d'
 import { levelElevation, levelOf } from '../constants/levels'
 import { allStairs, stairEdges } from './stairs'
 import { blocksFloor } from './furnitureMount'
+import { columnSize } from './structure'
 
 export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
 export const EYE_HEIGHT = 1.6 // meters
@@ -321,6 +322,11 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
     if (furniture) {
       ;(room.furniture ?? []).forEach((item) => {
         if (blocksFloor(item.type)) segments.push(...furnitureSegments(room, item)) // (you walk under a fan and past a curtain or an AC)
+      })
+      // a column stands from floor to ceiling, so it is always in the way (a round one is treated as the square round it: close enough to walk round)
+      ;(room.columns ?? []).forEach((column) => {
+        const side = columnSize(column)
+        segments.push(...furnitureSegments(room, { x: column.x - side / 2, y: column.y - side / 2, width: side, depth: side, rotation: 0 }))
       })
     }
   })

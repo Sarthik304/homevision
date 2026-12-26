@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import useHouseStore from '../store/useHouseStore'
+import useColumnStore from '../store/useColumnStore'
 import { getDeletionTarget } from '../utils/selectionDeletion'
 import { deleteTarget } from '../utils/deleteSelection'
 import { isDialogOpen, isTypingTarget } from '../utils/keyboardTarget'
@@ -15,7 +16,7 @@ export default function useDeleteSelectionShortcut() {
       if (isDialogOpen()) return
 
       const store = useHouseStore.getState()
-      const target = getDeletionTarget(store)
+      const target = getDeletionTarget({ ...store, selectedColumnId: useColumnStore.getState().selectedColumnId })
       if (!target) return
 
       e.preventDefault() // some browsers treat Backspace as "go back"

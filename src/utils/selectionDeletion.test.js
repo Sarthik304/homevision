@@ -79,3 +79,44 @@ describe('getDeletionTarget', () => {
     expect(getDeletionTarget(select({ selectedRoomId: 99, selectedRoomIds: [99] }))).toBeNull()
   })
 })
+
+describe('getDeletionTarget with structure marks', () => {
+  const marked = [
+    {
+      id: 1,
+      name: 'Bedroom',
+      walls: { top: true, bottom: true, left: false, right: true },
+      loadBearing: { top: true },
+      interiorWalls: [{ id: 'wall-a', loadBearing: true }, { id: 'wall-b' }],
+      columns: [{ id: 'col-1', x: 1, y: 1 }],
+      furniture: [],
+    },
+    { id: 2, name: 'Kitchen', walls: { top: true, bottom: true, left: true, right: true }, interiorWalls: [], furniture: [] },
+  ]
+  const pick = (overrides) => ({ ...nothingSelected, rooms: marked, ...overrides })
+
+  it('names a marked inside wall when asking to delete it, and asks the usual way about one that is not marked', () => {
+    const target = getDeletionTarget(pick({ selectedInteriorWallId: 'wall-a' }))
+    expect(target.message).toBe('This wall is marked load-bearing (wall 1 inside "Bedroom"). Delete it anyway? Its doors, windows and pictures go with it.')
+    expect(getDeletionTarget(pick({ selectedInteriorWallId: 'wall-b' })).message).toBe('Delete this interior wall from "Bedroom"? Its doors, windows and pictures go with it.')
+  })
+
+  it('names a marked wall of the room when asking to remove it', () => {
+    const target = getDeletionTarget(pick({ selectedRoomId: 1, selectedRoomIds: [1], selectedBoundaryWallKey: 'top' }))
+    expect(target.message).toBe('This wall is marked load-bearing (the top wall of "Bedroom"). Remove it anyway? Its doors and windows go with it.')
+    expect(getDeletionTarget(pick({ selectedRoomId: 1, selectedRoomIds: [1], selectedBoundaryWallKey: 'right' })).message).toBe('Remove the right wall of "Bedroom"? Its doors and windows go with it.')
+  })
+
+  it('says a room has marked walls when asking to delete it, one room or several', () => {
+    expect(getDeletionTarget(pick({ selectedRoomId: 1, selectedRoomIds: [1] })).message).toBe('"Bedroom" has 2 walls marked load-bearing (top wall, wall inside the room (1)). Delete the room anyway? This can\'t be undone.')
+    expect(getDeletionTarget(pick({ selectedRoomId: 2, selectedRoomIds: [2] })).message).toBe('Delete "Kitchen"? This can\'t be undone.')
+    expect(getDeletionTarget(pick({ selectedRoomIds: [1, 2] })).message).toMatch(/^"Bedroom" has walls marked load-bearing .*Delete these 2 rooms anyway\?/)
+  })
+
+  it('targets a picked column first, because the room stays picked with it', () => {
+    const target = getDeletionTarget(pick({ selectedRoomId: 1, selectedRoomIds: [1], selectedColumnId: 'col-1' }))
+    expect(target).toMatchObject({ kind: 'column', roomId: 1, columnId: 'col-1' })
+    expect(target.message).toBe('Delete this column from "Bedroom"? This can\'t be undone.')
+    expect(getDeletionTarget(pick({ selectedRoomId: 1, selectedRoomIds: [1], selectedColumnId: 'gone' })).kind).toBe('rooms') // (a column that is no longer there is ignored)
+  })
+})

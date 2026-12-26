@@ -968,6 +968,65 @@ await step('north and scale: the scale bar follows the zoom, north is set from t
     await keyContext.close()
   }
 })
+await step('structure: a column can be added, sized and drawn on the plan, a wall can be marked load-bearing (striped and named, in the SVG drawing, kept after a reload), and deleting a marked room asks first', async () => {
+  const structureContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await structureContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await structureContext.route('**/env/*.hdr', (r) => r.abort())
+    const p = await structureContext.newPage() // (a browser of its own: the sample home the other checks use is untouched)
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const kept = async () => { await p.waitForTimeout(1200); return p.evaluate(() => { const plan = JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null'); return (plan?.rooms ?? plan ?? []).find((r) => r.name === 'Living Room') }) }
+    const onPlan = () => p.evaluate(() => ({ columns: window.Konva.stages[0].find('.plan-column').length, stripes: window.Konva.stages[0].find('.load-bearing-stripe').length, words: window.Konva.stages[0].find('Text').filter((t) => t.text() === 'Load-bearing').length }))
+    const openCard = async (name) => { const card = p.getByRole('button', { name, exact: true }); if ((await card.count()) && (await card.getAttribute('aria-expanded')) !== 'true') await card.click(); await p.waitForTimeout(250) }
+    const drawingNow = async () => {
+      await p.getByRole('button', { name: 'Share', exact: true }).click()
+      const [drawing] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as a drawing (SVG)' }).click()])
+      await p.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(400)
+      return readFileSync(await drawing.path(), 'utf8')
+    }
+    const svgBefore = await drawingNow()
+    await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
+    const start = await onPlan()
+    await openCard('Structure')
+    await p.getByRole('button', { name: '+ Add a column' }).click(); await p.waitForTimeout(500)
+    const added = await onPlan()
+    await p.getByRole('group', { name: 'Column 1: usual sizes' }).getByRole('button').nth(2).click()
+    await p.getByRole('checkbox', { name: 'Column 1: round' }).check(); await p.waitForTimeout(300)
+    const column = (await kept())?.columns?.[0]
+    await openCard('Walls of this room')
+    const tick = p.locator('[data-room-load-bearing]').getByRole('checkbox').first()
+    const wall = (await tick.getAttribute('aria-label')).split(':')[0] // ("Bottom wall": whichever wall the room has first)
+    await tick.check(); await p.waitForTimeout(300)
+    const marked = await onPlan()
+    const markedRoom = await kept()
+    // the SVG drawing carries them (a column and a marked wall are part of the drawing, not an editing aid)
+    const svg = await drawingNow()
+    // deleting the room asks, and says which wall; saying No keeps it
+    await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
+    let asked = ''
+    p.once('dialog', (d) => { asked = d.message(); d.dismiss() })
+    const remove = p.getByRole('button', { name: /^Delete room/ }); await remove.scrollIntoViewIfNeeded(); await remove.click(); await p.waitForTimeout(500)
+    const stillThere = Boolean(await kept())
+    // it is all kept after a reload, and taking the marks off leaves nothing behind in the plan
+    await p.reload(); await p.waitForTimeout(2500)
+    const reloaded = await onPlan()
+    await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
+    await openCard('Structure'); await openCard('Walls of this room')
+    await p.getByRole('button', { name: 'Delete Column 1' }).click()
+    await p.locator('[data-room-load-bearing]').getByRole('checkbox').first().uncheck(); await p.waitForTimeout(300)
+    const cleared = await kept()
+    const ok = start.columns === 0 && start.stripes === 0 && added.columns === 1 && column?.size === 0.45 && column?.round === true
+      && marked.stripes >= 1 && marked.words === 1 && Object.keys(markedRoom?.loadBearing ?? {}).length === 1
+      && /Load-bearing/.test(svg) && /<circle r="4\.5"/.test(svg) && !/<circle r="4\.5"/.test(svgBefore)
+      && /load-bearing/i.test(asked) && stillThere
+      && reloaded.columns === 1 && reloaded.stripes >= 1
+      && cleared && cleared.columns === undefined && cleared.loadBearing === undefined
+    if (!ok) throw new Error(JSON.stringify({ start, added, column, marked, markedRoom: markedRoom?.loadBearing, svgWords: /Load-bearing/.test(svg), asked, stillThere, reloaded, cleared: { columns: cleared?.columns, loadBearing: cleared?.loadBearing } }))
+    return `a round 18 in column and a marked ${wall.toLowerCase()} (${marked.stripes} stripes) drawn, in the SVG, kept after a reload and gone when taken off; deleting the room asked: "${asked.slice(0, 60)}…"`
+  } finally {
+    await structureContext.close()
+  }
+})
 await step('the plan downloads as an SVG drawing: well-formed, drawn to scale with its units written in it, with each room named, a scale bar and north, and nothing of what is selected in it', async () => {
   const drawingContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {

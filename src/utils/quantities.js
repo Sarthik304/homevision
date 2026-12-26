@@ -24,6 +24,7 @@ import { indoorsOf, innerStretches } from './wallKinds'
 import { isPlannable } from './plannable'
 import { wallMasonryRects } from './wallPlan2d'
 import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
+import { columnSize, isRoundColumn } from './structure'
 import { noteInRooms, noteText } from './paintColours'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
@@ -502,6 +503,26 @@ function stairRows(rooms, unit) {
   )
 }
 
+// the columns: how many of each kind (square or round, and how big), with the rooms they are in; no rows for a plan with none
+function columnRows(rooms, unit) {
+  const groups = new Map()
+  rooms.forEach((room) =>
+    (room.columns ?? []).forEach((column) => {
+      const size = columnSize(column)
+      const key = `${isRoundColumn(column) ? 'round' : 'square'}|${cm(size)}`
+      if (!groups.has(key)) groups.set(key, { round: isRoundColumn(column), size, rooms: [] })
+      groups.get(key).rooms.push(room)
+    })
+  )
+  return [...groups.values()].map((g) =>
+    row('count', g.rooms.length, unit, {
+      item: `Column, ${g.round ? 'round' : 'square'}`,
+      size: `${dim(g.size, unit)} ${g.round ? '' : `× ${dim(g.size, unit)} `}${LENGTH_UNIT[unit]} ${g.round ? 'across' : 'on the plan'}, ${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high`,
+      detail: whereText(g.rooms, rooms),
+    })
+  )
+}
+
 const OTHER_GROUP = 'Other'
 const CATEGORY_ORDER = [...FURNITURE_CATEGORIES, OTHER_GROUP]
 
@@ -546,6 +567,7 @@ export const SECTION_TITLES = {
   doors: 'Doors',
   windows: 'Windows',
   stairs: 'Stairs',
+  columns: 'Columns',
   furniture: 'Furniture and fittings',
 }
 
@@ -575,6 +597,7 @@ export function planQuantities(rooms, unit = 'ft') {
   const doors = openingRows(rooms, 'door', unit)
   const windows = openingRows(rooms, 'window', unit)
   const stairs = stairRows(rooms, unit)
+  const columns = columnRows(rooms, unit)
   const insidePaint = paintRows(inside, unit, rooms, 'Inside walls')
   const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls')
 
@@ -621,6 +644,10 @@ export function planQuantities(rooms, unit = 'ft') {
       empty: 'There are no stairs on the plan.',
       rows: stairs,
     },
+    // columns have a section only when the plan has some, so a plan without any is listed exactly as before
+    ...(columns.length > 0
+      ? [{ key: 'columns', title: SECTION_TITLES.columns, note: 'Each column marked on the plan, floor to ceiling. What it is made of, and what it carries, is for your architect or structural engineer to say.', empty: '', rows: columns }]
+      : []),
     {
       key: 'furniture',
       title: SECTION_TITLES.furniture,
@@ -647,6 +674,7 @@ export function planQuantities(rooms, unit = 'ft') {
       doors: sum(doors, (r) => r.raw),
       windows: sum(windows, (r) => r.raw),
       stairs: sum(stairs, (r) => r.raw),
+      columns: sum(columns, (r) => r.raw),
       furniture: sum(furniture.filter((r) => r.group !== 'Pictures on the walls'), (r) => r.raw),
     },
   }

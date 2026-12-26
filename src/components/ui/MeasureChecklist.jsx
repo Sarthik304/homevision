@@ -4,6 +4,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { radius } from '../../theme'
 import { MAX_MEASURED, groupedItems, measureItems, readChecks, writeChecks } from '../../utils/measureList'
+import { LOAD_BEARING_NOTE } from '../../utils/structure'
 import { checklistScope, openChecklist, whyNotOpened } from '../../utils/planPack'
 import { solidButtonStyle, textInputStyle } from './uiStyles'
 
@@ -81,6 +82,7 @@ export default function MeasureChecklist({ onClose, color }) {
                   )
                 })}
               </ul>
+              {group === 'structure' && <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '6px 0 0' }}>{LOAD_BEARING_NOTE}</p>}
             </section>
           ))}
         </>

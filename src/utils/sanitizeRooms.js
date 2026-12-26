@@ -6,6 +6,7 @@ import { clampStair } from './stairs'
 import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/openings'
 import { cleanWallHeight } from './wallHeight'
 import { cleanColourNames } from './paintColours'
+import { cleanColumns, cleanLoadBearing } from './structure'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -66,9 +67,11 @@ function cleanPictures(list, { wallKeys }) {
 }
 
 function cleanInteriorWall(wall) {
-  const { height, color, ...rest } = wall
+  const { height, color, loadBearing, ...rest } = wall
   return {
     ...rest,
+    // a wall marked load-bearing keeps the mark; anything but `true` is no mark, and nothing is written down
+    ...(loadBearing === true ? { loadBearing: true } : {}),
     ...(typeof color === 'string' && HEX_COLOR.test(color) ? { color } : {}),
     // a lower wall keeps its height; anything else (no number, or as high as walls are) is the usual full height, which is not written down
     ...(cleanWallHeight(height) === null ? {} : { height: cleanWallHeight(height) }),
@@ -148,6 +151,14 @@ function cleanRoom(room) {
     if (lowered.length > 0) cleaned.wallHeights = Object.fromEntries(lowered.map((key) => [key, cleanWallHeight(room.wallHeights[key])]))
     else delete cleaned.wallHeights
   }
+  // columns: only real ones, inside the room, no more than a sensible number; the field is not there when the room has none
+  const columns = cleanColumns(room.columns, cleaned)
+  if (columns) cleaned.columns = columns
+  else delete cleaned.columns
+  // walls marked load-bearing: only this room's own walls (by key), and only `true`
+  const marked = cleanLoadBearing(room.loadBearing, wallKeys)
+  if (marked) cleaned.loadBearing = marked
+  else delete cleaned.loadBearing
   // wall thicknesses (outside, and shared with a neighbour) are numbers a wall can be built to; anything else is dropped, and the usual one used
   ;['wallThickness', 'innerWallThickness'].forEach((key) => {
     if (room[key] === undefined) return

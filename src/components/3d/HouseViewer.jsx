@@ -52,6 +52,8 @@ import { withFootnote } from '../../utils/footnote'
 import { registerHousePicture } from '../../utils/planPictures'
 import { withoutEditingAids } from '../../utils/editingAids3d'
 import { WallHeightControl } from '../ui/WallHeight'
+import { LoadBearingToggle } from '../ui/Structure'
+import { isBoundaryLoadBearing, isInteriorLoadBearing, sharedNote } from '../../utils/structure'
 import ColourPicker from '../ui/ColourPicker'
 import { noteOf } from '../../utils/paintColours'
 import { boundaryHeight, boundaryWallName, interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
@@ -260,7 +262,7 @@ export default function HouseViewer() {
   const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight, plot, north } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, setWallHeight, setInteriorWallHeight, setColourNote, addFurniture,
+    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, addFurniture,
     addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
@@ -558,6 +560,14 @@ export default function HouseViewer() {
     if (!colorPicker) return
     if (colorPicker.kind === 'boundary') setWallHeight(colorPicker.roomId, colorPicker.key, meters)
     else setInteriorWallHeight(colorPicker.roomId, colorPicker.key, meters)
+  }
+
+  // whether the wall the popup is open on is marked load-bearing (a note: see structure.js); a wall two rooms share is marked in both
+  const activeMarked = !activeRoom ? false : colorPicker.kind === 'boundary' ? isBoundaryLoadBearing(activeRoom, colorPicker.key) : isInteriorLoadBearing(activeInteriorWall)
+  const handleMarkChange = (on) => {
+    if (!colorPicker) return
+    if (colorPicker.kind === 'boundary') setWallLoadBearing(colorPicker.roomId, colorPicker.key, on)
+    else setInteriorLoadBearing(colorPicker.roomId, colorPicker.key, on)
   }
 
   const handleWallColorPick = (roomId, kind, key) => {
@@ -870,6 +880,17 @@ export default function HouseViewer() {
                 activeHeight,
                 colorPicker.kind === 'boundary' ? wallPartners(rooms, activeRoom, colorPicker.key).map((p) => p.room) : []
               )}
+            />
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <LoadBearingToggle
+              compact
+              name={colorPicker.kind === 'boundary' ? boundaryWallName(colorPicker.key) : 'Wall inside the room'}
+              marked={activeMarked}
+              color={color}
+              onChange={handleMarkChange}
+              note={colorPicker.kind === 'boundary' ? sharedNote(wallPartners(rooms, activeRoom, colorPicker.key).map((p) => p.room)) : ''}
             />
           </div>
 

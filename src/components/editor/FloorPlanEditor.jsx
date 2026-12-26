@@ -29,6 +29,9 @@ import { OUTSIDE_REACH, holdPiece, isFigure, isOutside } from '../../utils/furni
 import usePeopleStore from '../../store/usePeopleStore'
 import FurniturePlanArt from './FurniturePlanArt'
 import FurnitureLabel from './FurnitureLabel'
+import { LoadBearingMark, RoomColumns } from './StructureMarks'
+import useColumnStore from '../../store/useColumnStore'
+import { confirmMove } from '../../utils/structure'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView, maxZoomFor, viewAfterResize } from '../../utils/viewFit'
@@ -290,6 +293,7 @@ function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners
       windows={ownedWindows(room, rooms)} // a window two rooms share is drawn once, in the room that owns it
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
+      marked={room.loadBearing}
       isSelected={isSelected}
       color={color}
       selectedWallKey={selectedWallKey}
@@ -383,7 +387,7 @@ function RoomOpeningHandles({ room, pixelW, pixelH, pixelNW, pixelNH, pixelCorne
 // wall/door/window rendering for any room whose boundary is a list of straight edges, at any angle. An edge's
 // normal (the way a door swings, and picture markers hang) is its left-hand side as drawn; `edge.inward: -1`
 // flips it for an edge drawn the other way round.
-function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected, color, selectedWallKey, onSelectWall }) {
+function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, isSelected, color, selectedWallKey, onSelectWall }) {
   return edges.filter((edge) => walls[edge.key]).map((edge) => {
     const dx = edge.to.x - edge.from.x
     const dy = edge.to.y - edge.from.y
@@ -428,6 +432,10 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
             />
           )
         })}
+
+        {marked?.[edge.key] === true && (
+          <LoadBearingMark from={edge.from} u={[ux, uy]} n={[nx, ny]} shift={built ? built.centre : 0} width={built ? built.halfAtPx(lengthPx / 2) * 2 : 5} stretches={solids} color={color} />
+        )}
 
         {/* wide click target so the wall's own length can be typed, same pattern as interior walls */}
         <Line
@@ -531,7 +539,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
   })
 }
 
-function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointMove, onEndpointEnd }) {
+function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointStart, onEndpointMove, onEndpointEnd }) {
   const wallsList = room.interiorWalls ?? []
   const locked = room.locked === true // (a locked room's walls can still be picked, but not dragged about)
 
@@ -578,6 +586,8 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
             />
           )
         })}
+
+        {wall.loadBearing === true && <LoadBearingMark from={{ x: x1px, y: y1px }} u={[ux, uy]} n={[nx, ny]} width={strokeW} stretches={solids} color={color} />}
 
         {windows.map((win) => {
           const w = Math.min(win.width * SCALE, lengthPx)
@@ -667,6 +677,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
               strokeWidth={2}
               draggable
               hitStrokeWidth={20}
+              onDragStart={() => onEndpointStart(room.id, wall.id)}
               onDragMove={(e) => onEndpointMove(e, room.id, wall.id, endpoint)}
               onDragEnd={(e) => onEndpointEnd(e, room.id, wall.id, endpoint)}
               {...hoverCursor('crosshair')}
@@ -830,7 +841,7 @@ function RoomFurniture({
 // dumb node; x/y is the handle's target midpoint in stage-pixel space
 // sits right on top of the same edge's click target once selected, so it also needs to hand plain
 // clicks (not drags) to onSelectWall or a click here would silently swallow the wall-length popup
-function ResizeHandle({ roomId, edge, x, y, cursor, color, onResizeMove, onResizeEnd, onSelectWall }) {
+function ResizeHandle({ roomId, edge, x, y, cursor, color, onResizeStart, onResizeMove, onResizeEnd, onSelectWall }) {
   return (
     <Rect
       x={x - HANDLE_SIZE / 2}
@@ -843,6 +854,7 @@ function ResizeHandle({ roomId, edge, x, y, cursor, color, onResizeMove, onResiz
       cornerRadius={2}
       draggable
       hitStrokeWidth={16}
+      onDragStart={() => onResizeStart(roomId, edge)}
       onDragMove={(e) => onResizeMove(e, roomId, edge)}
       onDragEnd={(e) => onResizeEnd(e, roomId, edge)}
       onClick={(e) => {
@@ -961,6 +973,7 @@ export default function FloorPlanEditor() {
   // the 2D plan edits one floor at a time: `rooms` is that floor's rooms (every room on another floor is
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
   const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
+  const selectedColumnId = useColumnStore((s) => s.selectedColumnId) // the column picked in the plan or the side panel, if any
   // rooms whose stairs reach outside them are drawn last, so those stairs are not hidden under a neighbouring room
   const lockedSelected = selectedRoomIds.map((id) => rooms.find((r) => r.id === id)).find((r) => r?.locked) ?? null // (a locked room among those selected)
   const pinnedPressRef = useRef(null) // what to say if the plan starts panning from a press on a room that cannot be dragged
@@ -982,6 +995,8 @@ export default function FloorPlanEditor() {
   const [wallLengthPopup, setWallLengthPopup] = useState(null) // { roomId, kind, wallKey, x, y } | null
   const groupDragRef = useRef(null) // group-drag start snapshot (see handleGroupDragMove)
   const wallBodyDragRef = useRef(null) // interior wall drag start snapshot (see startInteriorWallBodyDrag)
+  const wallEndpointStartRef = useRef(null) // where an interior wall was when one of its ends was picked up (see startInteriorWallEndpointDrag)
+  const resizeStartRef = useRef(null) // a room's box when one of its edges was picked up (see startResize)
   const furnitureClickRef = useRef({ id: null, time: 0 }) // last furniture click, for double-click detection
   const wallClickRef = useRef({ id: null, time: 0 }) // last interior wall click, for double-click detection
   const boundaryWallClickRef = useRef({ id: null, time: 0 }) // last boundary wall click, for double-click detection
@@ -1529,6 +1544,14 @@ export default function FloorPlanEditor() {
     return { rect, clicked, guides }
   }
 
+  // the room's box (and notch) as it was when one of its edges was picked up, so a pull the person turns down can be undone
+  function startResize(roomId, edge) {
+    const room = rooms.find((r) => r.id === roomId)
+    if (!room) return
+    const { x, y, width, height, notchWidth, notchHeight } = room
+    resizeStartRef.current = { roomId, edge, box: { x, y, width, height, ...(room.shape === 'L' ? { notchWidth, notchHeight } : {}) } }
+  }
+
   function handleResizeMove(e, roomId, edge) {
     const resized = resizeRoomForEdge(e, roomId, edge)
     if (!resized) return
@@ -1543,6 +1566,14 @@ export default function FloorPlanEditor() {
     if (!resized) return
     const exact = resized.clicked || gridMetres !== null
     updateRoom(roomId, Object.fromEntries(Object.entries(resized.rect).map(([key, value]) => [key, exact ? tidy(value) : Math.round(value * 10) / 10])))
+    // pulling out a wall marked load-bearing asks first, and puts the room back as it was when the answer is no
+    const start = resizeStartRef.current
+    resizeStartRef.current = null
+    const room = rooms.find((r) => r.id === roomId)
+    if (room && start?.roomId === roomId && start.edge === edge) {
+      const moved = Object.keys(start.box).some((key) => Math.abs((resized.rect[key] ?? start.box[key]) - start.box[key]) > 0.04)
+      if (moved && !confirmMove(room, { kind: 'boundary', key: edge })) updateRoom(roomId, start.box)
+    }
   }
 
   // resizes a furniture item by dragging one of its corners, keeping the opposite corner fixed.
@@ -1807,8 +1838,19 @@ export default function FloorPlanEditor() {
     if (rect) updateInteriorWall(roomId, wallId, rect)
   }
 
+  // A wall marked load-bearing is only moved when the person says so: the move is shown as it is made, and when it is let go the plan asks and, if
+  // the answer is no, puts the wall back where it was. `start` is where the wall was, { x1, y1, x2, y2 }.
+  function keepMarkedWallPut(roomId, wallId, start) {
+    const room = useHouseStore.getState().rooms.find((r) => r.id === roomId) // (as it is now: the move that was just made is in it)
+    const wall = room?.interiorWalls?.find((w) => w.id === wallId)
+    if (!wall || !start) return
+    const moved = ['x1', 'y1', 'x2', 'y2'].some((key) => Math.abs(wall[key] - start[key]) > 0.04)
+    if (moved && !confirmMove(room, { kind: 'interior', wall })) updateInteriorWall(roomId, wallId, { x1: start.x1, y1: start.y1, x2: start.x2, y2: start.y2 })
+  }
+
   function handleInteriorWallBodyEnd(e, roomId, wallId) {
     const rect = computeInteriorWallBodyMove(e, roomId, wallId)
+    const start = wallBodyDragRef.current
     wallBodyDragRef.current = null
     e.target.x(0)
     e.target.y(0)
@@ -1819,6 +1861,14 @@ export default function FloorPlanEditor() {
       x2: Math.round(rect.x2 * 10) / 10,
       y2: Math.round(rect.y2 * 10) / 10,
     })
+    keepMarkedWallPut(roomId, wallId, start)
+  }
+
+  function startInteriorWallEndpointDrag(roomId, wallId) {
+    const found = findInteriorWall(roomId, wallId)
+    if (!found) return
+    const { x1, y1, x2, y2 } = found.wall
+    wallEndpointStartRef.current = { roomId, wallId, x1, y1, x2, y2 }
   }
 
   function moveInteriorWallEndpoint(e, roomId, wallId, endpoint) {
@@ -1848,6 +1898,19 @@ export default function FloorPlanEditor() {
       Object.entries(updates).map(([key, value]) => [key, Math.round(value * 10) / 10])
     )
     updateInteriorWall(roomId, wallId, rounded)
+    const start = wallEndpointStartRef.current
+    wallEndpointStartRef.current = null
+    if (start?.roomId === roomId && start.wallId === wallId) keepMarkedWallPut(roomId, wallId, start)
+  }
+
+  // a column picked on the plan: its room is picked with it
+  function handleColumnClick(roomId, columnId) {
+    selectRoom(roomId)
+    useColumnStore.getState().selectColumn(columnId)
+  }
+
+  function handleColumnMove(roomId, columnId, at) {
+    useHouseStore.getState().updateColumn(roomId, columnId, at)
   }
 
   function zoomAtCenter(nextScale) {
@@ -2380,6 +2443,7 @@ export default function FloorPlanEditor() {
                   onBodyStart={startInteriorWallBodyDrag}
                   onBodyMove={handleInteriorWallBodyMove}
                   onBodyEnd={handleInteriorWallBodyEnd}
+                  onEndpointStart={startInteriorWallEndpointDrag}
                   onEndpointMove={handleInteriorWallEndpointMove}
                   onEndpointEnd={handleInteriorWallEndpointEnd}
                 />
@@ -2399,6 +2463,8 @@ export default function FloorPlanEditor() {
                   onRotateMove={handleFurnitureRotateMove}
                   onRotateEnd={handleFurnitureRotateEnd}
                 />
+
+                <RoomColumns room={room} selectedColumnId={selectedColumnId} color={color} onSelect={handleColumnClick} onMove={handleColumnMove} cursor={hoverCursor('move')} />
 
                 <RoomOpeningHandles
                   room={room}
@@ -2497,7 +2563,8 @@ export default function FloorPlanEditor() {
                         y={hy}
                         cursor={L_EDGE_CURSORS[edge]}
                         color={color}
-                        onResizeMove={handleResizeMove}
+                        onResizeStart={startResize}
+                      onResizeMove={handleResizeMove}
                         onResizeEnd={handleResizeEnd}
                         onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
                       />
@@ -2523,6 +2590,7 @@ export default function FloorPlanEditor() {
                       y={hy}
                       cursor={EDGE_CURSORS[edge]}
                       color={color}
+                      onResizeStart={startResize}
                       onResizeMove={handleResizeMove}
                       onResizeEnd={handleResizeEnd}
                       onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}

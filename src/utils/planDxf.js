@@ -38,6 +38,7 @@ import { paperScale } from './planSvg'
 import { wrapLines } from './footnote'
 import { mergedOutlines } from './outlineUnion'
 import { UNIT_OPTIONS, formatLength } from './units'
+import { columnSize, isRoundColumn } from './structure'
 
 export const DXF_VERSION = 'AC1009' // release 12
 export const MM_PER_METRE = 1000
@@ -50,6 +51,8 @@ export const DXF_LAYERS = [
   { name: 'WINDOWS', color: 4 }, // each window: its two faces and the glass between them
   { name: 'FURNITURE', color: 8 }, // each piece as its outline
   { name: 'STAIRS', color: 6 }, // outline, steps and the way up
+  { name: 'COLUMNS', color: 5 }, // each column: a square or a circle, as marked on the plan
+  { name: 'LOAD-BEARING', color: 30, linetype: 'DASHED' }, // a dashed line along each wall marked "load-bearing, do not move" (the person's own note, not an engineering check)
   { name: 'ROOM-OUTLINES', color: 9 }, // each room's outline, a closed shape to measure the area of
   { name: 'ROOM-LABELS', color: 7 }, // each room's name, size and area
   { name: 'DIMENSIONS', color: 1 }, // the floor's overall width and depth
@@ -252,14 +255,19 @@ function dxfFile(drawing, { textHeight }) {
 function tidyRoom(room) {
   if (!isObject(room) || ![room.x, room.y, room.width, room.height].every(isNumber) || room.width <= 0 || room.height <= 0) return null
   const tidy = { ...room, rotation: isNumber(room.rotation) ? room.rotation : 0 }
-  ;['doors', 'windows', 'pictures', 'furniture', 'interiorWalls', 'stairs'].forEach((key) => {
+  ;['doors', 'windows', 'pictures', 'furniture', 'interiorWalls', 'stairs', 'columns'].forEach((key) => {
     if (tidy[key] !== undefined) tidy[key] = Array.isArray(tidy[key]) ? tidy[key].filter(isObject) : []
   })
   if (tidy.walls !== undefined && !isObject(tidy.walls)) delete tidy.walls
+  if (tidy.columns !== undefined) tidy.columns = tidy.columns.filter((column) => isNumber(column.x) && isNumber(column.y))
+  if (tidy.loadBearing !== undefined && !isObject(tidy.loadBearing)) delete tidy.loadBearing
   if (tidy.shape === 'L' && !(isNumber(room.notchWidth) && isNumber(room.notchHeight))) tidy.shape = 'rect' // (an L with no notch is a rectangle)
   if (tidy.shape === 'quad' && room.corners && !['tl', 'tr', 'br', 'bl'].every((key) => isNumber(room.corners[key]?.x) && isNumber(room.corners[key]?.y))) delete tidy.corners
   return tidy
 }
+
+// which of a room's own walls are there, by key
+const enabledWalls = (room) => room.walls ?? (room.shape === 'L' ? DEFAULT_L_WALLS : { top: true, bottom: true, left: true, right: true })
 
 // the room's own walls as edges from `from` to `to` in metres from its top-left, each with the stretch its doors and windows are
 // measured along (from `from`) and the way into the room: the same ones the 2D plan draws (see roomEdges in FloorPlanEditor)
@@ -309,7 +317,7 @@ function solidStretches(length, cuts) {
 // { hinge, shut, open, reach }, outlines, furniture, stairs. Each kind is a list the writer turns into entities.
 function floorGeometry(floor) {
   const hinges = doorHinges(floor)
-  const geometry = { walls: [], windows: [], doors: [], outlines: [], furniture: [], stairs: [] }
+  const geometry = { walls: [], windows: [], doors: [], outlines: [], furniture: [], stairs: [], columns: [], marked: [] }
 
   floor.forEach((room) => {
     const toHouse = (p) => {
@@ -325,7 +333,7 @@ function floorGeometry(floor) {
     // the room's own walls
     const thickness = isNumber(room.wallThickness) ? room.wallThickness : WALL_THICKNESS
     const centre = isPlannable(room) ? 0 : thickness / 2 // (a wall not planned with its neighbours is built just inside the outline)
-    const enabled = room.walls ?? (room.shape === 'L' ? DEFAULT_L_WALLS : { top: true, bottom: true, left: true, right: true })
+    const enabled = enabledWalls(room)
     const { defs } = getRoomWallLayout(room, floor)
     const openings = [...(room.doors ?? []), ...(room.windows ?? [])]
     const doors = withHinges(ownedDoors(room, floor), hinges)
@@ -412,6 +420,21 @@ function floorGeometry(floor) {
       )
     })
 
+    // columns: a square, or a circle for a round one
+    ;(room.columns ?? []).forEach((column) => {
+      const half = columnSize(column) / 2
+      if (isRoundColumn(column)) geometry.columns.push({ at: toHouse({ x: column.x, y: column.y }), radius: half })
+      else geometry.columns.push({ outline: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => toHouse({ x: column.x + sx * half, y: column.y + sy * half })) })
+    })
+
+    // walls marked load-bearing: a line along each (the room's own walls that are there, and the ones drawn inside it)
+    edgesOf(room)
+      .filter((edge) => enabledWalls(room)[edge.key] && room.loadBearing?.[edge.key] === true)
+      .forEach((edge) => geometry.marked.push([toHouse(edge.from), toHouse(edge.to)]))
+    ;(room.interiorWalls ?? []).forEach((wall) => {
+      if (wall.loadBearing === true && [wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) geometry.marked.push([toHouse({ x: wall.x1, y: wall.y1 }), toHouse({ x: wall.x2, y: wall.y2 })])
+    })
+
     // stairs: outline, the step lines, the way up and (for a spiral) its column
     ;(room.stairs ?? []).forEach((stair) => {
       try {
@@ -475,6 +498,8 @@ export function planDxf({ rooms, level = 0, unit = 'm', north = null, plot: plot
     drawing.arc('DOORS', centre, reach * MM_PER_METRE, (from + 360) % 360, (to + 360) % 360)
   })
   geometry.furniture.forEach((outline) => drawing.polyline('FURNITURE', outline.map(cad), true))
+  geometry.columns.forEach(({ outline, at, radius }) => (outline ? drawing.polyline('COLUMNS', outline.map(cad), true) : drawing.circle('COLUMNS', cad(at), radius * MM_PER_METRE)))
+  geometry.marked.forEach(([a, b]) => drawing.line('LOAD-BEARING', cad(a), cad(b)))
   geometry.stairs.forEach(({ outline, steps, path, column }) => {
     drawing.polyline('STAIRS', outline.map(cad), true)
     steps.forEach(([a, b]) => drawing.line('STAIRS', cad(a), cad(b)))

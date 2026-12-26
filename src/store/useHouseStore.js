@@ -17,6 +17,7 @@ import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
 import { cleanCutHeight } from '../utils/cutaway'
 import { cleanWallHeight, withBoundaryHeight } from '../utils/wallHeight'
+import { MAX_COLUMNS, copyOfColumn, holdColumns, newColumn, patchedColumn, withBoundaryLoadBearing, withInteriorMark, withoutMark } from '../utils/structure'
 import { normalizeHex, withNote } from '../utils/paintColours'
 import { blankPlot, cleanPlot, samePlot } from '../utils/plot'
 import { cleanBrief, sameBrief } from '../utils/brief'
@@ -169,10 +170,12 @@ function withoutLock(room) {
   return rest
 }
 
-// a room's outline on a new floor: same place, shape, walls and colours, but empty
+// a room's outline on a new floor: same place, shape, walls and colours, but empty (and with none of the columns or load-bearing notes
+// of the floor below: those are about that floor)
 function outlineCopy(source, level) {
+  const { columns: _columns, loadBearing: _marked, ...rest } = withoutLock(source) // eslint-disable-line no-unused-vars
   return {
-    ...withoutLock(source),
+    ...rest,
     id: nextId(),
     level,
     walls: { ...source.walls },
@@ -212,6 +215,7 @@ function copyRoom(source) {
     })),
     furniture: fresh(source.furniture),
     ...(source.stairs ? { stairs: fresh(source.stairs) } : {}),
+    ...(source.columns ? { columns: fresh(source.columns) } : {}),
   }
 }
 
@@ -570,6 +574,8 @@ const useHouseStore = create((set, get) => ({
         if (merged.stairs?.length && ('width' in updates || 'height' in updates)) {
           merged.stairs = merged.stairs.map((stair) => clampStair(merged, stair))
         }
+        // and its columns must stay inside it
+        if (merged.columns?.length && ('width' in updates || 'height' in updates)) merged.columns = holdColumns(merged)
         return merged
       })
       const geometryChanged = ['x', 'y', 'width', 'height', 'notchWidth', 'notchHeight', 'rotation'].some(
@@ -638,7 +644,7 @@ const useHouseStore = create((set, get) => ({
       let rooms = state.rooms.map((room) => {
         if (room.id !== roomId) return room
         return {
-          ...room,
+          ...(wallNowPresent ? room : withoutMark(room, wallKey)), // (a wall taken away is no longer marked load-bearing)
           walls: { ...room.walls, [wallKey]: wallNowPresent },
           doors: wallNowPresent ? room.doors : room.doors.filter((d) => d.wall !== wallKey),
           windows: wallNowPresent ? room.windows : room.windows.filter((w) => w.wall !== wallKey),
@@ -712,6 +718,48 @@ const useHouseStore = create((set, get) => ({
         const { height: _unused, ...rest } = wall // eslint-disable-line no-unused-vars
         const kept = cleanWallHeight(metres)
         return kept === null ? rest : { ...rest, height: kept }
+      }),
+    })),
+
+  // marks one of a room's own walls as load-bearing, or takes the mark off (see structure.js). A wall two rooms share is one wall, so it is marked in both
+  setWallLoadBearing: (roomId, wallKey, on) => set((state) => ({ rooms: withBoundaryLoadBearing(state.rooms, roomId, wallKey, on === true).rooms })),
+
+  // the same for a wall drawn inside a room
+  setInteriorLoadBearing: (roomId, wallId, on) => set((state) => ({ rooms: mapWall(state.rooms, roomId, wallId, (wall) => withInteriorMark(wall, on === true)) })),
+
+  // columns, kept with the room they stand in (see structure.js). addColumn puts one of `size` metres at a free spot and returns its id (null for no such
+  // room, or a room that already has as many as there can be)
+  addColumn: (roomId, size) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    if (!room || (room.columns ?? []).length >= MAX_COLUMNS) return null
+    const column = newColumn(room, size)
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'columns', append(column)) }))
+    return column.id
+  },
+
+  updateColumn: (roomId, columnId, patch) =>
+    set((state) => {
+      const room = state.rooms.find((r) => r.id === roomId)
+      return room ? { rooms: editList(state.rooms, roomId, 'columns', (list) => list.map((column) => (column.id === columnId ? patchedColumn(room, column, patch) : column))) } : {}
+    }),
+
+  // a copy a little way along from the column, selected by whoever called (returns its id, or null)
+  duplicateColumn: (roomId, columnId) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    const original = room?.columns?.find((column) => column.id === columnId)
+    if (!original || room.columns.length >= MAX_COLUMNS) return null
+    const copy = copyOfColumn(room, original)
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'columns', append(copy)) }))
+    return copy.id
+  },
+
+  // takes a column out; the room has no `columns` field at all when it has none
+  removeColumn: (roomId, columnId) =>
+    set((state) => ({
+      rooms: mapRoom(state.rooms, roomId, (room) => {
+        const { columns: _unused, ...rest } = room // eslint-disable-line no-unused-vars
+        const left = (room.columns ?? []).filter((column) => column.id !== columnId)
+        return left.length > 0 ? { ...rest, columns: left } : rest
       }),
     })),
 

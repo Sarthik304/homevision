@@ -96,7 +96,7 @@ export function PositionInput({ label, valueMeters, unit, min, max, step, bigSte
 }
 
 // two position fields side by side. `fields` is [{ key, label, aria, value, min, max }] in metres; `onCommit(key, metres)`.
-function PositionGrid({ fields, unit, disabled, stacked = false, onCommit, color, fieldLabel, inputStyle }) {
+export function PositionGrid({ fields, unit, disabled, stacked = false, onCommit, color, fieldLabel, inputStyle }) {
   const gridOn = useGridStore((s) => s.on)
   const gridStep = useGridStore((s) => s.step)
   const { small, big } = nudgeSteps(unit, gridOn ? gridStepMetres(unit, gridStep) : null)
