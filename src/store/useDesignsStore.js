@@ -102,6 +102,31 @@ const useDesignsStore = create((set, get) => ({
     }
   },
 
+  // reads every saved design of this person in full (name, rooms, when it was last edited), a few at a time, for the download in
+  // Account. `onProgress(done, of)` is told after each few. -> { ok: true, designs }, or { ok: false, error } with nothing kept
+  // when any part could not be read (a file with some designs missing would pass for a complete one)
+  readAllDesigns: async (userId, { onProgress } = {}) => {
+    if (!supabase || !userId) return { ok: false, error: 'Sign in to download your designs.' }
+    try {
+      const { data: list, error: listError } = await supabase.from('designs').select('id').eq('user_id', userId).order('updated_at', { ascending: false })
+      if (listError) return { ok: false, error: listError.message }
+      const ids = list.map((row) => row.id)
+      const designs = []
+      onProgress?.(0, ids.length)
+      for (let from = 0; from < ids.length; from += PLAN_BATCH) {
+        const batch = ids.slice(from, from + PLAN_BATCH)
+        const { data, error } = await supabase.from('designs').select('id, name, rooms, updated_at').in('id', batch)
+        if (error) return { ok: false, error: error.message }
+        const rows = new Map(data.map((row) => [row.id, row]))
+        batch.forEach((id) => rows.has(id) && designs.push(rows.get(id))) // (one deleted from another tab meanwhile is simply not there)
+        onProgress?.(from + batch.length, ids.length)
+      }
+      return { ok: true, designs }
+    } catch (problem) {
+      return { ok: false, error: problem?.message ?? 'The designs could not be read.' } // (a request that could not be made at all)
+    }
+  },
+
   // gives a saved design another name: { ok: true }, or { ok: false, error } with a reason to show beside it. Only the name
   // is written; the open design (if this is it) takes the new name too, so its next Save does not put the old one back.
   renameDesign: async (userId, designId, name) => {

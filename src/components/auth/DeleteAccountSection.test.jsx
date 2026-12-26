@@ -24,6 +24,17 @@ describe('DeleteAccountSection', () => {
     expect(screen.queryByPlaceholderText('DELETE')).not.toBeInTheDocument()
   })
 
+  it('names how many designs will go, and says "all your saved designs" when that is not known', () => {
+    const { unmount } = render(<DeleteAccountSection savedDesignCount={1} onDeleted={() => {}} color={color} />)
+    fireEvent.click(screen.getByText('Delete my account'))
+    expect(screen.getByText(/your account and all 1 saved design\./)).toBeInTheDocument()
+    unmount()
+
+    render(<DeleteAccountSection savedDesignCount={null} onDeleted={() => {}} color={color} />)
+    fireEvent.click(screen.getByText('Delete my account'))
+    expect(screen.getByText(/your account and all your saved designs\./)).toBeInTheDocument()
+  })
+
   it('the confirm button stays disabled until the confirmation word is typed exactly', () => {
     render(<DeleteAccountSection savedDesignCount={2} onDeleted={() => {}} color={color} />)
     fireEvent.click(screen.getByText('Delete my account'))

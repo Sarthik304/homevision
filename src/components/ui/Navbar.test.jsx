@@ -291,3 +291,28 @@ describe('Navbar on the smallest phones', () => {
     expect(screen.getByRole('button', { name: 'More options' })).toBeInTheDocument()
   })
 })
+
+describe('Navbar Account button', () => {
+  it('is not there while signed out: the editor and the sample home need no account', () => {
+    render(<Navbar />)
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+  })
+
+  it('is there once signed in, and opens Account, which says who is signed in', () => {
+    useAuthStore.setState({ user: USER })
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+    expect(screen.getByText('Signed in as')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download all my designs' })).toBeInTheDocument()
+    expect(screen.getByText('Delete my account')).toBeInTheDocument()
+  })
+
+  it('is also the way on from My designs', () => {
+    useAuthStore.setState({ user: USER })
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'My designs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account…' }))
+    expect(screen.getByText('Signed in as')).toBeInTheDocument()
+    expect(screen.queryByText('Saved designs')).not.toBeInTheDocument() // (My designs closed)
+  })
+})

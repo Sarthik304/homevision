@@ -5,6 +5,7 @@ import FloorPlanEditor from './components/editor/FloorPlanEditor'
 import SharedDesignBanner from './components/ui/SharedDesignBanner'
 import StartScreen from './components/ui/StartScreen'
 import Toasts from './components/ui/Toasts'
+import AuthLinkHandler from './components/auth/AuthLinkHandler'
 import useHouseStore from './store/useHouseStore'
 import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
@@ -82,6 +83,7 @@ export default function App() {
       <Navbar />
       <SharedDesignBanner />
       <Toasts />
+      <AuthLinkHandler />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>

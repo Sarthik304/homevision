@@ -13,23 +13,25 @@ const MAX_FILE_CHARS = 25_000_000 // a plan with a few big pictures on its walls
 const DEFAULT_NAME = 'My floor plan'
 const UNITS = ['m', 'yd', 'ft', 'in']
 
-// the file's text: the plan, with units and scale written out
-export function planFileText({ name, rooms, unit, north = null, cutHeight = null }, now = new Date()) {
-  return JSON.stringify(
-    {
-      format: PLAN_FILE_FORMAT,
-      version: PLAN_FILE_VERSION,
-      name: (name ?? '').trim() || DEFAULT_NAME,
-      exportedAt: now.toISOString(),
-      units: { geometry: 'metres', shownIn: unit },
-      scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls).',
-      north,
-      cutHeight,
-      rooms,
-    },
-    null,
-    2
-  )
+// the plan as the file holds it: the plan, with units and scale written out. (`planFileText` is this as text; the file with all
+// of an account's designs keeps one of these for each, see designsFile.js.)
+export function planFileData({ name, rooms, unit, north = null, cutHeight = null }, now = new Date()) {
+  return {
+    format: PLAN_FILE_FORMAT,
+    version: PLAN_FILE_VERSION,
+    name: (name ?? '').trim() || DEFAULT_NAME,
+    exportedAt: now.toISOString(),
+    units: { geometry: 'metres', shownIn: unit },
+    scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls).',
+    north,
+    cutHeight,
+    rooms,
+  }
+}
+
+// the file's text
+export function planFileText(plan, now = new Date()) {
+  return JSON.stringify(planFileData(plan, now), null, 2)
 }
 
 // a name for the file on disk: "My floor plan" -> "my-floor-plan.homevision.json"

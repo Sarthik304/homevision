@@ -6,8 +6,8 @@ import { textInputStyle } from '../ui/uiStyles'
 
 const CONFIRM_WORD = 'DELETE'
 
-// "Danger zone" for deleting the whole account — requires typing a confirmation word
-export default function DeleteAccountSection({ savedDesignCount, onDeleted, color }) {
+// "Danger zone" for deleting the whole account — requires typing a confirmation word. `savedDesignCount` is null when how many designs there are is not known.
+export default function DeleteAccountSection({ savedDesignCount, onDeleted, color, note = null }) {
   const { deleteAccount, authLoading, authError, clearAuthError } = useAuthStore(
     useShallow((s) => ({
       deleteAccount: s.deleteAccount,
@@ -44,6 +44,7 @@ export default function DeleteAccountSection({ savedDesignCount, onDeleted, colo
       >
         Danger zone
       </div>
+      {note && <p style={{ fontSize: 11, color: color.muted, lineHeight: 1.5, margin: '0 0 10px' }}>{note}</p>}
 
       {!confirming ? (
         <button
@@ -66,8 +67,8 @@ export default function DeleteAccountSection({ savedDesignCount, onDeleted, colo
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.5 }}>
-            This permanently deletes your account and all {savedDesignCount} saved{' '}
-            {savedDesignCount === 1 ? 'design' : 'designs'}. This can't be undone. Type{' '}
+            This permanently deletes your account and{' '}
+            {savedDesignCount === null ? 'all your saved designs' : `all ${savedDesignCount} saved ${savedDesignCount === 1 ? 'design' : 'designs'}`}. This can't be undone. Type{' '}
             <strong style={{ color: color.text }}>{CONFIRM_WORD}</strong> to confirm.
           </div>
           <input

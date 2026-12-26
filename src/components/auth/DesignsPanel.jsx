@@ -3,7 +3,6 @@ import { useShallow } from 'zustand/react/shallow'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from '../ui/Modal'
-import DeleteAccountSection from './DeleteAccountSection'
 import DesignGrid from './DesignGrid'
 import ShareSheet from './ShareSheet'
 import CopyForm from './CopyForm'
@@ -28,7 +27,7 @@ const selectDesignsState = (s) => ({
   startNewDesign: s.startNewDesign,
 })
 
-export default function DesignsPanel({ onClose, color }) {
+export default function DesignsPanel({ onClose, color, onOpenAccount }) {
   const user = useAuthStore((s) => s.user)
   const {
     designs,
@@ -175,7 +174,16 @@ export default function DesignsPanel({ onClose, color }) {
         onSaveHere={() => saveDesign(user.id, nameDraft.trim() || 'Untitled design')}
       />
 
-      <DeleteAccountSection savedDesignCount={designs.length} onDeleted={onClose} color={color} />
+      {onOpenAccount && (
+        <div style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${color.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11, color: color.muted, lineHeight: 1.5, flex: '1 1 200px' }}>
+            Download all your designs, change your password, or delete your account.
+          </span>
+          <button className="pixel-btn" onClick={onOpenAccount} style={smallButton}>
+            Account…
+          </button>
+        </div>
+      )}
 
       {sharingId && <ShareSheet designId={sharingId} onClose={() => setSharingId(null)} color={color} />}
     </Modal>

@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabaseClient'
 import useDesignsStore from './useDesignsStore'
+import { clearAuthLink, readAuthLink } from '../utils/authLink'
+import { passwordUpdateOutcome, resetRequestOutcome } from '../utils/authMessages'
+
+// What the address said when the page was opened (an email link from Supabase, or nothing). It is read here, as this file is
+// loaded, because Supabase's own code takes the sign-in out of the address a moment later.
+const arrivalLink = typeof window === 'undefined' ? null : readAuthLink(window.location)
 
 // Auth state, backed by Supabase Auth. Kept separate from useHouseStore (house geometry).
 const useAuthStore = create((set) => ({
@@ -8,21 +14,30 @@ const useAuthStore = create((set) => ({
   initializing: true, // true until initial session check resolves (avoids a "Sign in" flash)
   authLoading: false,
   authError: null,
+  // the screen an email link asks for: 'set-password' (a reset link brought the person in: choose a new password) or
+  // 'link-problem' (the link had expired, or had been used); null for neither
+  recovery: null,
 
-  // reads existing session, subscribes to future sign-in/sign-out; returns an unsubscribe fn
-  init: () => {
+  // reads existing session, subscribes to future sign-in/sign-out; returns an unsubscribe fn. `arrival` is what an email link
+  // left in the address (see utils/authLink.js).
+  init: (arrival = arrivalLink) => {
     if (!supabase) {
       set({ initializing: false })
       return () => {}
     }
+    if (arrival?.kind === 'problem') set({ recovery: 'link-problem' })
     supabase.auth.getSession().then(({ data }) => {
-      set({ user: data.session?.user ?? null, initializing: false })
+      const user = data.session?.user ?? null
+      // a reset link signs the person in; if no session came out of it, the link was no good
+      set({ user, initializing: false, ...(arrival?.kind === 'recovery' ? { recovery: user ? 'set-password' : 'link-problem' } : {}) })
     })
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const user = session?.user ?? null
       set({ user })
+      if (event === 'PASSWORD_RECOVERY' && user) set({ recovery: 'set-password' })
+      if (event === 'SIGNED_OUT') set({ recovery: null })
       if (!user) useDesignsStore.getState().reset()
     })
     return () => subscription.unsubscribe()
@@ -44,6 +59,49 @@ const useAuthStore = create((set) => ({
     set({ authLoading: false, authError: error?.message ?? null })
     return { ok: !error }
   },
+
+  // asks for the email that lets someone choose a new password. -> { ok } (the same for an address with no account, which is
+  // what Supabase answers too); a failure that says nothing about the address (offline, too many emails) comes back as the
+  // message in authError
+  requestPasswordReset: async (email) => {
+    if (!supabase) return { ok: false }
+    set({ authLoading: true, authError: null })
+    let error = null
+    try {
+      ;({ error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` }))
+    } catch (problem) {
+      error = problem
+    }
+    const { ok, message } = resetRequestOutcome(error)
+    set({ authLoading: false, authError: ok ? null : message })
+    return { ok }
+  },
+
+  // sets a new password for whoever is signed in (the person a reset link brought in, or the one in Account); they stay signed in.
+  // -> { ok, expired } (`expired`: the sign-in itself has run out, so the form cannot work again)
+  updatePassword: async (password) => {
+    if (!supabase) return { ok: false }
+    set({ authLoading: true, authError: null })
+    let error = null
+    try {
+      ;({ error } = await supabase.auth.updateUser({ password }))
+    } catch (problem) {
+      error = problem
+    }
+    const { message, expired } = error ? passwordUpdateOutcome(error) : { message: null, expired: false }
+    set({ authLoading: false, authError: message })
+    return { ok: !error, expired }
+  },
+
+  // leaves the "choose a new password" / "link no longer works" screen (a person who leaves the first stays signed in, and can
+  // change the password later in Account)
+  dismissRecovery: () => {
+    set({ recovery: null, authError: null })
+    if (typeof window !== 'undefined') clearAuthLink(window)
+  },
+
+  // the sign-in from a reset link has run out: the way forward is a new link
+  linkExpired: () => set({ recovery: 'link-problem', authError: null }),
 
   signOut: async () => {
     if (!supabase) return

@@ -27,6 +27,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Save, in the top bar for everyone** — signed out it reads "Save free — create account" (your plan is already kept in this browser meanwhile) and opens the sign-up; once you are in, the plan is saved straight away. Signed in, it saves to your account and says where things stand beside it: Saving… / Saved 2:41 pm / Unsaved changes / Not saved yet / Couldn't save (on a phone the button itself says Save or Saved ✓). On a screen narrower than about 1400 px the other top-bar controls fold into the ⋯ menu, and Save stays in sight
 - **Accounts & saved designs** — sign up/sign in, save the current design to your account, and load, delete, or bulk-delete-all of your saved designs from "My designs" to free up space (needs a Supabase project — see [Set up accounts & saved designs](#set-up-accounts--saved-designs-optional) below; the app runs fine without one, it just shows a setup hint instead)
 - **My designs as a grid** — signed in, **My designs** shows each saved design as a card with a small drawing of its plan (drawn in the browser from the saved rooms; the lowest floor), its name, carpet and built-up area in the unit you view, rooms and floors, when it was last edited ("Edited 3 hours ago") and whether its link is on, off or has expired. Search by name, sort (last edited, oldest edited, name A–Z or Z–A, shared first), rename in place (Enter saves, Escape cancels; only the name is written, which also counts as an edit), copy, share, and delete (asks first, in the card, naming the design). A card's drawing is read from the database only when it scrolls into view, a few at a time. It says plainly when there are no designs yet, while they load, and when they cannot be loaded (with Try again). On a phone each design is one row, with the picture on the left. Archive needs a new database column and is not built. Tested against a mock of the database, not a live Supabase account
+- **Forgot password and an Account area** — **Forgot password?** on the sign-in form asks for your email and says "Check your email" in the same words whether or not that address has an account; the link in the email opens the app on **Choose a new password** (two boxes, each with a Show button, at least 6 characters, then you are signed in). A link that has expired or been used says so plainly and lets you ask for another. Every password box has a Show button. **Account** (in the top bar or the ⋯ menu, signed in) shows your email, has **Download all my designs** (one JSON file with every saved design in the plan-file form: name, rooms, units, north, wall cut height and when it was last edited, plus your email; progress while it reads; nothing is downloaded if any design can't be read), **Change my password**, and **Delete my account** (type DELETE). Needs a Supabase project; the reset email needs the Site URL and Redirect URLs set in its Authentication settings. Tested against a mock of Supabase and in a browser with a fake Supabase address, not with a live account or a real email
 - **Your work is kept** — the house you're editing is saved in your browser as you go (rooms, unit, dark mode, the light colour, and whether room names and measurements show on the plan), so a refresh or a closed tab doesn't lose it. "Start over" in the menu brings back the sample layout. (Sign in to save designs to your account and share them.)
 - **Tidy up** — "Tidy up rooms" in the sidebar nudges rooms that are a few centimetres off (a small gap, overlap or misaligned edge) into line with their neighbours, taking shared doorways with them. It only moves rooms, never resizes them, and leaves bigger gaps alone
 - **Room names and sizes on the plan** — each room on the 2D view has its name and size (like "12 × 10 ft") written on it, in the chosen unit, at a size that stays readable as you zoom; a room too small to hold them at the current zoom is left blank until you zoom in. The **Aa** button above the zoom controls hides and shows them (the choice is kept), and the saved picture has them on when they are showing
@@ -189,14 +190,21 @@ src/
 │   │   ├── DesignCard.jsx           # One saved design: picture, area, last edited, share status; rename, copy, share, delete in the card
 │   │   ├── designGrid.css           # The grid's layout: columns on a laptop, one row per design on a phone
 │   │   ├── CopyForm.jsx             # Asks what to call a copy of a design, then makes it
+│   │   ├── PasswordField.jsx        # A password box with a Show button (aria-pressed, 44 px on touch)
+│   │   ├── ForgotPasswordForm.jsx   # Asks for an email and sends the reset link; the same answer for every address
+│   │   ├── NewPasswordForm.jsx      # New password + type it again, each with Show; used after a reset link and in Account
+│   │   ├── AuthLinkHandler.jsx      # What opens when an email link returns: Choose a new password, or "This link doesn't work"
+│   │   ├── AccountModal.jsx         # Account: email, download all designs, change password, delete account
+│   │   ├── DownloadDesignsSection.jsx # Download all my designs: what is in the file, progress, plain failure
+│   │   ├── ChangePasswordSection.jsx # Account's Change my password (the new-password form)
 │   │   ├── ShareSheet.jsx           # One place to send a design from: copy link, WhatsApp, email, the phone's share menu; turn sharing on or off
 │   │   ├── ShareActions.jsx         # The link field and the ways to send it (copy, WhatsApp, email, the phone's share menu), used by both share sheets
 │   │   ├── PlanLinkSheet.jsx        # Share this plan with no account: a link that carries the plan itself, and what such a link cannot do
-│   │   └── DeleteAccountSection.jsx # "Danger zone" account deletion, gated behind typing a confirmation word
+│   │   └── DeleteAccountSection.jsx # Account deletion (shown in Account), gated behind typing a confirmation word
 │   └── ErrorBoundary.jsx        # Catches render crashes, offers retry/reload instead of a blank page
 ├── store/
 │   ├── useHouseStore.js         # Central data store (all rooms, walls, doors, windows, furniture live here)
-│   ├── useAuthStore.js          # Signed-in user + sign up/in/out/delete, backed by Supabase Auth
+│   ├── useAuthStore.js          # Signed-in user + sign up/in/out/delete, reset and change password, backed by Supabase Auth
 │   ├── useGridStore.js          # Grid on/off and snap size, kept in the browser
 │   ├── installAutosave.js       # Saves the house to the browser shortly after each edit (skipped while viewing a shared design)
 │   └── useDesignsStore.js       # Saved-design list + save/load/delete/share against Supabase
@@ -268,6 +276,10 @@ src/
 │   ├── clearance.js             # Is a piece of furniture standing in front of a door? (the patch a door needs clear)
 │   ├── snapGrid.js              # Grid steps by unit, grid snapping and line spacing
 │   ├── snapRooms.js             # Snapping a dragged room or edge to rooms and the grid, and the guides
+│   ├── designsFile.js           # All saved designs as one JSON file, each in the plan-file form plus lastEdited
+│   ├── authLink.js              # What a Supabase email link left in the address (reset link or expired link)
+│   ├── authMessages.js          # Supabase errors as plain words; the one answer for "check your email"
+│   ├── passwordRules.js         # The one new-password rule (6 characters)
 │   ├── designNames.js           # The name for a copy of a design ("Plan A copy", "Plan A copy 2"…)
 │   ├── designList.js            # Search, sort and the words for a design card (edited, share status, rooms)
 │   ├── designSummary.js         # What a card shows of a saved design, worked out from its rooms: area, rooms, floors, the drawing

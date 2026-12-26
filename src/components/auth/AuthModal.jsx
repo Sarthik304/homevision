@@ -4,6 +4,9 @@ import useAuthStore from '../../store/useAuthStore'
 import { supabase } from '../../lib/supabaseClient'
 import Modal from '../ui/Modal'
 import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiStyles'
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../utils/passwordRules'
+import ForgotPasswordForm from './ForgotPasswordForm'
+import PasswordField from './PasswordField'
 
 // `initialMode` is which tab opens first; `onSignedIn` is called once someone is in (signed in, or signed up with no email to confirm)
 export default function AuthModal({ onClose, color, initialMode = 'sign-in', onSignedIn }) {
@@ -16,7 +19,7 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
       clearAuthError: s.clearAuthError,
     }))
   )
-  const [mode, setMode] = useState(initialMode) // 'sign-in' | 'sign-up'
+  const [mode, setMode] = useState(initialMode) // 'sign-in' | 'sign-up' | 'forgot' (asking for a link to choose a new password)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState(null)
@@ -65,6 +68,14 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
     }
   }
 
+  if (mode === 'forgot') {
+    return (
+      <Modal title="Forgot your password?" onClose={onClose} color={color}>
+        <ForgotPasswordForm color={color} initialEmail={email} onBack={() => switchMode('sign-in')} />
+      </Modal>
+    )
+  }
+
   return (
     <Modal title={mode === 'sign-in' ? 'Sign in' : 'Create account'} onClose={onClose} color={color}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
@@ -88,8 +99,9 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div>
-          <label style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>Email</label>
+          <label htmlFor="auth-email" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>Email</label>
           <input
+            id="auth-email"
             type="email"
             required
             autoComplete="email"
@@ -98,18 +110,25 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
             style={inputStyle}
           />
         </div>
-        <div>
-          <label style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>Password</label>
-          <input
-            type="password"
-            required
-            minLength={6}
-            autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={inputStyle}
-          />
-        </div>
+        <PasswordField
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          color={color}
+          autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+          minLength={mode === 'sign-in' ? undefined : MIN_PASSWORD_LENGTH}
+          hint={mode === 'sign-up' ? PASSWORD_HINT : undefined}
+        />
+        {mode === 'sign-in' && (
+          <button
+            type="button"
+            className="pixel-btn"
+            onClick={() => switchMode('forgot')}
+            style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', padding: '2px 0', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
+          >
+            Forgot password?
+          </button>
+        )}
 
         {authError && <div style={{ fontSize: 12, color: color.danger }}>{authError}</div>}
         {notice && <div style={{ fontSize: 12, color: color.brand }}>{notice}</div>}

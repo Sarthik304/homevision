@@ -62,6 +62,17 @@ describe('DesignsPanel', () => {
   })
 })
 
+describe('the way to Account', () => {
+  it('is a button that opens Account, where the download and deleting the account now are', () => {
+    const onOpenAccount = vi.fn()
+    render(<DesignsPanel onClose={() => {}} color={color} onOpenAccount={onOpenAccount} />)
+
+    expect(screen.queryByText('Delete my account')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Account…' }))
+    expect(onOpenAccount).toHaveBeenCalled()
+  })
+})
+
 describe('sharing a design', () => {
   // (newest first, the order the list shows them in)
   const designs = [
