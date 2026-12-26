@@ -30,8 +30,12 @@ describe.each([
     expect(contrast(c.brand, c.bg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('keeps the danger colour readable as text (4.5:1)', () => {
-    expect(contrast(c.danger, c.bg)).toBeGreaterThanOrEqual(4.5)
+  it('keeps the danger colour readable as text (4.5:1), on the cards and the page as well', () => {
+    ;[c.bg, c.workspace, c.surface].forEach((surface) => expect(contrast(c.danger, surface)).toBeGreaterThanOrEqual(4.5))
+  })
+
+  it('keeps the keyboard focus ring visible (3:1) on the page and on the cards', () => {
+    ;[c.bg, c.workspace, c.surface].forEach((surface) => expect(contrast(c.brand, surface)).toBeGreaterThanOrEqual(3))
   })
 
   it('draws the border of an input so it can be seen (3:1)', () => {

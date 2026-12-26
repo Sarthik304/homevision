@@ -64,6 +64,7 @@ export default function OpenDesignModal({ onClose, color }) {
           </label>
           <input
             autoFocus
+            aria-label="Design link"
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="Paste a shared design link"

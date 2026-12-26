@@ -1,5 +1,5 @@
 import { HexColorPicker } from 'react-colorful'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
@@ -13,6 +13,9 @@ import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
+import useDesktopPanel from '../../hooks/useDesktopPanel'
+import CollapsibleSection from './CollapsibleSection'
+import ColourNote from './ColourNote'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputStyle } from './uiStyles'
@@ -110,6 +113,7 @@ function getBoundaryWallColor(room, key) {
 
 function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget, setColorTarget, color }) {
   const fieldLabel = getFieldLabel(color)
+  const noteId = useId()
 
   if (availableWalls.length === 0) return null
 
@@ -122,15 +126,22 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
           const isOpen = colorTarget === target
           return (
             <div key={key}>
-              <div
+              <button
+                type="button"
+                aria-label={`Colour of the ${WALL_LABELS[key].toLowerCase()} wall`}
+                aria-expanded={isOpen}
+                aria-describedby={`${noteId}${key}`}
                 onClick={() => setColorTarget(isOpen ? null : target)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
+                  width: '100%',
                   padding: '6px 8px',
                   borderRadius: radius.sm,
                   border: isOpen ? `2px solid ${color.brand}` : `1px solid ${color.border}`,
+                  background: 'transparent',
+                  textAlign: 'left',
                   cursor: 'pointer',
                   fontSize: 11,
                   color: color.text,
@@ -147,7 +158,8 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
                   }}
                 />
                 {WALL_LABELS[key]}
-              </div>
+              </button>
+              <ColourNote id={`${noteId}${key}`} value={getBoundaryWallColor(room, key)} />
               {isOpen && (
                 <div style={{ marginTop: 8 }}>
                   <HexColorPicker
@@ -262,6 +274,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
   const colorTargetKey = `interior:${wall.id}`
   const isColorOpen = colorTarget === colorTargetKey
   const wallColorValue = wall.color ?? room.wallColor
+  const noteId = useId()
 
   const addButtonStyle = {
     flex: 1,
@@ -289,12 +302,17 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ flex: 1, fontSize: 12, color: color.text }}>Wall · {formatLength(length, unit)}</span>
-        <div
+        <button
+          type="button"
           onClick={() => setColorTarget(isColorOpen ? null : colorTargetKey)}
           title="Wall colour"
+          aria-label="Wall colour"
+          aria-expanded={isColorOpen}
+          aria-describedby={noteId}
           style={{
             width: 18,
             height: 18,
+            padding: 0,
             borderRadius: radius.sm,
             background: wallColorValue,
             border: isColorOpen ? `2px solid ${color.brand}` : `1px solid ${color.border}`,
@@ -302,6 +320,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
             flexShrink: 0,
           }}
         />
+        <ColourNote id={noteId} value={wallColorValue} />
         <span style={{ color: color.muted, fontSize: 11 }}>Thickness</span>
         <DimensionInput
           label="Wall thickness"
@@ -425,6 +444,7 @@ function FurnitureRow({ item, warning, onDuplicate, onRemove, color }) {
 // a colour swatch that opens a picker underneath when clicked; `target` is its key in `colorTarget`
 function ColorField({ label, value, target, colorTarget, setColorTarget, onChange, color }) {
   const open = colorTarget === target
+  const noteId = useId()
   return (
     <div>
       <label style={getFieldLabel(color)}>{label}</label>
@@ -433,6 +453,7 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
         aria-label={`${label}: choose a colour`}
         title={`${label}: choose a colour`}
         aria-expanded={open}
+        aria-describedby={noteId}
         onClick={() => setColorTarget(open ? null : target)}
         style={{
           display: 'block',
@@ -445,6 +466,7 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
           border: open ? `2px solid ${color.brand}` : `1px solid ${color.border}`,
         }}
       />
+      <ColourNote id={noteId} value={value} />
       {open && (
         <div style={{ marginTop: 8 }}>
           <HexColorPicker color={value} onChange={onChange} style={{ width: '100%' }} />
@@ -490,6 +512,15 @@ export default function Sidebar() {
   const [newRoomShape, setNewRoomShape] = useState('rect')
   const [tidyMessage, setTidyMessage] = useState(null)
   const isMobile = useIsMobile()
+  // on a wide computer screen the panel gets more room (and, on a very wide one, two columns); its settings fold away
+  // from a heading on anything but a phone, where the sheet stays as it was
+  const { twoColumns, width: panelWidth } = useDesktopPanel()
+  const foldable = !isMobile
+  const section = { color, sectionHeader, collapsible: foldable }
+  // two columns: each scrolls by itself, so the room list stays in reach while a room is being edited beside it
+  const columnStyle = { flex: '1 1 0', minWidth: 0, minHeight: 0, overflowY: 'auto' }
+  const listColumn = twoColumns ? { ...columnStyle, paddingRight: 24, borderRight: `1px solid ${color.border}` } : undefined
+  const editColumn = twoColumns ? { ...columnStyle, paddingRight: 4 } : null
   // sideways phone: the panel slides in from the right so the plan stays visible and usable beside
   // it, instead of a bottom sheet covering most of a screen that is only ~390px tall
   const sidePanel = useIsLandscapePhone()
@@ -625,6 +656,8 @@ export default function Sidebar() {
       )}
       <div
       data-roomy
+      role="complementary"
+      aria-label="Rooms and settings"
       style={{
         ...(sidePanel
           ? {
@@ -640,7 +673,7 @@ export default function Sidebar() {
               zIndex: 31,
             }
           : {
-              width: isMobile ? '100%' : 280,
+              width: isMobile ? '100%' : panelWidth,
               height: isMobile ? 'min(75dvh, 560px)' : '100%',
               maxHeight: isMobile ? '75dvh' : undefined,
               position: isMobile ? 'fixed' : 'static',
@@ -656,9 +689,9 @@ export default function Sidebar() {
         background: color.bg,
         color: color.text,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 20,
-        overflowY: 'auto',
+        flexDirection: twoColumns ? 'row' : 'column',
+        gap: twoColumns ? 24 : 20,
+        overflowY: twoColumns ? 'hidden' : 'auto',
         boxSizing: 'border-box',
       }}
     >
@@ -693,7 +726,7 @@ export default function Sidebar() {
         </div>
       )}
 
-      <div>
+      <div style={listColumn}>
         {/* two rooms picked together on the plan: offered a join, at the top where it is seen */}
         <JoinSelectedPair onResult={showResult} />
 
@@ -753,26 +786,23 @@ export default function Sidebar() {
           const isHovered = room.id === hoveredRoomId
 
           return (
-            <div
+            <button
               key={room.id}
+              type="button"
               className="room-row"
-              role="button"
-              tabIndex={0}
               aria-pressed={isSelected}
               onClick={() => {
                 selectRoom(room.id)
                 setColorTarget(null)
               }}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                  e.preventDefault()
-                  selectRoom(room.id)
-                  setColorTarget(null)
-                }
-              }}
               onMouseEnter={() => setHoveredRoomId(room.id)}
               onMouseLeave={() => setHoveredRoomId(null)}
               style={{
+                width: '100%',
+                textAlign: 'left',
+                borderTop: 'none',
+                borderRight: 'none',
+                borderBottom: 'none',
                 borderLeft: `3px solid ${isSelected ? color.brand : 'transparent'}`,
                 padding: '9px 12px',
                 borderRadius: radius.sm,
@@ -792,8 +822,10 @@ export default function Sidebar() {
                 transition: 'background 0.12s',
               }}
             >
-              <div
+              <span
+                aria-hidden="true"
                 style={{
+                  display: 'block',
                   width: 12,
                   height: 12,
                   borderRadius: 2,
@@ -808,7 +840,7 @@ export default function Sidebar() {
                   🔒
                 </span>
               )}
-            </div>
+            </button>
           )
         })}
 
@@ -870,8 +902,8 @@ export default function Sidebar() {
       </div>
 
       {selectedRoom && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ height: 1, background: color.border }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, ...editColumn }}>
+          {!twoColumns && <div style={{ height: 1, background: color.border }} />}
 
           <div style={sectionHeader}>Edit: {selectedRoom.name}</div>
 
@@ -899,6 +931,7 @@ export default function Sidebar() {
             />
           </div>
 
+          <CollapsibleSection id="colours" title="Colours and floor" {...section}>
           <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} />
 
           <div>
@@ -931,7 +964,9 @@ export default function Sidebar() {
           </div>
 
           <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} />
+          </CollapsibleSection>
 
+          <CollapsibleSection id="size" title="Size and position" {...section}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {['width', 'height'].map((dim) => (
               <div key={dim}>
@@ -1011,9 +1046,11 @@ export default function Sidebar() {
               Or drag the handle above a selected room in the 2D view — it clicks into 45° steps.
             </div>
           </div>
+          </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
 
+          <CollapsibleSection id="walls" title="Walls of this room" reveal={selectedBoundaryWallKey} {...section}>
           <WallToggles room={selectedRoom} toggleWall={toggleWall} color={color} />
 
           <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
@@ -1026,7 +1063,9 @@ export default function Sidebar() {
             setColorTarget={setColorTarget}
             color={color}
           />
+          </CollapsibleSection>
 
+          <CollapsibleSection id="openings" title="Doors and windows" {...section}>
           <OpeningList
             title="Doorways"
             noun="a doorway"
@@ -1066,11 +1105,11 @@ export default function Sidebar() {
             color={color}
             unit={unit}
           />
+          </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={sectionHeader}>Interior walls</div>
+          <CollapsibleSection id="interior" title="Interior walls" plainHeader gap={8} reveal={selectedInteriorWallId} {...section}>
 
             {(selectedRoom.interiorWalls ?? []).map((wall) => (
               <InteriorWallCard
@@ -1092,10 +1131,11 @@ export default function Sidebar() {
             <div style={{ fontSize: 11, color: color.muted }}>
               Drag a wall or its endpoints in the 2D view to position and resize it.
             </div>
-          </div>
+          </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
 
+          <CollapsibleSection id="stairs" title="Stairs" plainHeader gap={8} {...section}>
           <StairsSection
             room={selectedRoom}
             onAdd={() => addStairs(selectedRoom.id)}
@@ -1104,16 +1144,16 @@ export default function Sidebar() {
             hasFloorAbove={selectedRoom && (selectedRoom.level ?? 0) + 1 < levels}
             color={color}
             unit={unit}
-            sectionHeader={sectionHeader}
+            sectionHeader={null}
             fieldLabel={fieldLabel}
             inputStyle={inputStyle}
             secondaryButton={secondaryButton}
           />
+          </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={sectionHeader}>Furniture</div>
+          <CollapsibleSection id="furniture" title="Furniture" plainHeader gap={8} {...section}>
 
             <FurnitureCatalog
               presets={FURNITURE_PRESETS}
@@ -1142,7 +1182,7 @@ export default function Sidebar() {
                 ? 'No furniture in this room yet. Pick a piece above to add it, then drag it into place in the 2D view.'
                 : 'Drag furniture in the 2D view to position it.'}
             </div>
-          </div>
+          </CollapsibleSection>
 
           <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">
             Duplicate room
@@ -1185,6 +1225,8 @@ export default function Sidebar() {
             borderRadius: radius.md,
             border: `1px dashed ${color.border}`,
             background: color.surface,
+            ...editColumn,
+            ...(twoColumns && { alignSelf: 'flex-start', overflowY: 'visible' }),
           }}
         >
           {levelRooms.length === 0 ? (

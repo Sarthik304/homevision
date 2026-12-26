@@ -9,7 +9,7 @@
   brand: '#0058A3',
   onBrand: '#FFFFFF', // text on the brand colour
   brandTint: '#F0F5FA',
-  danger: '#E00751',
+  danger: '#DC0650', // (4.5:1 and more on white, the page and the card grey)
   accent: '#FFDB00', // IKEA yellow, used sparingly next to the blue
   onAccent: '#111111',
   ceiling: '#FAFAFA',

@@ -69,3 +69,72 @@ describe('Modal', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+describe('Modal for keyboard and screen reader users', () => {
+  const open = (extra = null) =>
+    render(
+      <>
+        <button>Opener</button>
+        <Modal title="Share this plan" onClose={() => {}} color={color}>
+          {extra}
+          <button>First</button>
+          <button>Last</button>
+        </Modal>
+      </>
+    )
+
+  it('is a labelled dialog that says the page behind it is out of reach', () => {
+    open()
+    const dialog = screen.getByRole('dialog', { name: 'Share this plan' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('takes focus when it opens, and gives it back to what had it when it closes', () => {
+    const view = render(<button>Opener</button>)
+    screen.getByText('Opener').focus()
+    expect(document.activeElement).toBe(screen.getByText('Opener'))
+
+    view.rerender(
+      <>
+        <button>Opener</button>
+        <Modal title="Share this plan" onClose={() => {}} color={color}><button>First</button></Modal>
+      </>
+    )
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+
+    view.rerender(<button>Opener</button>)
+    expect(document.activeElement).toBe(screen.getByText('Opener'))
+  })
+
+  it('leaves focus alone when a field inside has already taken it, and still gives it back to the opener afterwards', () => {
+    const view = render(<button>Opener</button>)
+    screen.getByText('Opener').focus()
+    view.rerender(
+      <>
+        <button>Opener</button>
+        <Modal title="Open design" onClose={() => {}} color={color}><input aria-label="Design link" autoFocus /></Modal>
+      </>
+    )
+    expect(document.activeElement).toBe(screen.getByLabelText('Design link'))
+
+    view.rerender(<button>Opener</button>)
+    expect(document.activeElement).toBe(screen.getByText('Opener'))
+  })
+
+  it('keeps Tab and Shift+Tab going round inside the dialog', () => {
+    open()
+    const close = screen.getByRole('button', { name: 'Close' })
+    const last = screen.getByRole('button', { name: 'Last' })
+
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(close) // from the last control round to the first
+
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last) // and back the other way
+
+    screen.getByRole('dialog').focus()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+  })
+})

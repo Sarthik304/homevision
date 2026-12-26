@@ -291,6 +291,35 @@ await step('the Area card gives carpet and built-up for the sample home, and say
   await page.getByRole('button', { name: /Hide how these/ }).click()
   return text.includes('Whole home') && carpet > 500 && builtUp > carpet && explained ? `${carpet} carpet, ${builtUp} built-up sq ft` : `${text} / ${explained}`
 })
+await step('the room editor has a wider panel on a laptop, its parts fold to a heading (a button, also from the keyboard), a fold is kept after a reload, and the plan keeps most of the width', async () => {
+  const wipe = async () => { await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }) } // (past the autosave's delay, so what was just changed is written before it is wiped)
+  const parts = ['Colours and floor', 'Size and position', 'Walls of this room', 'Doors and windows', 'Interior walls', 'Stairs', 'Furniture']
+  const part = (name) => page.getByRole('button', { name, exact: true })
+  const openLivingRoom = async () => { await page.getByRole('button', { name: 'Living Room', exact: true }).click(); await page.waitForTimeout(400) }
+  try {
+    await wipe(); await page.goto(BASE); await page.waitForTimeout(2500)
+    await openLivingRoom()
+    const panel = await page.locator('[data-roomy]', { has: page.getByRole('textbox', { name: 'Room name' }) }).first().boundingBox()
+    const plan = await stage().boundingBox()
+    const openAtFirst = await Promise.all(parts.map(async (name) => (await part(name).getAttribute('aria-expanded')) === 'true'))
+    const doorways = page.getByText('Doorways', { exact: true })
+    const search = page.getByRole('searchbox', { name: 'Search furniture' })
+    const there = (await doorways.count()) === 1 && (await search.count()) === 1
+    await part('Doors and windows').click(); await page.waitForTimeout(150)
+    const folded = (await part('Doors and windows').getAttribute('aria-expanded')) === 'false' && (await doorways.count()) === 0 && (await search.count()) === 1 // (only that part folds)
+    await page.reload(); await page.waitForTimeout(2500); await openLivingRoom()
+    const kept = (await part('Doors and windows').getAttribute('aria-expanded')) === 'false' && (await doorways.count()) === 0 && (await part('Furniture').getAttribute('aria-expanded')) === 'true'
+    await part('Doors and windows').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150)
+    const reopened = (await part('Doors and windows').getAttribute('aria-expanded')) === 'true' && (await doorways.count()) === 1
+    await part('Furniture').focus(); await page.keyboard.press('Space'); await page.waitForTimeout(150)
+    const spaceFolds = (await part('Furniture').getAttribute('aria-expanded')) === 'false' && (await search.count()) === 0
+    const state = { panel: Math.round(panel.width), plan: Math.round(plan.width), openAtFirst, there, folded, kept, reopened, spaceFolds }
+    if (!(panel.width >= 340 && plan.width >= 900 && openAtFirst.every(Boolean) && there && folded && kept && reopened && spaceFolds)) throw new Error(JSON.stringify(state))
+    return `panel ${state.panel}px (was 280), plan ${state.plan}px wide; fold, reload, Enter and Space all work`
+  } finally {
+    await wipe(); await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  }
+})
 await step('the Walls card sets how thick the outer and inner walls are: thinner inner walls give more carpet, thicker outer ones more built-up, a typed size is kept to what a wall can be, and undo puts them back', async () => {
   const areas = async () => { const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' '); const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10)); return { carpet, builtUp } }
   const sizes = (name) => page.getByRole('group', { name: `${name}: usual sizes` })

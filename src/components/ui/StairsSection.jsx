@@ -21,7 +21,7 @@ export default function StairsSection({ room, onAdd, onUpdate, onRemove, hasFloo
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={sectionHeader}>Stairs</div>
+      {sectionHeader && <div style={sectionHeader}>Stairs</div>}
 
       {stairs.map((stair, index) => {
         const turn = stairTurn(stair)

@@ -68,7 +68,8 @@ export default function App() {
   useEffect(() => {
     document.body.style.background = color.workspace
     document.body.style.color = color.text
-  }, [color.workspace, color.text])
+    document.documentElement.style.setProperty('--focus-ring', color.brand) // (the keyboard focus ring: the dark theme's lighter blue, so it can be seen on dark)
+  }, [color.workspace, color.text, color.brand])
 
   return (
     <div
@@ -92,7 +93,8 @@ export default function App() {
       <Tour />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+        <main aria-label="Floor plan and 3D view" style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+          <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>HomeVision</h1>
           {activeView === '3d' ? (
             <Suspense
               fallback={
@@ -117,7 +119,7 @@ export default function App() {
             <FloorPlanEditor />
           )}
           <StartScreen />
-        </div>
+        </main>
 
         <Sidebar />
       </div>

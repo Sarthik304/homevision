@@ -1,7 +1,47 @@
-import { useEffect } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { radius } from '../../theme'
 
+const shown = (el) => {
+  const style = getComputedStyle(el)
+  return style.display !== 'none' && style.visibility !== 'hidden' && !el.closest('[hidden]')
+}
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export default function Modal({ title, onClose, children, color, width = 360 }) {
+  const titleId = useId()
+  const card = useRef(null)
+
+  // Focus goes into the dialog when it opens (unless a field in it has already taken it), and goes back to what had it
+  // when it closes, so someone using the keyboard or a screen reader is not left behind on the page underneath.
+  const [before] = useState(() => document.activeElement) // (taken while drawing, before a field with autoFocus can take it)
+  useEffect(() => {
+    if (card.current && !card.current.contains(document.activeElement)) card.current.focus({ preventScroll: true })
+    return () => {
+      if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [before])
+
+  // Tab goes round the dialog's own controls, never out to the page behind it
+  const keepFocusInside = (e) => {
+    if (e.key !== 'Tab' || !card.current) return
+    const items = [...card.current.querySelectorAll(FOCUSABLE)].filter(shown)
+    if (items.length === 0) {
+      e.preventDefault()
+      card.current.focus()
+      return
+    }
+    const first = items[0]
+    const last = items[items.length - 1]
+    const active = document.activeElement
+    if (e.shiftKey && (active === first || active === card.current)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return
@@ -28,6 +68,12 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
       }}
     >
       <div
+        ref={card}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={keepFocusInside}
         onClick={(e) => e.stopPropagation()}
         data-roomy
         className="pixel-shadow"
@@ -41,6 +87,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
           borderRadius: radius.md,
           padding: 20,
           boxSizing: 'border-box',
+          outline: 'none', // (it takes focus so the dialog is announced; the controls inside show their own ring)
           '--pixel-shadow-color': color.text,
         }}
       >
@@ -52,7 +99,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
             marginBottom: 16,
           }}
         >
-          <span style={{ fontSize: 15, fontWeight: 700, color: color.text }}>{title}</span>
+          <span id={titleId} style={{ fontSize: 15, fontWeight: 700, color: color.text }}>{title}</span>
           <button
             className="pixel-btn"
             onClick={onClose}

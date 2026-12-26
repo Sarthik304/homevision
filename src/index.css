@@ -44,11 +44,12 @@ button {
   font-family: inherit;
 }
 
-/* visible keyboard focus in IKEA blue, for every button and field */
+/* visible keyboard focus in IKEA blue, for every button and field (App sets --focus-ring: a lighter blue on the dark theme, where
+   the page's own blue is too dim against it) */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid #0058a3;
+  outline: 2px solid var(--focus-ring, #0058a3);
   outline-offset: 2px;
 }
 
@@ -58,7 +59,7 @@ input {
 }
 
 input:focus {
-  border-color: #0058a3 !important;
+  border-color: var(--focus-ring, #0058a3) !important;
 }
 
 ::-webkit-scrollbar {
