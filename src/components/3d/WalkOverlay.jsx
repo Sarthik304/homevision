@@ -2,6 +2,9 @@ import { useRef, useState } from 'react'
 import { radius } from '../../theme'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import WalkJoystick from './WalkJoystick'
+import WalkHud from './WalkHud'
+import useElementWidth from '../../hooks/useElementWidth'
+import useFullscreen from '../../hooks/useFullscreen'
 import { isTap } from '../../utils/walkSteering'
 import { hintPillStyle, solidButtonStyle } from '../ui/uiStyles'
 
@@ -20,8 +23,16 @@ function hasTouchScreen() {
 // how far the view zooms per pixel two fingers move apart or together (the wheel's units, see FirstPersonControls)
 const PINCH_ZOOM_PER_PX = 4
 
+// How wide the buttons at the top right are (Map, Full screen if the browser has it, Exit) with a mouse and on a touch screen, which
+// is what the room's name and the controls hint leave clear for them
+const TOOLS_WIDTH = { mouse: 280, mouseNoFullscreen: 152, touch: 160, touchNoFullscreen: 108 }
+const MIN_HINT_WIDTH = 300 // narrower than this and the hint drops to a row of its own, under the name and buttons
+
 // `door` is the doorway you are at, if any: { open, toggle } — offered as a button, which is how a touch screen (with no E key) opens it
-export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door = null, color }) {
+// `start` is where the walk began (and `entrance` what to call the door it began at, if it began at one); `rooms` and
+// `segmentsByLevel` are what the room name, the map and the jump-to-a-room are worked out from; `fullscreenRef` points at what goes full
+// screen (the 3D view, so none of the editor shows), which the walk leaves again when it ends.
+export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door = null, color, rooms, segmentsByLevel, presenceRef, offset, start, entrance = null, fullscreenRef }) {
   const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the joystick or Run button)
   const pinchDistance = useRef(null) // gap between two fingers while pinching
   const tapCandidate = useRef(null) // the one pointer that might turn out to be a tap: { id, time, travelled }
@@ -29,6 +40,15 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
   const [running, setRunning] = useState(false) // touch has no Shift key, so running is a toggle
   const landscape = useIsLandscapePhone()
   const stickSize = landscape ? 112 : 128 // smaller sideways, so it leaves more of a short screen to look through
+  const fullscreen = useFullscreen(fullscreenRef)
+  const rootRef = useRef(null)
+  const width = useElementWidth(rootRef)
+  // the top of the view: the room's name at the left, the buttons at the right and the hint between them — or, where the
+  // hint would be squeezed (a phone held upright, a narrow window), the hint on a row of its own under the other two
+  const toolsWidth = TOOLS_WIDTH[`${showStick ? 'touch' : 'mouse'}${fullscreen.supported ? '' : 'NoFullscreen'}`]
+  const side = toolsWidth + 24
+  const stacked = width < side * 2 + MIN_HINT_WIDTH
+  const topRow = showStick ? 44 : 36
 
   const gap = () => {
     const [a, b] = [...pointers.current.values()]
@@ -79,6 +99,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
 
   return (
     <div
+      ref={rootRef}
       onPointerDown={handleLookStart}
       onPointerMove={handleLookMove}
       onPointerUp={handleLookEnd}
@@ -88,12 +109,42 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
       }}
       style={{ position: 'absolute', inset: 0, zIndex: 20, cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
     >
+      <WalkHud
+        {...{ rooms, segmentsByLevel, presenceRef, lookInputRef, offset, start, entrance, color, fullscreen, landscape, stickSize }}
+        touch={showStick}
+        chipMaxWidth={stacked ? `calc(100% - ${toolsWidth + 32}px)` : side - 20}
+      >
+        <button
+          className="pixel-btn"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onExit}
+          style={{
+            padding: '7px 16px',
+            background: color.accent,
+            border: `1px solid ${color.onAccent}`,
+            borderRadius: radius.pill,
+            color: color.onAccent,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          Exit
+        </button>
+      </WalkHud>
+
       <div
-        style={{ ...hintPillStyle(color), borderRadius: radius.md, maxWidth: 'calc(100% - 120px)', textAlign: 'center' }}
+        style={{
+          ...hintPillStyle(color),
+          top: stacked ? 12 + topRow + 8 : 12,
+          borderRadius: radius.md,
+          maxWidth: stacked ? 'calc(100% - 24px)' : `calc(100% - ${side * 2}px)`,
+          textAlign: 'center',
+        }}
       >
         {showStick
           ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Joystick to walk · Door button opens a door'
-          : 'Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · Esc to exit'}
+          : `Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · ${fullscreen.supported ? 'F for full screen · ' : ''}${fullscreen.active ? 'Esc to leave full screen' : 'Esc to exit'}`}
       </div>
 
       {door && (
@@ -104,9 +155,10 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
           style={{
             ...solidButtonStyle(color),
             position: 'absolute',
-            left: '50%',
-            bottom: showStick ? 'calc(24px + var(--safe-bottom))' : 'calc(40px + var(--safe-bottom))',
-            transform: 'translateX(-50%)',
+            // held upright on a touch screen there is no room between the joystick and Run for it (nor on the map's side): it goes on the right, above Run
+            ...(showStick && !landscape
+              ? { right: 'calc(16px + var(--safe-right))', bottom: 'calc(68px + var(--safe-bottom))' }
+              : { left: '50%', bottom: showStick ? 'calc(24px + var(--safe-bottom))' : 'calc(40px + var(--safe-bottom))', transform: 'translateX(-50%)' }),
             padding: showStick ? '14px 22px' : '9px 18px',
             fontSize: showStick ? 15 : 13,
             boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
@@ -115,27 +167,6 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
           {showStick ? (door.open ? 'Shut the door' : 'Open the door') : `${door.open ? 'Shut' : 'Open'} the door (E)`}
         </button>
       )}
-
-      <button
-        className="pixel-btn"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={onExit}
-        style={{
-          position: 'absolute',
-          top: 12,
-          right: 'calc(12px + var(--safe-right))',
-          padding: '7px 16px',
-          background: color.accent,
-          border: `1px solid ${color.onAccent}`,
-          borderRadius: radius.pill,
-          color: color.onAccent,
-          cursor: 'pointer',
-          fontSize: 12,
-          fontWeight: 700,
-        }}
-      >
-        Exit
-      </button>
 
       {showStick && <WalkJoystick moveInputRef={moveInputRef} size={stickSize} color={color} />}
 

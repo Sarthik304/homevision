@@ -952,6 +952,40 @@ await step('walkthrough starts, moves with W and turns with the arrow keys', asy
   return before !== after && hintsAtDoors && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
 })
 await step('walkthrough exits with Escape back to the orbit view', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 }); return true })
+await step('walkthrough starts at the front door, names the room, has a map that takes you to a room, and full screen leaves with Escape before the walk does', async () => {
+  await page.getByRole('button', { name: /walk through/i }).click(); await page.waitForTimeout(3500)
+  const says = () => page.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.innerText.replace(/\s+/g, ' ')).join(' | '))
+  const first = await says()
+  const atDoor = /At the (entrance|main door)/.test(first) && /\w/.test(first.replace(/At the (entrance|main door)/, ''))
+  // a tap on the map takes you to another room: the name follows (tried over the map until one lands on a room)
+  const box = await page.getByRole('img', { name: /^Map\./ }).boundingBox()
+  let moved = false
+  for (const [fx, fy] of [[0.15, 0.25], [0.85, 0.25], [0.85, 0.8], [0.5, 0.3], [0.5, 0.8]]) {
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy); await page.waitForTimeout(1800)
+    const now = await says()
+    if (now !== first && /\w/.test(now) && !/At the (entrance|main door)/.test(now)) { moved = true; break }
+  }
+  await page.getByRole('button', { name: 'Map', exact: true }).click(); await page.waitForTimeout(300)
+  const hidden = (await page.getByRole('group', { name: 'Map of this floor' }).count()) === 0
+  await page.getByRole('button', { name: 'Map', exact: true }).click(); await page.waitForTimeout(300)
+  const shown = (await page.getByRole('group', { name: 'Map of this floor' }).count()) === 1
+  // full screen (where the browser allows it): the first Escape leaves full screen and keeps walking, the next leaves the walk
+  let fullscreen = 'full screen not offered or refused'
+  const button = page.getByRole('button', { name: 'Full screen', exact: true })
+  if ((await button.count()) === 1) {
+    await button.click(); await page.waitForTimeout(1500)
+    if (await page.evaluate(() => Boolean(document.fullscreenElement))) {
+      await page.keyboard.press('Escape'); await page.waitForTimeout(1200)
+      const out = await page.evaluate(() => !document.fullscreenElement)
+      const walking = (await page.getByRole('button', { name: 'Exit', exact: true }).count()) === 1
+      if (!(out && walking)) throw new Error(`Escape in full screen: out ${out}, still walking ${walking}`)
+      fullscreen = 'first Escape left full screen and kept walking'
+    }
+  }
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 })
+  if (!(atDoor && moved && hidden && shown)) throw new Error(JSON.stringify({ first, atDoor, moved, hidden, shown }))
+  return `started "${first}", a tap on the map moved it, Map button hides and shows it; ${fullscreen}`
+})
 
 // ---- lighting: dark mode, warm and cold light, all from one button
 const lightingMenu = () => page.getByRole('button', { name: /^Lighting/ })

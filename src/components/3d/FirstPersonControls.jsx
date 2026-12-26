@@ -192,6 +192,20 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
         wantStrafe /= magnitude
       }
     }
+    // a tap on a room of the map: stand there, facing the way it asks (a house-coordinate spot and a yaw), standing still
+    const jump = look.teleport
+    if (jump && !entering) {
+      look.teleport = null // (a tap during the glide down from the orbit view waits for it to end)
+      p.x = jump.x
+      p.z = jump.z
+      p.yaw = jump.yaw
+      p.viewYaw = jump.yaw
+      p.pitch = 0
+      p.viewPitch = 0
+      p.vForward = 0
+      p.vStrafe = 0
+      p.target = null
+    }
     // tap-to-walk: a tap on the floor sets a spot to walk to; any key, joystick push or look-drag cancels it
     const tap = look.tap
     look.tap = null
@@ -256,7 +270,7 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     const z = p.z + offsetZ
     const walkFov = verticalFov(p.hfov, camera.aspect)
     const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
-    Object.assign(presenceRef.current, { active: true, x, y: p.ground, z })
+    Object.assign(presenceRef.current, { active: true, x, y: p.ground, z, yaw: p.viewYaw })
 
     // the doorway E would work, so the screen can offer it (only reported when it changes)
     const atDoor = entering || latest.current.leaving ? null : pickDoor(latest.current.doorSpots, { x: p.x, z: p.z, yaw: p.viewYaw, ground: p.ground })?.id ?? null

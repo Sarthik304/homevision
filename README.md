@@ -75,6 +75,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Link controls, and a QR code, for a shared design** — in the Share sheet of a saved design (My designs → Share…), **Link works for** sets how long the link stays open (until you turn sharing off, or 1, 7 or 30 days from now; changing it again later counts from then), and says when it stops; an expired link shows nothing to whoever opens it ("…its link may have expired, been turned off…") and the sheet offers to switch it back on, and turning sharing off and on again always starts a fresh link with no end date. It also says how many times the link has been opened and when last — only counted, nobody is named — and the opens do not move the design to the top of My designs or change its "last saved" time. **Show a QR code to scan** shows a code for the link, with **Download QR code** (a PNG), and the printed sheet carries the same code, with the link, whenever the design being edited is a saved design whose link is on and has not expired. Links made with **Share** in the top bar (which carry the plan itself) have none of this: they cannot expire, be counted or be switched off, and are too long for a scannable QR code. All this needs the latest `supabase/schema.sql` run in Supabase (three new columns, and the lookup function now enforces the end date and counts the opening); until it is, the sheet says so, offers no expiry, and sharing carries on as before
 - **3D house viewer** — the same house rendered in Three.js, walls cut out around doors/windows, auto-centered on the grid regardless of where rooms sit in 2D space
 - **First-person walkthrough** — hit "Walk through" in the 3D view to drop to eye height and roam the house: tap or click the floor to walk there (any key, the joystick or a look-drag stops it), drag to look, WASD or arrow keys to walk (Shift to run), scroll (or pinch) to zoom the view in or out, or use the on-screen joystick on touch screens (push further to walk faster, and tap Run to run). Walls, interior walls and furniture block you; doorways let you through and windows don't
+- **Walkthrough from the front door, with a map and full screen** — with nothing selected, **Walk through** starts you just inside the house's front door (the Main door if there is one, otherwise the outer door lowest on the plan), facing in, with "At the entrance" under the room's name for a few seconds; with a room selected it still starts in that room, and a floor with no outside door starts in its first room. The room you are in is named at the top left, and a small map of the floor you are on (rooms in their floor colours, you as a dot with a cone for the way you face) sits in a corner clear of the joystick, Run and door buttons: tap or click another room on it to go there, and hide or show it with **Map** or **M** (the choice is kept in this browser). **Full screen** (or **F**) fills the screen with the walk, without the editor; the first Esc leaves full screen and the next leaves the walk, and the button is not offered where the browser has no full screen (iPhones). On a phone held upright, the Open the door button sits above Run, no longer over the joystick. Checked in Chrome for overlaps at eight window sizes, not on real phones
 - **Lighting** — one navbar button: neutral, warm or cold light in the 3D view and walkthrough, and dark mode (applied across both views; at night a soft lamp, tinted to match, goes with you in the walkthrough so rooms stay visible)
 - **Mobile-friendly** — touch pinch-to-zoom and pan on the 2D canvas (no zoom buttons on touch screens — just a reset-view button — and a thin margin so the plan fills the screen), a 3D view that frames the whole house to fit the screen, a bottom-sheet properties drawer and collapsed navbar menu on small screens (including phones held sideways), clear of notches and home bars, with fields sized so iOS doesn't zoom in on them and popups that stay on-screen. Turned sideways, the properties panel slides in from the right beside the plan, the top bar slims down, and the walkthrough gets a smaller joystick and a Run button
 - **Switch views** — jump between the 2D plan and 3D view with one click
@@ -162,6 +163,8 @@ src/
 │   │   ├── OptionalEnvironment.jsx # The soft reflected lighting, loaded in the background so a slow or blocked download never blanks the 3D view
 │   │   ├── QuietBoundary.jsx       # Shows nothing (rather than crashing the page) if what it wraps fails
 │   │   ├── FirstPersonControls.jsx # Walkthrough camera: keyboard/touch movement, look, collisions each frame
+│   │   ├── WalkHud.jsx          # Walkthrough room name, Map and Full screen buttons, the M and F keys, jump-to-room
+│   │   ├── WalkMinimap.jsx      # The walkthrough's map of the floor: you, your heading, tap a room to go there
 │   │   ├── DoorLeaf.jsx         # A door in 3D: open in the orbit view, shut until you come near in the walkthrough
 │   │   ├── walkerPresence.js    # Where the walker is, shared with the scene so doors know when to open
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
@@ -238,6 +241,9 @@ src/
 ├── hooks/
 │   ├── useMediaQuery.js         # Live-updating `matchMedia` hook the two below are built on
 │   ├── useIsMobile.js           # True on phones in either orientation — drives the mobile layouts above
+│   ├── useFullscreen.js         # Full screen for the walk, left again when it ends
+│   ├── useWalkPlace.js          # Which floor and room the walker is in, a few times a second
+│   ├── useElementWidth.js       # An element's width, kept up to date (lays out the walk's top row)
 │   ├── useIsLandscapePhone.js   # True on a phone held sideways — side panel, slim bar, compact tips
 │   ├── useIsTouchScreen.js      # True when the main pointer is a finger (pinching zooms, so the zoom buttons are left out)
 │   ├── useDeleteSelectionShortcut.js # Backspace/Delete removes the selection after a confirmation
@@ -305,6 +311,9 @@ src/
 │   ├── joystick.js              # Joystick math: thumb offset -> walk/strafe speed, dead zone, knob position
 │   ├── stairs.js                # Stairs (straight, L, U, spiral): their parts, how high they are at a point, the openings they make, their edges and rails
 │   ├── walkLevels.js            # Walking between floors: which floor you are on and the ground height under you
+│   ├── walkPlaces.js            # Which room a spot is in, a roomy spot in a room, and the front door to start at
+│   ├── walkMinimap.js           # Fits a floor into the map's box and draws it, with you on it
+│   ├── fullscreen.js            # The full screen API with Safari's older names, and the Escape rule
 │   ├── walkSteering.js          # Tap-to-walk: where a tap lands on the floor, and how to turn and step toward it
 │   ├── walkGeometry.js          # Walkthrough collision math: walls/doors/furniture as segments, push-out + sliding
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math

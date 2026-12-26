@@ -22,6 +22,8 @@ import FurnitureCatalog from '../ui/FurnitureCatalog'
 import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS, boundaryWallThickness } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildLevelSegments, doorSpots, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
+import { findEntrance } from '../../utils/walkPlaces'
+import { escapeWasForFullscreen } from '../../utils/fullscreen'
 import { allStairs } from '../../utils/stairs'
 import { fitCameraToBox } from '../../utils/cameraFit'
 import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../../constants/levels'
@@ -254,11 +256,11 @@ export default function HouseViewer() {
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
   const [draggingFurniture, setDraggingFurniture] = useState(false) // disables orbit while dragging
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
-  const [walkStart, setWalkStart] = useState(null) // { x, z, yaw, level } while walking through the house in first person, else null
+  const [walkStart, setWalkStart] = useState(null) // { x, z, yaw, level, entrance } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
   const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
-  const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0 }) // where the walker is, for doors that swing open as they come near
+  const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0, yaw: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
   // the dollhouse cut: the slider follows the finger at once, the walls catch up when they can; a walk always has full walls
   const deferredCut = useDeferredValue(cutHeight)
@@ -371,8 +373,9 @@ export default function HouseViewer() {
     closeFurniturePicker()
   }
 
-  // drops the camera to eye height in the selected room (else the first one) and hands it to the
-  // first-person controls; anything half-open (wall popup, eyedropper, selection) is cleared first
+  // drops the camera to eye height and hands it to the first-person controls; anything half-open (wall popup, eyedropper,
+  // selection) is cleared first. With a room selected you start in it; otherwise just inside the house's front door, facing in
+  // (a floor with no door to the outside starts in its first room)
   const startWalking = () => {
     if (rooms.length === 0) return
     moveInputRef.current = { forward: 0, strafe: 0, run: false }
@@ -383,8 +386,13 @@ export default function HouseViewer() {
     setOpenDoors(new Set()) // every door starts shut
     setNearDoor(null)
     const segments = buildLevelSegments(rooms, level, new Set())
-    const spawn = getSpawnPoint(roomsOnLevel(rooms, level), selectedRoomId, segments)
-    setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments), level })
+    const entrance = rooms.some((r) => r.id === selectedRoomId) ? null : findEntrance(rooms, level, segments)
+    if (entrance) {
+      setWalkStart({ x: entrance.x, z: entrance.z, yaw: entrance.yaw, level, entrance: entrance.door })
+    } else {
+      const spawn = getSpawnPoint(roomsOnLevel(rooms, level), selectedRoomId, segments)
+      setWalkStart({ ...spawn, yaw: getSpawnYaw(spawn, segments), level, entrance: null })
+    }
     selectRoom(null)
     closeColorPicker()
     closeFurniturePicker()
@@ -410,8 +418,9 @@ export default function HouseViewer() {
 
   useEffect(() => {
     if (!walking) return
+    // (in full screen the first Escape is the browser's, to leave full screen; the next one leaves the walk)
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setLeaving(true)
+      if (e.key === 'Escape' && !escapeWasForFullscreen()) setLeaving(true)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -637,7 +646,20 @@ export default function HouseViewer() {
 
       {walking ? (
         !leaving && (
-          <WalkOverlay onExit={stopWalking} moveInputRef={moveInputRef} lookInputRef={lookInputRef} door={nearDoor === null ? null : { open: openDoors.has(nearDoor), toggle: () => toggleDoor(nearDoor) }} color={color} />
+          <WalkOverlay
+            onExit={stopWalking}
+            moveInputRef={moveInputRef}
+            lookInputRef={lookInputRef}
+            door={nearDoor === null ? null : { open: openDoors.has(nearDoor), toggle: () => toggleDoor(nearDoor) }}
+            color={color}
+            rooms={rooms}
+            segmentsByLevel={walkSegments}
+            presenceRef={presenceRef}
+            offset={houseOffset}
+            start={walkStart}
+            entrance={walkStart.entrance}
+            fullscreenRef={containerRef}
+          />
         )
       ) : (
         rooms.length > 0 && (
