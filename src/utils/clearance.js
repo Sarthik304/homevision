@@ -4,6 +4,7 @@
 
 import { DOOR_PRESETS, isDoorless, presetLabel } from '../constants/openings'
 import { openingRange } from './wallPlan2d'
+import { blocksFloor } from './furnitureMount'
 
 const TOUCH = 0.02 // metres: furniture that only brushes the patch is not in the way
 const WALKWAY = 0.9 // metres: how far in front of a doorway with no door in it is kept clear to walk through
@@ -60,6 +61,7 @@ export function furnitureInTheWay(room) {
   if (room.shape && room.shape !== 'rect') return found
   const zones = (room.doors ?? []).map((door) => ({ door, zone: doorZone(room, door) })).filter((z) => z.zone)
   ;(room.furniture ?? []).forEach((item) => {
+    if (!blocksFloor(item.type)) return // (a fan or a light overhead, a curtain, an AC on the wall: not in the way of walking in)
     const corners = footprint(item)
     const blocked = zones.filter(({ zone }) => overlapsZone(corners, zone)).map(({ door }) => ({ id: door.id, name: nameOf(door) }))
     if (blocked.length) found.set(item.id, blocked)

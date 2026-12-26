@@ -22,6 +22,20 @@ describe('the size form for a piece of furniture', () => {
     expect(screen.getByRole('button', { name: 'Delete Sofa' })).toBeInTheDocument()
   })
 
+  it('says nothing about how a piece on the floor is fixed', () => {
+    show()
+    expect(screen.queryByText(/Fixed to the wall|Hangs/)).not.toBeInTheDocument()
+  })
+
+  it('says how a piece fixed to the wall or hung from the ceiling is, in the unit in use', () => {
+    const ac = { id: 'a1', type: 'split-ac', label: 'Split AC', x: 0, y: 0, width: 0.9, depth: 0.25, height: 0.3, rotation: 0 }
+    const { unmount } = show({ item: ac })
+    expect(screen.getByText('Fixed to the wall, 2.3m up.')).toBeInTheDocument()
+    unmount()
+    show({ item: { ...ac, type: 'ceiling-fan', label: 'Ceiling fan' } })
+    expect(screen.getByText('Hangs from the ceiling.')).toBeInTheDocument()
+  })
+
   it('says so, and what to do, when the piece is in the way of a door', () => {
     show({ warning: 'In the way of the Main door.' })
     expect(screen.getByRole('status')).toHaveTextContent('In the way of the Main door. Move or turn it to keep the way clear.')

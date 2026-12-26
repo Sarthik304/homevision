@@ -231,6 +231,29 @@ await step('furniture can be duplicated with Ctrl+D, and a piece dragged in fron
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
   return before.length === 1 && afterCopy.length === 2 && outlined === 1 && said === 1 && viaList === 3 ? 'copied with Ctrl+D and from the list; the copy in front of the deck door is outlined and named' : false
 })
+await step('the furniture list can be searched: "fan" finds the ceiling fan, which goes on the plan drawn dashed as an overhead piece, and a search with no match says so and has a way back', async () => {
+  await page.goto(BASE); await page.waitForTimeout(2500)
+  await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
+  const search = page.getByRole('searchbox', { name: 'Search furniture' })
+  const cards = () => page.getByRole('button', { name: /^Add / })
+  const art = () => page.evaluate(() => window.Konva.stages[0].find('.furniture-art').length)
+  const fans = () => page.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.fill() === '#e8e2d6' && r.draggable()).map((r) => r.dash()))
+  const all = await cards().count()
+  const artBefore = await art()
+  await search.fill('fan'); await page.waitForTimeout(200)
+  const found = await cards().evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))
+  await cards().first().click(); await page.waitForTimeout(400)
+  const dashes = await fans()
+  const drawn = (await art()) === artBefore + 1 && dashes.length === 1 && dashes[0]?.length > 0
+  await search.fill('xyz'); await page.waitForTimeout(200)
+  const empty = (await page.getByText(/Nothing matches/).count()) === 1 && (await cards().count()) === 0
+  await page.getByRole('button', { name: 'Show everything' }).click(); await page.waitForTimeout(200)
+  const back = (await cards().count()) === all && (await search.inputValue()) === ''
+  await page.waitForTimeout(800) // (past the autosave's delay, so what was just changed is written before it is wiped)
+  await page.evaluate(() => localStorage.removeItem('homevision:autosave'))
+  await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  return all > 7 && found.length === 1 && found[0] === 'Add Ceiling fan' && drawn && empty && back ? `${all} things to add; "fan" finds only the ceiling fan, drawn dashed; "xyz" says nothing matches and Show everything brings the ${all} back` : false
+})
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
   const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))

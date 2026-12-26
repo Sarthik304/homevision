@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defaultQuadCorners } from '../constants/quad'
+import { FURNITURE_PRESETS } from '../constants/furniture'
 import useHouseStore from './useHouseStore'
 import { twoRoomState } from '../test/fixtureRooms'
 
@@ -856,6 +857,47 @@ describe('doors, windows and pictures on a wall', () => {
     useHouseStore.getState().removeWindow(LIVING_ROOM_ID, 'nothing')
     useHouseStore.getState().removePicture(LIVING_ROOM_ID, 'nothing')
     expect(useHouseStore.getState().rooms).toBe(before)
+  })
+})
+
+describe('addFurniture: pieces that are not on the floor', () => {
+  const preset = (type) => FURNITURE_PRESETS.find((p) => p.type === type)
+  const added = (type, at) => {
+    useHouseStore.getState().addFurniture(LIVING_ROOM_ID, preset(type), at)
+    return getRoom(LIVING_ROOM_ID).furniture.at(-1)
+  }
+
+  it('puts a piece for the floor in the middle of the room, as it always did', () => {
+    const room = getRoom(LIVING_ROOM_ID)
+    const sofa = added('sofa')
+    expect(sofa).toMatchObject({ type: 'sofa', rotation: 0 })
+    expect(sofa.x).toBeCloseTo((room.width - 2) / 2)
+    expect(sofa.y).toBeCloseTo((room.height - 0.9) / 2)
+  })
+
+  it('puts a wall piece against the top wall when it is added from the list', () => {
+    const room = getRoom(LIVING_ROOM_ID)
+    const ac = added('split-ac')
+    expect(ac).toMatchObject({ type: 'split-ac', label: 'Split AC', rotation: 0, width: 0.9, depth: 0.25, height: 0.3 })
+    expect(ac.y).toBeCloseTo(0.115) // (its back on the face of the wall, which is drawn half inside the room's edge)
+    expect(ac.x).toBeCloseTo((room.width - 0.9) / 2)
+  })
+
+  it('puts a wall piece against the wall nearer where the floor was double-clicked, back to it', () => {
+    const room = getRoom(LIVING_ROOM_ID)
+    const low = added('split-ac', { x: 3, y: room.height - 1 })
+    expect(low.y).toBeCloseTo(room.height - 0.115 - 0.25)
+    expect(low.rotation).toBe(180)
+    const high = added('curtain', { x: 6, y: 1 })
+    expect(high.y).toBeCloseTo(0.115)
+    expect(high.rotation).toBe(0)
+  })
+
+  it('puts a ceiling piece where it was dropped', () => {
+    const fan = added('ceiling-fan', { x: 3, y: 4 })
+    expect(fan).toMatchObject({ type: 'ceiling-fan', rotation: 0 })
+    expect(fan.x).toBeCloseTo(3 - 0.6)
+    expect(fan.y).toBeCloseTo(4 - 0.6)
   })
 })
 

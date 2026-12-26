@@ -148,6 +148,18 @@ describe('sanitizeRooms', () => {
     expect('flip' in room.doors[2]).toBe(false)
   })
 
+  it('loads a piece of furniture of any kind, the new catalogue ones and kinds this version has never heard of, as it was saved', () => {
+    const furniture = ['pooja-unit', 'curtain', 'ceiling-fan', 'split-ac', 'geyser', 'washing-machine', 'chimney', 'a-kind-from-the-future'].map((type, i) => ({
+      id: `f${i}`, type, label: type, x: 0.5, y: 0.5, width: 1, depth: 0.5, height: 1.2, color: '#abcdef', rotation: 0,
+    }))
+    expect(sanitizeRooms([bare({ furniture })])[0].furniture).toEqual(furniture)
+  })
+
+  it('still mends the size of a catalogue piece that was damaged', () => {
+    const [room] = sanitizeRooms([bare({ furniture: [{ id: 'f', type: 'ceiling-fan', label: 'Ceiling fan', x: 1, y: 1, width: 'wide', depth: NaN, height: -3, color: '#fff', rotation: 0 }] })])
+    expect(room.furniture[0]).toMatchObject({ type: 'ceiling-fan', width: 1, depth: 1, height: 0.05 })
+  })
+
   it('caps how many rooms load', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)

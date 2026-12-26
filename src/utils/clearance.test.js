@@ -96,6 +96,16 @@ describe('furnitureInTheWay', () => {
     expect(found.map((d) => d.name)).toEqual(['doorway', 'Open doorway'])
   })
 
+  it('does not call a ceiling fan above the door, or an AC or curtain on the wall beside it, in the way', () => {
+    const patch = piece(1.55, 0.1, 0.9, 0.5)
+    ;['ceiling-fan', 'ceiling-light', 'split-ac', 'curtain', 'geyser'].forEach((type) => {
+      expect(furnitureInTheWay({ ...withDoor(), furniture: [{ ...patch, type }] }).size).toBe(0)
+    })
+    ;['washing-machine', 'wardrobe', 'hoverboard'].forEach((type) => {
+      expect(furnitureInTheWay({ ...withDoor(), furniture: [{ ...patch, type }] }).size).toBe(1)
+    })
+  })
+
   it('does not judge rooms that are not rectangles', () => {
     const r = { ...withDoor(), shape: 'L', furniture: [piece(1.6, 0.2, 1, 0.5)] }
     expect(furnitureInTheWay(r).size).toBe(0)

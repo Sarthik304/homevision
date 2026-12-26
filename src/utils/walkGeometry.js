@@ -9,6 +9,7 @@ import { isDoorless } from '../constants/openings'
 import { openingRange } from './wallPlan2d'
 import { levelElevation, levelOf } from '../constants/levels'
 import { allStairs, stairEdges } from './stairs'
+import { blocksFloor } from './furnitureMount'
 
 export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a wall
 export const EYE_HEIGHT = 1.6 // meters
@@ -319,7 +320,7 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
 
     if (furniture) {
       ;(room.furniture ?? []).forEach((item) => {
-        segments.push(...furnitureSegments(room, item))
+        if (blocksFloor(item.type)) segments.push(...furnitureSegments(room, item)) // (you walk under a fan and past a curtain or an AC)
       })
     }
   })

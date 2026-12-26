@@ -23,6 +23,9 @@ import { getRoomWallAngles, snapQuadCorner, snapToOtherRooms } from '../../utils
 import { MIN_BOUNDARY_WALL_LENGTH, getBoundaryWallLength, resizeQuadWall, resizeRectOrLWall } from '../../utils/boundaryWallGeometry'
 import { resizeFurnitureCorner } from '../../utils/furnitureGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
+import { furnitureKind } from '../../constants/furniture'
+import { isOverhead, thinPieceHitStroke } from '../../utils/furnitureMount'
+import FurniturePlanArt from './FurniturePlanArt'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
@@ -655,10 +658,14 @@ function RoomFurniture({
   onRotateMove,
   onRotateEnd,
 }) {
-  const items = room.furniture ?? []
+  // (what hangs from the ceiling or is fixed high on a wall is drawn last, over the rest, and dashed, the way a plan shows what is above the cut)
+  const items = [...(room.furniture ?? [])].sort((a, b) => Number(isOverhead(a.type, a.height)) - Number(isOverhead(b.type, b.height)))
   const inTheWay = furnitureInTheWay(room) // (pieces standing in front of a door are outlined in red, dashed)
 
   return items.map((item) => {
+    const kind = furnitureKind(item.type)
+    const art = Array.isArray(kind?.plan) ? kind.plan : null
+    const overhead = isOverhead(item.type, item.height)
     const isSelected = item.id === selectedFurnitureId
     const blocksDoor = inTheWay.has(item.id)
     const pixelX = item.x * SCALE
@@ -686,6 +693,7 @@ function RoomFurniture({
       const y = Math.min(Math.max(0, rawY), Math.max(0, room.height - item.depth))
       e.target.x(x * SCALE + pixelW / 2)
       e.target.y(y * SCALE + pixelD / 2)
+      e.target.getParent()?.findOne('.furniture-art')?.position({ x: x * SCALE + pixelW / 2, y: y * SCALE + pixelD / 2 }) // (its drawing goes along with it)
       return { x, y }
     }
 
@@ -702,11 +710,12 @@ function RoomFurniture({
           width={pixelW}
           height={pixelD}
           fill={item.color}
-          opacity={0.85}
+          opacity={overhead ? 0.6 : 0.85}
           stroke={blocksDoor ? color.danger : isSelected ? color.brand : color.text}
           strokeWidth={isSelected || blocksDoor ? 2 : 1}
-          dash={blocksDoor ? [6, 3] : undefined}
-          cornerRadius={3}
+          dash={blocksDoor ? [6, 3] : overhead ? [4, 3] : undefined}
+          cornerRadius={kind?.round ? Math.min(pixelW, pixelD) / 2 : 3}
+          hitStrokeWidth={thinPieceHitStroke(pixelW, pixelD)} // (a thin piece such as a curtain or an AC is still easy to pick up, an ordinary one gets no extra reach)
           draggable
           onClick={(e) => {
             e.cancelBubble = true
@@ -723,6 +732,8 @@ function RoomFurniture({
           }}
           {...hoverCursor('move')}
         />
+
+        {art && <FurniturePlanArt plan={art} x={centerX} y={centerY} width={pixelW} height={pixelD} rotation={rotationDeg} stroke={color.text} />}
 
         {isSelected &&
           FURNITURE_CORNERS.map((corner) => {

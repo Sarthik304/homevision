@@ -7,6 +7,9 @@ import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
 import { faceDepthAt, faceStretch, facingStretches, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign, wallsToDraw } from '../../utils/wallGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
+import { furnitureKind } from '../../constants/furniture'
+import { bottomOf, mountOf } from '../../utils/furnitureMount'
+import FurnitureParts from './FurnitureParts'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HEIGHT, NO_HINGE, leafPlacement, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
@@ -202,7 +205,7 @@ const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
 // a furniture item you can pick up and move in the 3D view: click (or tap) it, drag to
 // reposition, release to drop. A fresh click/tap is needed to start moving it again afterward —
 // there's no "carry" mode, this is a plain press-drag-release like the 2D editor's furniture.
-function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, onDragChange }) {
+function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange }) {
   const selectFurniture = useHouseStore((s) => s.selectFurniture)
   const updateFurniture = useHouseStore((s) => s.updateFurniture)
   const removeFurniture = useHouseStore((s) => s.removeFurniture)
@@ -222,6 +225,10 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
 
   const isSofa = item.type === 'sofa' || item.type === 'lego-sofa'
   const isLegoBed = item.type === 'lego-bed'
+  const parts = furnitureKind(item.type)?.model // (a catalogue piece built from simple parts; the first pieces are drawn by hand below)
+  // a piece fixed to a wall or hung from the ceiling is lifted this far off the floor (0 for one standing on it)
+  const mounted = mountOf(item.type) !== 'floor'
+  const lift = bottomOf(item.type, item.height)
   const baseX = item.x + item.width / 2 - room.width / 2
   const baseZ = item.y + item.depth / 2 - room.height / 2
 
@@ -235,7 +242,8 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
 
   // null when the pointer ray never reaches the plane (e.g. aimed at the sky), so callers can skip
   // that event instead of snapping to the world origin
-  function pointerToRoomLocal(e, plane = FLOOR_PLANE) {
+  const dragPlane = lift > 0 ? new Plane(new Vector3(0, 1, 0), -lift) : FLOOR_PLANE // (a lifted piece is dragged on the level it hangs at)
+  function pointerToRoomLocal(e, plane = dragPlane) {
     const point = new Vector3()
     if (!e.ray.intersectPlane(plane, point)) return null
     const dx = point.x - posX
@@ -301,7 +309,7 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
   const rotateHandleReach = Math.max(item.width, item.depth) / 2 + 0.3
   // the handle floats at half the item's height, so the pointer is read on that plane — reading it
   // on the floor instead skews the angle (and offsets it from the cursor) at any oblique camera angle
-  const rotatePlane = new Plane(new Vector3(0, 1, 0), -item.height / 2)
+  const rotatePlane = new Plane(new Vector3(0, 1, 0), -(lift + item.height / 2))
 
   const handleRotateStart = (e) => {
     e.stopPropagation()
@@ -332,10 +340,13 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
     onDragChange(false)
   }
 
+  // with the walls cut down to see in, what is fixed up above the cut would hang in mid-air, so it is left out
+  if (mounted && lift + item.height > wallTopFor(cut) + 0.001) return null
+
   return (
     <group
       ref={groupRef}
-      position={[baseX, 0, baseZ]}
+      position={[baseX, lift, baseZ]}
       rotation={[0, -((item.rotation ?? 0) * Math.PI) / 180, 0]}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={handlePointerDown}
@@ -343,7 +354,9 @@ function FurnitureItem({ item, room, isSelected, highlightColor, onRoomSelect, o
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      {isSofa ? (
+      {Array.isArray(parts) ? (
+        <FurnitureParts parts={parts} width={item.width} height={item.height} depth={item.depth} color={item.color} castShadow={!mounted} />
+      ) : isSofa ? (
         <SofaMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
       ) : isLegoBed ? (
         <LegoBedMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
@@ -1087,6 +1100,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           key={item.id}
           item={item}
           room={room}
+          cut={cut}
           isSelected={item.id === selectedFurnitureId}
           highlightColor={palette.brand}
           onRoomSelect={onClick}

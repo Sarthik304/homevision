@@ -6,6 +6,7 @@ import { ROOM_KINDS, kindSize, uniqueRoomName } from '../constants/roomKinds'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
 import { newPartitionThickness, newRoomThickness, withPlanThickness, withRoomThickness } from '../utils/wallThickness'
+import { placeMounted } from '../utils/furnitureMount'
 import { isPlainRect } from '../utils/roomAdjacency'
 import { resyncSharedOpenings, updateSharedOpening, withSharedOpening, withoutOpening } from '../utils/sharedOpenings'
 import { clearAutosave, readAutosave } from '../utils/autosave'
@@ -700,11 +701,13 @@ const useHouseStore = create((set, get) => ({
         const y = at
           ? Math.min(Math.max(0, at.y - depth / 2), Math.max(0, room.height - depth))
           : Math.max(0, (room.height - depth) / 2)
+        // (a piece fixed to a wall goes flush against one, back to it; everything else lands where it was going)
+        const spot = placeMounted(type, room, { x, y }, { width, depth }, at)
         return {
           ...room,
           furniture: [
             ...(room.furniture ?? []),
-            { id: nextId(), type, label, x, y, width, depth, height, color, rotation: 0 },
+            { id: nextId(), type, label, x: spot.x, y: spot.y, width, depth, height, color, rotation: spot.rotation },
           ],
         }
       }),

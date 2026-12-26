@@ -229,6 +229,21 @@ describe('walking through rooms', () => {
     expect(end.x).toBeLessThan(6) // the furniture's left edge
   })
 
+  it('is not stopped by a ceiling fan or a light overhead, a curtain or an AC on the wall: you walk under and past them', () => {
+    ;['ceiling-fan', 'ceiling-light', 'pendant-light', 'curtain', 'split-ac', 'geyser', 'chimney'].forEach((type) => {
+      const room = makeRoom({ furniture: [{ id: 'f', type, x: 4, y: 2, width: 3, depth: 4, rotation: 0 }] })
+      expect(buildWalkSegments([room])).toHaveLength(4)
+      expect(walk([room], { x: 2, z: 4 }, { x: 1, z: 0 }).x).toBeGreaterThan(7)
+    })
+  })
+
+  it('is still stopped by a washing machine, a pooja unit, a fridge and a piece of a kind this version does not know', () => {
+    ;['washing-machine', 'pooja-unit', 'fridge', 'hoverboard'].forEach((type) => {
+      const room = makeRoom({ furniture: [{ id: 'f', type, x: 6, y: 3, width: 1, depth: 2, rotation: 0 }] })
+      expect(walk([room], { x: 2, z: 4 }, { x: 1, z: 0 }).x).toBeLessThan(6)
+    })
+  })
+
   it('is stopped by an interior wall', () => {
     const room = makeRoom({ interiorWalls: [{ id: 'w', x1: 5, y1: 0, x2: 5, y2: 8, thickness: 0.115, doors: [] }] })
     const end = walk([room], { x: 2, z: 4 }, { x: 1, z: 0 })

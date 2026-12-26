@@ -1,5 +1,6 @@
 import DimensionInput from './DimensionInput'
 import { MIN_FURNITURE_SIZE } from '../../utils/furnitureGeometry'
+import { mountNote } from '../../utils/furnitureMount'
 import { radius } from '../../theme'
 import { scrollablePopupStyle } from '../../utils/popupPosition'
 import { popupCardStyle, popupFieldLabel, popupInputStyle } from './uiStyles'
@@ -72,6 +73,10 @@ export function FurnitureSizeForm({ item, unit, color, onChange, onDuplicate, on
           style={popupInputStyle(color)}
         />
       </div>
+
+      {mountNote(item.type, item.height, unit) && (
+        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.35 }}>{mountNote(item.type, item.height, unit)}</div>
+      )}
 
       {warning && (
         <div role="status" style={{ fontSize: 11, color: color.danger, lineHeight: 1.35 }}>
