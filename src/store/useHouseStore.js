@@ -13,6 +13,7 @@ import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
 import { cleanCutHeight } from '../utils/cutaway'
 import { tidyRooms } from '../utils/tidyRooms'
+import { joinMessage, joinRooms as joinRoomsIn, splitMessage, splitRoom as splitRoomIn } from '../utils/roomSplitMerge'
 import { clampStair, newStair } from '../utils/stairs'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
 import { doorFields, windowFields } from '../constants/openings'
@@ -235,6 +236,13 @@ function createRoom(state, namePrefix, { floorColor, walls, shape, size, name })
   }
 }
 
+// makes `change` a step of its own: not folded into the edit before it, nor the edit after it (joining or splitting rooms is one undo)
+function inOwnStep(change) {
+  lastChangeAt = 0
+  change()
+  lastChangeAt = 0
+}
+
 // swaps in `rooms` from history without recording it, dropping any selection that no longer exists
 function travelTo(set, get, rooms) {
   const { selectedRoomIds } = get()
@@ -429,6 +437,24 @@ const useHouseStore = create((set, get) => ({
       return { rooms: next }
     })
     return movedIds.length
+  },
+
+  // joins room `otherId` into room `primaryId` (see utils/roomSplitMerge.js), in one undo step; the joined room is selected.
+  // Returns { ok: true, message } or { ok: false, reason }: a join that cannot be done changes nothing
+  joinRooms: (primaryId, otherId, name) => {
+    const result = joinRoomsIn(get().rooms, primaryId, otherId, { name, unit: get().unit })
+    if (!result.ok) return result
+    inOwnStep(() => set({ rooms: result.rooms, activeLevel: levelOf(result.room), selectedRoomId: result.room.id, selectedRoomIds: [result.room.id], revealRoomId: result.room.id, ...CLEAR_SUB_SELECTION }))
+    return { ...result, message: joinMessage(result) }
+  },
+
+  // splits a rectangle in two by a wall `at` metres from its top (axis 'across') or left (axis 'down'), in one undo step; the
+  // first of the two rooms is selected. Same answer as joinRooms
+  splitRoom: (roomId, { axis, at, name }) => {
+    const result = splitRoomIn(get().rooms, roomId, { axis, at, name, unit: get().unit })
+    if (!result.ok) return result
+    inOwnStep(() => set({ rooms: result.rooms, selectedRoomId: result.first.id, selectedRoomIds: [result.first.id], revealRoomId: result.first.id, ...CLEAR_SUB_SELECTION }))
+    return { ...result, message: splitMessage(result) }
   },
 
   // adds a copy of a room, offset a metre down-right, and selects it

@@ -279,6 +279,29 @@ await step('the new room can be undone', async () => {
   await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(400) // (the shortcut would undo typing in the name field, which has the focus)
   return (await planTexts()).every((t) => !/^Room \d+$/.test(t))
 })
+await step('two rooms can be joined into one, and a room split in two, each undone in one step', async () => {
+  const names = () => page.locator('.room-row').allInnerTexts().then((list) => list.map((t) => t.trim()))
+  const start = await names()
+  await page.locator('.room-row', { hasText: /^Deck/ }).click(); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Join a neighbour' }).click()
+  await page.getByRole('combobox', { name: /Join Deck with/ }).selectOption({ label: 'Living Room' })
+  await page.getByRole('button', { name: 'Join into one room' }).click(); await page.waitForTimeout(500)
+  const joined = await names()
+  const told = (await page.getByText(/Joined "Deck" and "Living Room" into one room/).count()) > 0
+  await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(400)
+  const unjoined = await names()
+  await page.locator('.room-row', { hasText: /^Bedroom 3/ }).click(); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Split in two' }).click()
+  await page.getByRole('button', { name: 'Split into two rooms' }).click(); await page.waitForTimeout(500)
+  const split = await names()
+  await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(400)
+  const unsplit = await names()
+  await page.mouse.click(80, 700); await page.waitForTimeout(300) // (empty plan: nothing is selected, as the steps after this one expect)
+  const nothingSelected = (await page.getByText(/^EDIT:/i).count()) === 0
+  const same = (a, b) => a.length === b.length && a.every((t, i) => t === b[i])
+  return joined.length === start.length - 1 && joined.includes('Deck and Living Room') && told && same(unjoined, start) && split.length === start.length + 1 && split.includes('Bedroom 3 (2)') && same(unsplit, start) && nothingSelected
+    ? 'joined and split, each undone in one click' : `${start.length}/${joined.length}/${told}/${unjoined.length}/${split.length}/${unsplit.length}/${nothingSelected}`
+})
 
 // ---- zoom buttons dim at the end of the range
 await step('the zoom buttons switch off at 300% and at 25%, and come back on', async () => {

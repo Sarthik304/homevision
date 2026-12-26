@@ -17,6 +17,7 @@ import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputStyle } from './uiStyles'
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
+import RoomJoinSplit, { JoinSelectedPair } from './RoomJoinSplit'
 import AreaSummary from './AreaSummary'
 import WallThickness, { RoomWallThickness } from './WallThickness'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
@@ -542,6 +543,11 @@ export default function Sidebar() {
     if (activeView === '3d') setMobileOpen(false)
   }, [activeView])
 
+  // after a room is joined or split from the sheet on a phone held upright, the sheet folds away so the result can be seen
+  const showResult = () => {
+    if (isMobile && !sidePanel) setMobileOpen(false)
+  }
+
   useEffect(() => {
     if (!tidyMessage) return
     const timer = setTimeout(() => setTidyMessage(null), 3500)
@@ -678,6 +684,9 @@ export default function Sidebar() {
       )}
 
       <div>
+        {/* two rooms picked together on the plan: offered a join, at the top where it is seen */}
+        <JoinSelectedPair onResult={showResult} />
+
         {/* the floors of the house: pick one to edit, add another above, or take one away */}
         <div style={{ ...sectionHeader, marginBottom: 8 }}>Floors</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -856,6 +865,8 @@ export default function Sidebar() {
                 : 'Lock it to stop it being moved or resized by accident while you work on the rooms around it.'}
             </div>
           </div>
+
+          <RoomJoinSplit key={selectedRoom.id} room={selectedRoom} onResult={showResult} />
 
           <div>
             <label style={fieldLabel}>Room name</label>
