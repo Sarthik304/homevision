@@ -107,6 +107,18 @@ describe('konvaToSvg', () => {
     expect(out[0]).toContain('fill="c"')
   })
 
+  it('leaves out the grid and the alignment guides, which carry two names', () => {
+    const out = konvaToSvg(
+      layer([
+        group([shape('Line', { points: [0, 0, 10, 0], stroke: 'a' })], { name: 'editing-aid snap-aid' }),
+        shape('Rect', { width: 1, height: 1, fill: 'b' }),
+      ]),
+      { skip: ['lock-badge', 'editing-aid'] },
+    )
+    expect(out).toHaveLength(1)
+    expect(out[0]).toContain('fill="b"')
+  })
+
   it('leaves out nodes that are only there to be clicked on (nearly invisible), and writes the opacity of faint ones', () => {
     const out = konvaToSvg(layer([
       shape('Rect', { width: 1, height: 1, fill: 'a', opacity: 0.01 }),

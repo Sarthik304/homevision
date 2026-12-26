@@ -9,6 +9,7 @@ const TIPS_TOUCH = [
   'Drag a room to move it, or its edge handles to resize it',
   'Double-tap empty space to select every room, or double-tap and drag a box over some',
   'Tap a wall, then drag the round handle on one of its doors or windows to slide it along',
+  'Tap the # button for a grid: rooms click onto its lines as you drag them, and dashed pink lines show what lines up',
 ]
 const TIPS_MOUSE = [
   'Scroll to zoom, drag empty space to pan',
@@ -17,6 +18,7 @@ const TIPS_MOUSE = [
   'Click any wall (boundary or interior) to select it, then double-click it to type an exact length: its far end moves to match',
   'Drag the round handle on a selected wall’s doors or windows to slide them along it',
   'Interior walls can also be dragged to move, or their round end handles to rotate or stretch',
+  'Click the # button for a grid: rooms click onto its lines as you drag them, and dashed pink lines show what lines up',
 ]
 
 // kept clear of the ⚙ button at the bottom right of a phone (and given the same room on the left, so it stays centred)

@@ -319,6 +319,57 @@ await step('double-click and drag over some rooms selects just those', async () 
   return some >= 2 && some < wholeFloor ? `${some} of ${wholeFloor} rooms` : false
 })
 
+// ---- the grid: a view option kept by the browser; a room dragged onto it lands on its lines, and none of it is in what is saved
+await step('the grid: a button shows it with a "Snap to" size, a room dragged into free space lands on its lines, the choice is kept after a reload, and the saved picture and the SVG drawing have none of it', async () => {
+  const gridContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await gridContext.route('**/env/*.hdr', (r) => r.abort())
+    await gridContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await gridContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const aids = () => p.evaluate(() => window.Konva.stages[0].find('.snap-aid').length)
+    const rooms = () => p.evaluate(() => { const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect(); return s.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0).map((g) => { const r = g.getClientRect(); return { x: (g.x() - g.offsetX() - 40) / 20, y: (g.y() - g.offsetY() - 40) / 20, w: g.offsetX() / 10, h: g.offsetY() / 10, cx: b.left + r.x + r.width / 2, cy: b.top + r.y + r.height / 2 } }) })
+    const downloads = async () => { // the saved picture and the SVG drawing, as they are right now
+      const [picture] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the plan as a picture' }).click()])
+      const png = readFileSync(await picture.path())
+      await p.getByRole('button', { name: 'Share', exact: true }).click()
+      const [drawing] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as a drawing (SVG)' }).click()])
+      const svg = readFileSync(await drawing.path(), 'utf8')
+      await p.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(400)
+      return { png, svg }
+    }
+    const without = await downloads()
+    const offAtFirst = (await aids()) === 0 && (await p.getByRole('group', { name: 'Grid snap size' }).count()) === 0
+    await p.getByRole('button', { name: 'Show a grid that rooms snap to' }).click(); await p.waitForTimeout(400)
+    const shown = (await aids()) === 1 && (await p.getByRole('button', { name: 'Snap to every 3 inches' }).getAttribute('aria-pressed')) === 'true'
+    const withGrid = await downloads() // the grid is on the screen and in none of what is saved
+    const same = Buffer.compare(without.png, withGrid.png) === 0 && without.svg === withGrid.svg && !/grid|snap-aid|editing-aid/i.test(withGrid.svg)
+    await p.getByRole('button', { name: 'Snap to every 6 inches' }).click(); await p.waitForTimeout(200)
+    // zoom out, then drag a room far from every other one (nothing to line up with): it comes to rest on a line of the grid
+    for (let i = 0; i < 8; i++) await p.getByRole('button', { name: 'Zoom out' }).click()
+    await p.waitForTimeout(400)
+    const before = await rooms()
+    const room = before.find((r) => Math.abs(r.w - 15.25 * 0.3048) < 0.02 && Math.abs(r.h - 8.25 * 0.3048) < 0.02) // (the kitchen: no furniture to grab instead)
+    await p.mouse.move(room.cx, room.cy); await p.mouse.down()
+    await p.mouse.move(room.cx + 20, room.cy - 90, { steps: 6 })
+    await p.mouse.move(room.cx + 31, room.cy - 200, { steps: 6 })
+    const guidesMidDrag = await p.evaluate(() => window.Konva.stages[0].find('Line').filter((l) => (l.dash() || []).join() === '5,3').length)
+    await p.mouse.up(); await p.waitForTimeout(400)
+    const after = (await rooms()).find((r) => Math.abs(r.w - room.w) < 1e-6 && Math.abs(r.h - room.h) < 1e-6)
+    const onGrid = (v) => Math.abs(v / 0.1524 - Math.round(v / 0.1524)) < 1e-3
+    const landed = after.y < room.y - 6 && (onGrid(after.x) || onGrid(after.x + after.w)) && (onGrid(after.y) || onGrid(after.y + after.h))
+    const left = (await aids()) === 1
+    await p.reload(); await p.waitForTimeout(2500)
+    const kept = (await aids()) === 1 && (await p.getByRole('button', { name: 'Snap to every 6 inches' }).getAttribute('aria-pressed')) === 'true'
+    await p.getByRole('button', { name: 'Hide the grid' }).click(); await p.waitForTimeout(300)
+    const gone = (await aids()) === 0 && (await p.getByRole('group', { name: 'Grid snap size' }).count()) === 0
+    if (!(offAtFirst && shown && landed && guidesMidDrag === 0 && left && same && kept && gone)) throw new Error(JSON.stringify({ offAtFirst, shown, same, landed, guidesMidDrag, left, kept, gone, room, after }))
+    return `landed on the 6 in grid at ${after.x.toFixed(4)}, ${after.y.toFixed(4)} m; picture and drawing unchanged by the grid`
+  } finally {
+    await gridContext.close()
+  }
+})
+
 // ---- locking a room: it will not drag, resize or turn, says why, and moves again once unlocked
 await step('a room can be locked: it shows a lock, has no handles, will not drag (and says why, also for a group it is in), is remembered, and moves again once unlocked', async () => {
   const lockContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })

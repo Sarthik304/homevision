@@ -5,12 +5,13 @@ import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useToastStore from '../../store/useToastStore'
+import useGridStore from '../../store/useGridStore'
 import { paintAnnotations, planAnnotations, roomSummary, sheetHtml } from '../../utils/planSheet'
 import { getColors, radius } from '../../theme'
 import { SCALE, PADDING, MIN_ROOM_SIZE } from '../../constants/floorPlan'
 import { getLEdges, getLPolygon, isLShape, MIN_NOTCH, L_WALL_KEYS, DEFAULT_L_WALLS } from '../../constants/lshape'
 import { QUAD_CORNER_KEYS, getQuadEdges, getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { rotateAround, getRoomAABB, getSnappedPosition } from '../../utils/roomGeometry'
+import { rotateAround, getRoomAABB } from '../../utils/roomGeometry'
 import {
   MIN_INTERIOR_WALL_LENGTH,
   SNAP_ANGLE_THRESHOLD_DEG,
@@ -25,6 +26,8 @@ import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
+import { gridStepMetres, tidy } from '../../utils/snapGrid'
+import { NO_GUIDES, alignThreshold, findGuides, nearbyBoxes, sameGuides, snapEdge, snapMove } from '../../utils/snapRooms'
 import { DIMENSION_REACH, houseExtent } from '../../utils/dimensionLines'
 import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
@@ -33,6 +36,8 @@ import EmptyPlanCard from './EmptyPlanCard'
 import PlanHint from './PlanHint'
 import PlanKey from './PlanKey'
 import RoomFlash from './RoomFlash'
+import GridOptions, { GridIcon } from './GridOptions'
+import { GridLines, GuideLines, SNAP_AID } from './SnapAids'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
@@ -932,6 +937,14 @@ export default function FloorPlanEditor() {
   // where a room being dragged is right now: the room itself only moves in the store when it is let go (so that it
   // can snap and tidy its doorways first), but its name and measurements follow it as it goes
   const [dragPreview, setDragPreview] = useState(null)
+  // the grid (a view preference, kept by the browser): shown and snapped to while on. `gridMetres` is its step, null when it is off
+  const gridOn = useGridStore((s) => s.on)
+  const gridStep = useGridStore((s) => s.step)
+  const { toggleGrid, setGridStep } = useGridStore.getState()
+  const gridMetres = gridOn ? gridStepMetres(unit, gridStep) : null
+  // the lines showing what a room being dragged (or an edge being stretched) has lined up with, until it is let go
+  const [guides, setGuides] = useState(NO_GUIDES)
+  const showGuides = (next) => setGuides((previous) => (sameGuides(previous, next) ? previous : next))
   const previewRooms = useMemo(() => (dragPreview ? rooms.map((r) => (r.id === dragPreview.id ? { ...r, x: dragPreview.x, y: dragPreview.y } : r)) : rooms), [rooms, dragPreview])
   const dimensionsRef = useRef(null)
   const stageScaleRef = useRef(stageScale) // mirrors state for the native touch listeners' stable closures
@@ -987,6 +1000,9 @@ export default function FloorPlanEditor() {
     return () => observer.disconnect()
   }, [])
 
+  // how a drag snaps: to the grid when it is on, and to the lines of other rooms that come within a few pixels (see utils/snapRooms.js)
+  const snapOptions = (e) => ({ step: gridMetres, threshold: alignThreshold(e.target.getStage().scaleX()) })
+
   // drags/snaps a room; works in AABB terms since rooms off the 90° grid skip axis-aligned snapping
   function handleDragMove(e, roomId) {
     if (e.target !== e.currentTarget) return // ignore bubbled drags from a nested interior wall
@@ -1002,9 +1018,10 @@ export default function FloorPlanEditor() {
     const rawX = centerX - selfAABB.width / 2
     const rawY = centerY - selfAABB.height / 2
     const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
-    const snapped = getSnappedPosition(selfAABB, others, rawX, rawY)
+    const snapped = snapMove(selfAABB, { x: rawX, y: rawY }, others, snapOptions(e))
     e.target.x((snapped.x + selfAABB.width / 2) * SCALE + PADDING)
     e.target.y((snapped.y + selfAABB.height / 2) * SCALE + PADDING)
+    showGuides(snapped.guides)
     showDragged(room, snapped.x + selfAABB.width / 2 - room.width / 2, snapped.y + selfAABB.height / 2 - room.height / 2)
   }
 
@@ -1015,6 +1032,7 @@ export default function FloorPlanEditor() {
   function handleDragEnd(e, roomId) {
     if (e.target !== e.currentTarget) return
     setDragPreview(null)
+    showGuides(NO_GUIDES)
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return
     const selfAABB = getRoomAABB(room)
@@ -1029,7 +1047,7 @@ export default function FloorPlanEditor() {
     const rawX = centerX - selfAABB.width / 2
     const rawY = centerY - selfAABB.height / 2
     const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
-    const snapped = getSnappedPosition(selfAABB, others, rawX, rawY)
+    const snapped = snapMove(selfAABB, { x: rawX, y: rawY }, others, snapOptions(e))
     const aabbX = snapped.xSnapped ? snapped.x : Math.round(snapped.x)
     const aabbY = snapped.ySnapped ? snapped.y : Math.round(snapped.y)
     updateRoom(roomId, {
@@ -1038,17 +1056,22 @@ export default function FloorPlanEditor() {
     })
   }
 
-  // starts a group drag: multi-selected rooms translate together, unsnapped
+  // starts a group drag: multi-selected rooms translate together. The room grabbed is the one that snaps (to the grid, and to the
+  // rooms that stay where they are), and the rest keep their places around it; `box` and `others` are what it snaps with
   function startGroupDrag(e, roomId) {
     if (e.target !== e.currentTarget) return
     if (selectedRoomIds.length < 2 || !selectedRoomIds.includes(roomId)) {
       groupDragRef.current = null
       return
     }
+    const grabbed = rooms.find((r) => r.id === roomId)
+    const box = grabbed ? getRoomAABB(grabbed) : null // (null for a room turned off the 90° grid: it does not snap, as alone)
     groupDragRef.current = {
       originId: roomId,
       startX: e.target.x(),
       startY: e.target.y(),
+      box,
+      others: box ? rooms.filter((r) => !selectedRoomIds.includes(r.id)).map(getRoomAABB).filter(Boolean) : [],
       origins: selectedRoomIds
         .map((id) => rooms.find((r) => r.id === id))
         .filter(Boolean)
@@ -1056,9 +1079,16 @@ export default function FloorPlanEditor() {
     }
   }
 
+  // how far the group has been dragged, after the room grabbed has snapped; `snapped` says what it clicked onto (null when it did not snap)
   function groupDragDelta(e) {
     const gd = groupDragRef.current
-    return { dx: (e.target.x() - gd.startX) / SCALE, dy: (e.target.y() - gd.startY) / SCALE }
+    let dx = (e.target.x() - gd.startX) / SCALE
+    let dy = (e.target.y() - gd.startY) / SCALE
+    if (!gd.box) return { dx, dy, snapped: null }
+    const snapped = snapMove(gd.box, { x: gd.box.x + dx, y: gd.box.y + dy }, gd.others, snapOptions(e))
+    dx = snapped.x - gd.box.x
+    dy = snapped.y - gd.box.y
+    return { dx, dy, snapped }
   }
 
   function handleGroupDragMove(e, roomId) {
@@ -1068,7 +1098,12 @@ export default function FloorPlanEditor() {
       handleDragMove(e, roomId)
       return
     }
-    const { dx, dy } = groupDragDelta(e)
+    const { dx, dy, snapped } = groupDragDelta(e)
+    if (snapped) {
+      e.target.x(gd.startX + dx * SCALE) // (the grabbed room sits where it snapped, and the others follow)
+      e.target.y(gd.startY + dy * SCALE)
+      showGuides(snapped.guides)
+    }
     moveRoomsTo(gd.origins.map((o) => ({ id: o.id, x: o.x + dx, y: o.y + dy })))
   }
 
@@ -1079,14 +1114,11 @@ export default function FloorPlanEditor() {
       handleDragEnd(e, roomId)
       return
     }
-    const { dx, dy } = groupDragDelta(e)
-    moveRoomsTo(
-      gd.origins.map((o) => ({
-        id: o.id,
-        x: Math.round((o.x + dx) * 10) / 10,
-        y: Math.round((o.y + dy) * 10) / 10,
-      }))
-    )
+    const { dx, dy, snapped } = groupDragDelta(e)
+    showGuides(NO_GUIDES)
+    // along an axis where the room grabbed clicked onto the grid or another room the group keeps its exact place; otherwise a tenth of a metre, as ever
+    const place = (value, clicked) => (clicked ? tidy(value) : Math.round(value * 10) / 10)
+    moveRoomsTo(gd.origins.map((o) => ({ id: o.id, x: place(o.x + dx, snapped?.xSnapped), y: place(o.y + dy, snapped?.ySnapped) })))
     groupDragRef.current = null
   }
 
@@ -1307,6 +1339,8 @@ export default function FloorPlanEditor() {
   // Where a room's edge handle was dragged to, as the room's new box (and notch, for an L): outer edges
   // resize the bounding box, an L's notchV/notchH resize its notch. A plain rectangle is an L whose notch
   // is zero, so one routine serves both — it also snaps the handle back onto the edge it controls.
+  // -> { rect, clicked, guides }: the new box, whether the edge being pulled clicked onto the grid or another room's edge, and the
+  // lines to show for that.
   function resizeRoomForEdge(e, roomId, edge) {
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return null
@@ -1317,8 +1351,19 @@ export default function FloorPlanEditor() {
     const centerY = (room.y + room.height / 2) * SCALE + PADDING
     const rawHandle = { x: e.target.x() + HANDLE_SIZE / 2, y: e.target.y() + HANDLE_SIZE / 2 }
     const local = rotation ? rotateAround(rawHandle.x, rawHandle.y, centerX, centerY, -rotation) : rawHandle // undo rotation
-    const pointerX = (local.x - PADDING) / SCALE
-    const pointerY = (local.y - PADDING) / SCALE
+    let pointerX = (local.x - PADDING) / SCALE
+    let pointerY = (local.y - PADDING) / SCALE
+
+    // an outer edge being pulled clicks onto the grid, and onto the edges of the other rooms (not for a room turned off the plan's own lines)
+    const axis = { left: 'x', right: 'x', top: 'y', bottom: 'y' }[edge]
+    const others = axis && !rotation ? rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean) : []
+    let clicked = false
+    if (axis && !rotation) {
+      const snap = snapEdge(axis, axis === 'x' ? pointerX : pointerY, room, others, snapOptions(e))
+      if (axis === 'x') pointerX = snap.at
+      else pointerY = snap.at
+      clicked = snap.snapped
+    }
 
     let { x, y, width, height } = room
     let notchWidth = isL ? room.notchWidth : 0
@@ -1354,19 +1399,27 @@ export default function FloorPlanEditor() {
     e.target.x(hx - HANDLE_SIZE / 2)
     e.target.y(hy - HANDLE_SIZE / 2)
 
-    return { x, y, width, height, ...(isL ? { notchWidth, notchHeight } : {}) }
+    const rect = { x, y, width, height, ...(isL ? { notchWidth, notchHeight } : {}) }
+    const pulled = { left: { axis: 'x', at: x }, right: { axis: 'x', at: x + width }, top: { axis: 'y', at: y }, bottom: { axis: 'y', at: y + height } }[edge]
+    const box = { x, y, width, height }
+    const guides = clicked ? findGuides(box, nearbyBoxes(box, others), [{ ...pulled, kind: 'edge' }]) : NO_GUIDES
+    return { rect, clicked, guides }
   }
 
   function handleResizeMove(e, roomId, edge) {
-    const rect = resizeRoomForEdge(e, roomId, edge)
-    if (rect) updateRoom(roomId, rect)
+    const resized = resizeRoomForEdge(e, roomId, edge)
+    if (!resized) return
+    updateRoom(roomId, resized.rect)
+    showGuides(resized.guides)
   }
 
-  // on release the new size snaps to a tenth of a meter
+  // on release the new size snaps to a tenth of a meter (an edge that clicked onto the grid or another room, or any size with the grid on, keeps its exact place)
   function handleResizeEnd(e, roomId, edge) {
-    const rect = resizeRoomForEdge(e, roomId, edge)
-    if (!rect) return
-    updateRoom(roomId, Object.fromEntries(Object.entries(rect).map(([key, value]) => [key, Math.round(value * 10) / 10])))
+    showGuides(NO_GUIDES)
+    const resized = resizeRoomForEdge(e, roomId, edge)
+    if (!resized) return
+    const exact = resized.clicked || gridMetres !== null
+    updateRoom(roomId, Object.fromEntries(Object.entries(resized.rect).map(([key, value]) => [key, exact ? tidy(value) : Math.round(value * 10) / 10])))
   }
 
   // resizes a furniture item by dragging one of its corners, keeping the opposite corner fixed.
@@ -1834,6 +1887,8 @@ export default function FloorPlanEditor() {
     stage.position({ x: fit.x, y: fit.y })
     const badges = stage.find('.lock-badge') // (an editing aid, not part of the picture)
     badges.forEach((badge) => badge.visible(false))
+    const aids = stage.find(`.${SNAP_AID}`) // (so are the grid and the alignment guides)
+    aids.forEach((aid) => aid.visible(false))
     labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
     dimensionsRef.current?.visible(false)
     stage.draw()
@@ -1841,6 +1896,7 @@ export default function FloorPlanEditor() {
     labelsRef.current?.visible(true)
     dimensionsRef.current?.visible(true)
     badges.forEach((badge) => badge.visible(true))
+    aids.forEach((aid) => aid.visible(true))
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -2185,6 +2241,9 @@ export default function FloorPlanEditor() {
             )
           })}
 
+          {gridOn && <GridLines unit={unit} step={gridMetres} color={color} />}
+          <GuideLines guides={guides} color={color} />
+
           {roomLabels && <RoomLabels ref={labelsRef} rooms={previewRooms} unit={unit} zoom={stageScale} color={color} />}
           {dimensionLines && <DimensionLines ref={dimensionsRef} rooms={previewRooms} selectedRoomIds={selectedRoomIds} unit={unit} zoom={stageScale} color={color} showRoomLabels={roomLabels} />}
 
@@ -2394,6 +2453,8 @@ export default function FloorPlanEditor() {
           borderRadius: radius.md,
           border: `1.5px solid ${color.text}`,
           '--pixel-shadow-color': color.text,
+          // a phone held sideways has no height for six 44 px buttons in one column (the ⚙ button sits under them): two columns of three
+          ...(landscapePhone ? { flexWrap: 'wrap', maxHeight: 3 * 44 + 2 * 6 + 2 * 6 + 2 * 1.5 } : null), // (three rows of buttons, with the padding and border)
         }}
       >
         {!touchScreen && (
@@ -2423,6 +2484,16 @@ export default function FloorPlanEditor() {
         <ZoomButton title={dimensionLines ? 'Hide measurements' : 'Show measurements: the house, and the walls of the selected rooms'} onClick={toggleDimensionLines} color={color} pressed={dimensionLines}>
           ↔
         </ZoomButton>
+        <div style={{ position: 'relative', display: 'flex' }}>
+          <ZoomButton title={gridOn ? 'Hide the grid' : 'Show a grid that rooms snap to'} onClick={toggleGrid} color={color} pressed={gridOn}>
+            <GridIcon />
+          </ZoomButton>
+          {gridOn && (
+            <div style={{ position: 'absolute', right: 'calc(100% + 12px)', top: '50%', transform: 'translateY(-50%)' }}>
+              <GridOptions color={color} unit={unit} step={gridStep} onStep={setGridStep} />
+            </div>
+          )}
+        </div>
         <ZoomButton title="Reset view" onClick={resetView} color={color}>
           ⤢
         </ZoomButton>
@@ -2441,7 +2512,7 @@ export default function FloorPlanEditor() {
             position: 'absolute',
             top: touchScreen ? 76 : 62, // (under the north and scale card)
             left: 'calc(12px + var(--safe-left))',
-            maxWidth: 'calc(100% - 100px - var(--safe-left))', // (and not under the tool buttons at the right)
+            maxWidth: `calc(100% - ${landscapePhone ? 150 : 100}px - var(--safe-left))`, // (and not under the tool buttons at the right)
             display: 'flex',
             alignItems: 'center',
             gap: 10,

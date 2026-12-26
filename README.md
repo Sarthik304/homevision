@@ -12,6 +12,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Rotation** — spin a room in 45° clicks via its drag handle, or type an exact degree in the sidebar
 - **Multi-select** — double-click (on a touch screen, double-tap) empty space to select every room on the floor, or double-click and drag a box over some rooms to select just those; shift-click rooms and shift-drag a box work too. Then drag any one of them to move the whole group together
 - **Smart snapping** — drag a room near another and it snaps flush edge-to-edge, or corner-to-corner when the two just touch diagonally, so walls line up straight
+- **Grid and alignment guides** — turn on the `#` button for a grid that rooms snap to as you drag or resize them (1, 3 or 6 inches, or 1, 5 or 10 cm on a plan in metres). Whether the grid is on and how fine it is are remembered by the browser, not saved with a design. Rooms also click into line with the edges and middles of nearby rooms, with dashed guide lines while you drag. The grid and guides are for editing only: they are left out of the saved picture, the printed sheet and the SVG drawing
 - **New rooms spawn where you're looking** — adding a room or floor drops it at the center of your current 2D view instead of a fixed corner
 - **Interior walls** — add walls inside a room, drag their endpoints to rotate/stretch them, place doors and windows on them
 - **Boundary walls, doors & windows** — toggle any of a room's four outer walls on/off, add doors and windows with configurable width/position (and height for windows) A doorway or window in a wall two rooms share is one opening through both rooms, added, moved and removed together — and only where it is wholly over the other room's stretch of the wall: slid along a wall that borders a room and then open space, it stops being shared once it leaves that room, so no stray doorway is left in the neighbour
@@ -154,10 +155,12 @@ src/
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
 │   ├── editor/
-│   │   ├── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, multi-select, furniture, pinch/pan/zoom)
+│   │   ├── FloorPlanEditor.jsx  # 2D top-down floor plan view (drag, resize, rotate, snapping, grid and guides, multi-select, furniture, pinch/pan/zoom)
 │   │   ├── EmptyPlanCard.jsx    # "Your plot is empty": the quick-add rooms for a blank plan
 │   │   ├── PlanHint.jsx         # the one-line hint under the plan, and the "More tips" list behind it
 │   │   ├── PlanKey.jsx          # the scale bar and the compass (which way is north) in the plan's top-left corner
+│   │   ├── SnapAids.jsx         # The 2D grid and alignment guide lines (editing aids, left out of exports)
+│   │   ├── GridOptions.jsx      # The grid button's icon and the "Snap to" size choice
 │   │   ├── RoomLabels.jsx       # Each room's name and size written on the 2D plan, at a readable size at any zoom
 │   │   ├── DimensionLines.jsx   # The house's width and depth, and the selected rooms' wall lengths, drawn on the 2D plan
 │   │   └── RoomFlash.jsx        # The brief highlight that fades over a room just added
@@ -194,6 +197,7 @@ src/
 ├── store/
 │   ├── useHouseStore.js         # Central data store (all rooms, walls, doors, windows, furniture live here)
 │   ├── useAuthStore.js          # Signed-in user + sign up/in/out/delete, backed by Supabase Auth
+│   ├── useGridStore.js          # Grid on/off and snap size, kept in the browser
 │   ├── installAutosave.js       # Saves the house to the browser shortly after each edit (skipped while viewing a shared design)
 │   └── useDesignsStore.js       # Saved-design list + save/load/delete/share against Supabase
 ├── lib/
@@ -262,6 +266,8 @@ src/
 │   ├── interiorWallGeometry.js  # Interior wall drag/stretch/snap math
 │   ├── furnitureGeometry.js     # Corner-drag resize math for furniture
 │   ├── clearance.js             # Is a piece of furniture standing in front of a door? (the patch a door needs clear)
+│   ├── snapGrid.js              # Grid steps by unit, grid snapping and line spacing
+│   ├── snapRooms.js             # Snapping a dragged room or edge to rooms and the grid, and the guides
 │   ├── designNames.js           # The name for a copy of a design ("Plan A copy", "Plan A copy 2"…)
 │   ├── designList.js            # Search, sort and the words for a design card (edited, share status, rooms)
 │   ├── designSummary.js         # What a card shows of a saved design, worked out from its rooms: area, rooms, floors, the drawing
