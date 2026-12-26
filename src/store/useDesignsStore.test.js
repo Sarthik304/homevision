@@ -53,10 +53,11 @@ beforeEach(() => {
     savedNorth: null,
     savedCutHeight: null,
     savedPlot: null,
+    savedBrief: null,
     sharedDesign: null,
     sharedDesignError: null,
   })
-  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }], north: null, cutHeight: null, plot: null })
+  useHouseStore.setState({ rooms: [{ id: 1, name: 'Living Room' }], north: null, cutHeight: null, plot: null, brief: null })
 })
 
 describe('fetchDesigns', () => {
@@ -791,5 +792,88 @@ describe('the 3D cut height in a saved design', () => {
     const { url } = await planLink.makePlanLink({ name: 'Link', rooms: [validRoom(1, 'Hall')], cutHeight: 0.6 }, 'https://x.example/')
     await useDesignsStore.getState().openPlanLink(planLink.packedPlanIn(url))
     expect(useHouseStore.getState().cutHeight).toBe(0.6)
+  })
+})
+
+describe('the brief for the architect in a saved design', () => {
+  const BRIEF = { adults: 2, bedrooms: 3, mustHave: 'A pooja room', budget: '40 to 50 lakh' }
+  // what a save wrote to the "rooms" column
+  const written = () => {
+    const log = { inserts: [], updates: [] }
+    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    chain.insert = (values) => (log.inserts.push(values), chain)
+    chain.update = (values) => (log.updates.push(values), chain)
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    return log
+  }
+
+  it('saves the rooms exactly as before while there is no brief', async () => {
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(Array.isArray(log.inserts[0].rooms)).toBe(true)
+    expect(useDesignsStore.getState().savedBrief).toBeNull()
+  })
+
+  it('saves the brief with the rooms once there is one, on a new design and on an update, beside north and the cut height', async () => {
+    useHouseStore.getState().setBrief(BRIEF)
+    const log = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(log.inserts[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, brief: BRIEF })
+    expect(useDesignsStore.getState().savedBrief).toBe(useHouseStore.getState().brief)
+
+    useHouseStore.getState().setNorth(40)
+    useHouseStore.getState().setCutHeight(1.2)
+    useDesignsStore.setState({ activeDesignId: 'd1' })
+    const again = written()
+    await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
+    expect(again.updates[0].rooms).toEqual({ rooms: useHouseStore.getState().rooms, north: 40, cutHeight: 1.2, brief: BRIEF })
+  })
+
+  it('opens a design with the brief it was saved with, and counts it as saved', async () => {
+    const rooms = [validRoom(42, 'Loaded')]
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, brief: BRIEF } }, error: null }))
+    expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
+    expect(useHouseStore.getState().brief).toEqual(BRIEF)
+    expect(useDesignsStore.getState().savedBrief).toBe(useHouseStore.getState().brief)
+    expect(useHouseStore.getState().north).toBeNull()
+  })
+
+  it('opens an older design, saved as a plain list, or one without a brief, with no brief', async () => {
+    useHouseStore.getState().setBrief(BRIEF)
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().brief).toBeNull()
+
+    useHouseStore.getState().setBrief(BRIEF)
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().brief).toBeNull()
+    expect(useDesignsStore.getState().savedBrief).toBeNull()
+  })
+
+  it('cleans a brief that is damaged or doctored, as plain text with nothing in it that could run', async () => {
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: { mustHave: '<img src=x onerror=alert(1)>\u0000\u202E', adults: 'lots', other: 'x' } } }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().brief).toEqual({ mustHave: '<img src=x onerror=alert(1)>' }) // (kept as the words it is; it is escaped wherever it is shown)
+
+    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: 'a brief' } }, error: null }))
+    await useDesignsStore.getState().loadDesign('d1')
+    expect(useHouseStore.getState().brief).toBeNull()
+  })
+
+  it('shows the brief on a design opened from its share link', async () => {
+    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], brief: BRIEF } }, error: null }))
+    expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
+    expect(useHouseStore.getState().brief).toEqual(BRIEF)
+  })
+
+  it('opens a plan file and a plan link with the brief they carry', async () => {
+    useDesignsStore.getState().openPlanFile({ name: 'File', rooms: [validRoom(1, 'Hall')], brief: BRIEF })
+    expect(useHouseStore.getState().brief).toEqual(BRIEF)
+    useDesignsStore.getState().openPlanFile({ name: 'Old file', rooms: [validRoom(1, 'Hall')] })
+    expect(useHouseStore.getState().brief).toBeNull()
+    const { url } = await planLink.makePlanLink({ name: 'Link', rooms: [validRoom(1, 'Hall')], brief: BRIEF }, 'https://x.example/')
+    await useDesignsStore.getState().openPlanLink(planLink.packedPlanIn(url))
+    expect(useHouseStore.getState().brief).toEqual(BRIEF)
   })
 })

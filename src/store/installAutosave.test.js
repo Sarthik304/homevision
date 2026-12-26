@@ -81,6 +81,15 @@ describe('installAutosave', () => {
     expect(readAutosave().cutHeight).toBeNull()
   })
 
+  it('also saves the brief for the architect', () => {
+    useHouseStore.getState().setBrief({ adults: 2, mustHave: 'Parking' })
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ brief: { adults: 2, mustHave: 'Parking' } })
+    useHouseStore.getState().setBrief(null)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave().brief).toBeNull()
+  })
+
   it('also saves whether the dimension lines are showing', () => {
     useHouseStore.getState().toggleDimensionLines()
     vi.advanceTimersByTime(600)

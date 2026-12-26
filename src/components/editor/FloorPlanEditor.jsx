@@ -70,6 +70,7 @@ import { addPlanKey } from '../../utils/planKey'
 import { konvaToSvg } from '../../utils/konvaSvg'
 import { planSvg, planSvgName } from '../../utils/planSvg'
 import { registerSvgSaver } from '../../utils/planExport'
+import { registerFloorPictures } from '../../utils/planPictures'
 import { qrPng } from '../../utils/qrCode'
 import { PLOT_COLORS, paintPlotLabel, plotLabelOnPicture, plotSummary } from '../../utils/plot'
 import { isDoorless } from '../../constants/openings'
@@ -83,6 +84,7 @@ if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').ma
 }
 
 const PICTURE_RATIO = 2 // saved and printed pictures are drawn at twice the screen's detail
+const PACK_PICTURE_SIZE = { width: 1400, height: 700 } // the plan pack's floor pictures are all this shape and detail (before the doubling), on any screen
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
 const FIRST_ROOM_ZOOM = 1.5 // how close the first room of an empty plot is shown
@@ -1963,11 +1965,15 @@ export default function FloorPlanEditor() {
   }, [layoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The whole plan drawn onto a picture, framed to fit with `margin` pixels around it whatever the current
-  // pan and zoom (which are put back afterwards), at twice the screen's detail, on the page colour.
-  function renderPlanPicture(margin) {
+  // pan and zoom (which are put back afterwards), at twice the screen's detail, on the page colour. `size` is how big the picture is
+  // before that doubling: the screen's own size, unless the stage is briefly made another (the plan pack's pictures are all alike,
+  // however small the phone they are made on; nothing is drawn to the screen at that size).
+  function renderPlanPicture(margin, size = stageSize) {
     const stage = stageRef.current
-    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin, plot })
-    const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
+    const fit = fitView(rooms, size, { ...FIT_OPTIONS, margin, plot })
+    const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y(), width: stage.width(), height: stage.height() }
+    const resized = size.width !== before.width || size.height !== before.height
+    if (resized) stage.size(size)
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
     const badges = stage.find('.lock-badge') // (an editing aid, not part of the picture)
@@ -1984,6 +1990,7 @@ export default function FloorPlanEditor() {
     plotLabelRef.current?.visible(true)
     badges.forEach((badge) => badge.visible(true))
     aids.forEach((aid) => aid.visible(true))
+    if (resized) stage.size({ width: before.width, height: before.height })
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
     stage.draw()
@@ -2065,6 +2072,33 @@ export default function FloorPlanEditor() {
   const svgSaverRef = useRef(null)
   svgSaverRef.current = savePlanSvg
   useEffect(() => registerSvgSaver(() => svgSaverRef.current()), [])
+
+  // the floor on screen as a picture for the plan pack (see utils/planPack.js): each room's name, size and area, the overall dimensions,
+  // the scale bar and north, as the printed sheet has them
+  function paintFloorPicture() {
+    const { picture, ctx, fit } = renderPlanPicture(70, PACK_PICTURE_SIZE)
+    const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
+    paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    return withPlanKey(picture, fit).toDataURL('image/png')
+  }
+  const floorPictureRef = useRef(null)
+  floorPictureRef.current = paintFloorPicture
+  // a floor that is not the one on screen is brought up first; once it is drawn, the latest paintFloorPicture is the one that sees it
+  useEffect(
+    () =>
+      registerFloorPictures(async (level) => {
+        const { activeLevel: shown, setActiveLevel } = useHouseStore.getState()
+        if (shown !== level) {
+          setActiveLevel(level)
+          await new Promise((resolve) => {
+            const giveUp = setTimeout(resolve, 200) // (a frame never comes in a hidden tab)
+            requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(giveUp), resolve())))
+          })
+        }
+        return stageRef.current && useHouseStore.getState().activeLevel === level ? floorPictureRef.current() : null
+      }),
+    []
+  )
 
   // a QR code for the link of the design being edited, for the printed sheet: only when it is a saved design whose link
   // is switched on and has not run out (there is no link to point to otherwise). Null when there is none, or it fails.

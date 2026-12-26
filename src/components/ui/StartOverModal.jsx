@@ -10,6 +10,7 @@ import { levelCount } from '../../constants/levels'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
 import { blankPlot, plotSizeText, samePlot } from '../../utils/plot'
+import { sameBrief } from '../../utils/brief'
 
 // "14 rooms on 2 floors"
 const planText = (rooms) => `${rooms.length} room${rooms.length === 1 ? '' : 's'}${levelCount(rooms) > 1 ? ` on ${levelCount(rooms)} floors` : ''}`
@@ -22,9 +23,10 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   const north = useHouseStore((s) => s.north)
   const cutHeight = useHouseStore((s) => s.cutHeight)
   const plot = useHouseStore((s) => s.plot)
+  const brief = useHouseStore((s) => s.brief)
   const unit = useHouseStore((s) => s.unit)
   const user = useAuthStore((s) => s.user)
-  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot })))
+  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot, savedBrief: s.savedBrief })))
   const [kept, setKept] = useState(null) // null | 'busy' | 'copied' | 'toobig' | 'failed' | { url } (a link the browser would not copy by itself)
   const linkField = useRef(null)
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
           `This replaces your plan (${planText(rooms)}) and clears undo.`,
           !user
             ? 'It is kept only in this browser, so it will be gone.'
-            : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight && samePlot(savedPlot, plot)
+            : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight && samePlot(savedPlot, plot) && sameBrief(savedBrief, brief)
               ? `It is saved in your account${activeDesignName ? ` as “${activeDesignName}”` : ''}, so you can open it again.`
               : activeDesignId
                 ? 'Changes since your last save will be lost.'
@@ -54,7 +56,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
     setKept('busy')
     let url = null
     try {
-      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms, north, cutHeight, plot }, `${window.location.origin}${window.location.pathname}`)
+      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms, north, cutHeight, plot, brief }, `${window.location.origin}${window.location.pathname}`)
       url = made?.url ?? null
       if (!url) return setKept('toobig')
     } catch {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CUT_SHORT, MAX_PACKED_LENGTH, makePlanLink, packedPlanIn, unpackPlan } from './planLink'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { cleanBrief } from './brief'
 
 const BASE = 'https://homevision.example/'
 const packedOf = (url) => packedPlanIn(url)
@@ -44,6 +45,24 @@ describe('makePlanLink and unpackPlan', () => {
     expect((await unpackPlan(packedOf(full.url))).cutHeight).toBeNull()
   })
 
+  it('carries the brief for the architect, cleaned on the way in, and nothing when there is none', async () => {
+    const brief = { adults: 2, bedrooms: 3, mustHave: 'A pooja room', questions: 'Can we add a floor later?' }
+    const made = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, brief }, BASE)
+    expect(made.withoutBrief).toBe(false)
+    expect((await unpackPlan(packedOf(made.url))).brief).toEqual(brief)
+    const none = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(none.url))).brief).toBeNull()
+    const doctored = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, brief: { mustHave: 'ok\u0007', adults: 'many', other: 'x' } }, BASE)
+    expect((await unpackPlan(packedOf(doctored.url))).brief).toEqual({ mustHave: 'ok' })
+  })
+
+  it('keeps a full brief inside the length of a link, for the sample home', async () => {
+    const full = { adults: 2, children: 2, elders: 1, bedrooms: 3, bathrooms: 3, mustHave: 'ab '.repeat(166), niceToHave: 'cd '.repeat(100), dislikes: 'ef '.repeat(100), budget: 'gh '.repeat(33), style: 'ij '.repeat(100), needs: 'kl '.repeat(100), site: 'mn '.repeat(100), questions: 'op '.repeat(133), notes: 'qr '.repeat(100) }
+    const made = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, brief: cleanBrief(full) }, BASE)
+    expect(made.withoutBrief).toBe(false)
+    expect(made.url.length).toBeLessThan(MAX_PACKED_LENGTH)
+  })
+
   it('is short enough to send in a message, and uses only characters that survive a chat app', async () => {
     const { url } = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
     expect(url.length).toBeLessThan(3000)
@@ -70,6 +89,19 @@ describe('makePlanLink and unpackPlan', () => {
     const plan = await unpackPlan(packedOf(made.url))
     expect(plan.rooms[0].pictures ?? []).toEqual([])
     expect(plan.rooms).toHaveLength(rooms.length)
+  })
+
+  it('leaves the brief out as a last resort, when it is what makes the link too long, and says so', async () => {
+    const noisy = Array.from({ length: 6000 }, () => Math.random().toString(36).slice(2)).join('') // does not squeeze
+    const roomsWith = (n) => INITIAL_ROOMS.map((room, i) => (i === 0 ? { ...room, name: noisy.slice(0, n) } : room))
+    let n = 0
+    while (await makePlanLink({ name: 'Snug', rooms: roomsWith(n + 300) }, BASE)) n += 300 // as long as a plan can be and still fit
+    const other = Array.from({ length: 400 }, () => Math.random().toString(36).slice(2)).join('') // (not the same letters as above, or the squeezing finds them again)
+    const brief = cleanBrief({ mustHave: other.slice(0, 500), niceToHave: other.slice(500, 800), dislikes: other.slice(800, 1100), style: other.slice(1100, 1400), questions: other.slice(1400, 1800) })
+    const made = await makePlanLink({ name: 'Snug', rooms: roomsWith(n), brief }, BASE)
+    expect(made.withoutBrief).toBe(true)
+    expect(made.url.length).toBeLessThanOrEqual(MAX_PACKED_LENGTH + 100)
+    expect((await unpackPlan(packedOf(made.url))).brief).toBeNull()
   })
 
   it('gives up (null) when the plan is too big for a link even without pictures', async () => {

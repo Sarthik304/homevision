@@ -1170,3 +1170,49 @@ describe('plot (the land the house stands on)', () => {
     expect(useHouseStore.getState().plot).toEqual(PLOT) // (a key nobody has changes nothing)
   })
 })
+
+describe('brief (what the person wants, written for their architect)', () => {
+  it('is none (null) until something is written, and is kept cleaned', () => {
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().brief).toBeNull()
+    useHouseStore.getState().setBrief({ adults: 2, mustHave: '  A pooja room  ', junk: 1 })
+    expect(useHouseStore.getState().brief).toEqual({ adults: 2, mustHave: 'A pooja room' })
+  })
+
+  it('goes back to none when everything is cleared, or when it is nonsense', () => {
+    useHouseStore.getState().setBrief({ adults: 2 })
+    useHouseStore.getState().setBrief({ adults: '' })
+    expect(useHouseStore.getState().brief).toBeNull()
+    useHouseStore.getState().setBrief({ adults: 2 })
+    useHouseStore.getState().setBrief('hello')
+    expect(useHouseStore.getState().brief).toBeNull()
+  })
+
+  it('stays the same object when it is set to what it already says', () => {
+    useHouseStore.getState().setBrief({ adults: 2, mustHave: 'Parking' })
+    const before = useHouseStore.getState().brief
+    useHouseStore.getState().setBrief({ mustHave: 'Parking ', adults: 2 })
+    expect(useHouseStore.getState().brief).toBe(before)
+  })
+
+  it('goes with the plan: a plan loaded with a brief has it, one loaded without clears it, and starting over forgets it', () => {
+    useHouseStore.getState().loadRooms([], null, null, null, { budget: 'About $200,000' })
+    expect(useHouseStore.getState().brief).toEqual({ budget: 'About $200,000' })
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().brief).toBeNull()
+    useHouseStore.getState().setBrief({ adults: 1 })
+    useHouseStore.getState().startOver()
+    expect(useHouseStore.getState().brief).toBeNull()
+    useHouseStore.getState().setBrief({ adults: 1 })
+    useHouseStore.getState().startBlank()
+    expect(useHouseStore.getState().brief).toBeNull()
+  })
+
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
+    useHouseStore.getState().loadRooms([])
+    const before = useHouseStore.getState().rooms
+    useHouseStore.getState().setBrief({ adults: 1 })
+    expect(useHouseStore.getState().rooms).toBe(before)
+    expect(useHouseStore.getState().canUndo).toBe(false)
+  })
+})

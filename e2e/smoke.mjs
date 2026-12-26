@@ -890,6 +890,32 @@ await step('the print button opens the sheet, with the not-a-construction-drawin
   await popup.close()
   return hasPlan && printed === 1
 })
+await step('the plan pack for an architect opens with the plan, the 3D picture, the rooms, the checklist and the not-a-construction-drawing note, asks the browser to print once, and says so when pop-ups are blocked', async () => {
+  await page.evaluate(() => { window.__printCalls = 0 }) // (window.open is already wrapped above, to count the calls to print)
+  const popupPromise = page.waitForEvent('popup', { timeout: 20000 })
+  await page.getByRole('button', { name: 'Plan pack for my architect', exact: true }).click()
+  const popup = await popupPromise
+  await page.waitForFunction(() => window.__printCalls >= 1, null, { timeout: 90000 }) // (it goes to 3D and back for the pictures, which is slow without a graphics card)
+  await popup.waitForTimeout(500)
+  const seen = await popup.evaluate(() => ({
+    sections: [...document.querySelectorAll('section h1, section h2')].map((h) => h.textContent),
+    pictures: [...document.images].filter((i) => /^(Floor plan|Plan of|3D view)/.test(i.alt)).map((i) => i.naturalWidth > 0), // (a plan of each floor, so more than one once earlier steps have added a floor)
+    note: /not a construction drawing/.test(document.querySelector('.disclaimer')?.textContent ?? ''),
+    scripts: document.querySelectorAll('script').length,
+  }))
+  const printed = await page.evaluate(() => window.__printCalls)
+  await popup.close()
+  const backIn2d = await page.evaluate(() => !!window.Konva?.stages?.[0])
+  const wanted = ['3D view', 'Rooms and areas', 'Doors and windows', 'Measuring checklist']
+  const facts = { sections: wanted.every((w) => seen.sections.includes(w)) && seen.sections.some((h) => h === 'Plan' || h.startsWith('Plan: ')), pictures: seen.pictures.length >= 2 && seen.pictures.every(Boolean), note: seen.note, noScripts: seen.scripts === 0, printedOnce: printed === 1, backIn2d }
+  if (!Object.values(facts).every(Boolean)) throw new Error(JSON.stringify({ facts, sections: seen.sections }))
+  // a browser that blocks the new window: the button says so, plainly, and nothing opens
+  await page.evaluate(() => { window.__realOpen = window.open; window.open = () => null })
+  await page.getByRole('button', { name: 'Plan pack for my architect', exact: true }).click()
+  await page.getByText(/blocked the new window/).waitFor({ timeout: 8000 })
+  await page.evaluate(() => { window.open = window.__realOpen })
+  return `${seen.sections.length} sections, ${seen.pictures.length} pictures`
+})
 
 // ---- 3D
 await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')

@@ -21,6 +21,14 @@ describe('designsFileData', () => {
     expect(data.about).toMatch(/Every design saved/)
   })
 
+  it('puts the brief for the architect into the design it belongs to, and null for a design without one', () => {
+    const brief = { adults: 2, mustHave: 'A pooja room' }
+    const [first, second] = designsFileData({ email: 'a@b.com', designs: [sample, row('Plan C', toStoredPlan(twoBhk, null, null, null, brief))], unit: 'ft' }, NOW).designs
+    expect(first.brief).toBeNull()
+    expect(second.brief).toEqual(brief)
+    expect(readPlanFile(JSON.stringify(second)).brief).toEqual(brief)
+  })
+
   it('writes each design as a plan file: name, rooms, units, north, cut height, and when it was last edited', () => {
     const [first, second] = designsFileData({ email: 'a@b.com', designs: [sample, withNorthAndCut], unit: 'ft' }, NOW).designs
     expect(first).toMatchObject({ format: 'homevision-plan', name: 'Sample home', units: { geometry: 'metres', shownIn: 'ft' }, north: null, cutHeight: null, plot: null, lastEdited: '2026-12-01T09:30:00Z' })

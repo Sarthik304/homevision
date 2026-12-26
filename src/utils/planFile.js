@@ -7,6 +7,7 @@ import { repairSharedOpenings } from './sharedOpenings'
 import { cleanNorth } from './planKey'
 import { cleanCutHeight } from './cutaway'
 import { cleanPlot } from './plot'
+import { cleanBrief } from './brief'
 
 export const PLAN_FILE_FORMAT = 'homevision-plan'
 export const PLAN_FILE_VERSION = 1
@@ -16,17 +17,18 @@ const UNITS = ['m', 'yd', 'ft', 'in']
 
 // the plan as the file holds it: the plan, with units and scale written out. (`planFileText` is this as text; the file with all
 // of an account's designs keeps one of these for each, see designsFile.js.)
-export function planFileData({ name, rooms, unit, north = null, cutHeight = null, plot = null }, now = new Date()) {
+export function planFileData({ name, rooms, unit, north = null, cutHeight = null, plot = null, brief = null }, now = new Date()) {
   return {
     format: PLAN_FILE_FORMAT,
     version: PLAN_FILE_VERSION,
     name: (name ?? '').trim() || DEFAULT_NAME,
     exportedAt: now.toISOString(),
     units: { geometry: 'metres', shownIn: unit },
-    scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls). plot is the land the house stands on, as a rectangle on the same plan as the rooms: x and y are its top-left corner and width and height its size, in metres (null when no plot was set). Wall thickness is in metres: a room\'s wallThickness is how thick its outside walls are and innerWallThickness the stretches it shares with a neighbour (each absent when it is the usual 0.23, and innerWallThickness absent when it is the same as wallThickness); an interior wall\'s thickness is its own (usually 0.115).',
+    scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls). plot is the land the house stands on, as a rectangle on the same plan as the rooms: x and y are its top-left corner and width and height its size, in metres (null when no plot was set). brief is what the person wrote for their architect (who will live here, must-haves, budget and so on, as plain text; null when nothing was written). Wall thickness is in metres: a room\'s wallThickness is how thick its outside walls are and innerWallThickness the stretches it shares with a neighbour (each absent when it is the usual 0.23, and innerWallThickness absent when it is the same as wallThickness); an interior wall\'s thickness is its own (usually 0.115).',
     north,
     cutHeight,
     plot,
+    brief,
     rooms,
   }
 }
@@ -42,7 +44,7 @@ export function planFileName(name) {
   return `${slug || 'floor-plan'}.homevision.json`
 }
 
-// what a file holds: { name, rooms, unit, north, cutHeight, plot } (unit: how the plan was being shown, or null; north: degrees, or null; cutHeight: metres, or null for full walls; plot: { x, y, width, height } in metres, or null), or throws an Error saying why not, in plain words
+// what a file holds: { name, rooms, unit, north, cutHeight, plot, brief } (unit: how the plan was being shown, or null; north: degrees, or null; cutHeight: metres, or null for full walls; plot: { x, y, width, height } in metres, or null; brief: what was written for the architect, or null), or throws an Error saying why not, in plain words
 export function readPlanFile(text) {
   if (typeof text !== 'string' || text.length > MAX_FILE_CHARS) throw new Error('This file is too big to be a plan.')
   let data
@@ -61,12 +63,12 @@ export function readPlanFile(text) {
   if (!rooms) throw new Error("The plan in this file is damaged, so it can't be opened.")
   const name = !isList && typeof data.name === 'string' ? data.name.trim().slice(0, 80) : ''
   const unit = !isList && UNITS.includes(data.units?.shownIn) ? data.units.shownIn : null
-  return { name: name || DEFAULT_NAME, rooms, unit, north: isList ? null : cleanNorth(data.north), cutHeight: isList ? null : cleanCutHeight(data.cutHeight), plot: isList ? null : cleanPlot(data.plot) }
+  return { name: name || DEFAULT_NAME, rooms, unit, north: isList ? null : cleanNorth(data.north), cutHeight: isList ? null : cleanCutHeight(data.cutHeight), plot: isList ? null : cleanPlot(data.plot), brief: isList ? null : cleanBrief(data.brief) }
 }
 
 // hands the browser a file to save
-export function downloadPlanFile({ name, rooms, unit, north, cutHeight, plot }) {
-  const blob = new Blob([planFileText({ name, rooms, unit, north, cutHeight, plot })], { type: 'application/json' })
+export function downloadPlanFile({ name, rooms, unit, north, cutHeight, plot, brief }) {
+  const blob = new Blob([planFileText({ name, rooms, unit, north, cutHeight, plot, brief })], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

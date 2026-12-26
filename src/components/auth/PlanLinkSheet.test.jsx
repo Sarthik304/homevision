@@ -16,7 +16,7 @@ const open = (props = {}) => render(<PlanLinkSheet onClose={() => {}} onNeedAcco
 beforeEach(() => {
   useAuthStore.setState({ user: null })
   useDesignsStore.setState({ activeDesignName: null, sharedDesign: null })
-  useHouseStore.setState({ rooms: INITIAL_ROOMS, activeView: '2d' })
+  useHouseStore.setState({ rooms: INITIAL_ROOMS, activeView: '2d', brief: null, walking: false })
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
 })
 afterEach(() => {
@@ -270,5 +270,52 @@ describe('saving the plan for CAD', () => {
     useHouseStore.setState({ rooms: [] })
     open()
     expect(screen.queryByRole('button', { name: 'Download for CAD (DXF)' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the brief for the architect', () => {
+  const BRIEF = { adults: 2, mustHave: 'A pooja room', budget: '40 to 50 lakh' }
+
+  it('offers to put the brief in the link only when there is one, and puts it in by default', async () => {
+    const { unmount } = open()
+    await screen.findByLabelText('Share link')
+    expect(screen.queryByLabelText(/Put my brief for the architect in the link/)).not.toBeInTheDocument()
+    unmount()
+    useHouseStore.setState({ brief: BRIEF })
+    open()
+    const box = await screen.findByLabelText(/Put my brief for the architect in the link/)
+    expect(box).toBeChecked()
+    await vi.waitFor(async () => expect((await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))).brief).toEqual(BRIEF))
+  })
+
+  it('leaves the brief out of the link when that is switched off, and says anyone with the link can read it', async () => {
+    useHouseStore.setState({ brief: BRIEF })
+    open()
+    const box = await screen.findByLabelText(/Put my brief for the architect in the link/)
+    expect(screen.getByText(/Anyone with the link can read it/)).toBeInTheDocument()
+    fireEvent.click(box)
+    await vi.waitFor(async () => expect((await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))).brief).toBeNull())
+    fireEvent.click(box)
+    await vi.waitFor(async () => expect((await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))).brief).toEqual(BRIEF))
+  })
+
+  it('keeps the brief in the file it downloads, which is the plan\'s backup', async () => {
+    useHouseStore.setState({ brief: BRIEF })
+    let blob = null
+    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download the plan as a file' }))
+    expect(JSON.parse(await blob.text()).brief).toEqual(BRIEF)
+    click.mockRestore()
+  })
+
+  it('offers the plan pack, and says plainly when the browser blocks its window', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: /Plan pack for my architect/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your browser blocked the new window. Allow pop-ups for this site, then try again.')
+    window.open.mockRestore()
   })
 })

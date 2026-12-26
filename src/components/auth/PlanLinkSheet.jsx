@@ -8,6 +8,7 @@ import { makePlanLink } from '../../utils/planLink'
 import { downloadPlanFile } from '../../utils/planFile'
 import { saveSvg } from '../../utils/planExport'
 import { downloadPlanDxf } from '../../utils/planDxf'
+import { openPlanPack, whyNotOpened } from '../../utils/planPack'
 import { levelCount, levelName } from '../../constants/levels'
 import { textInputStyle } from '../ui/uiStyles'
 import ShareActions from './ShareActions'
@@ -24,6 +25,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const north = useHouseStore((s) => s.north)
   const cutHeight = useHouseStore((s) => s.cutHeight)
   const plot = useHouseStore((s) => s.plot)
+  const brief = useHouseStore((s) => s.brief)
   const in2d = useHouseStore((s) => s.activeView === '2d') // (a drawing is made from the 2D plan)
   const floors = useHouseStore((s) => levelCount(s.rooms))
   const activeLevel = useHouseStore((s) => s.activeLevel)
@@ -33,6 +35,9 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
   const [floor, setFloor] = useState(null) // the floor for the CAD file: null is the one being looked at
   const [cad, setCad] = useState(null) // null | { ok, name } | { ok: false, reason }
+  const [withBrief, setWithBrief] = useState(true) // the brief for the architect goes into the link and the file unless this is switched off
+  const [pack, setPack] = useState(null) // null | 'busy' | { ok: false, reason }: the plan pack for an architect
+  const sharedBrief = withBrief ? brief : null
   const shownName = name.trim() || DEFAULT_NAME
 
   const saveDrawing = async () => {
@@ -46,13 +51,19 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   useEffect(() => {
     if (rooms.length === 0) return undefined
     let stale = false
-    makePlanLink({ name: shownName, rooms, north, cutHeight, plot }, `${window.location.origin}${window.location.pathname}`)
+    makePlanLink({ name: shownName, rooms, north, cutHeight, plot, brief: sharedBrief }, `${window.location.origin}${window.location.pathname}`)
       .then((result) => !stale && setMade(result ?? { tooBig: true }))
       .catch(() => !stale && setMade({ failed: true }))
     return () => {
       stale = true
     }
-  }, [shownName, rooms, north, cutHeight, plot])
+  }, [shownName, rooms, north, cutHeight, plot, sharedBrief])
+
+  const makePack = async () => {
+    setPack('busy')
+    const result = await openPlanPack()
+    setPack(result.ok ? null : result)
+  }
 
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }
   const accountButton = (label) => (
@@ -87,10 +98,17 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
               <ShareActions link={made.url} name={shownName} color={color} />
               {nameField}
               {made.withoutPictures && <p style={note}>The pictures on your walls are left out: they would make the link too long to send.</p>}
+              {made.withoutBrief && <p style={note}>Your brief is left out: it would make the link too long to send. It is still in the file and in the plan pack below.</p>}
               <p style={note}>
                 The link holds the plan as it is now. Changes you make later aren't in it, so make a new link to send them. It can't be switched off once it's out, so send it only to people you trust.
               </p>
             </>
+          )}
+          {brief && (
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, ...note, color: color.text, cursor: 'pointer', minHeight: 44 }}>
+              <input type="checkbox" checked={withBrief} onChange={(e) => setWithBrief(e.target.checked)} style={{ width: 20, height: 20, margin: 0, flexShrink: 0, accentColor: color.brand }} />
+              <span>Put my brief for the architect in the link (who will live here, budget and the rest). Anyone with the link can read it.</span>
+            </label>
           )}
           {made?.tooBig && <p style={{ ...note, color: color.danger }}>This plan is too big to fit in a link. Download it as a file below and send that instead.</p>}
           {made?.failed && <p style={{ ...note, color: color.danger }}>Couldn't make the link. Close this and try again.</p>}
@@ -98,11 +116,11 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
 
           <div style={{ margin: '0 0 12px', paddingTop: 12, borderTop: `1px solid ${color.border}` }}>
             <p style={{ ...note, margin: '0 0 8px' }}>
-              Or keep the whole plan as a file: a backup, or something to send. Open it again from Open design. It lists every size in metres.
+              Or keep the whole plan as a file: a backup, or something to send. Open it again from Open design. It lists every size in metres{brief ? ' and holds your brief' : ''}.
             </p>
             <button
               className="pixel-btn"
-              onClick={() => downloadPlanFile({ name: shownName, rooms, unit, north, cutHeight, plot })}
+              onClick={() => downloadPlanFile({ name: shownName, rooms, unit, north, cutHeight, plot, brief })}
               style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               Download the plan as a file
@@ -160,6 +178,25 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             {cad && (
               <p role="status" style={{ ...note, margin: '8px 0 0', color: cad.ok ? color.text : color.danger }}>
                 {cad.ok ? `Saved as ${cad.name}.` : cad.reason === 'empty' ? 'There is nothing on this floor to save yet.' : "Couldn't make the CAD file. Close this and try again."}
+              </p>
+            )}
+          </div>
+
+          <div style={{ margin: '0 0 12px', paddingTop: 12, borderTop: `1px solid ${color.border}` }}>
+            <p style={{ ...note, margin: '0 0 8px' }}>
+              Or hand the plan to an architect: pages with your brief, a plan of each floor, a 3D picture, the rooms and areas, the doors and windows, and a checklist for measuring on site. Print them, or save them as a PDF.
+            </p>
+            <button
+              className="pixel-btn"
+              onClick={makePack}
+              disabled={pack === 'busy'}
+              style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: pack === 'busy' ? 'default' : 'pointer' }}
+            >
+              {pack === 'busy' ? 'Making your pack…' : 'Plan pack for my architect (print or PDF)'}
+            </button>
+            {pack && pack !== 'busy' && (
+              <p role="alert" style={{ ...note, margin: '8px 0 0', color: color.danger }}>
+                {whyNotOpened(pack.reason)}
               </p>
             )}
           </div>

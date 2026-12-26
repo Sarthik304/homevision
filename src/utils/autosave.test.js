@@ -131,4 +131,17 @@ describe('autosave', () => {
     localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, cutHeight: 9 }))
     expect(readAutosave().cutHeight).toBeNull()
   })
+
+  it('brings back the brief for the architect, and none for an old save or a nonsense one', () => {
+    const brief = { adults: 2, mustHave: 'A pooja room' }
+    writeAutosave({ ...house(), brief })
+    expect(readAutosave().brief).toEqual(brief)
+    writeAutosave(house())
+    expect(readAutosave().brief).toBeNull()
+    const saved = JSON.parse(localStorage.getItem('homevision:autosave'))
+    localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, brief: 'a pooja room' }))
+    expect(readAutosave().brief).toBeNull()
+    localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, brief: { adults: 'two', mustHave: 'x'.repeat(9000), nonsense: 1 } }))
+    expect(readAutosave().brief).toEqual({ mustHave: 'x'.repeat(500) })
+  })
 })

@@ -21,6 +21,7 @@ import StairsSection from './StairsSection'
 import RoomJoinSplit, { JoinSelectedPair } from './RoomJoinSplit'
 import AreaSummary from './AreaSummary'
 import PlotCard from './PlotCard'
+import BriefCard from './BriefCard'
 import WallThickness, { RoomWallThickness } from './WallThickness'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
@@ -852,6 +853,8 @@ export default function Sidebar() {
         <PlotCard rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
 
         <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
+
+        <BriefCard color={color} sectionHeader={sectionHeader} />
       </div>
 
       {selectedRoom && (

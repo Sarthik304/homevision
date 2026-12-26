@@ -1,6 +1,6 @@
 // All of an account's saved designs as one file you keep: a backup, or a copy to hand on. One JSON file (a ZIP of one file each
 // would need a library to make), with each design written the way a single plan file is (see planFile.js: name, rooms, units,
-// which way north points, the wall cut height, the plot), plus when it was last edited. A design whose saved data cannot be read as a plan is
+// which way north points, the wall cut height, the plot, the brief for the architect), plus when it was last edited. A design whose saved data cannot be read as a plan is
 // still in the file, exactly as it is stored and marked, so a data download never quietly leaves one out.
 
 import { fromStoredPlan } from './storedPlan'
@@ -19,7 +19,7 @@ export const UNREADABLE_DESIGN = "This design's saved data could not be read as 
 export function designEntry({ name, rooms, updated_at: lastEdited = null }, unit, now) {
   const plan = fromStoredPlan(rooms)
   if (!plan) return { name: name ?? '', lastEdited, problem: UNREADABLE_DESIGN, stored: rooms }
-  return { ...planFileData({ name, unit, rooms: plan.rooms, north: plan.north, cutHeight: plan.cutHeight, plot: plan.plot }, now), lastEdited }
+  return { ...planFileData({ name, unit, rooms: plan.rooms, north: plan.north, cutHeight: plan.cutHeight, plot: plan.plot, brief: plan.brief }, now), lastEdited }
 }
 
 // the file's content. `designs` are the rows read from the database: { name, rooms, updated_at }.

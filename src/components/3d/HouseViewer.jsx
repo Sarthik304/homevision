@@ -38,6 +38,7 @@ import { lightingFor } from '../../utils/lighting'
 import { houseBounds } from '../../utils/houseBounds'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { withFootnote } from '../../utils/footnote'
+import { registerHousePicture } from '../../utils/planPictures'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -164,7 +165,30 @@ function ScreenshotBridge({ captureRef }) {
       gl.render(scene, camera)
       return gl.domElement.toDataURL('image/png')
     }
+    // The plan pack asks the 3D view for a picture, too: the same view, drawn on a canvas at least 1200 wide, and wider than tall
+    // (a portrait phone's screen would otherwise make a tall thin picture for a landscape page). The drawing buffer is resized only
+    // for that one render, then put back; nothing is drawn to the screen at the other size.
+    const unregister = registerHousePicture(() => {
+      const width = gl.domElement.clientWidth
+      const height = gl.domElement.clientHeight
+      const aspect = width / Math.max(1, height)
+      const wantedAspect = aspect < 1.4 ? 1.5 : aspect
+      const wantedWidth = Math.min(1600, Math.max(1200, width))
+      if (!camera.isPerspectiveCamera || !(width > 0)) return captureRef.current()
+      try {
+        gl.setSize(wantedWidth, wantedWidth / wantedAspect, false)
+        camera.aspect = wantedAspect
+        camera.updateProjectionMatrix()
+        gl.render(scene, camera)
+        return gl.domElement.toDataURL('image/png')
+      } finally {
+        gl.setSize(width, height, false)
+        camera.aspect = aspect
+        camera.updateProjectionMatrix()
+      }
+    })
     return () => {
+      unregister()
       captureRef.current = null
     }
   }, [gl, scene, camera, captureRef])

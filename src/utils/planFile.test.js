@@ -83,6 +83,20 @@ describe('readPlanFile', () => {
     expect(readPlanFile(JSON.stringify(INITIAL_ROOMS)).plot).toBeNull() // a plain list of rooms
   })
 
+  it('writes the brief for the architect, says what it is, and reads it back cleaned', () => {
+    const brief = { adults: 2, children: 1, mustHave: 'A pooja room', budget: '40 to 50 lakh' }
+    const text = planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft', brief }, NOW)
+    expect(JSON.parse(text).brief).toEqual(brief)
+    expect(JSON.parse(text).scale).toMatch(/brief is what the person wrote for their architect/)
+    expect(readPlanFile(text).brief).toEqual(brief)
+    expect(JSON.parse(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).brief).toBeNull()
+    expect(readPlanFile(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).brief).toBeNull()
+    expect(readPlanFile(file(INITIAL_ROOMS, { brief: 'hello' })).brief).toBeNull() // a file edited by hand
+    expect(readPlanFile(file(INITIAL_ROOMS, { brief: { mustHave: 'ok\u0000\u202E', evil: '<script>' } })).brief).toEqual({ mustHave: 'ok' })
+    expect(readPlanFile(file(INITIAL_ROOMS)).brief).toBeNull() // a file from before the brief
+    expect(readPlanFile(JSON.stringify(INITIAL_ROOMS)).brief).toBeNull() // a plain list of rooms
+  })
+
   it('opens a plain list of rooms too', () => {
     const back = readPlanFile(JSON.stringify(INITIAL_ROOMS))
     expect(back.rooms).toHaveLength(INITIAL_ROOMS.length)

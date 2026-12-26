@@ -14,9 +14,9 @@ const ROOMS = [{ id: 1, name: 'Hall' }]
 
 beforeEach(() => {
   saveCurrentDesign.mockReset()
-  useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null, plot: null })
+  useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null, plot: null, brief: null })
   useAuthStore.setState({ user: null })
-  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, savedCutHeight: null, savedPlot: null, saveCurrentDesign })
+  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, savedCutHeight: null, savedPlot: null, savedBrief: null, saveCurrentDesign })
 })
 
 describe('SaveButton signed out', () => {
@@ -105,6 +105,17 @@ describe('SaveButton signed in', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
 
     useHouseStore.setState({ cutHeight: 1.2 })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
+  })
+
+  it('counts writing the brief for the architect as an unsaved change, since it is saved with the design, but not typing the same thing again', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: Date.now(), savedRooms: ROOMS, savedBrief: { mustHave: 'Parking' } })
+    useHouseStore.setState({ brief: { mustHave: 'Parking' } })
+    const { rerender } = render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ brief: { mustHave: 'Parking', budget: '40 lakh' } })
     rerender(<SaveButton color={color} />)
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
   })
