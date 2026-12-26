@@ -25,6 +25,8 @@ import RoomJoinSplit, { JoinSelectedPair } from './RoomJoinSplit'
 import AreaSummary from './AreaSummary'
 import PlotCard from './PlotCard'
 import BriefCard from './BriefCard'
+import LightAirCard from './LightAirCard'
+import VastuCard from './VastuCard'
 import WallThickness, { RoomWallThickness } from './WallThickness'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
@@ -897,6 +899,10 @@ export default function Sidebar() {
         <PlotCard rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
 
         <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
+
+        <LightAirCard color={color} sectionHeader={sectionHeader} />
+
+        <VastuCard color={color} sectionHeader={sectionHeader} />
 
         <BriefCard color={color} sectionHeader={sectionHeader} />
       </div>

@@ -338,6 +338,29 @@ await step('the Walls card sets how thick the outer and inner walls are: thinner
   return `inner 4.5 in: carpet ${before.carpet} to ${thinner.carpet} sq ft; outer 12 in: built-up ${thinner.builtUp} to ${thicker.builtUp}; undo restores both`
 })
 
+// ---- hints about light and air, and the optional Vastu checks (neither is saved, and nothing in the plan changes because of them)
+await step('the Light and air hints open as rules of thumb and change nothing, and the Vastu card is off until asked for and asks for north rather than guessing it', async () => {
+  const saved = () => page.evaluate(() => localStorage.getItem('homevision:autosave'))
+  await page.waitForTimeout(900) // (an earlier step's change is written to the browser half a second after it)
+  const before = await saved()
+  await page.getByRole('button', { name: 'Light and air hints' }).click(); await page.waitForTimeout(500)
+  const dialog = page.locator('[data-modal="true"]')
+  const opened = (await dialog.getByText(/not building rules and not a verdict/).count()) === 1 && (await dialog.getByText(/The rules of thumb:/).count()) === 1
+  const listed = (await dialog.getByRole('listitem').count()) > 0 // (a plan can have any rooms by now: only that there is something to read)
+  await dialog.getByRole('button', { name: 'Done' }).click(); await page.waitForTimeout(300)
+  const closed = (await page.locator('[data-modal="true"]').count()) === 0
+  const vastu = page.getByRole('button', { name: 'Show Vastu checks' })
+  const off = (await vastu.getAttribute('aria-expanded')) === 'false' && (await page.getByText(/Often suggested|Set north first/).count()) === 0 && (await page.getByText(/opinions differ on it/).count()) === 1
+  await vastu.click(); await page.waitForTimeout(300)
+  const asked = (await page.getByText(/Set north first|Often suggested/).count()) > 0 // (north may or may not be set by now: either way it is asked for or used, never guessed)
+  const lines = (await page.getByText('Often suggested', { exact: false }).count()) === (await page.getByText(/^(Matches|Differs|Not checked)$/).count())
+  await page.getByRole('button', { name: 'Hide Vastu checks' }).click(); await page.waitForTimeout(300)
+  const hidden = (await page.getByText(/Often suggested|Set north first/).count()) === 0
+  const unchanged = (await saved()) === before
+  if (!(opened && listed && closed && off && asked && lines && hidden && unchanged)) throw new Error(JSON.stringify({ opened, listed, closed, off, asked, lines, hidden, unchanged }))
+  return 'hints open and close, Vastu starts off, nothing saved or changed'
+})
+
 // ---- adding a room: a tidy size, on free space, selected, and in sight
 await step('"+ Add room" adds a 12 ft room on free space, selected and in view', async () => {
   await page.getByRole('button', { name: '+ Add room' }).click(); await page.waitForTimeout(800)
