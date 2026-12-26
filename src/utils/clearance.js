@@ -7,8 +7,8 @@ import { openingRange } from './wallPlan2d'
 import { blocksFloor } from './furnitureMount'
 
 const TOUCH = 0.02 // metres: furniture that only brushes the patch is not in the way
-const WALKWAY = 0.9 // metres: how far in front of a doorway with no door in it is kept clear to walk through
-const LEAF = 1 // metres: the most a door leaf swings (a wide opening is a double or sliding door, not one huge leaf)
+export const WALKWAY = 0.9 // metres: how far in front of a doorway with no door in it is kept clear to walk through
+export const LEAF = 1 // metres: the most a door leaf swings (a wide opening is a double or sliding door, not one huge leaf)
 
 // the four corners of a piece of furniture, turned about its middle the way the plan draws it
 export function footprint(item) {

@@ -8,6 +8,7 @@ import { nextId } from '../utils/id'
 import { newPartitionThickness, newRoomThickness, withPlanThickness, withRoomThickness } from '../utils/wallThickness'
 import { placeMounted } from '../utils/furnitureMount'
 import { groundRoom, holdPiece, isOutside, outsideSpot } from '../utils/furnitureOutside'
+import { addedText, setPieces } from '../utils/furnitureSet'
 import useToastStore from './useToastStore'
 import { isPlainRect } from '../utils/roomAdjacency'
 import { resyncSharedOpenings, updateSharedOpening, withSharedOpening, withoutOpening } from '../utils/sharedOpenings'
@@ -756,6 +757,17 @@ const useHouseStore = create((set, get) => ({
         }
       }),
     }))
+  },
+
+  // puts a whole set of furniture (from utils/autoFurnish.js) in a room as ONE step in undo, and says so. A locked room, a room that is not
+  // there, and pieces that are not ones a set may hold are left alone. Returns { ok, added }
+  addFurnitureSet: (roomId, pieces) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    const fresh = room && room.locked !== true ? setPieces(pieces) : []
+    if (fresh.length === 0) return { ok: false, added: 0 }
+    inOwnStep(() => set((state) => ({ rooms: editList(state.rooms, roomId, 'furniture', (list) => [...list, ...fresh.map((piece) => ({ ...piece, id: nextId() }))]) })))
+    useToastStore.getState().show(addedText(fresh.length))
+    return { ok: true, added: fresh.length }
   },
 
   // a copy of a piece of furniture a hand's width along, so it does not hide the original (the other way when the

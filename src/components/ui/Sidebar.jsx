@@ -10,6 +10,8 @@ import { formatLength } from '../../utils/units'
 import DimensionInput from './DimensionInput'
 import { RoomPositionFields } from './PositionFields'
 import FurnitureCatalog from './FurnitureCatalog'
+import FurnishCard from './FurnishCard'
+import SuggestionsCard from './SuggestionsCard'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
@@ -1161,6 +1163,8 @@ export default function Sidebar() {
 
           <CollapsibleSection id="furniture" title="Furniture" plainHeader gap={8} {...section}>
 
+            <FurnishCard room={selectedRoom} color={color} />
+
             <FurnitureCatalog
               presets={FURNITURE_PRESETS}
               onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
@@ -1189,6 +1193,8 @@ export default function Sidebar() {
                 ? 'No furniture in this room yet. Pick a piece above to add it, then drag it into place in the 2D view.'
                 : 'Drag furniture in the 2D view to position it.'}
             </div>
+
+            <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
           </CollapsibleSection>
 
           <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">

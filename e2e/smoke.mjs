@@ -283,6 +283,47 @@ await step('the furniture list can be searched: "fan" finds the ceiling fan, whi
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
   return all > 7 && found.length === 1 && found[0] === 'Add Ceiling fan' && drawn && empty && back ? `${all} things to add; "fan" finds only the ceiling fan, drawn dashed; "xyz" says nothing matches and Show everything brings the ${all} back` : false
 })
+await step('Auto-furnish fills an empty room in one step: the dialog shows a plan and how many pieces, Add puts in exactly that many inside the room and says how to take them back, and one Ctrl+Z takes them all back', async () => {
+  await page.goto(BASE); await page.waitForTimeout(2500)
+  const rows = page.locator('button.room-row') // (the rooms of the floor on show: whichever rooms the plan has, the first empty one that Auto-furnish is offered for is used)
+  const auto = page.getByRole('button', { name: 'Auto-furnish this room' })
+  const dialog = page.getByRole('dialog')
+  const pieces = () => page.getByRole('button', { name: /^Duplicate (?!room$)/ }).count() // (one for each piece in the selected room's list)
+  const add = dialog.getByRole('button', { name: /^Add \d+ pieces?$/ })
+  let found = null
+  for (let i = 0; i < await rows.count() && !found; i++) {
+    await rows.nth(i).click(); await page.waitForTimeout(300)
+    if (!(await auto.count()) || !(await auto.isEnabled())) continue
+    const name = (await rows.nth(i).innerText()).trim()
+    const had = await pieces()
+    await auto.click(); await page.waitForTimeout(300)
+    const empty = had === 0 && (await dialog.getByText(/This room already has/).count()) === 0 && (await add.count()) === 1
+    if (empty) found = { name, n: Number((await add.innerText()).match(/\d+/)[0]), plan: await dialog.getByRole('img', { name: /^Plan of / }).count() }
+    else { await dialog.getByRole('button', { name: 'Cancel' }).click(); await page.waitForTimeout(200) }
+  }
+  if (!found) throw new Error('no empty room that Auto-furnish is offered for')
+  await add.click(); await page.waitForTimeout(500)
+  const closed = (await dialog.count()) === 0
+  const toast = (await page.getByRole('status').filter({ hasText: /^Added \d+ pieces?\./ }).innerText()).split('\n')[0] // (the first line: the second is the toast's close button)
+  const told = toast === (found.n === 1 ? 'Added 1 piece. Undo to take it back.' : `Added ${found.n} pieces. Undo to take them back.`)
+  const listed = (await pieces()) === found.n
+  await page.waitForTimeout(1000) // (past the autosave's delay)
+  const rooms = await page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null')?.rooms ?? [])
+  const room = rooms.find((r) => r.name === found.name && (r.furniture?.length ?? 0) === found.n)
+  const inside = Boolean(room) && room.furniture.every((f) => {
+    const turned = Math.abs(Math.sin(((f.rotation ?? 0) * Math.PI) / 180)) > 0.5 // (a quarter turn swaps a piece's width and depth about its centre)
+    const [w, d] = turned ? [f.depth, f.width] : [f.width, f.depth]
+    const cx = f.x + f.width / 2, cy = f.y + f.depth / 2
+    return cx - w / 2 >= -0.01 && cy - d / 2 >= -0.01 && cx + w / 2 <= room.width + 0.01 && cy + d / 2 <= room.height + 0.01
+  })
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(500)
+  const undone = (await pieces()) === 0
+  await page.waitForTimeout(800)
+  await page.evaluate(() => localStorage.removeItem('homevision:autosave'))
+  await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  if (!(found.n > 0 && found.plan === 1 && closed && told && listed && inside && undone)) throw new Error(JSON.stringify({ ...found, closed, toast, listed, inside, undone }))
+  return `${found.name}: ${found.n} pieces added from a dialog with a plan, all inside the room, and one Ctrl+Z took them all back`
+})
 await step('a custom item is added by name and size and written on the plan, a car is put outside the house, and a person for scale can be switched off', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
   await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
