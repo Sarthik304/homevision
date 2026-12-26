@@ -81,7 +81,7 @@ describe('the furniture catalogue', () => {
       expect(preset.model.length).toBeGreaterThan(0)
       expect(preset.model.length).toBeLessThanOrEqual(16) // (cheap to draw)
       preset.model.forEach((part) => {
-        expect(['box', 'cyl']).toContain(part.s)
+        expect(['box', 'cyl', 'cone', 'sph']).toContain(part.s)
         expect(PART_COLOR_KEYS).toContain(part.c)
         ;['w', 'h', 'd'].forEach((key) => expect(part[key]).toBeGreaterThan(0))
         expect(Math.abs(part.x) + part.w / 2).toBeLessThanOrEqual(0.5 + 0.03)

@@ -917,7 +917,7 @@ export default function HouseViewer() {
       {furniturePicker && (
         <PopupCard x={furniturePicker.x} y={furniturePicker.y} width={furniturePopupWidth} color={color} zIndex={10}>
           <PopupHeader title="Add furniture" onClose={closeFurniturePicker} color={color} />
-          <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} />
+          <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} room={rooms.find((r) => r.id === furniturePicker.roomId) ?? null} />
         </PopupCard>
       )}
     </div>

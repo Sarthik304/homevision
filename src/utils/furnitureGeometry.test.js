@@ -48,4 +48,12 @@ describe('resizeFurnitureCorner', () => {
     expect(result.x).toBe(0)
     expect(result.y).toBe(0)
   })
+
+  it('keeps a piece inside the limits it is given instead of the room, for a car or a tree', () => {
+    const outside = { left: -40, top: -40, right: 50, bottom: 48 }
+    expect(resizeFurnitureCorner(item, 'br', 20, 15, 10, 8, outside)).toEqual({ x: 2, y: 2, width: 18, depth: 13 })
+    expect(resizeFurnitureCorner(item, 'br', 20, 15, 10, 8)).toEqual({ x: 2, y: 2, width: 8, depth: 6 }) // (the room's own walls without them)
+    expect(resizeFurnitureCorner(item, 'tl', -3, -2, 10, 8, outside)).toEqual({ x: -3, y: -2, width: 7, depth: 5.5 })
+  })
+
 })

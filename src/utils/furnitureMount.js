@@ -26,8 +26,9 @@ export function bottomOf(type, height) {
   return 0
 }
 
-// whether it is in your way on the floor: only pieces standing on it are (you walk under a fan, and past a curtain)
-export const blocksFloor = (type) => mountOf(type) === 'floor'
+// whether it is in your way on the floor: only pieces standing on it are (you walk under a fan, and past a curtain), and not a person
+// for scale, a gate or a tree (`blocks: false` in the catalogue)
+export const blocksFloor = (type) => mountOf(type) === 'floor' && furnitureKind(type)?.blocks !== false
 
 // drawn dashed on the plan, the way a plan shows what is above the cut
 export const isOverhead = (type, height) => bottomOf(type, height) >= OVERHEAD_FROM

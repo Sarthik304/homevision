@@ -1,4 +1,4 @@
-// Pan/zoom that frames every room (and any stair standing outside the house, and the plot when there is one) in the 2D editor's canvas
+// Pan/zoom that frames every room (and any stair or car, tree or gate standing outside the house, and the plot when there is one) in the 2D editor's canvas
 // (framework-free, unit-testable).
 import { houseBounds } from './houseBounds'
 
@@ -9,7 +9,7 @@ const PLOT_LABEL_REACH = 26 // px above the plot's top line the plot's size labe
 export function fitView(rooms, size, { sceneScale, padding, minZoom, maxZoom, margin = 40, plot = null }) {
   if ((rooms.length === 0 && !plot) || size.width <= 0 || size.height <= 0) return { scale: 1, x: 0, y: 0 }
 
-  const box = houseBounds(rooms, plot)
+  const box = houseBounds(rooms, plot, true)
   const minX = box.minX * sceneScale + padding
   const maxX = box.maxX * sceneScale + padding
   const minY = box.minY * sceneScale + padding

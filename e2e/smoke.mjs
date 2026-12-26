@@ -283,6 +283,43 @@ await step('the furniture list can be searched: "fan" finds the ceiling fan, whi
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
   return all > 7 && found.length === 1 && found[0] === 'Add Ceiling fan' && drawn && empty && back ? `${all} things to add; "fan" finds only the ceiling fan, drawn dashed; "xyz" says nothing matches and Show everything brings the ${all} back` : false
 })
+await step('a custom item is added by name and size and written on the plan, a car is put outside the house, and a person for scale can be switched off', async () => {
+  await page.goto(BASE); await page.waitForTimeout(2500)
+  await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
+  const labels = () => page.evaluate(() => window.Konva.stages[0].find('.furniture-label').map((t) => t.text())) // (only the names written on custom items)
+  const dashesOf = (fill) => page.evaluate((fill) => window.Konva.stages[0].find('Rect').filter((r) => r.draggable() && r.fill() === fill).map((r) => r.dash()), fill)
+  const kept = async () => { await page.waitForTimeout(1000); return page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null')?.rooms ?? []) } // (past the autosave's delay)
+  const before = (await labels()).length
+  await page.getByRole('button', { name: 'Add Custom item' }).click()
+  const form = page.getByRole('form', { name: 'Custom item' })
+  await form.getByRole('button', { name: 'Add to the room' }).click(); await page.waitForTimeout(200)
+  const said = (await form.getByRole('alert').innerText()).includes('Give it a name')
+  const nothing = (await labels()).length === before // (a form that is not filled in adds nothing)
+  await form.getByLabel('Name').fill('Zed couch')
+  await form.getByLabel(/^Width/).fill('7'); await form.getByLabel(/^Depth/).fill('3'); await form.getByLabel(/^Height/).fill('2.8')
+  await form.getByRole('button', { name: 'Add to the room' }).click(); await page.waitForTimeout(400)
+  const written = (await labels()).filter((t) => t === 'Zed couch').length === 1 && (await labels()).length === before + 1
+  const search = page.getByRole('searchbox', { name: 'Search furniture' })
+  await search.fill('car'); await page.getByRole('button', { name: 'Add Car', exact: true }).click(); await page.waitForTimeout(600)
+  await search.fill('adult'); await page.getByRole('button', { name: 'Add Adult', exact: true }).click(); await page.waitForTimeout(400)
+  const shown = await dashesOf('#e07a5f') // (a person is drawn dashed, as a piece that is only there to judge sizes by)
+  const people = page.getByRole('checkbox', { name: /Show people on the plan/ })
+  await search.fill('')
+  await people.uncheck(); await page.waitForTimeout(300)
+  const hidden = (await dashesOf('#e07a5f')).length === 0
+  await people.check(); await page.waitForTimeout(300)
+  const back = (await dashesOf('#e07a5f')).length === shown.length
+  const rooms = await kept() // (the sample home has no turned rooms: a car "outside" is lower than the lowest wall)
+  const car = rooms.flatMap((r) => (r.furniture ?? []).map((f) => ({ ...f, absoluteTop: r.y + f.y }))).find((f) => f.type === 'car')
+  const lowestWall = Math.max(...rooms.filter((r) => (r.level ?? 0) === 0).map((r) => r.y + r.height))
+  const couch = rooms.flatMap((r) => r.furniture ?? []).find((f) => f.label === 'Zed couch')
+  const outside = Boolean(car) && car.absoluteTop > lowestWall
+  const sized = Boolean(couch) && Math.abs(couch.width - 7 * 0.3048) < 0.01 && Math.abs(couch.height - 2.8 * 0.3048) < 0.01 && couch.type === 'custom'
+  await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:hide-people') })
+  await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  if (!(said && nothing && written && shown.length >= 1 && shown.every((d) => d?.length > 0) && hidden && back && outside && sized)) throw new Error(JSON.stringify({ said, nothing, written, shown, hidden, back, outside, sized }))
+  return 'a form with nothing in it adds nothing; "Zed couch" (7 x 3 ft) is written on the plan at the size typed; the car is below the lowest wall; a person is dashed and goes away and comes back with the switch'
+})
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
   const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))

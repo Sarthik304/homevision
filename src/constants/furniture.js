@@ -1,4 +1,5 @@
 import { FITTINGS } from './furnitureFittings'
+import { EXTRAS } from './furnitureExtras'
 
 // The furniture catalogue: each preset is what the sidebar and the 3D view's "add furniture" picker offer.
 //   type, label, width, depth, height, color  what a placed piece is made from (metres)
@@ -9,8 +10,12 @@ import { FITTINGS } from './furnitureFittings'
 //   plan, model                               how it is drawn in 2D and built in 3D: 'plain' / 'box' (and 'sofa', 'lego-bed')
 //                                             for the first pieces, which are one coloured box, or a list of shapes
 //                                             (see furnitureFittings.js for the vocabulary)
+//   outside, figure, blocks, custom           (optional, see furnitureExtras.js) `outside`: a car, tree or gate that is not held inside its
+//                                             room and stands on the ground; `figure`: a person for scale; `blocks: false`: something you
+//                                             can walk through, which is never in the way of a door; `custom`: the box you give a name and
+//                                             a size to
 // Pieces already in a saved design only keep type, label and size: what else they are is looked up here by `type`.
-export const FURNITURE_CATEGORIES = ['Living & dining', 'Bedroom', 'Kitchen & utility', 'Bathroom', 'Pooja & decor', 'Lights, fans & AC']
+export const FURNITURE_CATEGORIES = ['Your own', 'Living & dining', 'Bedroom', 'Kitchen & utility', 'Bathroom', 'Pooja & decor', 'Lights, fans & AC', 'Outside', 'People for scale']
 
 // the first pieces: plain coloured boxes, just enough to preview room layout/scale (the sample home and the ready-made homes use these)
 const BASIC = [
@@ -23,7 +28,7 @@ const BASIC = [
   { type: 'wardrobe', label: 'Wardrobe', width: 1.2, depth: 0.6, height: 2.0, color: '#6d6875', category: 'Bedroom', keywords: ['almirah', 'cupboard', 'closet', 'cabinet', 'storage', 'bedroom'], plan: 'plain', model: 'box' },
 ]
 
-export const FURNITURE_PRESETS = [...BASIC, ...FITTINGS]
+export const FURNITURE_PRESETS = [...BASIC, ...FITTINGS, ...EXTRAS]
 
 const BY_TYPE = new Map(FURNITURE_PRESETS.map((preset) => [preset.type, preset]))
 

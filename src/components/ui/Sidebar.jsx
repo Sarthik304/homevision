@@ -1166,6 +1166,7 @@ export default function Sidebar() {
               onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
               color={color}
               unit={unit}
+              room={selectedRoom}
             />
 
             {(selectedRoom.furniture ?? []).length > 0 && (

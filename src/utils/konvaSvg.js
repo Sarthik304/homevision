@@ -4,7 +4,9 @@
 // It only needs the few things a Konva node can say about itself (class, visibility, name, children, the transform from its
 // own corner to the layer's, its paint), so it is tested with plain stand-ins. Every shape comes out in the layer's own
 // coordinates (a metre is SCALE pixels), with its transform written as one matrix. Only the shapes the plan uses are
-// understood: rectangles, lines (open or closed), circles and arrows; anything else is left out.
+// understood: rectangles, lines (open or closed), circles, arrows and the name on a custom item's box; anything else is left out.
+
+export const FURNITURE_LABEL = 'furniture-label' // the name of the Konva text that is a custom item's name
 
 const round = (value, places = 3) => String(Math.round(value * 10 ** places) / 10 ** places)
 export const escapeXml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c])
@@ -80,6 +82,15 @@ function shapeToSvg(node, root, opacity) {
     return read(node, 'closed')
       ? `<polygon points="${pointList(flat)}"${look(node)}${matrixOf(node, root)}${extra}/>`
       : `<polyline points="${pointList(flat)}"${look(node, { filled: false })}${matrixOf(node, root)}${extra}/>`
+  }
+  if (kind === 'Text' && String(read(node, 'name') ?? '').split(/\s+/).includes(FURNITURE_LABEL)) {
+    // (only the name on a custom item's box: centred in the box the text is given, in the one font; other text on the plan is written by the drawing itself)
+    const text = read(node, 'text')
+    if (!text) return ''
+    const width = read(node, 'width') ?? 0
+    const height = read(node, 'height') ?? 0
+    const fill = paintOf(read(node, 'fill'))
+    return `<text x="${round(width / 2)}" y="${round(height / 2)}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="bold" font-size="${round(read(node, 'fontSize') ?? 12)}" fill="${escapeXml(fill)}"${matrixOf(node, root)}${extra}>${escapeXml(text)}</text>`
   }
   if (kind === 'Arrow') {
     const flat = read(node, 'points') ?? []

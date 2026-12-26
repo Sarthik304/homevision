@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import FurnitureCatalog from './FurnitureCatalog'
 import { FURNITURE_CATEGORIES, FURNITURE_PRESETS } from '../../constants/furniture'
 import { getColors } from '../../theme'
+import usePeopleStore from '../../store/usePeopleStore'
 
 const color = getColors(false)
 const show = (props) => render(<FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={() => {}} color={color} unit="m" {...props} />)
@@ -154,5 +155,66 @@ describe('searching the furniture list from the keyboard', () => {
   it('keeps typing for the editor: the box is a text field, so the plan\'s shortcuts leave it alone', () => {
     show()
     expect(box().tagName).toBe('INPUT')
+  })
+})
+
+describe('the custom item, outside pieces and people for scale', () => {
+  it('lists them in their own groups, and does not add the custom item until it has a name and a size', () => {
+    const onAdd = vi.fn()
+    show({ onAdd })
+    ;['Your own', 'Outside', 'People for scale'].forEach((name) => expect(screen.getByRole('group', { name })).toBeInTheDocument())
+    expect(within(screen.getByRole('group', { name: 'Outside' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(
+      expect.arrayContaining(['Add Car', 'Add Tree', 'Add Gate', 'Add Compound wall'])
+    )
+    expect(within(screen.getByRole('group', { name: 'People for scale' })).getByRole('button', { name: 'Add Child' })).toHaveTextContent('1.1m tall')
+    fireEvent.click(screen.getByRole('button', { name: 'Add Custom item' }))
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(screen.getByRole('form', { name: 'Custom item' })).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
+  it('hands over the custom item once it is filled in, then shows the list again', () => {
+    const onAdd = vi.fn()
+    show({ onAdd })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Custom item' }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Baby cot' } })
+    fireEvent.change(screen.getByLabelText(/^Width/), { target: { value: '0.7' } })
+    fireEvent.change(screen.getByLabelText(/^Depth/), { target: { value: '1.3' } })
+    fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: '0.9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the room' }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ type: 'custom', label: 'Baby cot', width: 0.7, depth: 1.3, height: 0.9 }))
+    expect(screen.getByRole('searchbox', { name: 'Search furniture' })).toBeInTheDocument()
+  })
+
+  it('goes back to the list from the form without adding anything', () => {
+    const onAdd = vi.fn()
+    show({ onAdd })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Custom item' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(screen.getByRole('searchbox')).toBeInTheDocument()
+  })
+
+  it('finds the custom item, a car and a person by the words people would use', () => {
+    show()
+    type('my own size')
+    expect(cards().map((b) => b.getAttribute('aria-label'))).toEqual(['Add Custom item'])
+    type('parking')
+    expect(cards().map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Add Car', 'Add Two-wheeler']))
+    type('person')
+    expect(cards().map((b) => b.getAttribute('aria-label'))).toEqual(['Add Adult', 'Add Tall adult', 'Add Child'])
+  })
+
+  it('has a switch for people, which is on, and which a person added brings back on', () => {
+    const onAdd = vi.fn()
+    show({ onAdd })
+    const people = screen.getByRole('checkbox', { name: /Show people/ })
+    expect(people).toBeChecked()
+    fireEvent.click(people)
+    expect(people).not.toBeChecked()
+    expect(usePeopleStore.getState().showPeople).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Adult' }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ type: 'person-adult' }))
+    expect(usePeopleStore.getState().showPeople).toBe(true)
   })
 })

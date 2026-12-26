@@ -2,6 +2,7 @@
 // Framework-free for unit testing. Geometry is kept in metres whatever unit the plan shows (see units.js).
 import { METERS_PER_FOOT } from './units'
 import { tidy } from './snapGrid'
+import { holdPiece } from './furnitureOutside'
 
 const INCH = METERS_PER_FOOT / 12
 
@@ -58,9 +59,9 @@ export function planNudge(state, key, { shift = false, unit = 'ft', gridMetres =
     const item = room?.furniture.find((f) => f.id === selectedFurnitureId)
     if (item) {
       const [dx, dy] = inRoomDirections(direction, room.rotation ?? 0)
-      const clamp = (value, size, extent) => Math.min(Math.max(0, value), Math.max(0, extent - size))
-      const x = clamp(tidy(item.x + dx * step), item.width, room.width) // (furniture just moves: it is not put on the grid)
-      const y = clamp(tidy(item.y + dy * step), item.depth, room.height)
+      // (furniture just moves: it is not put on the grid; kept inside the room, unless it is a car, a tree or the like)
+      const kept = holdPiece(item.type, room, tidy(item.x + dx * step), tidy(item.y + dy * step), item.width, item.depth)
+      const { x, y } = kept
       return { kind: 'furniture', roomId: room.id, furnitureId: item.id, x, y, same: x === item.x && y === item.y }
     }
   }

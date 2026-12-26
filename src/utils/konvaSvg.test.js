@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeXml, konvaToSvg } from './konvaSvg'
+import { FURNITURE_LABEL, escapeXml, konvaToSvg } from './konvaSvg'
 
 // plain stand-ins for Konva nodes: only what konvaSvg asks a node about
 const identity = [1, 0, 0, 1, 0, 0]
@@ -130,6 +130,13 @@ describe('konvaToSvg', () => {
 
   it('leaves out shapes it does not know', () => {
     expect(konvaToSvg(layer([shape('Text', { text: 'hello' }), shape('Image', {})]))).toEqual([])
+  })
+
+  it('writes the name on a custom item as text in the middle of its box, and nothing else that is text', () => {
+    const name = shape('Text', { name: FURNITURE_LABEL, text: 'Our <sofa>', width: 80, height: 18, fontSize: 9, fill: '#111' }, [1, 0, 0, 1, 40, 60])
+    expect(konvaToSvg(layer([name, shape('Text', { name: 'other', text: 'hello' })]))).toEqual([
+      '<text x="40" y="9" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="bold" font-size="9" fill="#111" transform="matrix(1 0 0 1 40 60)">Our &lt;sofa&gt;</text>',
+    ])
   })
 
   it('works from a group as well as a layer', () => {

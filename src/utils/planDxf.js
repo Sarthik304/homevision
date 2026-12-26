@@ -23,6 +23,7 @@ import { levelCount, levelName, roomsOnLevel } from '../constants/levels'
 import { isDoorless } from '../constants/openings'
 import { DISCLAIMER } from '../constants/disclaimer'
 import { houseExtent, roomExtent } from './dimensionLines'
+import { isFigure } from './furnitureOutside'
 import { cleanPlot, plotBox, plotLabelText, withPlotExtent } from './plot'
 import { WALL_THICKNESS, getRoomWallLayout, halfAt } from './wallGeometry'
 import { isPlannable } from './wallPlan'
@@ -398,6 +399,7 @@ function floorGeometry(floor) {
     // furniture: each piece's footprint, turned about its middle
     ;(room.furniture ?? []).forEach((item) => {
       if (![item.x, item.y, item.width, item.depth].every(isNumber)) return
+      if (isFigure(item.type)) return // (people for scale are an aid for looking at the plan, not part of the building)
       const angle = (((isNumber(item.rotation) ? item.rotation : 0) % 360) * Math.PI) / 180
       const cx = item.x + item.width / 2
       const cy = item.y + item.depth / 2

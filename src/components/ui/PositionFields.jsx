@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useHouseStore from '../../store/useHouseStore'
 import useGridStore from '../../store/useGridStore'
 import { MAX_COORD } from '../../utils/sanitizeRooms'
+import { isOutside, pieceRange } from '../../utils/furnitureOutside'
 import { gridStepMetres } from '../../utils/snapGrid'
 import { nudgeSteps } from '../../utils/nudge'
 import { parseTypedLength, showPosition } from '../../utils/typedLength'
@@ -157,12 +158,13 @@ export function RoomPositionFields({ room, unit, color, fieldLabel, inputStyle }
 
 // where a piece of furniture stands in its room: how far its top-left corner is from the room's left and top walls, kept inside the room
 export function FurniturePositionFields({ item, room, unit, color, fieldLabel, inputStyle, onChange }) {
+  const range = pieceRange(item.type, room, item.width, item.depth) // (a car or a tree may stand outside the room: a number below zero is past its wall)
   return (
     <div>
       <PositionGrid
         fields={[
-          { key: 'x', label: 'From left wall', aria: 'Distance from the left wall', value: item.x, min: 0, max: Math.max(0, room.width - item.width) },
-          { key: 'y', label: 'From top wall', aria: 'Distance from the top wall', value: item.y, min: 0, max: Math.max(0, room.height - item.depth) },
+          { key: 'x', label: 'From left wall', aria: 'Distance from the left wall', value: item.x, min: range.minX, max: range.maxX },
+          { key: 'y', label: 'From top wall', aria: 'Distance from the top wall', value: item.y, min: range.minY, max: range.maxY },
         ]}
         unit={unit}
         disabled={false}
@@ -172,7 +174,9 @@ export function FurniturePositionFields({ item, room, unit, color, fieldLabel, i
         fieldLabel={fieldLabel}
         inputStyle={inputStyle}
       />
-      <div style={{ fontSize: 11, color: color.muted, marginTop: 4, lineHeight: 1.35 }}>Kept inside the room.</div>
+      <div style={{ fontSize: 11, color: color.muted, marginTop: 4, lineHeight: 1.35 }}>
+        {isOutside(item.type) ? 'Can stand outside the room: a number below zero is past its wall.' : 'Kept inside the room.'}
+      </div>
     </div>
   )
 }

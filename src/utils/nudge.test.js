@@ -140,4 +140,14 @@ describe('stepWords', () => {
     expect(stepWords(0.25, 'm')).toBe('25 cm')
     expect(stepWords(1, 'm')).toBe('1 m')
   })
+
+  it('lets a car or a tree be nudged out through the wall of its room, but not a long way off', () => {
+    const car = { id: 'c1', type: 'car', label: 'Car', x: 0, y: 0.5, width: 4.4, depth: 1.8, height: 1.5 }
+    const selected = state([room({ furniture: [car] })], { selectedFurnitureId: 'c1' })
+    expect(planNudge(selected, 'ArrowLeft', { unit: 'm', shift: true }).x).toBe(-0.1)
+    expect(planNudge(selected, 'ArrowDown', { unit: 'm', shift: true }).y).toBe(0.6)
+    const far = state([room({ furniture: [{ ...car, x: -40 }] })], { selectedFurnitureId: 'c1' })
+    expect(planNudge(far, 'ArrowLeft', { unit: 'm', shift: true }).same).toBe(true)
+  })
+
 })

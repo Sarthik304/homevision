@@ -164,4 +164,27 @@ describe('sanitizeRooms', () => {
     const many = Array.from({ length: 300 }, (_, i) => bare({ id: i }))
     expect(sanitizeRooms(many)).toHaveLength(200)
   })
+
+  it('keeps a custom item with the name it was given, and a car standing far outside its room, as saved', () => {
+    const furniture = [
+      { id: 'c1', type: 'custom', label: 'Our sofa', x: 0.5, y: 0.5, width: 2.1, depth: 0.95, height: 0.85, color: '#b8c0cc', rotation: 90 },
+      { id: 'c2', type: 'car', label: 'Car', x: -3, y: 9.5, width: 4.4, depth: 1.8, height: 1.5, color: '#6c8ead', rotation: 0 },
+    ]
+    expect(sanitizeRooms([bare({ furniture })])[0].furniture).toEqual(furniture)
+  })
+
+  it('mends the name, the kind and the colour of a piece of furniture that has none or a damaged one, and keeps a name to its length', () => {
+    const [room] = sanitizeRooms([
+      bare({
+        furniture: [
+          { id: 'a', type: 'custom', label: 42, x: 0, y: 0, width: 1, depth: 1, height: 1, color: 'url(javascript:1)', rotation: 0 },
+          { id: 'b', type: { evil: true }, label: 'x'.repeat(500), x: 0, y: 0, width: 1, depth: 1, height: 1, rotation: 0 },
+        ],
+      }),
+    ])
+    expect(room.furniture[0]).toMatchObject({ label: 'Furniture', color: '#b8c0cc' })
+    expect(room.furniture[1]).toMatchObject({ type: 'item', color: '#b8c0cc' })
+    expect(room.furniture[1].label).toHaveLength(80)
+  })
+
 })

@@ -9,7 +9,10 @@ import { faceDepthAt, faceStretch, facingStretches, farFaceDepth, getRoomWallLay
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { furnitureKind } from '../../constants/furniture'
 import { bottomOf, mountOf } from '../../utils/furnitureMount'
+import { holdPiece, isFigure, isOutside } from '../../utils/furnitureOutside'
+import usePeopleStore from '../../store/usePeopleStore'
 import FurnitureParts from './FurnitureParts'
+import BoxLabel from './BoxLabel'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
 import { DOOR_LEAF_HEIGHT, NO_HINGE, leafPlacement, ownedDoors, ownedWindows } from '../../utils/doorLeaf'
@@ -212,6 +215,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
   const duplicateFurniture = useHouseStore((s) => s.duplicateFurniture)
   const unit = useHouseStore((s) => s.unit)
   const darkMode = useHouseStore((s) => s.darkMode)
+  const showPeople = usePeopleStore((s) => s.showPeople)
   const color = getColors(darkMode)
   const groupRef = useRef(null)
   const dragRef = useRef(null)
@@ -225,10 +229,13 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
 
   const isSofa = item.type === 'sofa' || item.type === 'lego-sofa'
   const isLegoBed = item.type === 'lego-bed'
-  const parts = furnitureKind(item.type)?.model // (a catalogue piece built from simple parts; the first pieces are drawn by hand below)
+  const kind = furnitureKind(item.type)
+  const parts = kind?.model // (a catalogue piece built from simple parts; the first pieces are drawn by hand below)
   // a piece fixed to a wall or hung from the ceiling is lifted this far off the floor (0 for one standing on it)
   const mounted = mountOf(item.type) !== 'floor'
   const lift = bottomOf(item.type, item.height)
+  // a car or a tree stands on the ground, whichever floor the room it is kept with is on
+  const ground = isOutside(item.type) ? -levelElevation(levelOf(room)) : 0
   const baseX = item.x + item.width / 2 - room.width / 2
   const baseZ = item.y + item.depth / 2 - room.height / 2
 
@@ -278,8 +285,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
     if (!local) return
     const rawX = dragRef.current.startX + (local.x - dragRef.current.grabX)
     const rawY = dragRef.current.startY + (local.z - dragRef.current.grabZ)
-    const x = Math.min(Math.max(0, rawX), Math.max(0, room.width - item.width))
-    const y = Math.min(Math.max(0, rawY), Math.max(0, room.height - item.depth))
+    const { x, y } = holdPiece(item.type, room, rawX, rawY, item.width, item.depth) // (kept inside the room, unless it is a car or a tree)
     if (groupRef.current) {
       groupRef.current.position.x = x + item.width / 2 - room.width / 2
       groupRef.current.position.z = y + item.depth / 2 - room.height / 2
@@ -342,11 +348,12 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
 
   // with the walls cut down to see in, what is fixed up above the cut would hang in mid-air, so it is left out
   if (mounted && lift + item.height > wallTopFor(cut) + 0.001) return null
+  if (!showPeople && isFigure(item.type)) return null // (people for scale are switched off)
 
   return (
     <group
       ref={groupRef}
-      position={[baseX, lift, baseZ]}
+      position={[baseX, lift + ground, baseZ]}
       rotation={[0, -((item.rotation ?? 0) * Math.PI) / 180, 0]}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={handlePointerDown}
@@ -366,6 +373,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
           <meshStandardMaterial color={item.color} />
         </mesh>
       )}
+      {kind?.custom && <BoxLabel text={item.label} width={item.width} depth={item.depth} height={item.height} />}
       {isSelected && (
         <mesh position={[0, item.height / 2, 0]} raycast={() => null}>
           <boxGeometry args={[item.width, item.height, item.depth]} />

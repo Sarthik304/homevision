@@ -41,4 +41,13 @@ describe('houseBounds', () => {
     expect(houseBounds(rooms).maxY).toBe(9) // that stair (x 18-19, y 5-9) is inside the first room's span
     expect(houseBounds(rooms)).toMatchObject({ minX: 2, maxX: 23 })
   })
+
+  it('takes in a car or a tree standing outside the house only when asked to, and the plan view asks', () => {
+    const car = { id: 'c', type: 'car', x: 0, y: 9, width: 4.4, depth: 1.8, height: 1.5, rotation: 0 } // room y 1-9, so this is house y 10-11.8
+    const rooms = [room({ furniture: [car, { id: 's', type: 'sofa', x: 1, y: 1, width: 2, depth: 1, height: 1, rotation: 0 }] })]
+    expect(houseBounds(rooms)).toEqual({ minX: 2, maxX: 8, minY: 1, maxY: 9 })
+    expect(houseBounds(rooms, null, true).maxY).toBeCloseTo(11.8)
+    expect(houseBounds(rooms, null, true).minX).toBe(2)
+  })
+
 })

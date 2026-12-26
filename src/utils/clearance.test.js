@@ -129,4 +129,16 @@ describe('the homes we hand people', () => {
   it.each(TEMPLATE_CARDS.map((c) => c.key))('the %s home has nothing in front of a door', (key) => {
     buildTemplate(key).forEach((r) => expect([r.name, [...furnitureInTheWay(r).keys()]]).toEqual([r.name, []]))
   })
+
+describe('people for scale, and things you walk through', () => {
+  it('are not in the way of a door, though a sofa in the same place is', () => {
+    const r = room({ doors: [door('top', 0.5)] })
+    const at = (type) => ({ ...piece(1.5, 0.1, 1, 0.4), type })
+    expect(furnitureInTheWay({ ...r, furniture: [at('sofa')] }).size).toBe(1)
+    expect(furnitureInTheWay({ ...r, furniture: [at('person-adult')] }).size).toBe(0)
+    expect(furnitureInTheWay({ ...r, furniture: [at('gate')] }).size).toBe(0)
+    expect(furnitureInTheWay({ ...r, furniture: [at('custom')] }).size).toBe(1)
+  })
+})
+
 })

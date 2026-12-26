@@ -409,6 +409,13 @@ describe('stairs and furniture', () => {
     expect(turned.top - turned.bottom).toBeCloseTo(2000, 3)
     expect((flat.left + flat.right) / 2).toBeCloseTo((turned.left + turned.right) / 2, 3) // turned about its middle
   })
+
+  it('leaves out the people for scale, which are an aid for looking at the plan, and draws a car like any piece', () => {
+    const piece = (id, type) => ({ id, type, x: 1, y: 1, width: 1, depth: 1, height: 1, rotation: 0 })
+    const file = dxfOf([room({ furniture: [piece('p', 'person-adult'), piece('c', 'car'), piece('s', 'sofa')] })])
+    expect(onLayer(file, 'FURNITURE', 'POLYLINE')).toHaveLength(2)
+  })
+
 })
 
 describe('writing', () => {

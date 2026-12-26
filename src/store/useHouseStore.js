@@ -7,6 +7,8 @@ import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../consta
 import { nextId } from '../utils/id'
 import { newPartitionThickness, newRoomThickness, withPlanThickness, withRoomThickness } from '../utils/wallThickness'
 import { placeMounted } from '../utils/furnitureMount'
+import { groundRoom, holdPiece, isOutside, outsideSpot } from '../utils/furnitureOutside'
+import useToastStore from './useToastStore'
 import { isPlainRect } from '../utils/roomAdjacency'
 import { resyncSharedOpenings, updateSharedOpening, withSharedOpening, withoutOpening } from '../utils/sharedOpenings'
 import { clearAutosave, readAutosave } from '../utils/autosave'
@@ -714,7 +716,24 @@ const useHouseStore = create((set, get) => ({
 
   // drops a furniture preset in the room — centered by default, or centered on `at` (room-local
   // meters, clamped inside the room) when given, e.g. where the floor was double-clicked in 3D
-  addFurniture: (roomId, preset, at) =>
+  addFurniture: (roomId, preset, at) => {
+    const { rooms, plot, activeView } = get()
+    const target = rooms.find((room) => room.id === roomId)
+    if (target && isOutside(preset.type)) {
+      // a car, tree or gate stands outside, on the ground: it is kept with a ground-floor room and put in a row just below the house
+      // (wherever a 3D double-click was; the 2D plan is re-framed so that it is in sight)
+      const owner = groundRoom(rooms, target) ?? target
+      const { type, label, width, depth, height, color } = preset
+      const spot = outsideSpot(rooms, owner, { width, depth }, plot)
+      set((state) => ({
+        rooms: editList(state.rooms, owner.id, 'furniture', append({ id: nextId(), type, label, x: spot.x, y: spot.y, width, depth, height, color, rotation: spot.rotation })),
+        ...(activeView === '2d' ? { layoutVersion: state.layoutVersion + 1 } : {}),
+      }))
+      useToastStore.getState().show(
+        owner.id === target.id ? `${label} put just outside the house. Drag it where you want it.` : `${label} stands on the ground, so it was put on the ground floor, just outside the house. Switch to the ground floor to see it.`
+      )
+      return
+    }
     set((state) => ({
       rooms: state.rooms.map((room) => {
         if (room.id !== roomId) return room
@@ -735,7 +754,8 @@ const useHouseStore = create((set, get) => ({
           ],
         }
       }),
-    })),
+    }))
+  },
 
   // a copy of a piece of furniture a hand's width along, so it does not hide the original (the other way when the
   // original is at the room's far edge), kept inside the room, and selected; returns the copy's id (null if there is no such piece)
@@ -750,7 +770,10 @@ const useHouseStore = create((set, get) => ({
           return forward !== at ? forward : Math.max(0, at - DUPLICATE_OFFSET)
         }
         copyId = nextId()
-        const copy = { ...original, id: copyId, x: nudged(original.x, original.width, room.width), y: nudged(original.y, original.depth, room.height) }
+        // (an outside piece is not held in the room, so its copy simply lands a hand's width along)
+        const copy = isOutside(original.type)
+          ? { ...original, id: copyId, ...holdPiece(original.type, room, original.x + DUPLICATE_OFFSET, original.y + DUPLICATE_OFFSET, original.width, original.depth) }
+          : { ...original, id: copyId, x: nudged(original.x, original.width, room.width), y: nudged(original.y, original.depth, room.height) }
         return { ...room, furniture: [...room.furniture, copy] }
       }),
       ...(copyId ? { selectedFurnitureId: copyId, selectedInteriorWallId: null, selectedBoundaryWallKey: null } : {}),

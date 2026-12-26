@@ -78,10 +78,15 @@ function cleanInteriorWall(wall) {
   }
 }
 
+// a piece of furniture; its name (a custom item's is typed by the person) and colour are kept to text and a colour, as an old piece may
+// have had neither
 function cleanFurniture(item) {
   return {
     ...item,
     id: idOr(item.id),
+    ...(typeof item.type === 'string' && item.type.length <= MAX_NAME_LENGTH ? {} : { type: 'item' }),
+    label: typeof item.label === 'string' ? item.label.slice(0, MAX_NAME_LENGTH) : 'Furniture',
+    color: colorOr(item.color, '#b8c0cc'),
     x: numberIn(item.x, -MAX_COORD, MAX_COORD, 0),
     y: numberIn(item.y, -MAX_COORD, MAX_COORD, 0),
     width: numberIn(item.width, 0.05, MAX_SIZE, 1),

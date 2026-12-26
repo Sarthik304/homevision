@@ -6,9 +6,10 @@
 // footprint (0 to 1 across and down, the top edge being the back), so the drawing stretches when the piece is resized:
 //   { k: 'rect', x, y, w, h, fill? }  { k: 'circle', x, y, r, fill? } (r is a fraction of the shorter side)  { k: 'line', pts, closed?, fill? }
 //   `fill` is 'light' or 'dark' (a see-through white or black); without one the shape is just an outline.
-// 3D: `model` is a list of simple boxes and cylinders, again as fractions: x and z from -0.5 to 0.5 across the footprint (z towards
-//   the front), y from 0 (the piece's underside) to 1 (its top), each part given by its centre and size:
-//   { s: 'box' | 'cyl', x, y, z, w, h, d, c, ry? }  (a cylinder stands upright, or lies along z when `ax` is 'z'; `ry` turns it, in degrees)
+// 3D: `model` is a list of simple boxes, cylinders, cones and spheres, again as fractions: x and z from -0.5 to 0.5 across the
+//   footprint (z towards the front), y from 0 (the piece's underside) to 1 (its top), each part given by its centre and size:
+//   { s: 'box' | 'cyl' | 'cone' | 'sph', x, y, z, w, h, d, c, ry? }  (a cylinder or cone stands upright, a cylinder lies along z when `ax`
+//   is 'z', a sphere is stretched to fit its box; `ry` turns it, in degrees)
 //   `c` is 'body' (the piece's own colour), 'dim' (a shade darker), 'pale' (lighter), 'glow' (a lit surface) or a key of PART_COLORS.
 // The helpers below let each piece be written in metres, from its default size.
 
@@ -23,6 +24,10 @@ export const PART_COLORS = {
   blue: '#3a86ff',
   red: '#d62828',
   cream: '#f2e3c4',
+  green: '#4f8a3c',
+  skin: '#e0b48f',
+  brick: '#b5654a',
+  tyre: '#1d1d20',
 }
 // every name a part's colour may be (the test walks the catalogue against this)
 export const PART_COLOR_KEYS = ['body', 'dim', 'pale', 'glow', ...Object.keys(PART_COLORS)]
@@ -45,6 +50,8 @@ function modeler(w, h, d) {
   return {
     box: (x, y, z, c = 'body', ry = 0) => part('box', x, y, z, c, ry ? { ry } : {}),
     cyl: (x, y, z, c = 'body', ax = 'y') => part('cyl', x, y, z, c, ax === 'y' ? {} : { ax }),
+    cone: (x, y, z, c = 'body') => part('cone', x, y, z, c, {}),
+    sph: (x, y, z, c = 'body') => part('sph', x, y, z, c, {}),
   }
 }
 
@@ -66,7 +73,7 @@ function planner(w, d) {
 }
 
 // one catalogue entry: its sizes, and the 2D drawing and 3D model written from them
-function fitting(entry, plan, model) {
+export function fitting(entry, plan, model) {
   const { width, height, depth } = entry
   return { ...entry, plan: plan(planner(width, depth)), model: model(modeler(width, height, depth)) }
 }

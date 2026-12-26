@@ -7,6 +7,7 @@
 // 1:N on paper (the smallest round N from 1:50 up at which it fits an A4 sheet laid on its side). So a measurement taken off the
 // drawing, times N, is the real one — and the scale bar says the same in the unit the plan is shown in.
 import { houseExtent } from './dimensionLines'
+import { withOutsideExtent } from './furnitureOutside'
 import { PLOT_COLORS, plotArea, plotLabelText, withPlotExtent } from './plot'
 import { planAnnotations } from './planSheet'
 import { ARROW, northText, scaleBar } from './planKey'
@@ -107,7 +108,7 @@ function compassSvg(cx, cy, radius, north, { text: ink, muted }) {
 // -> { svg, scale: N (the drawing is 1:N), widthMm, heightMm }
 // `shapes`: the plan's own shapes as SVG elements in plan pixels (konvaToSvg); `rooms`: the rooms on this floor
 export function planSvg({ rooms, shapes, unit, north, plot = null, darkMode = false, title, colors }) {
-  const extent = withPlotExtent(houseExtent(rooms), plot) // (the plot is part of what is drawn, so it is framed too)
+  const extent = withOutsideExtent(withPlotExtent(houseExtent(rooms), plot), rooms) // (the plot, and a car or tree standing outside, are part of what is drawn, so they are framed too)
   const toPx = (metres) => metres * SCALE + PADDING
   const left = toPx(extent.left)
   const top = toPx(extent.top)

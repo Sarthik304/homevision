@@ -25,7 +25,10 @@ import { resizeFurnitureCorner } from '../../utils/furnitureGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { furnitureKind } from '../../constants/furniture'
 import { isOverhead, thinPieceHitStroke } from '../../utils/furnitureMount'
+import { OUTSIDE_REACH, holdPiece, isFigure, isOutside } from '../../utils/furnitureOutside'
+import usePeopleStore from '../../store/usePeopleStore'
 import FurniturePlanArt from './FurniturePlanArt'
+import FurnitureLabel from './FurnitureLabel'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
 import { fitView } from '../../utils/viewFit'
@@ -684,14 +687,17 @@ function RoomFurniture({
   onRotateMove,
   onRotateEnd,
 }) {
-  // (what hangs from the ceiling or is fixed high on a wall is drawn last, over the rest, and dashed, the way a plan shows what is above the cut)
-  const items = [...(room.furniture ?? [])].sort((a, b) => Number(isOverhead(a.type, a.height)) - Number(isOverhead(b.type, b.height)))
+  const showPeople = usePeopleStore((s) => s.showPeople)
+  // (what hangs from the ceiling or is fixed high on a wall is drawn last, over the rest, and dashed, the way a plan shows what is above the cut;
+  // so are the people for scale, which are only there to judge sizes by, and are left out when they are switched off)
+  const onTop = (item) => isOverhead(item.type, item.height) || isFigure(item.type)
+  const items = (room.furniture ?? []).filter((item) => showPeople || !isFigure(item.type)).sort((a, b) => Number(onTop(a)) - Number(onTop(b)))
   const inTheWay = furnitureInTheWay(room) // (pieces standing in front of a door are outlined in red, dashed)
 
   return items.map((item) => {
     const kind = furnitureKind(item.type)
     const art = Array.isArray(kind?.plan) ? kind.plan : null
-    const overhead = isOverhead(item.type, item.height)
+    const overhead = onTop(item)
     const isSelected = item.id === selectedFurnitureId
     const blocksDoor = inTheWay.has(item.id)
     const pixelX = item.x * SCALE
@@ -715,8 +721,7 @@ function RoomFurniture({
       // the top-left item.x/y this store field and every other consumer expects
       const rawX = e.target.x() / SCALE - item.width / 2
       const rawY = e.target.y() / SCALE - item.depth / 2
-      const x = Math.min(Math.max(0, rawX), Math.max(0, room.width - item.width))
-      const y = Math.min(Math.max(0, rawY), Math.max(0, room.height - item.depth))
+      const { x, y } = holdPiece(item.type, room, rawX, rawY, item.width, item.depth) // (inside the room, unless it is a car, a tree, a gate…)
       e.target.x(x * SCALE + pixelW / 2)
       e.target.y(y * SCALE + pixelD / 2)
       e.target.getParent()?.findOne('.furniture-art')?.position({ x: x * SCALE + pixelW / 2, y: y * SCALE + pixelD / 2 }) // (its drawing goes along with it)
@@ -763,6 +768,7 @@ function RoomFurniture({
         />
 
         {art && <FurniturePlanArt plan={art} x={centerX} y={centerY} width={pixelW} height={pixelD} rotation={rotationDeg} stroke={color.text} />}
+        {kind?.custom && <FurnitureLabel text={item.label} x={centerX} y={centerY} width={pixelW} height={pixelD} rotation={rotationDeg} fill={color.text} halo={color.bg} />}
 
         {isSelected &&
           FURNITURE_CORNERS.map((corner) => {
@@ -1526,7 +1532,8 @@ export default function FloorPlanEditor() {
     const raw = rotateAround(e.target.x() + HANDLE_SIZE / 2, e.target.y() + HANDLE_SIZE / 2, centerX, centerY, -rotationDeg)
     const pointerX = raw.x / SCALE
     const pointerY = raw.y / SCALE
-    const rect = resizeFurnitureCorner(item, corner, pointerX, pointerY, room.width, room.height)
+    const outside = isOutside(item.type) // (a car or a tree is not held inside the room)
+    const rect = resizeFurnitureCorner(item, corner, pointerX, pointerY, room.width, room.height, outside ? { left: -OUTSIDE_REACH, top: -OUTSIDE_REACH, right: room.width + OUTSIDE_REACH, bottom: room.height + OUTSIDE_REACH } : undefined)
 
     const newCenterX = (rect.x + rect.width / 2) * SCALE
     const newCenterY = (rect.y + rect.depth / 2) * SCALE

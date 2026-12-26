@@ -3,6 +3,8 @@ import { radius } from '../../theme'
 import { formatLength } from '../../utils/units'
 import { FURNITURE_CATEGORIES } from '../../constants/furniture'
 import { groupFurniture, searchFurniture, searchWords } from '../../utils/furnitureSearch'
+import usePeopleStore from '../../store/usePeopleStore'
+import CustomItemForm from './CustomItemForm'
 import { popupInputStyle } from './uiStyles'
 
 // furniture presets as little catalogue cards (colour swatch, name, footprint) instead of bare
@@ -11,6 +13,7 @@ import { popupInputStyle } from './uiStyles'
 // one the pieces are listed by group (living room, bedroom, kitchen…).
 
 const MOUNT_NOTE = { wall: 'On the wall', ceiling: 'On the ceiling' }
+const GROUP_NOTE = { Outside: 'They stand on the ground, beyond the walls.', 'People for scale': 'To judge how big a room or a door is.' }
 const SHOWN_QUERY = 30 // characters of what was typed that the "nothing matches" note repeats
 
 function Card({ preset, onAdd, color, unit }) {
@@ -49,8 +52,11 @@ function Card({ preset, onAdd, color, unit }) {
         <span style={{ fontSize: 12, fontWeight: 700 }}>{preset.label}</span>
       </span>
       <span style={{ fontSize: 10, color: color.muted }}>
-        {formatLength(preset.width, unit)} × {formatLength(preset.depth, unit)}
-        {MOUNT_NOTE[preset.mount] ? ` · ${MOUNT_NOTE[preset.mount]}` : ''}
+        {preset.custom
+          ? 'Type its name and size'
+          : preset.figure
+            ? `${formatLength(preset.height, unit)} tall`
+            : `${formatLength(preset.width, unit)} × ${formatLength(preset.depth, unit)}${MOUNT_NOTE[preset.mount] ? ` · ${MOUNT_NOTE[preset.mount]}` : ''}`}
       </span>
     </button>
   )
@@ -58,8 +64,22 @@ function Card({ preset, onAdd, color, unit }) {
 
 const grid = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }
 
-export default function FurnitureCatalog({ presets, onAdd, color, unit }) {
+// a switch for the people figures: they are part of the plan, so hiding them only stops them being drawn (and being in what is saved from the drawing)
+function PeopleSwitch({ color }) {
+  const showPeople = usePeopleStore((s) => s.showPeople)
+  const setShowPeople = usePeopleStore((s) => s.setShowPeople)
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: color.text, cursor: 'pointer' }}>
+      <input type="checkbox" checked={showPeople} onChange={(e) => setShowPeople(e.target.checked)} />
+      Show people on the plan and in 3D
+    </label>
+  )
+}
+
+// `room` ({ width, height }, optional) is the room a piece will go in: a custom item bigger than it says so
+export default function FurnitureCatalog({ presets, onAdd, color, unit, room = null }) {
   const [query, setQuery] = useState('')
+  const [customOpen, setCustomOpen] = useState(false)
   const rootRef = useRef(null)
   const inputRef = useRef(null)
   const searching = searchWords(query).length > 0
@@ -69,6 +89,13 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit }) {
   const clear = () => {
     setQuery('')
     inputRef.current?.focus()
+  }
+
+  // a card: the custom item opens its form; a person is shown again if people were switched off, so that it can be seen
+  const pick = (preset) => {
+    if (preset.custom) return setCustomOpen(true)
+    if (preset.figure) usePeopleStore.getState().setShowPeople(true)
+    onAdd(preset)
   }
 
   const onKeyDown = (e) => {
@@ -88,6 +115,23 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit }) {
   }
 
   const typed = query.trim().length > SHOWN_QUERY ? `${query.trim().slice(0, SHOWN_QUERY)}…` : query.trim()
+
+  if (customOpen) {
+    return (
+      <div ref={rootRef} data-roomy>
+        <CustomItemForm
+          unit={unit}
+          color={color}
+          room={room}
+          onCancel={() => setCustomOpen(false)}
+          onAdd={(item) => {
+            setCustomOpen(false)
+            onAdd(item)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div ref={rootRef} data-roomy style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -158,7 +202,7 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit }) {
           </div>
           <div style={grid}>
             {results.map((preset) => (
-              <Card key={preset.type} preset={preset} onAdd={onAdd} color={color} unit={unit} />
+              <Card key={preset.type} preset={preset} onAdd={pick} color={color} unit={unit} />
             ))}
           </div>
         </>
@@ -168,9 +212,11 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit }) {
         groups.map(({ category, items }) => (
           <div key={category} role="group" aria-label={category} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: color.muted, letterSpacing: 0.3 }}>{category}</div>
+            {GROUP_NOTE[category] && <div style={{ fontSize: 11, color: color.muted, marginTop: -2 }}>{GROUP_NOTE[category]}</div>}
+            {category === 'People for scale' && <PeopleSwitch color={color} />}
             <div style={grid}>
               {items.map((preset) => (
-                <Card key={preset.type} preset={preset} onAdd={onAdd} color={color} unit={unit} />
+                <Card key={preset.type} preset={preset} onAdd={pick} color={color} unit={unit} />
               ))}
             </div>
           </div>
