@@ -25,6 +25,16 @@ describe('makePlanLink and unpackPlan', () => {
     expect((await unpackPlan(packedOf(unset.url))).north).toBeNull()
   })
 
+  it('carries the plot, with north and the cut height beside it, and no plot when none is set', async () => {
+    const plot = { x: -1.5, y: 0, width: 9.144, height: 12.192 }
+    const marked = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, plot }, BASE)
+    expect((await unpackPlan(packedOf(marked.url))).plot).toEqual(plot)
+    const all = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, north: 40, cutHeight: 0.5, plot }, BASE)
+    expect(await unpackPlan(packedOf(all.url))).toMatchObject({ north: 40, cutHeight: 0.5, plot })
+    const none = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS }, BASE)
+    expect((await unpackPlan(packedOf(none.url))).plot).toBeNull()
+  })
+
   it('carries how far the walls are lowered in 3D, and nothing when they are full height', async () => {
     const cut = await makePlanLink({ name: 'Our flat', rooms: INITIAL_ROOMS, cutHeight: 1.2 }, BASE)
     expect((await unpackPlan(packedOf(cut.url))).cutHeight).toBe(1.2)

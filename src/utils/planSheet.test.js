@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DISCLAIMER } from '../constants/disclaimer'
 import { escapeHtml, formatArea, planAnnotations, roomArea, roomSummary, sheetHtml } from './planSheet'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { plotSummary } from './plot'
 
 const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 4, height: 3, shape: 'rect', ...extra })
 
@@ -120,6 +121,28 @@ describe('sheetHtml', () => {
 
   it('prints the totals once, at the end of the table, not at the foot of every page', () => {
     expect(html).toMatch(/tfoot \{ display: table-row-group/)
+  })
+
+  it('adds the plot lines under the area ones when there is a plot: its area, what the ground floor covers, the open space, and any room over the line', () => {
+    const rooms = [room({ x: 3.7 })]
+    const land = plotSummary(rooms, { x: 0, y: 0, width: 7.4, height: 6 }, 'm')
+    const withPlot = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: roomSummary(rooms, 'm'), background: '#fff', text: '#000', plot: land })
+    expect(withPlot).toContain('Plot area')
+    expect(withPlot).toContain('44.4 m²')
+    expect(withPlot).toContain('Built-up on the ground floor')
+    expect(withPlot).toContain('Open space outside')
+    expect(withPlot).toContain('Note: Hall is outside the plot by 0.3 m.')
+    expect(withPlot.indexOf('Plot area')).toBeGreaterThan(withPlot.indexOf('Built-up area'))
+    expect(withPlot.indexOf('Open space outside')).toBeLessThan(withPlot.indexOf('</table>'))
+    const without = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: roomSummary(rooms, 'm'), background: '#fff', text: '#000' })
+    expect(without).not.toContain('Plot area')
+    expect(without).not.toContain('Open space')
+  })
+
+  it('writes what a plot row says so it cannot add to the page', () => {
+    const html = sheetHtml({ title: 'T', dateText: 'd', imageUrl: 'x', summary: roomSummary([room()], 'm'), background: '#fff', text: '#000', plot: { rows: [{ label: '<b>Plot</b>', value: '1 <i>m</i>', note: '"x"' }], warnings: ['<script>1</script>'] } })
+    expect(html).not.toContain('<script>1</script>')
+    expect(html).toContain('&lt;b&gt;Plot&lt;/b&gt; — &quot;x&quot;')
   })
 
   it('adds the carpet and built-up lines under the total, when the summary has them', () => {

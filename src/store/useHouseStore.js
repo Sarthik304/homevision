@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { DEFAULT_L_WALLS } from '../constants/lshape'
 import { INITIAL_ROOMS, INITIAL_VIEW_CENTER } from '../constants/initialLayout'
-import { buildTemplate } from '../constants/templates'
+import { buildTemplate, templatePlot } from '../constants/templates'
 import { ROOM_KINDS, kindSize, uniqueRoomName } from '../constants/roomKinds'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
@@ -13,6 +13,7 @@ import { clearAutosave, readAutosave } from '../utils/autosave'
 import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
 import { cleanCutHeight } from '../utils/cutaway'
+import { blankPlot, cleanPlot, samePlot } from '../utils/plot'
 import { tidyRooms } from '../utils/tidyRooms'
 import { joinMessage, joinRooms as joinRoomsIn, splitMessage, splitRoom as splitRoomIn } from '../utils/roomSplitMerge'
 import { clampStair, newStair } from '../utils/stairs'
@@ -275,6 +276,7 @@ const useHouseStore = create((set, get) => ({
   dimensionLines: saved?.dimensionLines ?? false, // measure the house, and the walls of the selected rooms, on the 2D plan
   north: saved?.north ?? null, // which way north points: whole degrees clockwise from the top of the plan, or null until the person says (see utils/planKey.js)
   cutHeight: saved?.cutHeight ?? null, // how far the walls are lowered in the 3D view (dollhouse cutaway), in metres above each floor, or null for full walls (see utils/cutaway.js)
+  plot: saved?.plot ?? null, // the land the house stands on: { x, y, width, height } in metres on the plan, or null until one is set (see utils/plot.js)
   unit: saved?.unit ?? 'ft', // display unit only, see utils/units.js UNIT_OPTIONS — geometry is always stored in meters (the starting plan is drawn in feet)
   viewCenter: INITIAL_VIEW_CENTER, // 2D viewport center; new rooms/floors spawn here
 
@@ -287,6 +289,13 @@ const useHouseStore = create((set, get) => ({
   setNorth: (degrees) => set({ north: cleanNorth(degrees) }),
 
   setCutHeight: (metres) => set({ cutHeight: cleanCutHeight(metres) }),
+
+  setPlot: (plot) =>
+    set((state) => {
+      const next = cleanPlot(plot)
+      if (samePlot(next, state.plot)) return {} // (the same plot again changes nothing, so it is not "unsaved" and is not written to the browser again)
+      return !state.plot && next ? { plot: next, layoutVersion: state.layoutVersion + 1 } : { plot: next } // (a first plot re-frames the plan and the 3D view round it; changing its size does not move the view)
+    }),
 
   setLightTone: (tone) => {
     if (isLightTone(tone)) set({ lightTone: tone })
@@ -333,15 +342,15 @@ const useHouseStore = create((set, get) => ({
   setActiveView: (view) => set({ activeView: view }),
   setWalking: (walking) => set({ walking }),
 
-  // replaces the whole house with a loaded design, resetting selection (and putting north and the 3D cut height where that design had them)
-  loadRooms: (rooms, north = null, cutHeight = null) => {
-    set((state) => ({ rooms, north: cleanNorth(north), cutHeight: cleanCutHeight(cutHeight), activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
+  // replaces the whole house with a loaded design, resetting selection (and putting north, the 3D cut height and the plot where that design had them)
+  loadRooms: (rooms, north = null, cutHeight = null, plot = null) => {
+    set((state) => ({ rooms, north: cleanNorth(north), cutHeight: cleanCutHeight(cutHeight), plot: cleanPlot(plot), activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
   },
 
-  // an empty plot, forgetting the saved copy in this browser
+  // an empty plot (with a plot boundary of the usual size round the middle of the view), forgetting the saved copy in this browser
   startBlank: () => {
-    get().loadRooms([])
+    get().loadRooms([], null, null, blankPlot(get().unit, INITIAL_VIEW_CENTER))
     set({ viewCenter: INITIAL_VIEW_CENTER })
     clearAutosave()
   },
@@ -350,7 +359,7 @@ const useHouseStore = create((set, get) => ({
   startTemplate: (key) => {
     const rooms = buildTemplate(key)
     if (!rooms) return false
-    get().loadRooms(rooms)
+    get().loadRooms(rooms, null, null, templatePlot(key))
     set({ viewCenter: { x: Math.max(...rooms.map((r) => r.x + r.width)) / 2, y: Math.max(...rooms.map((r) => r.y + r.height)) / 2 } })
     clearAutosave()
     return true

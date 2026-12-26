@@ -19,6 +19,7 @@ import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
 import RoomJoinSplit, { JoinSelectedPair } from './RoomJoinSplit'
 import AreaSummary from './AreaSummary'
+import PlotCard from './PlotCard'
 import WallThickness, { RoomWallThickness } from './WallThickness'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
@@ -457,16 +458,17 @@ const selectSidebarState = (s) => ({
   darkMode: s.darkMode,
   unit: s.unit,
   activeView: s.activeView,
+  plot: s.plot,
 })
 
 export default function Sidebar() {
-  const { rooms, selectedRoomId, selectedBoundaryWallKey, selectedInteriorWallId, activeLevel, darkMode, unit, activeView } = useHouseStore(useShallow(selectSidebarState))
+  const { rooms, selectedRoomId, selectedBoundaryWallKey, selectedInteriorWallId, activeLevel, darkMode, unit, activeView, plot } = useHouseStore(useShallow(selectSidebarState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
-    removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness,
+    removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
   } = useHouseStore.getState()
   const interiorWallActions = { updateInteriorWall, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
@@ -846,7 +848,9 @@ export default function Sidebar() {
 
         <WallThickness rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
 
-        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} />
+        <PlotCard rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
+
+        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
       </div>
 
       {selectedRoom && (

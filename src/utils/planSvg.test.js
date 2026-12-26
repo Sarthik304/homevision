@@ -138,6 +138,60 @@ describe('planSvg', () => {
   })
 })
 
+describe('the plot in the drawing', () => {
+  const plot = { x: -2, y: -1.5, width: 9.144, height: 6 } // a 30 ft wide plot, round the 4 x 3 m room
+  const unitsOf = (viewBox) => viewBox.split(' ').map(Number)
+
+  it('has no plot layer, and is the same drawing as before, when there is no plot', () => {
+    const doc = parse(make().svg)
+    expect(doc.querySelector('#plot')).toBeNull()
+    expect(make({ plot: null }).svg).toBe(make().svg)
+    expect(make().svg).not.toMatch(/plot/i)
+  })
+
+  it('draws the plot as its own layer under the plan: a dashed line, a tint and its size', () => {
+    const doc = parse(make({ plot, unit: 'ft' }).svg)
+    expect(doc.querySelector('parsererror')).toBeNull()
+    const layer = doc.querySelector('#plot')
+    expect(layer).not.toBeNull()
+    expect(layer.getAttribute('data-plot-metres')).toBe('-2,-1.5,9.144,6')
+    expect(layer.getAttribute('data-plot-area-m2')).toBe('54.86')
+    const outline = [...layer.querySelectorAll('rect')].find((r) => r.getAttribute('stroke-dasharray'))
+    expect(outline.getAttribute('width')).toBe(String(9.144 * SCALE))
+    expect(outline.getAttribute('height')).toBe(String(6 * SCALE))
+    expect(outline.getAttribute('fill')).toBe('none')
+    expect([...layer.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['Plot 30 × 19.7 ft'])
+    // it is drawn before the rooms, so the rooms are on top of its tint
+    const order = [...doc.documentElement.querySelectorAll('#plot, #plan')].map((n) => n.id)
+    expect(order).toEqual(['plot', 'plan'])
+  })
+
+  it('writes its size in the unit the plan is shown in', () => {
+    expect([...parse(make({ plot, unit: 'm' }).svg).querySelectorAll('#plot text')].map((t) => t.textContent)).toEqual(['Plot 9.1 × 6 m'])
+  })
+
+  it('frames the plot too, even where it reaches past the rooms, and still fits the page', () => {
+    const plain = make()
+    const withPlot = make({ plot: { x: -10, y: -10, width: 40, height: 30 } })
+    const [, , plainWidth] = unitsOf(parse(plain.svg).documentElement.getAttribute('viewBox'))
+    const [, , bigWidth] = unitsOf(parse(withPlot.svg).documentElement.getAttribute('viewBox'))
+    expect(bigWidth).toBeGreaterThan(plainWidth)
+    expect(withPlot.widthMm).toBeLessThanOrEqual(277)
+    expect(withPlot.heightMm).toBeLessThanOrEqual(190)
+    expect(withPlot.scale).toBeGreaterThan(plain.scale)
+  })
+
+  it('says in the description what the dashed line is', () => {
+    expect(parse(make({ plot, unit: 'ft' }).svg).querySelector('#plan-desc').textContent).toMatch(/dashed green line \(layer "plot"\) is the plot: 30 × 19.7 ft/)
+  })
+
+  it('is drawn in the light colours on a dark page too', () => {
+    const light = parse(make({ plot }).svg).querySelector('#plot rect[stroke-dasharray]').getAttribute('stroke')
+    const dark = parse(make({ plot, darkMode: true }).svg).querySelector('#plot rect[stroke-dasharray]').getAttribute('stroke')
+    expect(light).not.toBe(dark)
+  })
+})
+
 describe('planSvgName', () => {
   it('turns a name into a file name', () => {
     expect(planSvgName('My floor plan')).toBe('my-floor-plan.svg')

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import StartOverModal from './StartOverModal'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -11,7 +11,7 @@ import { getColors } from '../../theme'
 const color = getColors(false)
 
 beforeEach(() => {
-  useHouseStore.setState({ rooms: INITIAL_ROOMS })
+  useHouseStore.setState({ rooms: INITIAL_ROOMS, plot: null, unit: 'ft' })
   useAuthStore.setState({ user: null })
   useDesignsStore.setState({ activeDesignId: null, activeDesignName: null, savedRooms: null })
 })
@@ -25,6 +25,26 @@ describe('StartOverModal', () => {
     expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /The sample home/ })).toBeInTheDocument()
     expect(screen.getByText(/Designs saved to your account are not touched/)).toBeInTheDocument()
+  })
+
+  it('says the blank plan comes with a plot of the usual size, in the unit of the plan', () => {
+    show()
+    expect(screen.getByText(/An empty plot, 30 × 40 ft to start with/)).toBeInTheDocument()
+    cleanup()
+    useHouseStore.setState({ unit: 'm' })
+    show()
+    expect(screen.getByText(/An empty plot, 9 × 12 m to start with/)).toBeInTheDocument()
+  })
+
+  it('counts the plot as part of what is saved: a plot set since the last save is lost by starting over', () => {
+    useAuthStore.setState({ user: { id: 'u1' } })
+    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Mine', savedRooms: INITIAL_ROOMS, savedNorth: null, savedCutHeight: null, savedPlot: null })
+    show()
+    expect(screen.getByText(/saved in your account as “Mine”/)).toBeInTheDocument()
+    cleanup()
+    useHouseStore.setState({ plot: { x: 0, y: 0, width: 9, height: 12 } })
+    show()
+    expect(screen.getByText(/Changes since your last save will be lost/)).toBeInTheDocument()
   })
 
   it('starts the choice that is tapped, and only that one', () => {

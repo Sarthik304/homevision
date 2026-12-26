@@ -24,6 +24,18 @@ describe('houseBounds', () => {
     expect(above).toEqual({ minX: 2, maxX: 8, minY: -3, maxY: 9 })
   })
 
+  it('takes in the plot when there is one, and leaves the box alone when there is not', () => {
+    const plot = { x: -3, y: 2, width: 20, height: 4 } // wider than the house, inside it from top to bottom
+    expect(houseBounds([room()], plot)).toEqual({ minX: -3, maxX: 17, minY: 1, maxY: 9 })
+    expect(houseBounds([room()], null)).toEqual(houseBounds([room()]))
+    expect(houseBounds([room()], { x: 3, y: 2, width: 2, height: 2 })).toEqual(houseBounds([room()])) // (a plot inside the house)
+  })
+
+  it('has the plot to show for a plan with no rooms, and nothing with neither', () => {
+    expect(houseBounds([], { x: 1, y: 2, width: 9, height: 12 })).toEqual({ minX: 1, maxX: 10, minY: 2, maxY: 14 })
+    expect(houseBounds([], null)).toBeNull()
+  })
+
   it('takes in a stair belonging to any room', () => {
     const rooms = [room(), room({ id: 2, x: 20, y: 0, width: 3, height: 3, stairs: [stair({ x: -2, y: 5 })] })]
     expect(houseBounds(rooms).maxY).toBe(9) // that stair (x 18-19, y 5-9) is inside the first room's span

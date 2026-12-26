@@ -9,6 +9,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { levelCount } from '../../constants/levels'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
+import { blankPlot, plotSizeText, samePlot } from '../../utils/plot'
 
 // "14 rooms on 2 floors"
 const planText = (rooms) => `${rooms.length} room${rooms.length === 1 ? '' : 's'}${levelCount(rooms) > 1 ? ` on ${levelCount(rooms)} floors` : ''}`
@@ -20,8 +21,10 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   const rooms = useHouseStore((s) => s.rooms)
   const north = useHouseStore((s) => s.north)
   const cutHeight = useHouseStore((s) => s.cutHeight)
+  const plot = useHouseStore((s) => s.plot)
+  const unit = useHouseStore((s) => s.unit)
   const user = useAuthStore((s) => s.user)
-  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight })))
+  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot })))
   const [kept, setKept] = useState(null) // null | 'busy' | 'copied' | 'toobig' | 'failed' | { url } (a link the browser would not copy by itself)
   const linkField = useRef(null)
   useEffect(() => {
@@ -40,7 +43,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
           `This replaces your plan (${planText(rooms)}) and clears undo.`,
           !user
             ? 'It is kept only in this browser, so it will be gone.'
-            : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight
+            : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight && samePlot(savedPlot, plot)
               ? `It is saved in your account${activeDesignName ? ` as “${activeDesignName}”` : ''}, so you can open it again.`
               : activeDesignId
                 ? 'Changes since your last save will be lost.'
@@ -51,7 +54,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
     setKept('busy')
     let url = null
     try {
-      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms, north, cutHeight }, `${window.location.origin}${window.location.pathname}`)
+      const made = await makePlanLink({ name: activeDesignName || 'My plan', rooms, north, cutHeight, plot }, `${window.location.origin}${window.location.pathname}`)
       url = made?.url ?? null
       if (!url) return setKept('toobig')
     } catch {
@@ -106,7 +109,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button className="pixel-btn" onClick={onBlank} style={choice}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>A blank plan</span>
-          <span style={{ fontSize: 12, color: color.muted }}>An empty plot: add your own rooms one by one.</span>
+          <span style={{ fontSize: 12, color: color.muted }}>An empty plot, {plotSizeText(blankPlot(unit), unit)} to start with (you can change it): add your own rooms one by one.</span>
         </button>
         <button className="pixel-btn" onClick={() => setView('homes')} style={choice}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>A ready-made home</span>

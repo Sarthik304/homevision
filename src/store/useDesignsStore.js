@@ -35,6 +35,7 @@ const useDesignsStore = create((set, get) => ({
   savedRooms: null, // the rooms as last saved or opened: the plan is "unsaved" once the house is no longer this
   savedNorth: null, // ...and north as it was then (null: not set)
   savedCutHeight: null, // ...and the 3D cut height (null: full walls)
+  savedPlot: null, // ...and the plot (null: none)
   deletingAllDesigns: false,
   designsError: null,
   activeDesignId: null,
@@ -146,8 +147,8 @@ const useDesignsStore = create((set, get) => ({
   saveDesign: async (userId, name, { asCopy = false } = {}) => {
     if (!supabase || !userId) return false
     set({ savingDesign: true, designsError: null })
-    const { rooms, north, cutHeight } = useHouseStore.getState()
-    const stored = toStoredPlan(rooms, north, cutHeight)
+    const { rooms, north, cutHeight, plot } = useHouseStore.getState()
+    const stored = toStoredPlan(rooms, north, cutHeight, plot)
     const activeDesignId = asCopy ? null : get().activeDesignId
 
     const { data, error } = activeDesignId
@@ -164,7 +165,7 @@ const useDesignsStore = create((set, get) => ({
           .single()
 
     if (!error) {
-      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, savedAt: Date.now(), savedRooms: rooms, savedNorth: north, savedCutHeight: cutHeight })
+      set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, savedAt: Date.now(), savedRooms: rooms, savedNorth: north, savedCutHeight: cutHeight, savedPlot: plot })
       get().fetchDesigns(userId)
     }
     set({ savingDesign: false, designsError: error?.message ?? null, saveError: error?.message ?? null })
@@ -217,9 +218,9 @@ const useDesignsStore = create((set, get) => ({
       set({ designsError: DAMAGED_DESIGN })
       return false
     }
-    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight)
-    const { rooms, north, cutHeight } = useHouseStore.getState()
-    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, saveError: null, savedAt: null, savedRooms: rooms, savedNorth: north, savedCutHeight: cutHeight })
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight, plan.plot)
+    const { rooms, north, cutHeight, plot } = useHouseStore.getState()
+    set({ activeDesignId: data.id, activeDesignName: data.name, sharedDesign: null, saveError: null, savedAt: null, savedRooms: rooms, savedNorth: north, savedCutHeight: cutHeight, savedPlot: plot })
     return true
   },
 
@@ -262,7 +263,7 @@ const useDesignsStore = create((set, get) => ({
       set({ sharedDesignError: "This design isn't available — its link may have expired, been turned off, or the design been deleted." })
       return false
     }
-    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight)
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight, plan.plot)
     set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: data.id, name: data.name } })
     return true
   },
@@ -278,15 +279,15 @@ const useDesignsStore = create((set, get) => ({
       set({ sharedDesignError: error.message })
       return false
     }
-    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight)
+    useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight, plan.plot)
     set({ activeDesignId: null, activeDesignName: null, savedAt: null, savedRooms: null, sharedDesign: { id: null, name: plan.name } })
     return true
   },
 
   // a plan from a file the person saved themselves (see utils/planFile.js): it is their own work, so unlike a shared one it is
   // kept in this browser as they edit, and a save keeps its name; it belongs to no saved design until it is saved
-  openPlanFile: ({ name, rooms, north = null, cutHeight = null }) => {
-    useHouseStore.getState().loadRooms(rooms, north, cutHeight)
+  openPlanFile: ({ name, rooms, north = null, cutHeight = null, plot = null }) => {
+    useHouseStore.getState().loadRooms(rooms, north, cutHeight, plot)
     set({ activeDesignId: null, activeDesignName: name, sharedDesign: null, sharedDesignError: null, saveError: null, savedAt: null, savedRooms: null })
   },
 

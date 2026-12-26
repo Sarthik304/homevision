@@ -12,7 +12,7 @@ const row = (name, rooms, updated_at = '2026-12-01T09:30:00Z') => ({ id: name, n
 describe('designsFileData', () => {
   const sample = row('Sample home', INITIAL_ROOMS)
   const twoBhk = buildTemplate('2bhk') // (made once: each call gives its doors and windows new ids)
-  const withNorthAndCut = row('Plan B', toStoredPlan(twoBhk, 40, 1.2), '2026-12-20T18:00:00Z')
+  const withNorthAndCut = row('Plan B', toStoredPlan(twoBhk, 40, 1.2, { x: 0, y: 0, width: 9.144, height: 12.192 }), '2026-12-20T18:00:00Z')
 
   it('says what it is and whose it is, and counts the designs', () => {
     const data = designsFileData({ email: 'a@b.com', designs: [sample, withNorthAndCut], unit: 'ft' }, NOW)
@@ -23,9 +23,9 @@ describe('designsFileData', () => {
 
   it('writes each design as a plan file: name, rooms, units, north, cut height, and when it was last edited', () => {
     const [first, second] = designsFileData({ email: 'a@b.com', designs: [sample, withNorthAndCut], unit: 'ft' }, NOW).designs
-    expect(first).toMatchObject({ format: 'homevision-plan', name: 'Sample home', units: { geometry: 'metres', shownIn: 'ft' }, north: null, cutHeight: null, lastEdited: '2026-12-01T09:30:00Z' })
+    expect(first).toMatchObject({ format: 'homevision-plan', name: 'Sample home', units: { geometry: 'metres', shownIn: 'ft' }, north: null, cutHeight: null, plot: null, lastEdited: '2026-12-01T09:30:00Z' })
     expect(first.rooms).toEqual(INITIAL_ROOMS)
-    expect(second).toMatchObject({ name: 'Plan B', north: 40, cutHeight: 1.2, lastEdited: '2026-12-20T18:00:00Z' })
+    expect(second).toMatchObject({ name: 'Plan B', north: 40, cutHeight: 1.2, plot: { x: 0, y: 0, width: 9.144, height: 12.192 }, lastEdited: '2026-12-20T18:00:00Z' })
     expect(second.rooms).toEqual(twoBhk)
   })
 
@@ -37,7 +37,7 @@ describe('designsFileData', () => {
   it('keeps one entry usable as a plan file of its own: it opens with Open a plan file', () => {
     const [entry] = designsFileData({ email: 'a@b.com', designs: [withNorthAndCut], unit: 'ft' }, NOW).designs
     const back = readPlanFile(JSON.stringify(entry))
-    expect(back).toMatchObject({ name: 'Plan B', unit: 'ft', north: 40, cutHeight: 1.2 })
+    expect(back).toMatchObject({ name: 'Plan B', unit: 'ft', north: 40, cutHeight: 1.2, plot: { x: 0, y: 0, width: 9.144, height: 12.192 } })
     expect(back.rooms).toEqual(twoBhk)
   })
 

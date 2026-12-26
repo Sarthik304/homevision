@@ -2,14 +2,17 @@ import { useMemo, useState } from 'react'
 import { radius } from '../../theme'
 import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { areaText, houseAreas } from '../../utils/areas'
+import { plotSummary } from '../../utils/plot'
 
 const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
 
 // The floor area of the plan: carpet and built-up, for each floor and for the whole home, with how each is worked out
-// and the carpet of each room on the floor being edited. The sums are in utils/areas.js.
-export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHeader }) {
+// and the carpet of each room on the floor being edited. With a plot set, it also says how much land the house covers and how much open space
+// is left outside it. The sums are in utils/areas.js and utils/plot.js.
+export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHeader, plot = null }) {
   const [open, setOpen] = useState(false)
   const areas = useMemo(() => houseAreas(rooms), [rooms])
+  const land = useMemo(() => plotSummary(rooms, plot, unit, areas), [rooms, plot, unit, areas])
   if (rooms.length === 0) return null
 
   const several = levelCount(rooms) > 1
@@ -43,6 +46,22 @@ export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHe
         </tbody>
       </table>
 
+      {land && (
+        <table aria-label="Plot" style={{ width: '100%', borderCollapse: 'collapse', color: color.text, marginTop: 8 }}>
+          <tbody>
+            {land.rows.map((row) => (
+              <tr key={row.key} style={{ borderTop: `1px solid ${color.border}` }}>
+                <th scope="row" style={{ ...cell, textAlign: 'left', fontWeight: row.key === 'open' ? 700 : 500, whiteSpace: 'normal' }}>
+                  {row.label}
+                  {row.note && <span style={{ display: 'block', fontWeight: 400, fontSize: 11, color: color.muted }}>{row.note}</span>}
+                </th>
+                <td style={{ ...cell, fontWeight: row.key === 'open' ? 700 : 400 }}>{row.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
       <button
         className="pixel-btn"
         aria-expanded={open}
@@ -63,6 +82,20 @@ export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHe
           <p style={note}>
             <strong style={{ color: color.text }}>Rooms added up</strong> is each room's width × depth as drawn, from the middle of one wall to the middle of the next, for all floors: {areaText(areas.roomsTotal, unit)}.
           </p>
+          {land && (
+            <>
+              <p style={note}>
+                <strong style={{ color: color.text }}>Plot area</strong> is the size of the land you marked.
+              </p>
+              <p style={note}>
+                <strong style={{ color: color.text }}>Built-up on the ground floor</strong> is what the ground floor covers (its built-up area). Upper floors stand on top of it, so they use no more land. Rooms are measured to the middle of their walls, so a house drawn right up to the plot's edge counts as inside it.
+              </p>
+              <p style={note}>
+                <strong style={{ color: color.text }}>Open space outside</strong> is the plot less that: the land left over for parking, a garden or a path.
+                {land.warnings.length > 0 ? ' Part of the house is outside the plot, so only the part that is inside is taken off.' : ''}
+              </p>
+            </>
+          )}
           <p style={note}>
             Doors and windows are not taken out of the walls, and open areas (no walls) count in full. This measures the drawing; it is not a legal figure, so check it with your architect before quoting it.
           </p>

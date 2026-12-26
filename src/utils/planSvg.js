@@ -7,6 +7,7 @@
 // 1:N on paper (the smallest round N from 1:50 up at which it fits an A4 sheet laid on its side). So a measurement taken off the
 // drawing, times N, is the real one — and the scale bar says the same in the unit the plan is shown in.
 import { houseExtent } from './dimensionLines'
+import { PLOT_COLORS, plotArea, plotLabelText, withPlotExtent } from './plot'
 import { planAnnotations } from './planSheet'
 import { ARROW, northText, scaleBar } from './planKey'
 import { wrapLines } from './footnote'
@@ -66,6 +67,29 @@ function annotationsSvg({ labels, dimensions }, { text: ink, muted, background }
   return out.join('\n')
 }
 
+// the plot, as its own layer under the plan: a dashed line round the land with a light tint, and its size written above the top edge.
+// Written from the plot itself (not from what the screen draws), in the plan's own pixels like the shapes. `unit` is the one the plan is shown in.
+function plotSvg(plot, unit, size, { background }, dark) {
+  const { line, tint, tintOpacity } = dark ? PLOT_COLORS.dark : PLOT_COLORS.light
+  const x = plot.x * SCALE + PADDING
+  const y = plot.y * SCALE + PADDING
+  const width = plot.width * SCALE
+  const height = plot.height * SCALE
+  const label = plotLabelText(plot, unit)
+  const labelWidth = label.length * size * 0.62 + size * 1.2
+  const labelHeight = size * 1.6
+  const middle = x + width / 2
+  const labelY = y - size * 1.5
+  return [
+    `<g id="plot" data-plot-metres="${round(plot.x, 3)},${round(plot.y, 3)},${round(plot.width, 3)},${round(plot.height, 3)}" data-plot-area-m2="${round(plotArea(plot), 2)}">`,
+    `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" fill="${escapeXml(tint)}" fill-opacity="${tintOpacity}" stroke="none"/>`,
+    `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" fill="none" stroke="${escapeXml(line)}" stroke-width="${round(size * 0.16)}" stroke-dasharray="${round(size * 1.1)} ${round(size * 0.7)}"/>`,
+    `<rect x="${round(middle - labelWidth / 2)}" y="${round(labelY - labelHeight / 2)}" width="${round(labelWidth)}" height="${round(labelHeight)}" fill="${escapeXml(background)}" stroke="${escapeXml(line)}" stroke-width="${round(size * 0.08)}"/>`,
+    text(label, middle, labelY + size * 0.35, size, { fill: line, weight: 700 }),
+    '</g>',
+  ].join('')
+}
+
 // the north arrow: a ring, the arrow turned to north, an upright N on the side north is on
 function compassSvg(cx, cy, radius, north, { text: ink, muted }) {
   const radians = (north * Math.PI) / 180
@@ -82,8 +106,8 @@ function compassSvg(cx, cy, radius, north, { text: ink, muted }) {
 
 // -> { svg, scale: N (the drawing is 1:N), widthMm, heightMm }
 // `shapes`: the plan's own shapes as SVG elements in plan pixels (konvaToSvg); `rooms`: the rooms on this floor
-export function planSvg({ rooms, shapes, unit, north, title, colors }) {
-  const extent = houseExtent(rooms)
+export function planSvg({ rooms, shapes, unit, north, plot = null, darkMode = false, title, colors }) {
+  const extent = withPlotExtent(houseExtent(rooms), plot) // (the plot is part of what is drawn, so it is framed too)
   const toPx = (metres) => metres * SCALE + PADDING
   const left = toPx(extent.left)
   const top = toPx(extent.top)
@@ -131,6 +155,7 @@ export function planSvg({ rooms, shapes, unit, north, title, colors }) {
     'One unit in this file is one centimetre of the real plan.',
     `Sizes on the drawing are shown in ${unitName}.`,
     north === null ? 'Which way is north was not set.' : `North: ${northText(north)}, measured clockwise from the top of the drawing.`,
+    ...(plot ? [`The dashed green line (layer "plot") is the plot: ${plotLabelText(plot, unit).replace('Plot ', '')}.`] : []),
     DISCLAIMER,
   ].join(' ')
 
@@ -141,6 +166,7 @@ export function planSvg({ rooms, shapes, unit, north, title, colors }) {
     `<desc id="plan-desc">${escapeXml(description)}</desc>`,
     `<rect width="100%" height="100%" fill="${escapeXml(colors.background)}"/>`,
     `<g transform="scale(${round(CM_PER_PX, 6)}) translate(${round(-x0)} ${round(-y0)})">`,
+    ...(plot ? [plotSvg(plot, unit, size, colors, darkMode)] : []),
     `<g id="plan">`,
     ...shapes,
     '</g>',

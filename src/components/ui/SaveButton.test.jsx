@@ -14,9 +14,9 @@ const ROOMS = [{ id: 1, name: 'Hall' }]
 
 beforeEach(() => {
   saveCurrentDesign.mockReset()
-  useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null })
+  useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null, plot: null })
   useAuthStore.setState({ user: null })
-  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, savedCutHeight: null, saveCurrentDesign })
+  useDesignsStore.setState({ activeDesignId: null, savingDesign: false, saveError: null, savedAt: null, savedRooms: null, savedNorth: null, savedCutHeight: null, savedPlot: null, saveCurrentDesign })
 })
 
 describe('SaveButton signed out', () => {
@@ -71,6 +71,29 @@ describe('SaveButton signed in', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
 
     useHouseStore.setState({ north: 40 })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
+  })
+
+  it('counts marking, changing or taking away the plot as an unsaved change, since it is saved with the design', () => {
+    useDesignsStore.setState({ activeDesignId: 'd1', savedAt: Date.now(), savedRooms: ROOMS, savedPlot: null })
+    useHouseStore.setState({ plot: null })
+    const { rerender } = render(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ plot: { x: 0, y: 0, width: 9, height: 12 } })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
+
+    useDesignsStore.setState({ savedPlot: { x: 0, y: 0, width: 9, height: 12 } }) // (saved: the same plot, though not the same object)
+    useHouseStore.setState({ plot: { x: 0, y: 0, width: 9, height: 12 } })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved/)
+
+    useHouseStore.setState({ plot: { x: 0, y: 0, width: 9, height: 13 } })
+    rerender(<SaveButton color={color} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
+    useHouseStore.setState({ plot: null })
     rerender(<SaveButton color={color} />)
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes')
   })

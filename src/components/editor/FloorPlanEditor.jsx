@@ -38,6 +38,7 @@ import DimensionLines from './DimensionLines'
 import EmptyPlanCard from './EmptyPlanCard'
 import PlanHint from './PlanHint'
 import PlanKey from './PlanKey'
+import PlotBoundary, { PLOT_BOUNDARY, PLOT_LABEL } from './PlotBoundary'
 import RoomFlash from './RoomFlash'
 import GridOptions, { GridIcon } from './GridOptions'
 import { GridLines, GuideLines, SNAP_AID } from './SnapAids'
@@ -62,6 +63,7 @@ import { konvaToSvg } from '../../utils/konvaSvg'
 import { planSvg, planSvgName } from '../../utils/planSvg'
 import { registerSvgSaver } from '../../utils/planExport'
 import { qrPng } from '../../utils/qrCode'
+import { PLOT_COLORS, paintPlotLabel, plotLabelOnPicture, plotSummary } from '../../utils/plot'
 import { isDoorless } from '../../constants/openings'
 import { linkState } from '../../utils/shareExpiry'
 import { shareLinkFor } from '../../utils/shareLink'
@@ -905,10 +907,11 @@ const selectFloorPlanState = (s) => ({
   roomLabels: s.roomLabels,
   dimensionLines: s.dimensionLines,
   north: s.north,
+  plot: s.plot,
 })
 
 export default function FloorPlanEditor() {
-  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels, dimensionLines, north } = useHouseStore(useShallow(selectFloorPlanState))
+  const { allRooms, activeLevel, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, darkMode, unit, roomLabels, dimensionLines, north, plot } = useHouseStore(useShallow(selectFloorPlanState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     updateStairs, selectRoom, updateRoom, moveRoomsTo, toggleRoomSelection, setSelectedRoomIds, selectInteriorWall,
@@ -947,6 +950,7 @@ export default function FloorPlanEditor() {
   shiftHeldRef.current = isShiftHeld
   const stageRef = useRef(null)
   const labelsRef = useRef(null)
+  const plotLabelRef = useRef(null) // the plot's size written on it (the pictures paint their own)
   // where a room being dragged is right now: the room itself only moves in the store when it is let go (so that it
   // can snap and tidy its doorways first), but its name and measurements follow it as it goes
   const [dragPreview, setDragPreview] = useState(null)
@@ -1005,7 +1009,7 @@ export default function FloorPlanEditor() {
     const updateSize = () => setStageSize({ width: el.clientWidth, height: el.clientHeight })
     updateSize()
     // frame the whole house whenever the editor opens, instead of dropping it in the top-left corner
-    const fit = fitView(roomsOnLevel(useHouseStore.getState().rooms, useHouseStore.getState().activeLevel), { width: el.clientWidth, height: el.clientHeight }, fitOptions())
+    const fit = fitView(roomsOnLevel(useHouseStore.getState().rooms, useHouseStore.getState().activeLevel), { width: el.clientWidth, height: el.clientHeight }, { ...fitOptions(), plot: useHouseStore.getState().plot })
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
     const observer = new ResizeObserver(updateSize)
@@ -1894,7 +1898,7 @@ export default function FloorPlanEditor() {
   // pan and zoom (which are put back afterwards), at twice the screen's detail, on the page colour.
   function renderPlanPicture(margin) {
     const stage = stageRef.current
-    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin })
+    const fit = fitView(rooms, stageSize, { ...FIT_OPTIONS, margin, plot })
     const before = { scale: stage.scaleX(), x: stage.x(), y: stage.y() }
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
@@ -1904,10 +1908,12 @@ export default function FloorPlanEditor() {
     aids.forEach((aid) => aid.visible(false))
     labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
     dimensionsRef.current?.visible(false)
+    plotLabelRef.current?.visible(false)
     stage.draw()
     const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
     labelsRef.current?.visible(true)
     dimensionsRef.current?.visible(true)
+    plotLabelRef.current?.visible(true)
     badges.forEach((badge) => badge.visible(true))
     aids.forEach((aid) => aid.visible(true))
     stage.scale({ x: before.scale, y: before.scale })
@@ -1929,6 +1935,12 @@ export default function FloorPlanEditor() {
     return addPlanKey(picture, { pxPerMetre: fit.scale * SCALE * PICTURE_RATIO, unit, north }, { text: color.text, muted: color.muted, background: color.workspace })
   }
 
+  // the plot's size, written under its bottom edge on a picture made by renderPlanPicture
+  function paintPlot(ctx, fit) {
+    const label = plotLabelOnPicture(plot, { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }, unit)
+    paintPlotLabel(ctx, label, { background: color.workspace, line: (darkMode ? PLOT_COLORS.dark : PLOT_COLORS.light).line }, PICTURE_RATIO)
+  }
+
   // downloads the whole plan as a PNG (with each room's name and size on it, and the house's width and depth,
   // when those are showing on the plan)
   function savePlanImage() {
@@ -1939,6 +1951,7 @@ export default function FloorPlanEditor() {
       const { labels, dimensions } = planAnnotations(rooms, view, unit)
       paintAnnotations(ctx, { labels: roomLabels ? labels : [], dimensions: dimensionLines ? dimensions : [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
     }
+    paintPlot(ctx, fit)
     const link = document.createElement('a')
     link.href = addFootnote(withPlanKey(picture, fit), DISCLAIMER, { background: color.workspace, color: color.muted }).toDataURL('image/png')
     link.download = 'homevision-plan.png'
@@ -1957,17 +1970,17 @@ export default function FloorPlanEditor() {
       requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(giveUp), resolve())))
     })
     try {
-      const writtenOnTheDrawing = [labelsRef.current, dimensionsRef.current].filter(Boolean) // (their text is set properly for a drawing, not sized for the screen)
+      const writtenOnTheDrawing = [labelsRef.current, dimensionsRef.current, plotLabelRef.current].filter(Boolean) // (their text is set properly for a drawing, not sized for the screen)
       writtenOnTheDrawing.forEach((node) => node.visible(false))
       let shapes
       try {
-        shapes = stage.getLayers().flatMap((layer) => konvaToSvg(layer, { skip: ['lock-badge', 'editing-aid'] }))
+        shapes = stage.getLayers().flatMap((layer) => konvaToSvg(layer, { skip: ['lock-badge', 'editing-aid', PLOT_BOUNDARY, PLOT_LABEL] }))
       } finally {
         writtenOnTheDrawing.forEach((node) => node.visible(true))
       }
       const name = useDesignsStore.getState().activeDesignName ?? 'My floor plan'
       const title = `${name}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`
-      const { svg } = planSvg({ rooms, shapes, unit, north, title, colors: { text: color.text, muted: color.muted, background: color.workspace } })
+      const { svg } = planSvg({ rooms, shapes, unit, north, plot, darkMode, title, colors: { text: color.text, muted: color.muted, background: color.workspace } })
       const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
       const link = document.createElement('a')
       link.href = url
@@ -2012,6 +2025,7 @@ export default function FloorPlanEditor() {
     const { picture, ctx, fit } = renderPlanPicture(96)
     const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
     paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    paintPlot(ctx, fit)
     const qr = await sharedDesignQr()
     sheet.document.write(
       sheetHtml({
@@ -2019,6 +2033,7 @@ export default function FloorPlanEditor() {
         dateText: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }),
         imageUrl: withPlanKey(picture, fit).toDataURL('image/png'),
         summary: roomSummary(rooms, unit),
+        plot: plotSummary(allRooms, plot, unit),
         background: color.workspace,
         text: color.text,
         qr,
@@ -2032,7 +2047,7 @@ export default function FloorPlanEditor() {
 
   // frames every room in the canvas
   function resetView() {
-    const fit = fitView(rooms, stageSize, fitOptions())
+    const fit = fitView(rooms, stageSize, { ...fitOptions(), plot })
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
   }
@@ -2107,6 +2122,8 @@ export default function FloorPlanEditor() {
               </Group>
             )
           })}
+
+          <PlotBoundary ref={plotLabelRef} plot={plot} unit={unit} zoom={stageScale} color={color} darkMode={darkMode} />
 
           {drawOrder.map((room) => {
             const isSelected = selectedRoomIds.includes(room.id)

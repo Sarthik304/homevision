@@ -1077,3 +1077,96 @@ describe('cutHeight (the dollhouse cutaway in 3D)', () => {
     expect(useHouseStore.getState().canUndo).toBe(false)
   })
 })
+
+describe('plot (the land the house stands on)', () => {
+  const PLOT = { x: -1, y: -1, width: 9.144, height: 12.192 }
+
+  it('is no plot until one is set, and is kept in metres to the millimetre', () => {
+    expect(useHouseStore.getState().plot).toBeNull()
+    useHouseStore.getState().setPlot({ x: 0, y: 0.00049, width: 9.1441, height: 12 })
+    expect(useHouseStore.getState().plot).toEqual({ x: 0, y: 0, width: 9.144, height: 12 })
+  })
+
+  it('keeps the sides to what a plot can be, and takes the plot away for nothing or nonsense', () => {
+    useHouseStore.getState().setPlot({ x: 0, y: 0, width: 0.2, height: 5000 })
+    expect(useHouseStore.getState().plot).toMatchObject({ width: 1, height: 1000 })
+    useHouseStore.getState().setPlot(null)
+    expect(useHouseStore.getState().plot).toBeNull()
+    useHouseStore.getState().setPlot(PLOT)
+    useHouseStore.getState().setPlot('big')
+    expect(useHouseStore.getState().plot).toBeNull()
+  })
+
+  it('does nothing when the same plot is set again, so it is not a change', () => {
+    useHouseStore.getState().setPlot(PLOT)
+    const first = useHouseStore.getState().plot
+    useHouseStore.getState().setPlot({ ...PLOT })
+    expect(useHouseStore.getState().plot).toBe(first)
+  })
+
+  it('re-frames the views for a first plot, but not when its size or place is changed afterwards', () => {
+    const version = () => useHouseStore.getState().layoutVersion
+    const start = version()
+    useHouseStore.getState().setPlot(PLOT)
+    expect(version()).toBe(start + 1)
+    useHouseStore.getState().setPlot({ ...PLOT, width: 12 })
+    useHouseStore.getState().setPlot(PLOT)
+    useHouseStore.getState().setPlot(null)
+    expect(version()).toBe(start + 1)
+  })
+
+  it('goes with the plan: a plan loaded with a plot has it, one loaded without clears it', () => {
+    useHouseStore.getState().loadRooms([], null, null, PLOT)
+    expect(useHouseStore.getState().plot).toEqual(PLOT)
+    useHouseStore.getState().loadRooms([])
+    expect(useHouseStore.getState().plot).toBeNull()
+    useHouseStore.getState().loadRooms([], null, null, { x: 0, y: 0 })
+    expect(useHouseStore.getState().plot).toBeNull()
+  })
+
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
+    useHouseStore.getState().loadRooms([])
+    const before = useHouseStore.getState().rooms
+    useHouseStore.getState().setPlot(PLOT)
+    expect(useHouseStore.getState().rooms).toBe(before)
+    expect(useHouseStore.getState().canUndo).toBe(false)
+  })
+
+  it('starting over with the sample home leaves no plot, as the sample home has always been', () => {
+    useHouseStore.getState().setPlot(PLOT)
+    useHouseStore.getState().startOver()
+    expect(useHouseStore.getState().plot).toBeNull()
+  })
+
+  it('a blank plan starts with a plot of the usual size, 30 x 40 ft (9 x 12 m on a metric plan), with the first room inside it', () => {
+    useHouseStore.setState({ unit: 'ft' })
+    useHouseStore.getState().startBlank()
+    const feet = useHouseStore.getState().plot
+    expect(feet.width).toBeCloseTo(9.144, 3)
+    expect(feet.height).toBeCloseTo(12.192, 3)
+    useHouseStore.setState({ unit: 'm' })
+    useHouseStore.getState().startBlank()
+    expect(useHouseStore.getState().plot).toMatchObject({ width: 9, height: 12 })
+    useHouseStore.getState().addRoom()
+    const [first] = useHouseStore.getState().rooms
+    const plot = useHouseStore.getState().plot
+    expect(first.x).toBeGreaterThanOrEqual(plot.x)
+    expect(first.y).toBeGreaterThanOrEqual(plot.y)
+    expect(first.x + first.width).toBeLessThanOrEqual(plot.x + plot.width)
+    expect(first.y + first.height).toBeLessThanOrEqual(plot.y + plot.height)
+  })
+
+  it('every ready-made home starts on its own plot: 20 x 30 ft for the 1 BHK, and so on', () => {
+    ;[['1bhk', 20, 30], ['2bhk', 30, 40], ['3bhk', 40, 50], ['4bhk', 40, 60]].forEach(([key, wide, deep]) => {
+      useHouseStore.getState().startTemplate(key)
+      const plot = useHouseStore.getState().plot
+      expect(plot.x).toBe(0)
+      expect(plot.y).toBe(0)
+      expect(plot.width).toBeCloseTo(wide * 0.3048, 6)
+      expect(plot.height).toBeCloseTo(deep * 0.3048, 6)
+    })
+    useHouseStore.getState().setPlot(PLOT)
+    expect(useHouseStore.getState().startTemplate('9bhk')).toBe(false)
+    expect(useHouseStore.getState().plot).toEqual(PLOT) // (a key nobody has changes nothing)
+  })
+})

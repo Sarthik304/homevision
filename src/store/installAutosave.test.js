@@ -63,6 +63,15 @@ describe('installAutosave', () => {
     expect(readAutosave().north).toBeNull()
   })
 
+  it('also saves the plot, and its removal', () => {
+    useHouseStore.getState().setPlot({ x: 0, y: 0, width: 9, height: 12 })
+    vi.advanceTimersByTime(600)
+    expect(readAutosave()).toMatchObject({ plot: { x: 0, y: 0, width: 9, height: 12 } })
+    useHouseStore.getState().setPlot(null)
+    vi.advanceTimersByTime(600)
+    expect(readAutosave().plot).toBeNull()
+  })
+
   it('also saves how far the walls are lowered in 3D', () => {
     useHouseStore.getState().setCutHeight(1.2)
     vi.advanceTimersByTime(600)

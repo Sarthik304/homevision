@@ -353,5 +353,13 @@ export function buildTemplate(key) {
   return Object.values(built)
 }
 
+// the plot a template stands on, as the store keeps one (metres, its top-left where the rooms' feet grid starts): null for a key nobody has
+export function templatePlot(key) {
+  const spec = TEMPLATES.find((t) => t.key === key)
+  if (!spec) return null
+  const [width, height] = spec.plot
+  return { x: 0, y: 0, width: width * METERS_PER_FOOT, height: height * METERS_PER_FOOT }
+}
+
 // what a card for each template shows: how big the plot is, and how many rooms
 export const TEMPLATE_CARDS = TEMPLATES.map(({ key, bhk, title, plot, rooms }) => ({ key, bhk, title, plot, roomCount: Object.keys(rooms).length }))

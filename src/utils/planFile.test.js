@@ -68,6 +68,21 @@ describe('readPlanFile', () => {
     expect(readPlanFile(file(INITIAL_ROOMS)).cutHeight).toBeNull() // a file from before the cutaway
   })
 
+  it('writes the plot, in words a person can follow, and reads it back', () => {
+    const plot = { x: -1, y: 2, width: 9.144, height: 12.192 }
+    const text = planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft', plot }, NOW)
+    expect(JSON.parse(text).plot).toEqual(plot)
+    expect(JSON.parse(text).scale).toMatch(/plot is the land the house stands on.*top-left corner.*in metres/)
+    expect(readPlanFile(text).plot).toEqual(plot)
+    expect(JSON.parse(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).plot).toBeNull()
+    expect(readPlanFile(planFileText({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'ft' }, NOW)).plot).toBeNull()
+    expect(readPlanFile(file(INITIAL_ROOMS, { plot: 'big' })).plot).toBeNull() // a file edited by hand
+    expect(readPlanFile(file(INITIAL_ROOMS, { plot: { x: 0, y: 0, width: -3, height: 4 } })).plot).toBeNull()
+    expect(readPlanFile(file(INITIAL_ROOMS, { plot: { x: 0, y: 0, width: 5000, height: 4 } })).plot).toMatchObject({ width: 1000 })
+    expect(readPlanFile(file(INITIAL_ROOMS)).plot).toBeNull() // a file from before plots
+    expect(readPlanFile(JSON.stringify(INITIAL_ROOMS)).plot).toBeNull() // a plain list of rooms
+  })
+
   it('opens a plain list of rooms too', () => {
     const back = readPlanFile(JSON.stringify(INITIAL_ROOMS))
     expect(back.rooms).toHaveLength(INITIAL_ROOMS.length)

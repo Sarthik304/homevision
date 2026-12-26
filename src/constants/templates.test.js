@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TEMPLATES, TEMPLATE_CARDS, buildTemplate } from './templates'
+import { TEMPLATES, TEMPLATE_CARDS, buildTemplate, templatePlot } from './templates'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { METERS_PER_FOOT } from '../utils/units'
 
@@ -152,6 +152,26 @@ describe.each(TEMPLATES)('the $title template', (template) => {
     expect(cleaned).toHaveLength(rooms.length)
     const count = (list, key) => list.reduce((sum, r) => sum + r[key].length, 0)
     ;['doors', 'windows', 'furniture'].forEach((key) => expect(count(cleaned, key)).toBe(count(rooms, key)))
+  })
+})
+
+describe('templatePlot', () => {
+  it('is the plot each card names, in metres, from the top-left of the rooms', () => {
+    TEMPLATE_CARDS.forEach(({ key, plot }) => {
+      expect(templatePlot(key)).toEqual({ x: 0, y: 0, width: plot[0] * 0.3048, height: plot[1] * 0.3048 })
+    })
+    expect(templatePlot('9bhk')).toBeNull()
+  })
+
+  it('is the box the rooms tile, to the millimetre', () => {
+    TEMPLATE_CARDS.forEach(({ key }) => {
+      const rooms = buildTemplate(key)
+      const plot = templatePlot(key)
+      expect(Math.min(...rooms.map((r) => r.x))).toBeCloseTo(plot.x, 6)
+      expect(Math.min(...rooms.map((r) => r.y))).toBeCloseTo(plot.y, 6)
+      expect(Math.max(...rooms.map((r) => r.x + r.width))).toBeCloseTo(plot.x + plot.width, 6)
+      expect(Math.max(...rooms.map((r) => r.y + r.height))).toBeCloseTo(plot.y + plot.height, 6)
+    })
   })
 })
 

@@ -10,6 +10,7 @@ import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import WallCutSlider from './WallCutSlider'
 import Roof3D from './Roof3D'
+import Plot3D from './Plot3D'
 import RoofControl from './RoofControl'
 import useHouseStore from '../../store/useHouseStore'
 import useRoofStore from '../../store/useRoofStore'
@@ -207,10 +208,11 @@ const selectHouseViewerState = (s) => ({
   lightTone: s.lightTone,
   unit: s.unit,
   cutHeight: s.cutHeight,
+  plot: s.plot,
 })
 
 export default function HouseViewer() {
-  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight } = useHouseStore(useShallow(selectHouseViewerState))
+  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight, plot } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, addFurniture,
@@ -412,13 +414,13 @@ export default function HouseViewer() {
 
   // the house's footprint: where to recentre it on the grid, and how big it is (for framing the camera)
   const [houseOffset, houseSize] = useMemo(() => {
-    const bounds = houseBounds(rooms) // (stairs standing outside the house count)
+    const bounds = houseBounds(rooms, plot) // (stairs standing outside the house count, and so does the plot)
     if (!bounds) return [[0, 0], [0, 0]]
     return [
       [-(bounds.minX + bounds.maxX) / 2, -(bounds.minY + bounds.maxY) / 2],
       [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY],
     ]
-  }, [rooms])
+  }, [rooms, plot])
 
   const activeRoom = colorPicker ? rooms.find((r) => r.id === colorPicker.roomId) : null
   const activeColor = activeRoom ? getWallColor(activeRoom, colorPicker.kind, colorPicker.key) : '#ffffff'
@@ -546,6 +548,7 @@ export default function HouseViewer() {
         <WalkerPresence.Provider value={presenceRef}>
           <DoorStates.Provider value={doorStates}>
           <group position={[houseOffset[0], 0, houseOffset[1]]}>
+            <Plot3D plot={plot} darkMode={darkMode} shadows={!walking} />
             {visibleRooms.map((room) => (
               <Room3D
                 key={room.id}

@@ -120,6 +120,37 @@ describe('editing a selected room', () => {
   })
 })
 
+describe('the plot', () => {
+  it('offers to add a plot, and puts nothing else in the way, while there is none', () => {
+    render(<Sidebar />)
+    expect(screen.getByRole('button', { name: 'Add a plot' })).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Plot' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Open space outside')).not.toBeInTheDocument()
+  })
+
+  it('adds a plot from the card, which the Area card then reports on', () => {
+    render(<Sidebar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add a plot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add the plot' }))
+    const plot = useHouseStore.getState().plot
+    expect(plot).not.toBeNull()
+    expect(plot.width).toBeGreaterThan(22) // round both rooms, which are 22 m wide together
+    expect(screen.getByLabelText('Plot width in metres')).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'Plot' })).getByText('Open space outside')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the plot' }))
+    expect(useHouseStore.getState().plot).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add a plot' })).toBeInTheDocument()
+  })
+
+  it('warns about a room that is moved out past the plot', () => {
+    useHouseStore.getState().setPlot({ x: 0, y: 0, width: 22, height: 10 })
+    render(<Sidebar />)
+    expect(screen.queryByText(/is outside the plot/)).not.toBeInTheDocument()
+    act(() => useHouseStore.getState().updateRoom(BEDROOM_ID, { x: 14 }))
+    expect(screen.getByText(/Bedroom is outside the plot by/)).toBeInTheDocument()
+  })
+})
+
 describe('locking a room', () => {
   beforeEach(() => {
     useHouseStore.getState().selectRoom(LIVING_ROOM_ID)

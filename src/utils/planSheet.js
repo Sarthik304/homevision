@@ -108,7 +108,7 @@ export function escapeHtml(value) {
 }
 
 // the whole sheet as a web page that prints itself on load (the browser's print dialog can "Save as PDF")
-export function sheetHtml({ title, dateText, imageUrl, summary, background, text, qr = null }) {
+export function sheetHtml({ title, dateText, imageUrl, summary, background, text, qr = null, plot = null }) {
   const rows = summary.rows
     .map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.size)}</td><td>${escapeHtml(row.area)}</td></tr>`)
     .join('')
@@ -116,6 +116,13 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
     ? `
       <tr><td colspan="2">Carpet area — the floor you can walk on, inside the walls</td><td>${escapeHtml(summary.carpet)}</td></tr>
       <tr><td colspan="2">Built-up area — carpet area plus the walls</td><td>${escapeHtml(summary.builtUp)}</td></tr>`
+    : ''
+  // the plot, when there is one: its area, how much of it the ground floor covers and what is left over outside (see plot.js), and any room over its line
+  const plotRows = plot
+    ? plot.rows.map((row) => `
+      <tr><td colspan="2">${escapeHtml(row.label)}${row.note ? ` — ${escapeHtml(row.note)}` : ''}</td><td>${escapeHtml(row.value)}</td></tr>`).join('') +
+      plot.warnings.map((warning) => `
+      <tr><td colspan="3">Note: ${escapeHtml(warning)}</td></tr>`).join('')
     : ''
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
@@ -148,7 +155,7 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
     <thead><tr><th>Room</th><th>Size</th><th>Floor area</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot>
-      <tr><td colspan="2">Total of the rooms</td><td>${escapeHtml(summary.total)}</td></tr>${areaRows}
+      <tr><td colspan="2">Total of the rooms</td><td>${escapeHtml(summary.total)}</td></tr>${areaRows}${plotRows}
     </tfoot>
   </table>
   <div class="foot">

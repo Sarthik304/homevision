@@ -1,5 +1,6 @@
 // The plan as a DXF drawing for CAD tools (AutoCAD, BricsCAD, LibreCAD, QCAD, Autodesk Viewer…): the floor's walls, doors,
-// windows, stairs, furniture, room names and sizes and the overall dimensions, each kind on its own layer, at true scale.
+// windows, stairs, furniture, room names and sizes, the overall dimensions and the plot's boundary when there is one, each kind on its own
+// layer, at true scale.
 // It is made from the plan's data (the rooms), not from what is drawn on the screen, so it needs no 2D canvas and can be made
 // from the 3D view too. Walls come from the same plan as the 3D view and the 2D drawing (wallPlan.js: shared walls built once,
 // clean corners), cut for their doors and windows, so the three always agree.
@@ -22,6 +23,7 @@ import { levelCount, levelName, roomsOnLevel } from '../constants/levels'
 import { isDoorless } from '../constants/openings'
 import { DISCLAIMER } from '../constants/disclaimer'
 import { houseExtent, roomExtent } from './dimensionLines'
+import { cleanPlot, plotBox, plotLabelText, withPlotExtent } from './plot'
 import { WALL_THICKNESS, getRoomWallLayout, halfAt } from './wallGeometry'
 import { isPlannable } from './wallPlan'
 import { openingRange, wallMasonryPolygons } from './wallPlan2d'
@@ -50,6 +52,7 @@ export const DXF_LAYERS = [
   { name: 'ROOM-OUTLINES', color: 9 }, // each room's outline, a closed shape to measure the area of
   { name: 'ROOM-LABELS', color: 7 }, // each room's name, size and area
   { name: 'DIMENSIONS', color: 1 }, // the floor's overall width and depth
+  { name: 'PLOT', color: 3, linetype: 'DASHED' }, // the plot boundary (a dashed closed line) and its size, when a plot has been set
   { name: 'NORTH', color: 7 }, // the north arrow, when north has been set
   { name: 'NOTES', color: 8 }, // the title, the units and scale, and the small print
 ]
@@ -62,6 +65,8 @@ const TITLE_MM = 3.5
 const MARGIN_METRES = 3.5 // clear space round the plan that the scale is chosen for (room for the dimension lines)
 const NOTE_WIDTH = 110 // characters to a line of the small print
 const NORTH_ARROW_RADIUS_MM = 8 // on paper
+const DASH_MM = 600 // the plot's dashed line: how long each dash and gap is, in the drawing's millimetres (true size, 0.6 m and 0.3 m)
+const GAP_MM = 300
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -215,9 +220,13 @@ function dxfFile(drawing, { textHeight }) {
       put([40, Math.max(maxY - minY, (maxX - minX) / 1.4, 1) * 1.2], [41, 1.4], [42, 50], [43, 0], [44, 0], [50, 0], [51, 0])
       put([71, 0], [72, 100], [73, 1], [74, 3], [75, 0], [76, 0], [77, 0], [78, 0])
     })
-    table('LTYPE', 1, () => put([0, 'LTYPE'], [2, 'CONTINUOUS'], [70, 0], [3, 'Solid line'], [72, 65], [73, 0], [40, 0]))
+    table('LTYPE', 2, () => {
+      put([0, 'LTYPE'], [2, 'CONTINUOUS'], [70, 0], [3, 'Solid line'], [72, 65], [73, 0], [40, 0])
+      // a dash of 600 mm and a gap of 300 mm (49 is one element of the pattern: below zero is a gap)
+      put([0, 'LTYPE'], [2, 'DASHED'], [70, 0], [3, 'Dashed __ __ __ __'], [72, 65], [73, 2], [40, DASH_MM + GAP_MM], [49, DASH_MM], [49, -GAP_MM])
+    })
     table('LAYER', DXF_LAYERS.length + 1, () =>
-      [{ name: '0', color: 7 }, ...DXF_LAYERS].forEach(({ name, color }) => put([0, 'LAYER'], [2, name], [70, 0], [62, color], [6, 'CONTINUOUS']))
+      [{ name: '0', color: 7 }, ...DXF_LAYERS].forEach(({ name, color, linetype = 'CONTINUOUS' }) => put([0, 'LAYER'], [2, name], [70, 0], [62, color], [6, linetype]))
     )
     table('STYLE', 1, () => put([0, 'STYLE'], [2, 'STANDARD'], [70, 0], [40, 0], [41, 1], [50, 0], [71, 0], [42, textHeight], [3, 'txt'], [4, '']))
     table('APPID', 1, () => put([0, 'APPID'], [2, 'ACAD'], [70, 0]))
@@ -426,7 +435,8 @@ function floorGeometry(floor) {
 // -> { dxf, scale: N (the text is sized to print at 1:N), counts: { layer: how many entities }, widthMm, heightMm, floorName } or null when the
 // floor has no rooms. `rooms` is every room of the house (the origin is the same for every floor, so floors line up in CAD); `level`
 // is the floor to draw.
-export function planDxf({ rooms, level = 0, unit = 'm', north = null, title = 'Floor plan' }) {
+export function planDxf({ rooms, level = 0, unit = 'm', north = null, plot: plotInput = null, title = 'Floor plan' }) {
+  const plot = cleanPlot(plotInput)
   const everyRoom = (Array.isArray(rooms) ? rooms : []).map(tidyRoom).filter(Boolean)
   const floor = roomsOnLevel(everyRoom, level)
   if (floor.length === 0) return null
@@ -434,7 +444,8 @@ export function planDxf({ rooms, level = 0, unit = 'm', north = null, title = 'F
 
   const house = houseExtent(everyRoom)
   const here = houseExtent(floor)
-  const scale = paperScale(house.right - house.left + MARGIN_METRES * 2, house.bottom - house.top + MARGIN_METRES * 2)
+  const framed = withPlotExtent(house, plot) // (the plot is part of the drawing, so the scale is chosen for it too)
+  const scale = paperScale(framed.right - framed.left + MARGIN_METRES * 2, framed.bottom - framed.top + MARGIN_METRES * 2)
   const labelHeight = LABEL_MM * scale
   const dimHeight = DIM_MM * scale
   const noteHeight = NOTE_MM * scale
@@ -509,10 +520,23 @@ export function planDxf({ rooms, level = 0, unit = 'm', north = null, title = 'F
   dimension([left, top], [right, top], [0, 1], formatLength(here.right - here.left, shownIn), 0)
   dimension([left, bottom], [left, top], [-1, 0], formatLength(here.bottom - here.top, shownIn), 90)
 
+  // the plot: its boundary as one closed line, and its size written just above the top edge
+  let lowest = bottom // (how far down the drawing goes, so the notes start below it)
+  let plotRight = right // (how far right the plot goes, so the north arrow stays outside it)
+  if (plot) {
+    const edge = plotBox(plot)
+    drawing.polyline('PLOT', [[edge.left, edge.top], [edge.right, edge.top], [edge.right, edge.bottom], [edge.left, edge.bottom]].map(cad), true)
+    const [plotMiddle, plotTop] = cad([(edge.left + edge.right) / 2, edge.top])
+    // (when the plot is tight round the house its top edge is inside the overall width dimension, so the writing goes above that)
+    drawing.text('PLOT', plotLabelText(plot, shownIn), [plotMiddle, Math.max(plotTop + dimHeight * 1.8, top + gap + dimHeight * 2.4)], dimHeight, { align: 'middle' })
+    lowest = Math.min(lowest, cad([edge.left, edge.bottom])[1])
+    plotRight = cad([edge.right, edge.top])[0]
+  }
+
   // north: the same arrow as on the plan, turned to north (clockwise from the top of the plan), at the top right
   if (north !== null && north !== undefined) {
     const radius = NORTH_ARROW_RADIUS_MM * scale
-    const centre = [right + gap + radius, top - radius]
+    const centre = [Math.max(right + gap + radius, plotRight + dimHeight * 2 + radius), top - radius]
     const radians = (north * Math.PI) / 180
     drawing.circle('NORTH', centre, radius)
     drawing.polyline(
@@ -532,10 +556,11 @@ export function planDxf({ rooms, level = 0, unit = 'm', north = null, title = 'F
     { text: floorName ? `${title} - ${floorName}` : title, height: TITLE_MM * scale },
     { text: 'Drawn with HomeVision. Units: 1 drawing unit = 1 millimetre, at true scale (a 4 m room measures 4000).', height: noteHeight },
     { text: `The origin (0, 0) is the lower left corner of the house. The writing is sized to print at 1:${scale}. Sizes written on the plan are in ${unitName}.`, height: noteHeight },
+    ...(plot ? [{ text: `The plot (layer PLOT, a dashed line) is ${plotLabelText(plot, shownIn).replace('Plot ', '')}, with its lower left corner ${Math.round((plot.x - house.left) * MM_PER_METRE)} mm across and ${Math.round((house.bottom - plot.y - plot.height) * MM_PER_METRE)} mm up from the origin.`, height: noteHeight }] : []),
     { text: north === null || north === undefined ? 'Which way is north was not set.' : `North: ${northText(north)}, measured clockwise from the top of the plan.`, height: noteHeight },
     { text: DISCLAIMER, height: noteHeight },
   ]
-  let y = bottom - dimHeight * 3
+  let y = lowest - dimHeight * 3
   paragraphs.forEach(({ text, height }) =>
     wrapLines(dxfText(text), NOTE_WIDTH, (line) => line.length).forEach((line) => {
       drawing.text('NOTES', line, [left, y], height)
@@ -561,10 +586,10 @@ export function planDxfName(name, floorName = null) {
 }
 
 // hands the browser the floor as a DXF file -> { ok: true, name } or { ok: false, reason: 'empty' | 'failed' }
-export function downloadPlanDxf({ name, rooms, level = 0, unit, north = null }) {
+export function downloadPlanDxf({ name, rooms, level = 0, unit, north = null, plot = null }) {
   try {
     const title = (name ?? '').trim() || 'My floor plan'
-    const made = planDxf({ rooms, level, unit, north, title })
+    const made = planDxf({ rooms, level, unit, north, plot, title })
     if (!made) return { ok: false, reason: 'empty' }
     if (/NaN|Infinity/.test(made.dxf)) return { ok: false, reason: 'failed' }
     const blob = new Blob([made.dxf], { type: 'application/dxf' })

@@ -134,6 +134,91 @@ describe('layers', () => {
   })
 })
 
+describe('the plot layer', () => {
+  const plot = { x: -2, y: -1, width: 9.144, height: 6 } // round the 4 x 3 m room, 2 m clear on the left and 1 m above
+
+  it('has the PLOT layer in its table, dashed, and nothing on it when there is no plot', () => {
+    const none = make([room()])
+    expect(none.counts.PLOT).toBe(0)
+    const file = readDxf(none.dxf)
+    expect(file.layers.map((l) => l.name)).toContain('PLOT')
+    expect(none.dxf).toMatch(/\r\nLTYPE\r\n2\r\nDASHED\r\n/)
+    expect(dxfProblems(none.dxf)).toEqual([])
+    expect(none.dxf).not.toMatch(/The plot \(layer PLOT/)
+  })
+
+  it('draws the plot as one closed line, at true size in millimetres, in the right place against the rooms', () => {
+    const made = make([room()], { plot })
+    expect(dxfProblems(made.dxf)).toEqual([])
+    const file = readDxf(made.dxf)
+    const line = onLayer(file, 'PLOT', 'POLYLINE')
+    expect(line).toHaveLength(1)
+    expect(line[0].closed).toBe(true)
+    const b = box(line[0].points)
+    expect(b.right - b.left).toBeCloseTo(9144, 0)
+    expect(b.top - b.bottom).toBeCloseTo(6000, 0)
+    const room0 = box(outlineOf(file))
+    expect(room0.left - b.left).toBeCloseTo(2000, 0) // the room is 2 m in from the plot's left edge
+    expect(b.top - room0.top).toBeCloseTo(1000, 0) // and 1 m below its top edge (CAD's y runs up)
+    expect(b.bottom).toBeCloseTo(room0.bottom - (6 - 3 - 1) * 1000, 0)
+  })
+
+  it('writes its size above it, in the unit of the plan', () => {
+    const words = (unit) => onLayer(readDxf(make([room()], { plot, unit }).dxf), 'PLOT', 'TEXT').map((t) => t.text)
+    expect(words('ft')).toEqual(['Plot 30 x 19.7 ft'])
+    expect(words('m')).toEqual(['Plot 9.1 x 6 m'])
+  })
+
+  it('writes its size above the overall width, not on top of it, when the plot is tight round the house', () => {
+    const file = readDxf(make([room()], { plot: { x: -0.5, y: -0.5, width: 5, height: 4 } }).dxf)
+    const [label] = onLayer(file, 'PLOT', 'TEXT')
+    const width = onLayer(file, 'DIMENSIONS', 'TEXT').find((t) => t.turn === 0)
+    expect(label.at[1] - label.height / 2).toBeGreaterThan(width.at[1] + width.height)
+  })
+
+  it('keeps the north arrow outside the plot', () => {
+    const file = readDxf(make([room()], { plot: { x: -0.5, y: -0.5, width: 12, height: 4 }, north: 0 }).dxf)
+    const plotRight = box(onLayer(file, 'PLOT', 'POLYLINE')[0].points).right
+    const [ring] = onLayer(file, 'NORTH', 'CIRCLE')
+    expect(ring.centre[0] - ring.radius).toBeGreaterThan(plotRight)
+  })
+
+  it('says where the plot is against the origin, in the notes', () => {
+    const notes = onLayer(readDxf(make([room()], { plot }).dxf), 'NOTES', 'TEXT').map((t) => t.text).join(' ')
+    expect(notes).toMatch(/The plot \(layer PLOT, a dashed line\) is 9\.1 x 6 m, with its lower left corner -2000 mm across and -2000 mm up from the origin/)
+  })
+
+  it('keeps the notes clear of the plot, below it', () => {
+    const file = readDxf(make([room()], { plot }).dxf)
+    const lowestPlot = Math.min(...onLayer(file, 'PLOT').flatMap((e) => (e.points ?? [e.at ?? e.centre ?? [0, 0]]).map((p) => p[1])))
+    const highestNote = Math.max(...onLayer(file, 'NOTES', 'TEXT').map((t) => t.at?.[1] ?? t.point?.[1] ?? 0))
+    expect(highestNote).toBeLessThan(lowestPlot)
+  })
+
+  it('is on the same page scale as a plan that reaches that far, and the origin stays at the house', () => {
+    const big = make([room()], { plot: { x: -30, y: -30, width: 80, height: 60 } })
+    expect(big.scale).toBeGreaterThan(make([room()]).scale)
+    const file = readDxf(big.dxf)
+    expect(box(outlineOf(file)).left).toBe(0)
+    expect(box(outlineOf(file)).bottom).toBe(0)
+  })
+
+  it('ignores a plot that is not one, and draws the file as before', () => {
+    expect(make([room()], { plot: { x: 0, y: 0, width: 0, height: 5 } }).dxf).toBe(make([room()]).dxf)
+    expect(make([room()], { plot: 'big' }).dxf).toBe(make([room()]).dxf)
+  })
+
+  it('goes into the downloaded file', () => {
+    const URL_ = globalThis.URL
+    let blob
+    vi.spyOn(URL_, 'createObjectURL').mockImplementation((b) => ((blob = b), 'blob:x'))
+    vi.spyOn(URL_, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    expect(downloadPlanDxf({ name: 'Plot test', rooms: [room()], unit: 'm', plot }).ok).toBe(true)
+    return blob.text().then((text) => expect(text).toMatch(/Plot 9\.1 x 6 m/))
+  })
+})
+
 describe('true scale and units', () => {
   it('writes millimetres: a 4 m by 3 m room is 4000 by 3000 in the file, and says so in the header and on the drawing', () => {
     const file = dxfOf([room()])

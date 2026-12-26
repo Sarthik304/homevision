@@ -235,7 +235,7 @@ await step('the furniture list can be searched: "fan" finds the ceiling fan, whi
   await page.goto(BASE); await page.waitForTimeout(2500)
   await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
   const search = page.getByRole('searchbox', { name: 'Search furniture' })
-  const cards = () => page.getByRole('button', { name: /^Add / })
+  const cards = () => page.getByRole('button', { name: /^Add (?!a plot)/ }) // (not the Plot card's own Add a plot)
   const art = () => page.evaluate(() => window.Konva.stages[0].find('.furniture-art').length)
   const fans = () => page.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.fill() === '#e8e2d6' && r.draggable()).map((r) => r.dash()))
   const all = await cards().count()
@@ -347,6 +347,23 @@ await step('the header offers "Save free — create account", which opens the si
   await page.keyboard.press('Escape'); await page.waitForTimeout(300)
   await page.getByRole('button', { name: 'Close' }).first().click({ timeout: 1500 }).catch(() => {}) // (in case Escape did not close it)
   return dialog
+})
+
+// ---- the plot: the land the house stands on, set from the side panel (taken away again, so the sample home is left as found)
+await step('the Plot card adds a plot (drawn on the plan, with its rows on the Area card), says when a room is outside it, and takes it away again', async () => {
+  await page.getByRole('button', { name: 'Add a plot' }).click()
+  await page.getByRole('button', { name: 'Add the plot' }).click(); await page.waitForTimeout(700)
+  const onPlan = (await planTexts()).some((t) => /^Plot [\d.,]+ × [\d.,]+ ft$/.test(t))
+  const rows = await page.getByRole('table', { name: 'Plot' }).innerText()
+  const hasRows = /Plot area/.test(rows) && /Built-up on the ground floor/.test(rows) && /Open space outside/.test(rows)
+  await page.getByLabel('Plot width in feet').fill('10'); await page.waitForTimeout(500) // (narrower than the house, so a room sticks out)
+  const warned = (await page.getByText(/is outside the plot by/).count()) > 0
+  await page.getByRole('button', { name: 'Remove the plot' }).click(); await page.waitForTimeout(500)
+  const gone = !(await planTexts()).some((t) => /^Plot /.test(t)) && (await page.getByRole('button', { name: 'Add a plot' }).count()) === 1 && (await page.getByRole('table', { name: 'Plot' }).count()) === 0
+  await page.getByRole('button', { name: 'Reset view' }).click(); await page.waitForTimeout(400) // (back to the framing the next steps expect)
+  await page.evaluate(() => localStorage.removeItem('homevision:autosave')) // (the next steps start from the sample home again)
+  if (!(onPlan && hasRows && warned && gone)) throw new Error(JSON.stringify({ onPlan, hasRows, warned, gone }))
+  return 'plot drawn, Area rows, warning, and removed again'
 })
 
 // ---- selecting rooms: double-click empty space for the whole floor, or double-click and drag a box over some

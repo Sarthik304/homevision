@@ -108,6 +108,18 @@ describe('autosave', () => {
     expect(readAutosave().north).toBeNull()
   })
 
+  it('brings back the plot, and no plot for an old save or a nonsense one', () => {
+    writeAutosave({ ...house(), plot: { x: -1, y: 2, width: 9.144, height: 12.192 } })
+    expect(readAutosave().plot).toEqual({ x: -1, y: 2, width: 9.144, height: 12.192 })
+    writeAutosave(house())
+    expect(readAutosave().plot).toBeNull()
+    const saved = JSON.parse(localStorage.getItem('homevision:autosave'))
+    ;['plot', 7, [], { x: 0, y: 0, width: 0, height: 4 }, { x: 0, y: 0 }].forEach((nonsense) => {
+      localStorage.setItem('homevision:autosave', JSON.stringify({ ...saved, plot: nonsense }))
+      expect(readAutosave().plot).toBeNull()
+    })
+  })
+
   it('brings back how far the walls are lowered in 3D, and full walls for an old save or a nonsense one', () => {
     writeAutosave({ ...house(), cutHeight: 1.2 })
     expect(readAutosave().cutHeight).toBe(1.2)

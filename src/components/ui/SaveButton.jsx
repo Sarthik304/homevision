@@ -3,6 +3,7 @@ import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { saveStatus } from '../../utils/saveStatus'
+import { samePlot } from '../../utils/plot'
 import { smallSolidButtonStyle } from './uiStyles'
 import { radius } from '../../theme'
 
@@ -14,6 +15,7 @@ const selectSaveState = (s) => ({
   savedRooms: s.savedRooms,
   savedNorth: s.savedNorth,
   savedCutHeight: s.savedCutHeight,
+  savedPlot: s.savedPlot,
   saveCurrentDesign: s.saveCurrentDesign,
 })
 
@@ -25,7 +27,8 @@ export default function SaveButton({ color, compact, onNeedAccount }) {
   const rooms = useHouseStore((s) => s.rooms)
   const north = useHouseStore((s) => s.north)
   const cutHeight = useHouseStore((s) => s.cutHeight)
-  const { activeDesignId, savingDesign, saveError, savedAt, savedRooms, savedNorth, savedCutHeight, saveCurrentDesign } = useDesignsStore(useShallow(selectSaveState))
+  const plot = useHouseStore((s) => s.plot)
+  const { activeDesignId, savingDesign, saveError, savedAt, savedRooms, savedNorth, savedCutHeight, savedPlot, saveCurrentDesign } = useDesignsStore(useShallow(selectSaveState))
 
   if (!user) {
     return (
@@ -41,7 +44,7 @@ export default function SaveButton({ color, compact, onNeedAccount }) {
     )
   }
 
-  const unsaved = savedRooms !== rooms || savedNorth !== north || savedCutHeight !== cutHeight
+  const unsaved = savedRooms !== rooms || savedNorth !== north || savedCutHeight !== cutHeight || !samePlot(savedPlot, plot)
   const status = saveStatus({ saving: savingDesign, failed: saveError != null, unsaved, savedAt, everSaved: activeDesignId != null })
   const needsSaving = unsaved || saveError != null
   const tone = { muted: color.muted, ok: color.text, danger: color.danger }[status.tone]
