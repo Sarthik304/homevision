@@ -32,6 +32,7 @@ import { fitView } from '../../utils/viewFit'
 import { gridStepMetres, tidy } from '../../utils/snapGrid'
 import { NO_GUIDES, alignThreshold, findGuides, nearbyBoxes, sameGuides, snapEdge, snapMove } from '../../utils/snapRooms'
 import { DIMENSION_REACH, houseExtent } from '../../utils/dimensionLines'
+import { holdAtFit, wheelZoomFactor } from '../../utils/wheelZoom'
 import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
 import DimensionLines from './DimensionLines'
@@ -1827,6 +1828,8 @@ export default function FloorPlanEditor() {
     })
   }
 
+  const wheelGesture = useRef(null) // { at, side }: the wheel gesture going on (see utils/wheelZoom.js)
+
   function handleWheel(e) {
     e.evt.preventDefault()
     const stage = e.target.getStage()
@@ -1839,9 +1842,15 @@ export default function FloorPlanEditor() {
       y: (pointer.y - stagePos.y) / oldScale,
     }
 
-    const direction = e.evt.deltaY > 0 ? -1 : 1
-    const rawScale = direction > 0 ? oldScale * ZOOM_STEP : oldScale / ZOOM_STEP
-    const newScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, rawScale))
+    // the zoom follows how far the wheel turned, anchored on the pointer, and one gesture never goes past the zoom that fits the whole plan
+    const rawScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldScale * wheelZoomFactor(e.evt)))
+    let newScale = rawScale
+    if (rooms.length > 0 || plot) {
+      const held = holdAtFit({ scale: rawScale, from: oldScale, fit: fitView(rooms, stageSize, { ...fitOptions(), plot }).scale, gesture: wheelGesture.current, now: Date.now() })
+      wheelGesture.current = held.gesture
+      newScale = held.scale
+    }
+    if (newScale === oldScale) return
 
     setStageScale(newScale)
     setStagePos({
