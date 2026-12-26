@@ -14,8 +14,9 @@ export function cleanCutHeight(value) {
   return metres >= WALL_HEIGHT ? null : Math.max(MIN_CUT_HEIGHT, metres)
 }
 
-// where a wall ends when it is cut at `cut` (null: not cut) — never above the full wall
-export const wallTopFor = (cut) => (cut === null || cut === undefined ? WALL_HEIGHT : Math.min(WALL_HEIGHT, cut))
+// where a wall ends when it is cut at `cut` (null: not cut) — never above the wall's own height, which is the full wall unless
+// that wall was set lower (see wallHeight.js)
+export const wallTopFor = (cut, height = WALL_HEIGHT) => (cut === null || cut === undefined ? height : Math.min(height, cut))
 
 // What a wall's fittings do when it is cut low. `cut` is null for full walls, which change nothing.
 

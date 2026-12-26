@@ -295,6 +295,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   // each wall of the joined room is made of stretches of the walls of the two rooms: it is on if any of them was
   const walls = {}
   const wallColors = {}
+  const wallHeights = {}
   const mixedWalls = []
   edges.forEach((e) => {
     const pieces = sourceEdges
@@ -310,6 +311,8 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     const best = [...pieces].sort((p, q) => (q.room === a) - (p.room === a) || q.length - p.length)[0]
     const colour = best?.room.wallColors?.[best.key]
     if (colour) wallColors[e.key] = colour
+    const lowered = best?.room.wallHeights?.[best.key] // (and its height, if it is a lower wall)
+    if (lowered) wallHeights[e.key] = lowered
   })
 
   const removed = new Set()
@@ -346,6 +349,8 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     furniture: withDistinctIds([...shiftedFurniture(a), ...shiftedFurniture(b)]),
   }
   if (a.stairs !== undefined || b.stairs !== undefined) merged.stairs = withDistinctIds([...shiftedStairs(a), ...shiftedStairs(b)])
+  if (Object.keys(wallHeights).length > 0) merged.wallHeights = wallHeights
+  else delete merged.wallHeights
   if (!isL) {
     delete merged.notchWidth
     delete merged.notchHeight
@@ -479,7 +484,9 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
     walls[side === 0 ? firstCut : secondCut] = true // (the new wall: each room builds its half)
     const colours = { ...(room.wallColors ?? {}) }
     delete colours[side === 0 ? firstCut : secondCut] // (that colour is the other room's wall)
-    return {
+    const heights = { ...(room.wallHeights ?? {}) }
+    delete heights[side === 0 ? firstCut : secondCut] // (and that height)
+    const half = {
       ...room,
       id: side === 0 ? room.id : newId(),
       name: side === 0 ? room.name : (name ?? '').trim().slice(0, MAX_NAME_LENGTH) || splitName(room.name, rooms),
@@ -494,6 +501,9 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       furniture: [],
       ...(room.stairs !== undefined ? { stairs: [] } : {}),
     }
+    if (Object.keys(heights).length > 0) half.wallHeights = heights
+    else delete half.wallHeights
+    return half
   }
   const halves = [make(0), make(1)]
 

@@ -23,6 +23,8 @@ import { getWallPlan } from './wallPlan'
 import { indoorsOf, innerStretches } from './wallKinds'
 import { isPlannable } from './plannable'
 import { wallMasonryRects } from './wallPlan2d'
+import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
+import { noteInRooms, noteText } from './paintColours'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
 const EPS = 1e-6
@@ -272,11 +274,11 @@ function outlineFaces(room, half) {
 
 // ---- the openings
 
-// the height of the hole a door or window leaves in a wall, and its area
-const doorArea = (door) => door.width * STANDARD_DOOR_HEIGHT
-function windowArea(win) {
+// the height of the hole a door or window leaves in a wall, and its area (in a wall set lower than the rest it goes no higher than the wall)
+const doorArea = (door, wallHeight = WALL_HEIGHT) => door.width * Math.min(STANDARD_DOOR_HEIGHT, wallHeight)
+function windowArea(win, wallHeight = WALL_HEIGHT) {
   const sill = win.sill ?? DEFAULT_SILL
-  const top = Math.min(WALL_HEIGHT, sill + Math.min(win.height ?? 1.2, WALL_HEIGHT))
+  const top = Math.min(wallHeight, sill + Math.min(win.height ?? 1.2, WALL_HEIGHT))
   return win.width * Math.max(0, top - sill)
 }
 
@@ -284,8 +286,8 @@ function windowArea(win) {
 // so each room takes it out of its own face of the wall; it only faces the outdoors when no room is on its other side.
 function openingsOf(room, rooms) {
   return [
-    ...(room.doors ?? []).map((door) => ({ ...door, area: doorArea(door) })),
-    ...(room.windows ?? []).map((win) => ({ ...win, area: windowArea(win) })),
+    ...(room.doors ?? []).map((door) => ({ ...door, area: doorArea(door, boundaryHeight(room, door.wall)) })),
+    ...(room.windows ?? []).map((win) => ({ ...win, area: windowArea(win, boundaryHeight(room, win.wall)) })),
   ].map((item) => ({ wall: item.wall, area: item.area, outdoors: !partnerFor(rooms, room, item.wall, item.offset ?? 0.5, item.width) }))
 }
 
@@ -293,7 +295,7 @@ const colourOf = (room, key) => hexOf(room.wallColors?.[key]) || hexOf(room.wall
 
 // ---- the figures, floor by floor and room by room
 
-// -> { classes: Map(thickness in mm -> { thickness, footprint }), inside: Map(colour -> { area, rooms }), outside: Map(colour -> { area, rooms }) }
+// -> { classes: Map(thickness in mm -> { thickness, footprint, deficit }) (`deficit`: how much less than full-height walls the lower ones add up to, in cubic metres), inside: Map(colour -> { area, rooms }), outside: Map(colour -> { area, rooms }) }
 function wallFigures(rooms) {
   const plan = getWallPlan(rooms)
   const classes = new Map()
@@ -306,10 +308,12 @@ function wallFigures(rooms) {
     entry.area += amount
     if (!entry.rooms.includes(room)) entry.rooms.push(room)
   }
-  const grown = (thickness, footprintArea) => {
+  const grown = (thickness, footprintArea, height = WALL_HEIGHT) => {
     const mm = Math.round(thickness * 1000)
-    if (!classes.has(mm)) classes.set(mm, { thickness: mm / 1000, footprint: 0 })
-    classes.get(mm).footprint += footprintArea
+    if (!classes.has(mm)) classes.set(mm, { thickness: mm / 1000, footprint: 0, deficit: 0 })
+    const entry = classes.get(mm)
+    entry.footprint += footprintArea
+    entry.deficit += footprintArea * (WALL_HEIGHT - height) // (a wall set lower is counted at its own height)
   }
 
   for (let level = 0; level < levelCount(rooms); level += 1) {
@@ -318,7 +322,7 @@ function wallFigures(rooms) {
     const indoors = indoorsOf(onFloor)
     const others = onFloor.filter((room) => !isPlannable(room) && indoors(room)).map((room) => roomWallEdges(room).map((edge) => edge.a))
     const walls = plannedWalls(planned, plan, indoors, others)
-    walls.rects.forEach((r) => grown(r.thickness, (r.x1 - r.x0) * (r.y1 - r.y0)))
+    walls.rects.forEach((r) => grown(r.thickness, (r.x1 - r.x0) * (r.y1 - r.y0), boundaryHeight(r.room, r.key)))
 
     onFloor.forEach((room) => {
       const openings = openingsOf(room, rooms)
@@ -339,7 +343,7 @@ function wallFigures(rooms) {
           // each by a room built like this one
           const meets = sharedStretches(room, onFloor, line)
           const built = meets.reduce((sum, m) => sum + (m.s1 - m.s0) * (m.planned ? 1 : 0.5), 0)
-          grown(outerThickness(room), Math.max(0, edge.length - built) * outerThickness(room))
+          grown(outerThickness(room), Math.max(0, edge.length - built) * outerThickness(room), boundaryHeight(room, edge.key))
           add(faces, edge.key, edge.inner)
           const beside = innerStretches(room, onFloor, line, indoors).reduce((sum, [s0, s1]) => sum + (s1 - s0), 0)
           add(outer, edge.key, beside >= edge.length - 0.05 ? 0 : Math.max(0, edge.outer - beside)) // (a wall wholly between rooms has no outside face, whatever its corners add)
@@ -347,15 +351,16 @@ function wallFigures(rooms) {
       }
       const taken = (key, wantOutdoors) => openings.filter((o) => o.wall === key && (!wantOutdoors || o.outdoors)).reduce((sum, o) => sum + o.area, 0)
 
-      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * WALL_HEIGHT - taken(key, false)), room))
-      outer.forEach((length, key) => grow(outside, hexOf(room.exteriorColor) || colourOf(room, key), Math.max(0, length * WALL_HEIGHT - taken(key, true)), room))
+      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room))
+      outer.forEach((length, key) => grow(outside, hexOf(room.exteriorColor) || colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room))
 
       // the walls drawn inside the room: two faces each, and they are masonry too
       ;(room.interiorWalls ?? []).forEach((wall) => {
         const length = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)
-        grown(partitionThickness(wall), length * partitionThickness(wall))
-        const holes = [...(wall.doors ?? []).map(doorArea), ...(wall.windows ?? []).map(windowArea)].reduce((sum, a) => sum + a, 0)
-        grow(inside, hexOf(wall.color) || colourOf(room, ''), Math.max(0, 2 * (length * WALL_HEIGHT - holes)), room)
+        const height = interiorHeight(wall)
+        grown(partitionThickness(wall), length * partitionThickness(wall), height)
+        const holes = [...(wall.doors ?? []).map((door) => doorArea(door, height)), ...(wall.windows ?? []).map((win) => windowArea(win, height))].reduce((sum, a) => sum + a, 0)
+        grow(inside, hexOf(wall.color) || colourOf(room, ''), Math.max(0, 2 * (length * height - holes)), room)
       })
     })
   }
@@ -385,7 +390,10 @@ function floorRows(rooms, unit, areas) {
   })
   return [...groups.values()]
     .sort((a, b) => b.area - a.area)
-    .map((g) => row('area', g.area, unit, { item: `${g.material.label} floor`, colour: g.colour, detail: whereText(g.rooms, rooms) }))
+    .map((g) => {
+      const named = noteText(noteInRooms(g.rooms, g.colour)) // (the name of the finish or colour, if one was written)
+      return row('area', g.area, unit, { item: `${g.material.label} floor`, colour: g.colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(g.rooms, rooms)}` })
+    })
 }
 
 function wallRows(classes, unit) {
@@ -393,12 +401,13 @@ function wallRows(classes, unit) {
   ;[...classes.values()]
     .filter((c) => c.footprint > EPS)
     .sort((a, b) => b.thickness - a.thickness)
-    .forEach(({ thickness, footprint: base }) => {
+    .forEach(({ thickness, footprint: base, deficit }) => {
       const length = base / thickness
       const group = `Walls ${thicknessBoth(thickness)} thick`
+      const lower = deficit > EPS // (some of these walls are set lower than the rest)
       rows.push(row('length', length, unit, { group, item: 'Length of wall', detail: 'along the middle of the wall: outside walls and walls between rooms' }))
-      rows.push(row('area', length * WALL_HEIGHT, unit, { group, item: 'Wall area, one face', detail: `${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high, before doors and windows are taken out` }))
-      rows.push(row('volume', base * WALL_HEIGHT, unit, { group, item: 'Brick or block work', detail: 'the space the walls take up' }))
+      rows.push(row('area', length * WALL_HEIGHT - deficit / thickness, unit, { group, item: 'Wall area, one face', detail: `${lower ? 'up to ' : ''}${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high${lower ? ', walls set lower at their own height' : ''}, before doors and windows are taken out` }))
+      rows.push(row('volume', base * WALL_HEIGHT - deficit, unit, { group, item: 'Brick or block work', detail: 'the space the walls take up' }))
     })
   return rows
 }
@@ -406,7 +415,10 @@ function wallRows(classes, unit) {
 function paintRows(figures, unit, rooms, title) {
   return [...figures.entries()]
     .sort((a, b) => b[1].area - a[1].area)
-    .map(([colour, entry]) => row('area', entry.area, unit, { item: title, colour, detail: whereText(entry.rooms, rooms) }))
+    .map(([colour, entry]) => {
+      const named = noteText(noteInRooms(entry.rooms, colour)) // (the name and code written for this colour, if any)
+      return row('area', entry.area, unit, { item: title, colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(entry.rooms, rooms)}` })
+    })
 }
 
 // door or window rows: one for each kind and size, counted
@@ -524,6 +536,7 @@ export function planQuantities(rooms, unit = 'ft') {
   const sum = (entries, pick) => [...entries].reduce((total, entry) => total + pick(entry), 0)
   const wallRowsList = wallRows(classes, unit)
   const walls = [...classes.values()]
+  const anyLowered = rooms.some((room) => Object.keys(room.wallHeights ?? {}).some((key) => isLowered(boundaryHeight(room, key))) || (room.interiorWalls ?? []).some((wall) => isLowered(interiorHeight(wall))))
   const several = levelCount(rooms) > 1
   const furniture = furnitureRows(rooms, unit)
   const doors = openingRows(rooms, 'door', unit)
@@ -543,7 +556,7 @@ export function planQuantities(rooms, unit = 'ft') {
     {
       key: 'walls',
       title: SECTION_TITLES.walls,
-      note: `The brick or block walls the plan draws, outside and between rooms, and the walls drawn inside rooms, ${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high. Each wall between two rooms is counted once. Doors and windows are not taken out here.`,
+      note: `The brick or block walls the plan draws, outside and between rooms, and the walls drawn inside rooms, ${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high${anyLowered ? ' (a wall you set lower is counted at its own height)' : ''}. Each wall between two rooms is counted once. Doors and windows are not taken out here.`,
       empty: 'There are no walls on the plan: every room is open.',
       rows: wallRowsList,
     },
@@ -594,8 +607,8 @@ export function planQuantities(rooms, unit = 'ft') {
       floorArea: areas.carpet,
       wallFootprint: footprint,
       wallLength: sum(walls, (c) => c.footprint / c.thickness),
-      wallArea: sum(walls, (c) => (c.footprint / c.thickness) * WALL_HEIGHT),
-      wallVolume: footprint * WALL_HEIGHT,
+      wallArea: sum(walls, (c) => (c.footprint / c.thickness) * WALL_HEIGHT - c.deficit / c.thickness),
+      wallVolume: footprint * WALL_HEIGHT - sum(walls, (c) => c.deficit),
       paintInside: sum(inside.values(), (p) => p.area),
       paintOutside: sum(outside.values(), (p) => p.area),
       doors: sum(doors, (r) => r.raw),

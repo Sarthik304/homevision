@@ -1,3 +1,5 @@
+import { noteText } from './paintColours'
+
 // A colour in plain words, for someone who cannot see the swatch: "#f4f1ed" is "off-white", "#1e6fb8" is "blue".
 // Rough on purpose: a handful of everyday names and "light" or "dark" where it helps, never a catalogue of shades.
 
@@ -45,5 +47,6 @@ export default function colourName(hex) {
   return l < 0.3 ? `dark ${hue}` : l > 0.65 ? `light ${hue}` : hue
 }
 
-// the sentence a screen reader adds after the swatch's name
-export const colourDescription = (hex) => `Currently ${colourName(hex)} (${String(hex).toLowerCase()})`
+// the sentence a screen reader adds after the swatch's name. A name (and code) someone wrote for the colour (see paintColours.js) is used in
+// place of the rough one
+export const colourDescription = (hex, note = null) => `Currently ${noteText(note) || colourName(hex)} (${String(hex).toLowerCase()})`

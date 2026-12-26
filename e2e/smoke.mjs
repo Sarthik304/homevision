@@ -416,6 +416,35 @@ await step('the Walls card sets how thick the outer and inner walls are: thinner
   return `inner 4.5 in: carpet ${before.carpet} to ${thinner.carpet} sq ft; outer 12 in: built-up ${thinner.builtUp} to ${thicker.builtUp}; undo restores both`
 })
 
+await step('one wall can be lowered from the Walls card on its own: its readout says lowered, only that wall of the room is saved lower, and Full height puts it back', async () => {
+  const roomsSaved = () => page.evaluate(() => { const plan = JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null'); return plan?.rooms ?? plan ?? [] })
+  const livingRoom = async () => (await roomsSaved()).find((r) => r.name === 'Living Room')
+  try {
+    await page.evaluate(() => localStorage.removeItem('homevision:autosave')); await page.goto(BASE); await page.waitForTimeout(2500) // (the sample home, whatever the steps before left)
+    await page.getByRole('button', { name: 'Living Room', exact: true }).click(); await page.waitForTimeout(400)
+    const card = page.getByRole('button', { name: 'Walls of this room', exact: true })
+    if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click() // (a folded card is opened: it stays as the person left it in the browser, which the wipe at the end clears)
+    const heights = page.locator('[data-room-wall-heights]')
+    await heights.locator('select').selectOption({ index: 1 }) // (the first wall the room has: 0 is "Choose a wall")
+    const control = heights.getByRole('group', { name: /: usual heights$/ })
+    const readout = heights.locator('[data-wall-height-now]')
+    const full = await readout.innerText()
+    await control.getByRole('button', { name: /^Half wall/ }).click(); await page.waitForTimeout(1000) // (past the autosave's delay)
+    const lowered = await readout.innerText()
+    const pressed = await control.getByRole('button', { name: /^Half wall/ }).getAttribute('aria-pressed')
+    const kept = (await livingRoom())?.wallHeights ?? {}
+    const keys = Object.keys(kept)
+    await control.getByRole('button', { name: 'Full height', exact: true }).click(); await page.waitForTimeout(1000)
+    const back = await readout.innerText()
+    const none = (await livingRoom())?.wallHeights
+    const ok = /full height/.test(full) && /lowered/.test(lowered) && pressed === 'true' && keys.length === 1 && kept[keys[0]] > 0 && kept[keys[0]] < 3 && /full height/.test(back) && none === undefined
+    if (!ok) throw new Error(JSON.stringify({ full, lowered, pressed, kept, back, none }))
+    return `one wall (${keys[0]}) saved at ${kept[keys[0]]} m and then back to full height; its readout said "${lowered}"`
+  } finally {
+    await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }); await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
+  }
+})
+
 // ---- hints about light and air, and the optional Vastu checks (neither is saved, and nothing in the plan changes because of them)
 await step('the Light and air hints open as rules of thumb and change nothing, and the Vastu card is off until asked for and asks for north rather than guessing it', async () => {
   const saved = () => page.evaluate(() => localStorage.getItem('homevision:autosave'))

@@ -1,7 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
-import { HexColorPicker } from 'react-colorful'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
 import FirstPersonControls from './FirstPersonControls'
@@ -49,6 +48,11 @@ import { houseBounds } from '../../utils/houseBounds'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { withFootnote } from '../../utils/footnote'
 import { registerHousePicture } from '../../utils/planPictures'
+import { withoutEditingAids } from '../../utils/editingAids3d'
+import { WallHeightControl } from '../ui/WallHeight'
+import ColourPicker from '../ui/ColourPicker'
+import { noteOf } from '../../utils/paintColours'
+import { boundaryHeight, boundaryWallName, interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
 const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
@@ -171,10 +175,11 @@ function ScreenshotBridge({ captureRef }) {
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
   useEffect(() => {
-    captureRef.current = () => {
-      gl.render(scene, camera)
-      return gl.domElement.toDataURL('image/png')
-    }
+    captureRef.current = () =>
+      withoutEditingAids(scene, () => {
+        gl.render(scene, camera)
+        return gl.domElement.toDataURL('image/png')
+      })
     // The plan pack asks the 3D view for a picture, too: the same view, drawn on a canvas at least 1200 wide, and wider than tall
     // (a portrait phone's screen would otherwise make a tall thin picture for a landscape page). The drawing buffer is resized only
     // for that one render, then put back; nothing is drawn to the screen at the other size.
@@ -191,8 +196,10 @@ function ScreenshotBridge({ captureRef }) {
         gl.setSize(wantedWidth, wantedWidth / wantedAspect, false)
         camera.aspect = wantedAspect
         camera.updateProjectionMatrix()
-        gl.render(scene, camera)
-        return gl.domElement.toDataURL('image/png')
+        return withoutEditingAids(scene, () => {
+          gl.render(scene, camera)
+          return gl.domElement.toDataURL('image/png')
+        })
       } finally {
         putBack?.()
         gl.setSize(width, height, false)
@@ -252,7 +259,7 @@ export default function HouseViewer() {
   const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight, plot } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, addFurniture,
+    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, setWallHeight, setInteriorWallHeight, setColourNote, addFurniture,
     addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
@@ -541,10 +548,21 @@ export default function HouseViewer() {
     }
   }
 
+  // how high the wall the popup is open on is, and what to tell the person about it (a shared wall is set in both rooms)
+  const activeHeight = !activeRoom ? WALL_HEIGHT : colorPicker.kind === 'boundary' ? boundaryHeight(activeRoom, colorPicker.key) : interiorHeight(activeInteriorWall)
+  const handleHeightChange = (meters) => {
+    if (!colorPicker) return
+    if (colorPicker.kind === 'boundary') setWallHeight(colorPicker.roomId, colorPicker.key, meters)
+    else setInteriorWallHeight(colorPicker.roomId, colorPicker.key, meters)
+  }
+
   const handleWallColorPick = (roomId, kind, key) => {
     const sourceRoom = rooms.find((r) => r.id === roomId)
     if (!sourceRoom) return
-    handleColorChange(getWallColor(sourceRoom, kind, key))
+    const picked = getWallColor(sourceRoom, kind, key)
+    handleColorChange(picked)
+    const written = noteOf(sourceRoom, picked) // (a name and code written for that colour come with it)
+    if (written && colorPicker) setColourNote(colorPicker.roomId, picked, written)
     setPickMode(false)
   }
 
@@ -825,7 +843,7 @@ export default function HouseViewer() {
               </button>
             </div>
           </div>
-          <HexColorPicker color={activeColor} onChange={handleColorChange} style={{ width: '100%' }} />
+          <ColourPicker compact value={activeColor} onChange={handleColorChange} note={noteOf(activeRoom, activeColor)} onNote={(note, forHex) => setColourNote(activeRoom.id, forHex, note)} color={color} />
 
           <div style={{ marginTop: 10 }}>
             <label style={{ fontSize: 11, color: color.muted, display: 'block', marginBottom: 4 }}>
@@ -853,6 +871,22 @@ export default function HouseViewer() {
             {colorPicker.kind === 'boundary' && (
               <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 4 }}>This sets all of this room's walls. The plan's other walls are in the sidebar.</div>
             )}
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <WallHeightControl
+              compact
+              name={colorPicker.kind === 'boundary' ? boundaryWallName(colorPicker.key) : 'Wall inside the room'}
+              meters={activeHeight}
+              unit={unit}
+              color={color}
+              onChange={handleHeightChange}
+              note={noteFor(
+                { doors: activeWallDoors, windows: activeWallWindows, pictures: activeWallPictures },
+                activeHeight,
+                colorPicker.kind === 'boundary' ? wallPartners(rooms, activeRoom, colorPicker.key).map((p) => p.room) : []
+              )}
+            />
           </div>
 
           <div style={{ height: 1, background: color.border, margin: '10px 0' }} />

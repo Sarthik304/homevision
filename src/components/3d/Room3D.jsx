@@ -22,12 +22,13 @@ import { openingRange } from '../../utils/wallPlan2d'
 import { isPlannable, splitByFace } from '../../utils/wallPlan'
 import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../constants/levels'
 import { cutPictures, cutTrim, cutWindows, wallTopFor } from '../../utils/cutaway'
+import { boundaryHeight, interiorHeight, limitFor } from '../../utils/wallHeight'
 import { buildSolidSegments } from '../../utils/wallSolids'
 import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { floorRoughness } from '../../constants/floors'
-import { DEFAULT_SILL, isDoorless } from '../../constants/openings'
+import { DEFAULT_SILL, DOOR_HEIGHT, isDoorless } from '../../constants/openings'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
 import { popupCardStyle } from '../ui/uiStyles'
 import {
@@ -38,7 +39,6 @@ import {
   resizePictureToPoint,
 } from '../../utils/pictureGeometry'
 
-const DOOR_HEIGHT = 2.1
 const EPS = 0.001
 const INTERIOR_TOP_STEP = 0.003 // meters
 const SLAB_SINK = 0.003 // the slab's top sits this far under the room's floor, so the two surfaces don't flicker
@@ -706,8 +706,11 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut = null, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
+  // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
+  // view's cut lowers it further only where the cut is lower than the wall
+  const cut = useMemo(() => limitFor(viewCut, wallHeight), [viewCut, wallHeight])
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
     () => plannedLayers ?? [{ s0: 0, s1: length, d0: -thickness / 2, d1: thickness / 2 }],
@@ -822,6 +825,14 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
 
   return (
     <group ref={wallGroupRef} position={position} rotation={rotation}>
+      {selected && (
+        // the wall picked in the plan or here: a tinted box round it, there only while editing (left out of saved pictures)
+        <mesh name="editing-aid" position={[0, wallTop / 2, (depthLow + depthHigh) / 2]} raycast={() => null} renderOrder={3}>
+          <boxGeometry args={[length + 0.06, wallTop + 0.06, depthHigh - depthLow + 0.06]} />
+          <meshBasicMaterial color={highlightColor} transparent opacity={0.22} depthWrite={false} />
+          <Edges color={highlightColor} raycast={() => null} />
+        </mesh>
+      )}
       {[
         [wallGeometries.inside, color],
         [wallGeometries.outside, exteriorColor],
@@ -917,6 +928,9 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   const lastFloorClickRef = useRef(0)
   const darkMode = useHouseStore((s) => s.darkMode)
   const selectedFurnitureId = useHouseStore((s) => s.selectedFurnitureId)
+  // the wall picked in the plan or in this view, if it is one of this room's (a room re-draws only when its own pick changes)
+  const pickedSide = useHouseStore((s) => (s.selectedRoomId === room.id ? s.selectedBoundaryWallKey : null))
+  const pickedInner = useHouseStore((s) => (s.selectedRoomId === room.id ? s.selectedInteriorWallId : null))
   const palette = getColors(darkMode)
   const { width, height, x, y, wallColor, floorColor } = room
   const floorMaterial = room.floorMaterial ?? 'plain'
@@ -1035,6 +1049,9 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             rotation={w.rotation}
             layers={w.layers}
             stepped={Boolean(w.halves)}
+            wallHeight={boundaryHeight(room, w.key)}
+            selected={pickedSide === w.key}
+            highlightColor={palette.brand}
             exteriorColor={room.exteriorColor}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
@@ -1078,6 +1095,9 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             // same plane and flicker; each stops a different couple of millimetres short, which nobody can see
             topTrim={INTERIOR_TOP_STEP * (index + 1)}
             cut={cut}
+            wallHeight={interiorHeight(wall)}
+            selected={pickedInner === wall.id}
+            highlightColor={palette.brand}
             color={wall.color ?? wallColor}
             glassColor={palette.glass}
             trimColor={palette.trim}

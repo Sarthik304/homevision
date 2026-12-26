@@ -1,4 +1,3 @@
-import { HexColorPicker } from 'react-colorful'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useHouseStore from '../../store/useHouseStore'
@@ -18,6 +17,9 @@ import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import useDesktopPanel from '../../hooks/useDesktopPanel'
 import CollapsibleSection from './CollapsibleSection'
 import ColourNote from './ColourNote'
+import ColourPicker from './ColourPicker'
+import MaterialLibrary from './MaterialLibrary'
+import { noteOf, noteText } from '../../utils/paintColours'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputStyle } from './uiStyles'
@@ -30,6 +32,8 @@ import BriefCard from './BriefCard'
 import LightAirCard from './LightAirCard'
 import VastuCard from './VastuCard'
 import WallThickness, { RoomWallThickness } from './WallThickness'
+import { RoomWallHeights, WallHeightControl } from './WallHeight'
+import { interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
@@ -115,11 +119,12 @@ function getBoundaryWallColor(room, key) {
   return (room.wallColors ?? {})[key] ?? room.wallColor
 }
 
-function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget, setColorTarget, color }) {
+function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNote, colorTarget, setColorTarget, color }) {
   const fieldLabel = getFieldLabel(color)
   const noteId = useId()
 
   if (availableWalls.length === 0) return null
+  const openKey = availableWalls.find((key) => colorTarget === `boundary:${key}`)
 
   return (
     <div>
@@ -163,20 +168,23 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, colorTarget,
                 />
                 {WALL_LABELS[key]}
               </button>
-              <ColourNote id={`${noteId}${key}`} value={getBoundaryWallColor(room, key)} />
-              {isOpen && (
-                <div style={{ marginTop: 8 }}>
-                  <HexColorPicker
-                    color={getBoundaryWallColor(room, key)}
-                    onChange={(c) => updateWallColor(room.id, key, c)}
-                    style={{ width: '100%' }}
-                  />
-                </div>
-              )}
+              <ColourNote id={`${noteId}${key}`} value={getBoundaryWallColor(room, key)} note={noteOf(room, getBoundaryWallColor(room, key))} />
             </div>
           )
         })}
       </div>
+      {openKey && (
+        // (under the grid, the width of the panel: the picker's name, code and swatch lists do not fit in half of it)
+        <div style={{ marginTop: 8 }}>
+          <ColourPicker
+            value={getBoundaryWallColor(room, openKey)}
+            onChange={(c) => updateWallColor(room.id, openKey, c)}
+            note={noteOf(room, getBoundaryWallColor(room, openKey))}
+            onNote={(note, forHex) => setColourNote(room.id, forHex, note)}
+            color={color}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -324,7 +332,7 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
             flexShrink: 0,
           }}
         />
-        <ColourNote id={noteId} value={wallColorValue} />
+        <ColourNote id={noteId} value={wallColorValue} note={noteOf(room, wallColorValue)} />
         <span style={{ color: color.muted, fontSize: 11 }}>Thickness</span>
         <DimensionInput
           label="Wall thickness"
@@ -348,12 +356,23 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
       </div>
 
       {isColorOpen && (
-        <HexColorPicker
-          color={wallColorValue}
+        <ColourPicker
+          value={wallColorValue}
           onChange={(c) => actions.updateInteriorWall(room.id, wall.id, { color: c })}
-          style={{ width: '100%' }}
+          note={noteOf(room, wallColorValue)}
+          onNote={(note, forHex) => actions.setColourNote(room.id, forHex, note)}
+          color={color}
         />
       )}
+
+      <WallHeightControl
+        name="Wall inside the room"
+        meters={interiorHeight(wall)}
+        unit={unit}
+        color={color}
+        onChange={(meters) => actions.setInteriorWallHeight(room.id, wall.id, meters)}
+        note={noteFor(wall, interiorHeight(wall), [])}
+      />
 
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="pixel-btn" onClick={() => actions.addDoor(room.id, wall.id)} style={addButtonStyle}>
@@ -446,7 +465,7 @@ function FurnitureRow({ item, warning, onDuplicate, onRemove, color }) {
 
 // state selector for useShallow
 // a colour swatch that opens a picker underneath when clicked; `target` is its key in `colorTarget`
-function ColorField({ label, value, target, colorTarget, setColorTarget, onChange, color }) {
+function ColorField({ label, value, target, colorTarget, setColorTarget, onChange, color, note = null, onNote, others, onCopy, copyLabel }) {
   const open = colorTarget === target
   const noteId = useId()
   return (
@@ -470,10 +489,13 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
           border: open ? `2px solid ${color.brand}` : `1px solid ${color.border}`,
         }}
       />
-      <ColourNote id={noteId} value={value} />
+      <ColourNote id={noteId} value={value} note={note} />
+      <div data-colour-caption style={{ fontSize: 11, color: color.muted, marginTop: 4, overflowWrap: 'anywhere' }}>
+        {noteText(note) ? `${noteText(note)} · ${String(value).toLowerCase()}` : String(value).toLowerCase()}
+      </div>
       {open && (
         <div style={{ marginTop: 8 }}>
-          <HexColorPicker color={value} onChange={onChange} style={{ width: '100%' }} />
+          <ColourPicker value={value} onChange={onChange} note={note} onNote={onNote} others={others} onCopy={onCopy} copyLabel={copyLabel} color={color} />
         </div>
       )}
     </div>
@@ -500,8 +522,9 @@ export default function Sidebar() {
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
+    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setColourNote, copyColourToRooms, applyFloorFinish,
   } = useHouseStore.getState()
-  const interiorWallActions = { updateInteriorWall, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
+  const interiorWallActions = { updateInteriorWall, setInteriorWallHeight, setColourNote, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
   const color = getColors(darkMode)
   const sectionHeader = getSectionHeader(color)
@@ -606,6 +629,14 @@ export default function Sidebar() {
     turnOn: (key) => toggleWall(selectedRoom.id, key),
     addPartialWall: () => addInteriorWall(selectedRoom.id),
   }
+  // what a colour field adds to its picker for this room: the name and code written for the colour, and a way to use it in the other rooms
+  const colourNotes = (hex, slot, words) => ({
+    note: noteOf(selectedRoom, hex),
+    onNote: (note, forHex) => setColourNote(selectedRoom.id, forHex ?? hex, note),
+    others: rooms.filter((r) => r.id !== selectedRoom.id).map((r) => ({ id: r.id, name: r.name })),
+    onCopy: (ids) => copyColourToRooms(ids, slot, hex, noteOf(selectedRoom, hex)),
+    copyLabel: words,
+  })
   const blockedFurniture = selectedRoom ? furnitureInTheWay(selectedRoom) : new Map() // (pieces standing in front of one of its doors)
   const doorWall = availableWalls.includes(doorWallChoice) ? doorWallChoice : availableWalls[0]
   const windowWall = availableWalls.includes(windowWallChoice) ? windowWallChoice : availableWalls[0]
@@ -940,10 +971,10 @@ export default function Sidebar() {
           </div>
 
           <CollapsibleSection id="colours" title="Colours and floor" {...section}>
-          <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} />
+          <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} {...colourNotes(selectedRoom.wallColor, 'wallColor', 'wall colour')} />
 
           <div>
-            <ColorField label="Outside wall colour" value={selectedRoom.exteriorColor ?? selectedRoom.wallColor} target="exterior" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoom(selectedRoom.id, { exteriorColor: c })} color={color} />
+            <ColorField label="Outside wall colour" value={selectedRoom.exteriorColor ?? selectedRoom.wallColor} target="exterior" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoom(selectedRoom.id, { exteriorColor: c })} color={color} {...colourNotes(selectedRoom.exteriorColor ?? selectedRoom.wallColor, 'exteriorColor', 'outside wall colour')} />
             {selectedRoom.exteriorColor && (
               <button
                 className="pixel-btn"
@@ -954,6 +985,8 @@ export default function Sidebar() {
               </button>
             )}
           </div>
+
+          <MaterialLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyFloorFinish} />
 
           <div>
             <label style={fieldLabel}>Floor finish</label>
@@ -971,7 +1004,7 @@ export default function Sidebar() {
             </select>
           </div>
 
-          <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} />
+          <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} {...colourNotes(selectedRoom.floorColor, 'floorColor', 'floor colour')} />
           </CollapsibleSection>
 
           <CollapsibleSection id="size" title="Size and position" {...section}>
@@ -1067,9 +1100,20 @@ export default function Sidebar() {
             room={selectedRoom}
             availableWalls={availableWalls}
             updateWallColor={updateWallColor}
+            setColourNote={setColourNote}
             colorTarget={colorTarget}
             setColorTarget={setColorTarget}
             color={color}
+          />
+
+          <RoomWallHeights
+            room={selectedRoom}
+            unit={unit}
+            color={color}
+            selectedKey={selectedBoundaryWallKey}
+            onPick={selectBoundaryWall}
+            onSet={(key, meters) => setWallHeight(selectedRoom.id, key, meters)}
+            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
           />
           </CollapsibleSection>
 

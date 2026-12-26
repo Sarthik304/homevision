@@ -732,3 +732,28 @@ describe('splitting a room in two', () => {
     })
   })
 })
+
+describe('wall heights when joining and splitting', () => {
+  it('keeps a lowered wall when a room is split, except for the new wall between the halves', () => {
+    const result = splitRoom([room(1, 'Hall', 0, 0, 8, 4, { wallHeights: { top: 1.2, bottom: 0.9, right: 1.0, left: 1.1 } })], 1, { axis: 'down', at: 4, newId: () => 2 })
+    expect(result.ok).toBe(true)
+    expect(result.first.wallHeights).toEqual({ top: 1.2, bottom: 0.9, left: 1.1 }) // (its right wall is the new one)
+    expect(result.second.wallHeights).toEqual({ top: 1.2, bottom: 0.9, right: 1.0 }) // (its left wall is)
+  })
+
+  it('drops the list when a split leaves a half with no lower walls', () => {
+    const result = splitRoom([room(1, 'Hall', 0, 0, 8, 4, { wallHeights: { right: 1.0 } })], 1, { axis: 'down', at: 4, newId: () => 2 })
+    expect('wallHeights' in result.first).toBe(false)
+    expect(result.second.wallHeights).toEqual({ right: 1.0 })
+  })
+
+  it('carries a lowered wall into the joined room, and not the wall between the two that is gone', () => {
+    const a = room(1, 'Living', 0, 0, 5, 4, { wallHeights: { top: 1.2, right: 0.9 } })
+    const b = room(2, 'Dining', 5, 0, 3, 4, { wallHeights: { top: 1.2, left: 0.9, bottom: 1.0 } })
+    const joined = joinRooms([a, b], 1, 2).rooms[0]
+    // (as with its colour, a joined wall takes the height of the first room's stretch of it, else the second's)
+    expect(joined.wallHeights).toEqual({ top: 1.2 })
+    expect(joinRooms([a, room(2, 'Dining', 5, 0, 3, 4, { wallHeights: { bottom: 1.0 } })], 1, 2).rooms[0].wallHeights).toEqual({ top: 1.2 })
+    expect('wallHeights' in joinRooms([room(1, 'A', 0, 0, 5, 4), room(2, 'B', 5, 0, 3, 4)], 1, 2).rooms[0]).toBe(false)
+  })
+})

@@ -5,6 +5,9 @@ import { METERS_PER_FOOT, roundDisplayLength } from '../utils/units'
 // how far up the wall a window starts when nothing else is said: 3 ft
 export const DEFAULT_SILL = 0.9
 
+// how high a door is: every door is this tall (the plan has no door height of its own)
+export const DOOR_HEIGHT = 2.1
+
 export const DOOR_PRESETS = [
   { key: 'main', label: 'Main door', metres: { width: 1 }, feet: { width: 3.5 } },
   { key: 'bedroom', label: 'Bedroom door', metres: { width: 0.9 }, feet: { width: 3 } },

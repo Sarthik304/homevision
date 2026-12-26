@@ -4,6 +4,8 @@ import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { MAX_LEVELS } from '../constants/levels'
 import { clampStair } from './stairs'
 import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/openings'
+import { cleanWallHeight } from './wallHeight'
+import { cleanColourNames } from './paintColours'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -64,8 +66,12 @@ function cleanPictures(list, { wallKeys }) {
 }
 
 function cleanInteriorWall(wall) {
+  const { height, color, ...rest } = wall
   return {
-    ...wall,
+    ...rest,
+    ...(typeof color === 'string' && HEX_COLOR.test(color) ? { color } : {}),
+    // a lower wall keeps its height; anything else (no number, or as high as walls are) is the usual full height, which is not written down
+    ...(cleanWallHeight(height) === null ? {} : { height: cleanWallHeight(height) }),
     id: idOr(wall.id),
     x1: numberIn(wall.x1, -MAX_COORD, MAX_COORD, 0),
     y1: numberIn(wall.y1, -MAX_COORD, MAX_COORD, 0),
@@ -119,7 +125,8 @@ function cleanRoom(room) {
     floorColor: colorOr(room.floorColor, '#d4c5a9'),
     ...(room.floorMaterial !== undefined ? { floorMaterial: FLOOR_MATERIAL_KEYS.includes(room.floorMaterial) ? room.floorMaterial : 'plain' } : {}),
     walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
-    wallColors: isObject(room.wallColors) ? room.wallColors : {},
+    // (a wall's own colour is kept only when it is a colour: anything else is the room's wall colour again)
+    wallColors: isObject(room.wallColors) ? Object.fromEntries(Object.entries(room.wallColors).filter(([, value]) => typeof value === 'string' && HEX_COLOR.test(value))) : {},
     doors: objects(room.doors).map((d) => ({ ...cleanDoor(d), wall: wallOr(d.wall, wallKeys) })),
     windows: objects(room.windows).map((w) => ({ ...cleanWindow(w), wall: wallOr(w.wall, wallKeys) })),
     pictures: cleanPictures(room.pictures, { wallKeys }),
@@ -129,6 +136,18 @@ function cleanRoom(room) {
   if (room.stairs !== undefined) cleaned.stairs = objects(room.stairs).map((stair) => cleanStair(cleaned, stair))
   // a level is a whole number from 0 up; anything else is dropped (the room is then on the ground floor)
   if (!(Number.isInteger(room.level) && room.level >= 0 && room.level < MAX_LEVELS)) delete cleaned.level
+  // the names and codes written for the room's colours: only about real colours, and only text of a sensible length
+  if (room.colourNames !== undefined) {
+    const names = cleanColourNames(room.colourNames)
+    if (names) cleaned.colourNames = names
+    else delete cleaned.colourNames
+  }
+  // wall heights: only for the walls this room has, and only the ones set lower than the usual; the rest is the full height
+  if (room.wallHeights !== undefined) {
+    const lowered = isObject(room.wallHeights) ? wallKeys.filter((key) => cleanWallHeight(room.wallHeights[key]) !== null) : []
+    if (lowered.length > 0) cleaned.wallHeights = Object.fromEntries(lowered.map((key) => [key, cleanWallHeight(room.wallHeights[key])]))
+    else delete cleaned.wallHeights
+  }
   // wall thicknesses (outside, and shared with a neighbour) are numbers a wall can be built to; anything else is dropped, and the usual one used
   ;['wallThickness', 'innerWallThickness'].forEach((key) => {
     if (room[key] === undefined) return

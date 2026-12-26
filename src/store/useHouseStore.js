@@ -16,6 +16,8 @@ import { clearAutosave, readAutosave } from '../utils/autosave'
 import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
 import { cleanCutHeight } from '../utils/cutaway'
+import { cleanWallHeight, withBoundaryHeight } from '../utils/wallHeight'
+import { normalizeHex, withNote } from '../utils/paintColours'
 import { blankPlot, cleanPlot, samePlot } from '../utils/plot'
 import { cleanBrief, sameBrief } from '../utils/brief'
 import { tidyRooms } from '../utils/tidyRooms'
@@ -25,6 +27,7 @@ import { clampStair, newStair } from '../utils/stairs'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
 import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
+import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -669,6 +672,47 @@ const useHouseStore = create((set, get) => ({
   updateWallColor: (roomId, wallKey, color) =>
     set((state) => ({
       rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, wallColors: { ...(room.wallColors ?? {}), [wallKey]: color } })),
+    })),
+
+  // a name and a code for a colour ("Warm beige", "7841"), kept with the room and shown next to the colour (see utils/paintColours.js); the colour
+  // itself is not touched. A note with nothing written takes the note away.
+  setColourNote: (roomId, hex, note) => set((state) => ({ rooms: mapRoom(state.rooms, roomId, (room) => withNote(room, hex, note)) })),
+
+  // a colour used for the same part of other rooms too: `slot` is 'wallColor', 'floorColor' or 'exteriorColor', and the colour's note (if it
+  // has one) goes with it. Walls that have a colour of their own keep it.
+  copyColourToRooms: (roomIds, slot, hex, note = null) => {
+    const colour = normalizeHex(hex)
+    if (!colour || !['wallColor', 'floorColor', 'exteriorColor'].includes(slot)) return
+    set((state) => ({
+      rooms: state.rooms.map((room) => {
+        if (!roomIds.includes(room.id)) return room
+        const painted = { ...room, [slot]: colour }
+        return note ? withNote(painted, colour, note) : painted
+      }),
+    }))
+  },
+
+  // a named floor finish (see constants/materials.js) put on the floor of these rooms: its pattern, its colour, and its name written next to the colour
+  applyFloorFinish: (roomIds, finish) => {
+    const colour = normalizeHex(finish?.colour)
+    if (!colour || !FLOOR_MATERIAL_KEYS.includes(finish.material)) return
+    set((state) => ({
+      rooms: state.rooms.map((room) => (roomIds.includes(room.id) ? withNote({ ...room, floorMaterial: finish.material, floorColor: colour }, colour, { name: finish.name }) : room)),
+    }))
+  },
+
+  // how high one of a room's own walls is, in metres (null, or as high as the walls usually are, puts it back to the full height). A wall two
+  // rooms share is one wall, so it is set in both (see wallHeight.js)
+  setWallHeight: (roomId, wallKey, metres) => set((state) => ({ rooms: withBoundaryHeight(state.rooms, roomId, wallKey, metres).rooms })),
+
+  // the same for a wall drawn inside a room
+  setInteriorWallHeight: (roomId, wallId, metres) =>
+    set((state) => ({
+      rooms: mapWall(state.rooms, roomId, wallId, (wall) => {
+        const { height: _unused, ...rest } = wall // eslint-disable-line no-unused-vars
+        const kept = cleanWallHeight(metres)
+        return kept === null ? rest : { ...rest, height: kept }
+      }),
     })),
 
   // doors, windows and pictures: `wall` is a boundary wall's key or an interior wall's id (see addToWall). A door or window on

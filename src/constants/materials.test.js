@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { FLOOR_FINISHES, FLOOR_GROUPS, floorFinishOf } from './materials'
+import { FLOOR_MATERIAL_KEYS } from './floors'
+import { normalizeHex } from '../utils/paintColours'
+
+describe('the named floor finishes', () => {
+  it('are each a pattern a floor can have and a real colour, written once', () => {
+    expect(FLOOR_FINISHES.length).toBeGreaterThanOrEqual(15)
+    FLOOR_FINISHES.forEach((f) => {
+      expect(FLOOR_MATERIAL_KEYS).toContain(f.material)
+      expect(normalizeHex(f.colour)).toBe(f.colour)
+      expect(FLOOR_GROUPS).toContain(f.group)
+    })
+    expect(new Set(FLOOR_FINISHES.map((f) => f.key)).size).toBe(FLOOR_FINISHES.length)
+    expect(new Set(FLOOR_FINISHES.map((f) => f.name)).size).toBe(FLOOR_FINISHES.length)
+  })
+
+  it('cover wood shades, tiles, marble, granite and kota, and every group has some', () => {
+    const has = (material) => FLOOR_FINISHES.some((f) => f.material === material)
+    ;['wood', 'tile', 'marble', 'granite', 'kota', 'carpet'].forEach((m) => expect(has(m)).toBe(true))
+    FLOOR_GROUPS.forEach((g) => expect(FLOOR_FINISHES.some((f) => f.group === g)).toBe(true))
+    expect(FLOOR_FINISHES.filter((f) => f.material === 'wood').length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('are plain names for materials, with no maker or code made up', () => {
+    FLOOR_FINISHES.forEach((f) => {
+      expect('brand' in f || 'code' in f).toBe(false)
+    })
+  })
+
+  it('are recognised on a room only when both the pattern and the colour are theirs', () => {
+    const oak = FLOOR_FINISHES.find((f) => f.key === 'light-oak')
+    expect(floorFinishOf({ floorMaterial: 'wood', floorColor: oak.colour.toUpperCase() })).toBe(oak)
+    expect(floorFinishOf({ floorMaterial: 'tile', floorColor: oak.colour })).toBeUndefined()
+    expect(floorFinishOf({ floorMaterial: 'wood', floorColor: '#010101' })).toBeUndefined()
+    expect(floorFinishOf({ floorColor: '#c8a882' })).toBeUndefined() // (a plain floor with an old colour is nothing in the list)
+    expect(floorFinishOf(undefined)).toBeUndefined()
+  })
+})

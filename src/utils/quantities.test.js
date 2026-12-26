@@ -462,3 +462,64 @@ describe('an empty plan', () => {
     expect(text).toMatch(/5 to 10 per cent/)
   })
 })
+
+describe('a wall set lower than the rest', () => {
+  const door = { id: 'd', wall: 'top', offset: 0.5, width: 0.9 }
+  const win = { id: 'w', wall: 'bottom', offset: 0.5, width: 1.2, height: 1.2, sill: 0.9 }
+
+  it('changes nothing for a plan with no lower walls', () => {
+    const plain = planQuantities([room({ doors: [door], windows: [win] })], 'm')
+    near(plain.totals.wallArea, 18 * H)
+    near(plain.totals.wallVolume, 18 * T * H)
+    near(plain.totals.paintInside, (18 - 4 * T) * H - (0.9 * 2.1 + 1.2 * 1.2))
+    expect(section(plain, 'walls').note).not.toContain('set lower')
+  })
+
+  it('counts the brickwork and the paint of a lowered wall at its own height', () => {
+    const bill = planQuantities([room({ wallHeights: { top: 1.2 } })], 'm')
+    const topLength = 5 + T // (the walls along the top and bottom are built across the corners, so they run a wall's thickness past the room's width)
+    near(bill.totals.wallArea, 18 * H - topLength * (H - 1.2))
+    near(bill.totals.wallVolume, 18 * T * H - topLength * T * (H - 1.2))
+    // the inside face is a little shorter than the room is wide, the outside a little longer (as for a full wall)
+    near(bill.totals.paintInside, (18 - 4 * T) * H - (5 - T) * (H - 1.2))
+    near(bill.totals.paintOutside, (18 + 4 * T) * H - (5 + 3 * T) * (H - 1.2)) // (the top wall's outside takes in the two corner ends it is built across)
+    expect(section(bill, 'walls').note).toContain('set lower')
+    expect(rowsOf(bill, 'walls').find((r) => r.item === 'Wall area, one face').detail).toContain('up to')
+  })
+
+  it('does not take more out of a lowered wall for a door or window than the wall has', () => {
+    const lowered = planQuantities([room({ wallHeights: { top: 1.0, bottom: 1.0 }, doors: [door], windows: [win] })], 'm')
+    // the door (2.1 m) can only be as high as the wall (1 m); the window (sill 0.9) only 0.1 m of it
+    const hole = 0.9 * 1.0 + 1.2 * 0.1
+    near(lowered.totals.paintInside, (18 - 4 * T) * H - (5 - T) * 2 * (H - 1.0) - hole)
+  })
+
+  it('counts a wall drawn inside a room at its own height too', () => {
+    const wall = { id: 'i', x1: 0, y1: 2, x2: 3, y2: 2, thickness: 0.115, doors: [], windows: [], pictures: [] }
+    const full = planQuantities([room({ interiorWalls: [wall] })], 'm')
+    const low = planQuantities([room({ interiorWalls: [{ ...wall, height: 1.0 }] })], 'm')
+    near(full.totals.wallArea - low.totals.wallArea, 3 * (H - 1.0))
+    near(full.totals.paintInside - low.totals.paintInside, 2 * 3 * (H - 1.0))
+  })
+})
+
+describe('the name written for a paint colour', () => {
+  it('goes in front of the rooms on the paint line, and a colour with no name shows only the rooms', () => {
+    const plain = planQuantities([room()], 'm')
+    expect(rowsOf(plain, 'paint')[0].detail).toBe('Hall')
+    const named = planQuantities([room({ colourNames: { '#f5f0eb': { name: 'Warm white', code: 'AP 7841' } } })], 'm')
+    expect(rowsOf(named, 'paint')[0].detail).toBe('Warm white, code AP 7841 \u00b7 Hall')
+    expect(rowsOf(named, 'paint')[0].colour).toBe('#f5f0eb') // (the colour itself is the hex, as ever)
+    // a name written for some other colour says nothing here
+    expect(rowsOf(planQuantities([room({ colourNames: { '#112233': { name: 'Navy' } } })], 'm'), 'paint')[0].detail).toBe('Hall')
+  })
+})
+
+describe('the name of a floor finish', () => {
+  it('goes in front of the rooms on the floor line, and the floor line says the material', () => {
+    const marble = planQuantities([room({ floorMaterial: 'marble', floorColor: '#f4f2ef', colourNames: { '#f4f2ef': { name: 'White marble' } } })], 'm')
+    const line = rowsOf(marble, 'floors')[0]
+    expect(line).toMatchObject({ item: 'Marble floor', colour: '#f4f2ef', detail: 'White marble \u00b7 Hall' })
+    expect(rowsOf(planQuantities([room()], 'm'), 'floors')[0].detail).toBe('Hall') // (an old plan has no name: just the rooms, as ever)
+  })
+})

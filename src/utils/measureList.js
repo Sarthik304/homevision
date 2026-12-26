@@ -1,7 +1,7 @@
 // The things to measure on site, worked out from the plan: for each one, what to measure and what the plan says, so someone
 // standing in the house can check each against the tape and write down what they find. It also lists the doors and windows as a
 // schedule for the architect (the same openings, with their sizes). Framework-free, for testing.
-import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../constants/openings'
+import { DEFAULT_SILL, DOOR_HEIGHT, DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../constants/openings'
 import { WALL_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../constants/levels'
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { cleanText } from './brief'
@@ -10,9 +10,10 @@ import { partnerFor } from './sharedOpenings'
 import { formatLength } from './units'
 import { planThickness, thicknessText } from './wallThickness'
 import { plotSizeText } from './plot'
+import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
 
 // how high a door is drawn: every door in HomeVision is this tall (the plan has no door height of its own; see Room3D)
-export const STANDARD_DOOR_HEIGHT = 2.1
+export const STANDARD_DOOR_HEIGHT = DOOR_HEIGHT
 const DEFAULT_WINDOW_HEIGHT = 1.2
 
 export const GROUP_TITLES = {
@@ -136,6 +137,15 @@ export function measureItems(rooms, unit, plot = null) {
   const { outer, inner } = planThickness(rooms)
   const thick = (value) => (value === null ? 'differs' : thicknessText(value, unit))
   items.push({ key: 'other:ceiling', group: 'other', what: 'Height from floor to ceiling', plan: formatLength(WALL_HEIGHT, unit) })
+  // the walls set lower than the rest (a half wall, a counter wall): each one's height is worth checking
+  rooms.forEach((room) => {
+    Object.keys(room.wallHeights ?? {}).forEach((key) => {
+      if (isLowered(boundaryHeight(room, key)) && room.walls?.[key]) items.push({ key: `lowered:${room.id}:${key}`, group: 'other', what: `${prefix(room)}${room.name}: height of the ${wallWord(key)} wall, which is lower than the rest`, plan: formatLength(boundaryHeight(room, key), unit) })
+    })
+    ;(room.interiorWalls ?? []).forEach((wall, i) => {
+      if (isLowered(interiorHeight(wall))) items.push({ key: `lowered:${room.id}:${wall.id}`, group: 'other', what: `${prefix(room)}${room.name}: height of the wall inside the room${(room.interiorWalls ?? []).length > 1 ? ` (${i + 1})` : ''}, which is lower than the rest`, plan: formatLength(interiorHeight(wall), unit) })
+    })
+  })
   items.push({ key: 'other:thickness', group: 'other', what: 'How thick the outside walls and the inside walls are', plan: `outside ${thick(outer)}, inside ${thick(inner)}` })
   items.push({ key: 'other:columns', group: 'other', what: 'Columns and beams: where each one stands, and how big it is', plan: 'not on the plan' })
   items.push({ key: 'other:plot', group: 'other', what: 'The plot: the length of each side, and where the corners are', plan: plot ? plotSizeText(plot, unit) : 'not on the plan' })
