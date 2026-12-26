@@ -13,17 +13,24 @@ const UNIT_SPHERE = new SphereGeometry(0.5, 16, 12)
 const SHAPES = { cyl: UNIT_CYLINDER, cone: UNIT_CONE, sph: UNIT_SPHERE }
 const QUARTER_TURN = Math.PI / 2
 
-// what colour a part has: the piece's own colour (a shade darker or lighter on request), one of the stock colours, or a lit surface
-function paint(key, body) {
+// what colour a part has: the piece's own colour (a shade darker or lighter on request), one of the stock colours, or a lit surface.
+// `lamp`, for a light fitting in the Night view, says whether its room's light is on ({ on, color }): a lit surface then shines in the
+// light's colour, and goes dull and dark when the light is off. Without it (by day) a lit surface is as it always was.
+function paint(key, body, lamp) {
   if (key === 'body') return { color: body }
   if (key === 'dim') return { color: new Color(body).multiplyScalar(0.78) }
   if (key === 'pale') return { color: new Color(body).lerp(new Color('#ffffff'), 0.4) }
-  if (key === 'glow') return { color: '#fff6d8', emissive: '#ffe9a8', emissiveIntensity: 0.9 }
+  if (key === 'glow') {
+    if (!lamp) return { color: '#fff6d8', emissive: '#ffe9a8', emissiveIntensity: 0.9 }
+    return lamp.on ? { color: '#fff6d8', emissive: lamp.color, emissiveIntensity: 2.4 } : { color: '#d8d4c8', emissive: '#000000', emissiveIntensity: 0 }
+  }
   return { color: PART_COLORS[key] ?? body }
 }
 
-export default function FurnitureParts({ parts, width, height, depth, color, castShadow = true }) {
-  const painted = useMemo(() => parts.map((part) => paint(part.c, color)), [parts, color])
+export default function FurnitureParts({ parts, width, height, depth, color, castShadow = true, lamp = null }) {
+  const lampOn = lamp?.on
+  const lampColor = lamp?.color
+  const painted = useMemo(() => parts.map((part) => paint(part.c, color, lampColor === undefined ? null : { on: lampOn, color: lampColor })), [parts, color, lampOn, lampColor])
   return (
     <group>
       {parts.map((part, i) => {

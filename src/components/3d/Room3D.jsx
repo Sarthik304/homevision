@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Path, Plane, PlaneGeometry, Quaternion, SRGBColorSpace, Shape, TextureLoader, Vector3 } from 'three'
 import { Edges, Html, Line } from '@react-three/drei'
 import useHouseStore from '../../store/useHouseStore'
@@ -12,6 +12,8 @@ import { bottomOf, mountOf } from '../../utils/furnitureMount'
 import { holdPiece, isFigure, isOutside } from '../../utils/furnitureOutside'
 import usePeopleStore from '../../store/usePeopleStore'
 import FurnitureParts from './FurnitureParts'
+import { RoomLightContext } from './roomLightContext'
+import { LIGHT_FITTINGS, hasCeilingLight, lightSpot } from '../../utils/roomLights'
 import BoxLabel from './BoxLabel'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
@@ -201,6 +203,22 @@ function LegoBedMesh({ width, height, depth, color }) {
   )
 }
 
+// How strongly a lit room glows in the Night view (see RoomLights.jsx): its floor and ceiling take a little of the light's colour, its
+// window glass a lot, so a lit house reads from outside
+const FLOOR_GLOW = 0.3
+const CEILING_GLOW = 0.2
+const WINDOW_GLOW = 1.1
+
+// the stand-in for a room's light when it has no fitting: a small disc, lit, just under the ceiling
+function CeilingGlow({ spot, color }) {
+  return (
+    <mesh position={[spot.x, WALL_HEIGHT - 0.02, spot.z]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+      <circleGeometry args={[0.28, 24]} />
+      <meshStandardMaterial color="#fff6d8" emissive={color} emissiveIntensity={2} />
+    </mesh>
+  )
+}
+
 // shared, stateless horizontal plane at y=0 — every room's floor sits here, used to turn a
 // pointer ray into a world-space point while dragging furniture
 const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
@@ -208,7 +226,7 @@ const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
 // a furniture item you can pick up and move in the 3D view: click (or tap) it, drag to
 // reposition, release to drop. A fresh click/tap is needed to start moving it again afterward —
 // there's no "carry" mode, this is a plain press-drag-release like the 2D editor's furniture.
-function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange }) {
+function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange, lamp = null }) {
   const selectFurniture = useHouseStore((s) => s.selectFurniture)
   const updateFurniture = useHouseStore((s) => s.updateFurniture)
   const removeFurniture = useHouseStore((s) => s.removeFurniture)
@@ -362,7 +380,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
       onPointerCancel={endDrag}
     >
       {Array.isArray(parts) ? (
-        <FurnitureParts parts={parts} width={item.width} height={item.height} depth={item.depth} color={item.color} castShadow={!mounted} />
+        <FurnitureParts parts={parts} width={item.width} height={item.height} depth={item.depth} color={item.color} castShadow={!mounted} lamp={LIGHT_FITTINGS.includes(item.type) ? lamp : null} />
       ) : isSofa ? (
         <SofaMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
       ) : isLegoBed ? (
@@ -706,7 +724,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
   // view's cut lowers it further only where the cut is lower than the wall
@@ -895,7 +913,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
             onClick={handleClick}
           >
             <boxGeometry args={[win.end - win.start, win.top - win.bottom, Math.max(0.02, (high - low) * 0.4)]} />
-            <meshStandardMaterial color={glassColor} transparent opacity={0.35} />
+            <meshStandardMaterial color={glassColor} transparent opacity={windowGlow ? 0.6 : 0.35} emissive={windowGlow ?? '#000000'} emissiveIntensity={windowGlow ? WINDOW_GLOW : 0} />
           </mesh>
         )
       })}
@@ -932,6 +950,9 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   const pickedSide = useHouseStore((s) => (s.selectedRoomId === room.id ? s.selectedBoundaryWallKey : null))
   const pickedInner = useHouseStore((s) => (s.selectedRoomId === room.id ? s.selectedInteriorWallId : null))
   const palette = getColors(darkMode)
+  // the Night view (see RoomLights.jsx): whether this room's light is on, and so whether it glows
+  const { night, off, lamp, ceilingShadows } = useContext(RoomLightContext)
+  const lit = night && !off.has(room.id)
   const { width, height, x, y, wallColor, floorColor } = room
   const floorMaterial = room.floorMaterial ?? 'plain'
   const isL = room.shape === 'L'
@@ -1027,16 +1048,18 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
         }}
       >
         {floorUsesShape ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}
-        <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} />
+        <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} emissive={lit ? lamp : '#000000'} emissiveIntensity={lit ? FLOOR_GLOW : 0} />
       </mesh>
 
       {/* the ceiling goes with the roof: it is left out when the roof is off, and in the dollhouse cut */}
       {anyWalls && cut === null && ceiling && (
-        <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+        <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow castShadow={ceilingShadows}>
           {ceilingUsesShape ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
-          <meshStandardMaterial color={palette.ceiling} />
+          <meshStandardMaterial color={palette.ceiling} emissive={lit ? lamp : '#000000'} emissiveIntensity={lit ? CEILING_GLOW : 0} />
         </mesh>
       )}
+      {/* a room that is lit but has no light fitting of its own: a small glowing disc in the ceiling stands for its light */}
+      {lit && anyWalls && cut === null && ceiling && !hasCeilingLight(room) && <CeilingGlow spot={lightSpot(room)} color={lamp} />}
 
       {wallsToDraw(wallDefs, walls, { doors: leafDoors, windows: ownedWindows(room, rooms), pictures })
         .map((w, index) => (
@@ -1055,6 +1078,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             exteriorColor={room.exteriorColor}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
+            windowGlow={lit ? lamp : null}
             trimColor={palette.trim}
             doorColor={palette.door}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
@@ -1100,6 +1124,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             highlightColor={palette.brand}
             color={wall.color ?? wallColor}
             glassColor={palette.glass}
+            windowGlow={lit ? lamp : null}
             trimColor={palette.trim}
             roomId={room.id}
             wallKind="interior"
@@ -1134,6 +1159,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           highlightColor={palette.brand}
           onRoomSelect={onClick}
           onDragChange={onFurnitureDragChange}
+          lamp={night ? { on: lit, color: lamp } : null}
         />
       ))}
 

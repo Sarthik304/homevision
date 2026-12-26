@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
 import FirstPersonControls from './FirstPersonControls'
 import { DoorStates, WalkerPresence } from './walkerPresence'
-import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import WallCutSlider from './WallCutSlider'
 import Roof3D from './Roof3D'
@@ -14,6 +13,9 @@ import RoofControl from './RoofControl'
 import CameraRig from './CameraRig'
 import FloorControls from './FloorControls'
 import ViewsControl from './ViewsControl'
+import LightControl from './LightControl'
+import SceneLights from './SceneLights'
+import RoomLights from './RoomLights'
 import { FloorLabel, FloorLift, SpreadDriver, WhileTogether } from './FloorLift'
 import useHouseStore from '../../store/useHouseStore'
 import useRoofStore from '../../store/useRoofStore'
@@ -42,8 +44,8 @@ import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openi
 import { flexRow, hintPillStyle, popupCardStyle, smallSolidButtonStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
-import { ENVIRONMENT_FILE } from '../../constants/environment'
 import { lightingFor } from '../../utils/lighting'
+import useLightStore from '../../store/useLightStore'
 import { houseBounds } from '../../utils/houseBounds'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { withFootnote } from '../../utils/footnote'
@@ -62,8 +64,6 @@ const PICTURE_QUALITY = 0.82
 // map and only drawing frames when something changed keeps the view smooth and the phone cool.
 const DESKTOP_DPR = [1, 2]
 const MOBILE_DPR = [1, 1.5]
-const DESKTOP_SHADOW_MAP = [2048, 2048]
-const MOBILE_SHADOW_MAP = [1024, 1024]
 const GL_OPTIONS = { powerPreference: 'high-performance' }
 const POPUP_WIDTH = 200
 const MOBILE_POPUP_WIDTH = 270 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
@@ -253,17 +253,20 @@ const selectHouseViewerState = (s) => ({
   unit: s.unit,
   cutHeight: s.cutHeight,
   plot: s.plot,
+  north: s.north,
 })
 
 export default function HouseViewer() {
-  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight, plot } = useHouseStore(useShallow(selectHouseViewerState))
+  const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight, plot, north } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, setWallHeight, setInteriorWallHeight, setColourNote, addFurniture,
     addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
-  const light = lightingFor(lightTone, darkMode)
+  const walkLamp = lightingFor(lightTone, true).lamp // (the colour of the lamp that walks with you where it is dark: dark mode, or the Night view)
+  const night = useLightStore((s) => s.night)
+  const gridColor = night ? getColors(true) : color // (a bright grid would glare on the dark backdrop of the Night view)
   const containerRef = useRef(null)
   const layoutVersion = useHouseStore((s) => s.layoutVersion)
   const isMobile = useIsMobile()
@@ -489,6 +492,7 @@ export default function HouseViewer() {
   // what the Views control frames: the whole house (as tall as it is with its floors apart), or the room that is selected
   const [houseWidth, houseDepth] = houseSize
   const houseBox = { width: houseWidth, depth: houseDepth, height: spreadHeight(levels, spreadTarget), margin: spreadTarget > 0 ? 1.4 : undefined } // (room round it for the name tags when the floors are apart)
+  const houseRadius = Math.hypot(houseWidth, houseDepth, houseBox.height) / 2 // (a ball round the house: how much ground the sun's shadow has to cover)
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
   const roomToLookAt =
     selectedRoom && floorShown(levelOf(selectedRoom), floors)
@@ -593,50 +597,20 @@ export default function HouseViewer() {
         frameloop={isMobile && !walking ? 'demand' : 'always'}
       >
         <ScreenshotBridge captureRef={captureRef} />
-        <color attach="background" args={[color.workspace]} />
-
-        {/* sky-to-ground ambient instead of a flat fill, so unlit surfaces still read as
-            "up" vs "down" the way they do outdoors */}
-        <hemisphereLight
-          color={light.sky}
-          groundColor={light.ground}
-          intensity={light.ambient}
-        />
-
-        {/* key light: a warm high-angle sun, the only shadow-caster */}
-        <directionalLight
-          position={[14, 22, 9]}
-          intensity={light.keyPower}
-          color={light.key}
-          castShadow
-          shadow-mapSize={isMobile ? MOBILE_SHADOW_MAP : DESKTOP_SHADOW_MAP}
-          shadow-camera-left={-30}
-          shadow-camera-right={30}
-          shadow-camera-top={30}
-          shadow-camera-bottom={-30}
-          shadow-camera-near={1}
-          shadow-camera-far={80}
-          shadow-bias={-0.0003}
-          shadow-normalBias={0.02}
-          shadow-radius={3}
-        />
-
-        {/* fill light: cool and dim, no shadow — softens the key light's shadow side the way
-            bounced sky light would, instead of leaving it flat black */}
-        <directionalLight position={[-12, 10, -8]} intensity={light.fillPower} color={light.fill} />
-
-        <OptionalEnvironment files={ENVIRONMENT_FILE} environmentIntensity={light.environment} />
+        {/* the sky, the sun (its time of day, shadows and the Night view are the person's choices, see the Sun & lights button) and the backdrop */}
+        <SceneLights workspace={color.workspace} radius={houseRadius} mobile={isMobile} />
 
         <Grid
           args={[100, 100]}
           position={[0, -0.01, 0]}
-          cellColor={color.gridCell}
-          sectionColor={color.gridSection}
+          cellColor={gridColor.gridCell}
+          sectionColor={gridColor.gridSection}
         />
 
         <WalkerPresence.Provider value={presenceRef}>
           <DoorStates.Provider value={doorStates}>
           <group position={[houseOffset[0], 0, houseOffset[1]]}>
+            <RoomLights rooms={walking ? rooms : visibleRooms} level={walking ? walkStart.level : null} scope={viewsScopeKey} gapRef={gapRef} ceilingShadows={walking || roofShown} mobile={isMobile}>
             <Plot3D plot={plot} darkMode={darkMode} shadows={!walking} />
             {(walking ? rooms : visibleRooms).map((room) => (
               <FloorLift key={room.id} level={levelOf(room)} gapRef={gapRef}>
@@ -663,6 +637,7 @@ export default function HouseViewer() {
               </WhileTogether>
             )}
             {!walking && spread > 0 && Array.from({ length: levels }, (_, level) => level).filter((level) => floorShown(level, floors)).map((level) => <FloorLabel key={level} level={level} gapRef={gapRef} corner={labelCorner} color={color} />)}
+            </RoomLights>
           </group>
           </DoorStates.Provider>
         </WalkerPresence.Provider>
@@ -703,8 +678,8 @@ export default function HouseViewer() {
             doorSpots={walkDoorSpots}
             onNearDoor={setNearDoor}
             onToggleDoor={toggleDoor}
-            darkMode={darkMode}
-            lampColor={light.lamp}
+            darkMode={darkMode || night}
+            lampColor={walkLamp}
           />
         )}
       </Canvas>
@@ -763,7 +738,10 @@ export default function HouseViewer() {
           {levels > 1 && (
             <FloorControls levels={levels} viewUpTo={viewUpTo} onViewUpTo={setViewUpTo} only={only} onOnly={setOnlyThis} spread={spread} onSpread={setSpread} canSpread={shown > 1} unit={unit} color={color} />
           )}
-          <ViewsControl cameraRef={cameraRef} house={houseBox} room={roomToLookAt} scope={viewsScopeKey} color={color} />
+          <div style={{ position: 'relative', marginLeft: 'auto', display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+            <LightControl rooms={rooms} north={north} darkMode={darkMode} roofOn={roofMode !== 'off'} color={color} />
+            <ViewsControl cameraRef={cameraRef} house={houseBox} room={roomToLookAt} scope={viewsScopeKey} color={color} />
+          </div>
         </div>
       )}
 
