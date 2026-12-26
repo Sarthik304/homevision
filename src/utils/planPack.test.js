@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { gatherPictures, openChecklist, openPlanPack, whyNotOpened } from './planPack'
+import { gatherPictures, openChecklist, openPlanPack, openQuantities, whyNotOpened } from './planPack'
 import { registerFloorPictures, registerHousePicture } from './planPictures'
 import useDesignsStore from '../store/useDesignsStore'
 import useHouseStore from '../store/useHouseStore'
@@ -213,6 +213,24 @@ describe('openChecklist', () => {
     expect(openChecklist()).toEqual({ ok: false, reason: 'blocked' })
     useHouseStore.setState({ rooms: [] })
     expect(openChecklist()).toEqual({ ok: false, reason: 'empty' })
+  })
+})
+
+describe('openQuantities', () => {
+  it('opens the shopping list and quantities on their own and asks to print them', () => {
+    const sheet = fakeSheet()
+    vi.spyOn(window, 'open').mockReturnValue(sheet)
+    expect(openQuantities()).toEqual({ ok: true })
+    expect(written(sheet)[0]).toContain('<title>Our flat — shopping list and quantities</title>')
+    expect(written(sheet)[0]).toContain('class="bill"')
+    expect(sheet.addEventListener).toHaveBeenCalledWith('load', expect.any(Function))
+  })
+
+  it('says when there is nothing to count, or the window is blocked', () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    expect(openQuantities()).toEqual({ ok: false, reason: 'blocked' })
+    useHouseStore.setState({ rooms: [] })
+    expect(openQuantities()).toEqual({ ok: false, reason: 'empty' })
   })
 })
 

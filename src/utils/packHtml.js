@@ -8,6 +8,8 @@ import { briefSections } from './brief'
 import { AREA_UNIT, areaText, houseAreas } from './areas'
 import { GROUP_TITLES, STANDARD_DOOR_HEIGHT, groupedItems, measureItems, openingSchedule } from './measureList'
 import { escapeHtml, formatArea } from './planSheet'
+import { planQuantities } from './quantities'
+import { quantitiesHtml } from './quantitiesHtml'
 import { formatLength } from './units'
 
 const esc = escapeHtml
@@ -61,6 +63,11 @@ const STYLE = `
   .page td.tick { width: 9mm; }
   .page td.measured { width: 42mm; }
   .checks td, .checks th { padding-top: 3px; padding-bottom: 3px; }
+  .swatch { display: inline-block; width: 3mm; height: 3mm; margin-right: 5px; border: 1px solid #111; vertical-align: middle; }
+  .notes { margin: 0 0 6px; padding-left: 5mm; }
+  .page table.bill { table-layout: fixed; }
+  .bill th:nth-child(1) { width: 27%; } .bill th:nth-child(2) { width: 24%; } .bill th:nth-child(3) { width: 25%; } .bill th:nth-child(4) { width: 12%; } .bill th:nth-child(5) { width: 12%; }
+  .page td.price .blank { height: 4mm; }
   .blank { display: block; border-bottom: 1px solid #111; height: 5mm; }
   .filled { display: block; border-bottom: 1px solid #111; min-height: 5mm; font-weight: 700; }
   table.frame { width: 100%; border-collapse: collapse; }
@@ -121,7 +128,7 @@ function coverHtml({ title, dateText, rooms, unit, brief, qr }) {
         <li><b>Built-up area</b> ${esc(areaText(areas.builtUp, unit))}</li>
         <li><b>Sizes shown in</b> ${esc({ m: 'metres', yd: 'yards', ft: 'feet', in: 'inches' }[unit] ?? unit)}</li>
       </ul>
-      <p class="small muted">Inside: a plan of each floor, a 3D picture, the rooms and areas, the doors and windows, and a checklist for measuring on site.</p>${qr ? `
+      <p class="small muted">Inside: a plan of each floor, a 3D picture, the rooms and areas, the doors and windows, the shopping list and quantities, and a checklist for measuring on site.</p>${qr ? `
       <div class="scan"><img src="${esc(qr.imageUrl)}" alt="QR code to open this plan"><span>Scan to open this plan in 3D<small>${esc(qr.link)}</small></span></div>` : ''}
     </div>
     <div class="brief">
@@ -228,6 +235,11 @@ export function checklistHtml(rooms, unit, checks = {}, plot = null) {
 </section>`
 }
 
+// the shopping list and quantities on their own, as a page to print
+export function quantitiesPageHtml({ title, dateText, rooms, unit }) {
+  return shell(`${title} — shopping list and quantities`, `<p class="kicker">${esc(title)} · ${esc(dateText)}</p>\n${quantitiesHtml(planQuantities(rooms, unit))}`)
+}
+
 // the checklist on its own, as a page to print
 export function checklistPageHtml({ title, dateText, rooms, unit, checks, plot = null }) {
   return shell(
@@ -267,6 +279,7 @@ export function packHtml({ title, dateText, rooms, unit, north, brief, plot = nu
       }),
       roomsHtml(rooms, unit),
       openingsHtml(rooms, unit),
+      quantitiesHtml(planQuantities(rooms, unit)),
       checklistHtml(rooms, unit, checks, plot),
     ].join('\n')
   )

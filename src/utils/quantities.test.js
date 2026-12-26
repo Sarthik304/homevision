@@ -1,0 +1,464 @@
+import { describe, expect, it } from 'vitest'
+import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { TEMPLATES, buildTemplate, templatePlot } from '../constants/templates'
+import { WALL_HEIGHT } from '../constants/levels'
+import { DEFAULT_L_WALLS } from '../constants/lshape'
+import { houseAreas } from './areas'
+import { openingSchedule } from './measureList'
+import { STAIR_STEPS } from './stairs'
+import { QUANTITY_NOTES, allRows, inUnit, planQuantities, quantityText } from './quantities'
+
+const T = 0.23 // the usual outside wall
+const H = WALL_HEIGHT
+const WALLS = { top: true, bottom: true, left: true, right: true }
+
+const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 5, height: 4, shape: 'rect', walls: { ...WALLS }, wallColors: {}, wallColor: '#f5f0eb', floorColor: '#c8a882', doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra })
+const section = (bill, key) => bill.sections.find((s) => s.key === key)
+const rowsOf = (bill, key) => section(bill, key).rows
+const near = (value, expected, places = 6) => expect(value).toBeCloseTo(expected, places)
+
+// the figures a plan's lists must agree with: the Area card's
+function agreesWithAreaCard(rooms, bill = planQuantities(rooms, 'm')) {
+  const areas = houseAreas(rooms)
+  near(bill.totals.floorArea, areas.carpet)
+  near(bill.totals.wallFootprint, areas.builtUp - areas.carpet)
+  near(rowsOf(bill, 'floors').reduce((sum, r) => sum + r.raw, 0), areas.carpet)
+}
+
+describe('one room', () => {
+  const door = { id: 'd', wall: 'top', offset: 0.5, width: 0.9 }
+  const win = { id: 'w', wall: 'bottom', offset: 0.5, width: 1.2, height: 1.2, sill: 0.9 }
+
+  it('counts the floor as the carpet area, and the walls as the masonry the plan draws', () => {
+    const bill = planQuantities([room()], 'm')
+    near(bill.totals.floorArea, (5 - T) * (4 - T))
+    near(bill.totals.wallFootprint, 18 * T) // a box 18 m round, as thick as the wall
+    near(bill.totals.wallLength, 18) // along the middle of the walls: the perimeter, corners counted once
+    near(bill.totals.wallArea, 18 * H)
+    near(bill.totals.wallVolume, 18 * T * H)
+    agreesWithAreaCard([room()])
+  })
+
+  it('paints the inside faces and the outside faces, each a little off the middle of the wall', () => {
+    const bill = planQuantities([room()], 'm')
+    near(bill.totals.paintInside, (18 - 4 * T) * H)
+    near(bill.totals.paintOutside, (18 + 4 * T) * H)
+  })
+
+  it('takes a door and a window out of the paint on both faces, as they go right through', () => {
+    const bill = planQuantities([room({ doors: [door], windows: [win] })], 'm')
+    const hole = 0.9 * 2.1 + 1.2 * 1.2
+    near(bill.totals.paintInside, (18 - 4 * T) * H - hole)
+    near(bill.totals.paintOutside, (18 + 4 * T) * H - hole)
+  })
+
+  it('leaves the walls alone when doors and windows are cut (brickwork is before the openings)', () => {
+    const bill = planQuantities([room({ doors: [door], windows: [win] })], 'm')
+    near(bill.totals.wallArea, 18 * H)
+  })
+
+  it('has no walls and no paint for an open area, but still a floor to cover', () => {
+    const bill = planQuantities([room({ walls: { top: false, bottom: false, left: false, right: false } })], 'm')
+    expect(rowsOf(bill, 'walls')).toEqual([])
+    expect(rowsOf(bill, 'paint')).toEqual([])
+    near(bill.totals.floorArea, 20)
+    near(bill.totals.wallFootprint, 0)
+  })
+
+  it('follows a thicker wall: more masonry, less floor', () => {
+    const thick = planQuantities([room({ wallThickness: 0.4 })], 'm')
+    near(thick.totals.wallFootprint, 18 * 0.4)
+    near(thick.totals.wallLength, 18)
+    expect(rowsOf(thick, 'walls')[0].group).toMatch(/40 cm thick/)
+    agreesWithAreaCard([room({ wallThickness: 0.4 })])
+  })
+
+  it('counts a partition inside the room: its own masonry, and paint on both faces less its doorway', () => {
+    const wall = { id: 'p', x1: 2.5, y1: 0, x2: 2.5, y2: 4, thickness: 0.115, doors: [{ id: 'pd', offset: 0.5, width: 0.9 }], windows: [] }
+    const none = planQuantities([room()], 'm')
+    const split = planQuantities([room({ interiorWalls: [wall] })], 'm')
+    near(split.totals.wallFootprint - none.totals.wallFootprint, 4 * 0.115)
+    near(split.totals.paintInside - none.totals.paintInside, 2 * (4 * H - 0.9 * 2.1))
+    expect(rowsOf(split, 'walls').map((r) => r.group)).toEqual(expect.arrayContaining([expect.stringMatching(/11\.5 cm thick/)]))
+    expect(rowsOf(split, 'doors')).toHaveLength(1) // the doorway in the partition is counted
+    agreesWithAreaCard([room({ interiorWalls: [wall] })])
+  })
+})
+
+describe('two rooms side by side', () => {
+  const shared = { id: 'door', offset: 0.5, width: 0.9 }
+  const rooms = [room({ id: 1, name: 'Left', width: 4, height: 4, doors: [{ ...shared, wall: 'right' }] }), room({ id: 2, name: 'Right', x: 4, width: 4, height: 4, doors: [{ ...shared, wall: 'left' }] })]
+
+  it('builds the wall between them once', () => {
+    const bill = planQuantities(rooms, 'm')
+    near(bill.totals.wallFootprint, 28 * T - T * T) // two boxes' walls, less the corners where the middle wall meets the outside
+    agreesWithAreaCard(rooms, bill)
+  })
+
+  it('counts the doorway once, but takes it out of the paint on each side of the wall', () => {
+    const bill = planQuantities(rooms, 'm')
+    expect(bill.totals.doors).toBe(1)
+    near(bill.totals.paintInside, 2 * 4 * (4 - T) * H - 2 * 0.9 * 2.1)
+    near(bill.totals.paintOutside, (24 + 4 * T) * H) // the doorway does not face the outdoors
+  })
+
+  it('lists each room where its floor and walls are', () => {
+    const bill = planQuantities(rooms, 'm')
+    expect(rowsOf(bill, 'floors')[0].detail).toBe('Left, Right')
+    expect(rowsOf(bill, 'doors')[0].detail).toBe('Left') // (the room that draws it)
+  })
+})
+
+describe('rooms of every shape', () => {
+  const L = room({ shape: 'L', width: 6, height: 5, notchWidth: 2, notchHeight: 2, walls: { ...DEFAULT_L_WALLS } })
+  const turned = room({ rotation: 30 })
+  const quad = room({ shape: 'quad', width: 6, height: 4, corners: { tl: { x: 1, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 6, y: 4 }, bl: { x: 0, y: 4 } } })
+
+  it('agrees with the Area card for an L-shaped room, and paints round its notch', () => {
+    agreesWithAreaCard([L])
+    const bill = planQuantities([L], 'm')
+    // 22 m round with five corners pointing out and one dipping in: a wall's thickness off the inside, and on to the outside
+    near(bill.totals.paintInside, (22 - 4 * T) * H)
+    near(bill.totals.paintOutside, (22 + 4 * T) * H)
+  })
+
+  it('counts a turned room the way it would be unturned', () => {
+    agreesWithAreaCard([turned])
+    const bill = planQuantities([turned], 'm')
+    const straight = planQuantities([room()], 'm')
+    near(bill.totals.wallFootprint, straight.totals.wallFootprint)
+    near(bill.totals.paintInside, straight.totals.paintInside)
+    near(bill.totals.paintOutside, straight.totals.paintOutside)
+    near(bill.totals.wallLength, 18)
+  })
+
+  it('agrees with the Area card for a four-sided room, and paints the faces of a slanted wall', () => {
+    agreesWithAreaCard([quad])
+    const bill = planQuantities([quad], 'm')
+    // the faces of the walls pulled in (and out) by half a wall: where the offset lines meet
+    const corners = [{ x: 1, y: 0 }, { x: 5, y: 0 }, { x: 6, y: 4 }, { x: 0, y: 4 }]
+    const offsetPerimeter = (sign) => {
+      const lines = corners.map((p, i) => {
+        const q = corners[(i + 1) % 4]
+        const length = Math.hypot(q.x - p.x, q.y - p.y)
+        const nx = -(q.y - p.y) / length // (into the room)
+        const ny = (q.x - p.x) / length
+        return { x: p.x + nx * (T / 2) * sign, y: p.y + ny * (T / 2) * sign, dx: (q.x - p.x) / length, dy: (q.y - p.y) / length }
+      })
+      const meet = (a, b) => {
+        const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / (a.dx * b.dy - a.dy * b.dx)
+        return { x: a.x + a.dx * t, y: a.y + a.dy * t }
+      }
+      const vertices = lines.map((line, i) => meet(lines[(i + 3) % 4], line))
+      return vertices.reduce((sum, p, i) => sum + Math.hypot(vertices[(i + 1) % 4].x - p.x, vertices[(i + 1) % 4].y - p.y), 0)
+    }
+    near(bill.totals.paintInside, offsetPerimeter(1) * H, 5)
+    near(bill.totals.paintOutside, offsetPerimeter(-1) * H, 5)
+  })
+
+  it('agrees with the Area card for a mix of shapes side by side', () => {
+    agreesWithAreaCard([room({ id: 1 }), { ...L, id: 2, x: 5 }, { ...turned, id: 3, x: 20, y: 20 }, { ...quad, id: 4, x: 30, y: 0 }])
+  })
+})
+
+describe('turned rooms beside other rooms', () => {
+  it('builds the wall between a turned room and a plain one once: it is the plain room\'s, standing on the line between them', () => {
+    const plain = room({ id: 1, width: 4, height: 4 })
+    const turned = room({ id: 2, name: 'Turned', x: 3, y: 1, width: 4, height: 2, rotation: 90 }) // (turned a quarter: it fills x 4 to 6, y 0 to 4)
+    const bill = planQuantities([plain, turned], 'm')
+    near(bill.totals.wallFootprint, 16 * T + 8 * T) // all of the plain room's walls, and the turned room's other three
+    // the outside of the pair is a 6 by 4 box round, as it would be with one room as wide as both (a little over where the turned room's
+    // corners meet the plain one's, which are worked out apart; counting the wall between them as an outside one too would add 12 m²)
+    const whole = planQuantities([room({ width: 6, height: 4 })], 'm')
+    expect(bill.totals.paintOutside).toBeGreaterThan(whole.totals.paintOutside)
+    expect(bill.totals.paintOutside - whole.totals.paintOutside).toBeLessThan(0.05 * whole.totals.paintOutside)
+    // and the wall between them is painted on both sides, but is not an outside wall
+    expect(bill.totals.paintInside).toBeGreaterThan(whole.totals.paintInside)
+  })
+
+  it('builds the wall between two turned rooms once: half each', () => {
+    const one = room({ id: 1, name: 'One', width: 4, height: 4, rotation: 90 })
+    const two = room({ id: 2, name: 'Two', x: 4, width: 4, height: 4, rotation: 90 })
+    const bill = planQuantities([one, two], 'm')
+    near(bill.totals.wallFootprint, 28 * T)
+    near(bill.totals.wallLength, 28)
+  })
+
+  it('does not build a wall on a side of a turned room that is switched off', () => {
+    const open = room({ rotation: 30, walls: { top: false, bottom: true, left: true, right: true } })
+    near(planQuantities([open], 'm').totals.wallLength, 5 + 4 + 4)
+  })
+})
+
+describe('several floors', () => {
+  const ground = room({ id: 1, name: 'Hall', stairs: [{ id: 's', x: 1, y: 1, width: 1, length: 3, direction: 'n' }], furniture: [{ id: 'f1', type: 'sofa', label: 'Sofa', x: 1, y: 1, width: 2, depth: 0.9, height: 0.8, rotation: 0 }] })
+  const upstairs = room({ id: 2, name: 'Bedroom', level: 1, furniture: [{ id: 'f2', type: 'bed', label: 'Bed', x: 1, y: 1, width: 1.6, depth: 2, height: 0.6, rotation: 0 }], doors: [{ id: 'bd', wall: 'top', offset: 0.5, width: 0.9, preset: 'bedroom' }] })
+  const rooms = [ground, upstairs]
+
+  it('adds up every floor, and agrees with the Area card for the whole house', () => {
+    const bill = planQuantities(rooms, 'm')
+    agreesWithAreaCard(rooms, bill)
+    near(bill.totals.wallLength, 36) // 18 m of wall on each floor
+  })
+
+  it('says which floor each thing is on, only when there is more than one', () => {
+    const bill = planQuantities(rooms, 'm')
+    expect(rowsOf(bill, 'floors')[0].detail).toBe('Hall (Ground floor), Bedroom (Level 1)')
+    expect(rowsOf(bill, 'doors')[0].detail).toBe('Bedroom (Level 1)')
+    expect(planQuantities([ground], 'm').sections[0].rows[0].detail).toBe('Hall')
+  })
+
+  it('lists the stairs, with how many steps and how high they climb', () => {
+    const rows = rowsOf(planQuantities(rooms, 'm'), 'stairs')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].item).toBe('Staircase, straight')
+    expect(rows[0].size).toContain(`${STAIR_STEPS} steps`)
+    expect(rows[0].qty).toBe(1)
+  })
+})
+
+describe('doors and windows', () => {
+  const rooms = [
+    room({
+      doors: [
+        { id: 'a', wall: 'top', offset: 0.2, width: 0.9, preset: 'bedroom' },
+        { id: 'b', wall: 'top', offset: 0.8, width: 0.9, preset: 'bedroom' },
+        { id: 'c', wall: 'left', offset: 0.5, width: 1.2, preset: 'open' },
+        { id: 'd', wall: 'right', offset: 0.5, width: 1 },
+      ],
+      windows: [
+        { id: 'e', wall: 'bottom', offset: 0.3, width: 1.2, height: 1.2, sill: 0.9, preset: 'standard' },
+        { id: 'f', wall: 'bottom', offset: 0.7, width: 1.2, height: 1.2, sill: 0.9, preset: 'standard' },
+        { id: 'g', wall: 'bottom', offset: 0.5, width: 1.5, height: 2.1, sill: 0, preset: 'french' },
+      ],
+    }),
+  ]
+  const bill = planQuantities(rooms, 'm')
+
+  it('counts those of one kind and size together', () => {
+    const doors = rowsOf(bill, 'doors')
+    expect(doors.map((r) => [r.item, r.qty])).toEqual([['Bedroom door', 2], ['Door', 1], ['Open doorway', 1]].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])))
+    expect(doors.find((r) => r.item === 'Open doorway').detail).toMatch(/no door in it/)
+    expect(rowsOf(bill, 'windows').map((r) => [r.item, r.qty])).toEqual([['Window', 2], ['French window', 1]])
+  })
+
+  it('writes the size in the plan unit and the sill of a window', () => {
+    expect(rowsOf(bill, 'doors').find((r) => r.item === 'Bedroom door').size).toBe('0.9 × 2.1 m (wide × high)')
+    expect(rowsOf(bill, 'windows').find((r) => r.item === 'French window').size).toBe('1.5 × 2.1 m (wide × high), sill 0 m up')
+    const feet = rowsOf(planQuantities(rooms, 'ft'), 'doors').find((r) => r.item === 'Bedroom door')
+    expect(feet.size).toBe('3 × 6.9 ft (wide × high)')
+  })
+
+  it('counts as many as the schedule of doors and windows in the plan pack', () => {
+    const schedule = openingSchedule(INITIAL_ROOMS)
+    const sample = planQuantities(INITIAL_ROOMS, 'ft')
+    expect(sample.totals.doors).toBe(schedule.filter((r) => r.kind === 'door').length)
+    expect(sample.totals.windows).toBe(schedule.filter((r) => r.kind === 'window').length)
+  })
+
+  it('takes a French window (down to the floor) and a door out of the paint by their real height', () => {
+    const one = planQuantities([room({ windows: [{ id: 'g', wall: 'bottom', offset: 0.5, width: 1.5, height: 2.1, sill: 0, preset: 'french' }] })], 'm')
+    near(one.totals.paintInside, (18 - 4 * T) * H - 1.5 * 2.1)
+  })
+})
+
+describe('furniture and fittings', () => {
+  const piece = (id, type, extra = {}) => ({ id, type, label: type, x: 0, y: 0, width: 1, depth: 1, height: 1, rotation: 0, ...extra })
+  const rooms = [
+    room({ id: 1, name: 'Living', furniture: [piece('1', 'sofa', { label: 'Sofa', width: 2, depth: 0.9, height: 0.8 }), piece('2', 'chair', { label: 'Chair', width: 0.5, depth: 0.5, height: 0.9 }), piece('3', 'chair', { label: 'Chair', width: 0.5, depth: 0.5, height: 0.9 })] }),
+    room({ id: 2, name: 'Bedroom', x: 5, furniture: [piece('4', 'chair', { label: 'Chair', width: 0.5, depth: 0.5, height: 0.9 }), piece('5', 'chair', { label: 'Chair', width: 0.6, depth: 0.6, height: 1 }), piece('6', 'bed', { label: 'Bed', width: 1.6, depth: 2, height: 0.6 }), piece('7', 'made-up-by-a-newer-version', { label: 'Thing' })] }),
+  ]
+  const rows = rowsOf(planQuantities(rooms, 'm'), 'furniture')
+
+  it('counts pieces of the same kind and size together, with the rooms they are in', () => {
+    const chair = rows.find((r) => r.item === 'Chair' && r.size === '0.5 × 0.5 × 0.9 m')
+    expect(chair.qty).toBe(3)
+    expect(chair.detail).toBe('Living ×2, Bedroom')
+    expect(rows.find((r) => r.item === 'Chair' && r.size === '0.6 × 0.6 × 1 m').qty).toBe(1) // (a different size is a different line)
+  })
+
+  it('files each piece under its group, in the order of the catalogue, with unknown ones last', () => {
+    expect(rows.map((r) => r.group)).toEqual(['Living & dining', 'Living & dining', 'Living & dining', 'Bedroom', 'Other'])
+    expect(rows.find((r) => r.item === 'Thing').group).toBe('Other')
+  })
+
+  it('adds up to every piece placed', () => {
+    expect(planQuantities(rooms, 'm').totals.furniture).toBe(7)
+  })
+
+  it('lists every piece the sample home and the ready-made homes have', () => {
+    const pieces = (list) => list.reduce((sum, r) => sum + (r.furniture ?? []).length, 0)
+    expect(planQuantities(INITIAL_ROOMS, 'ft').totals.furniture).toBe(pieces(INITIAL_ROOMS))
+    TEMPLATES.forEach(({ key }) => {
+      const built = buildTemplate(key)
+      expect(planQuantities(built, 'ft').totals.furniture).toBe(pieces(built))
+    })
+  })
+
+  it('counts pictures on the walls by size', () => {
+    const hung = rowsOf(planQuantities([room({ pictures: [{ id: 'p1', width: 0.6, height: 0.4 }, { id: 'p2', width: 0.6, height: 0.4 }] })], 'm'), 'furniture')
+    expect(hung).toHaveLength(1)
+    expect(hung[0]).toMatchObject({ group: 'Pictures on the walls', item: 'Picture', qty: 2 })
+  })
+
+  it('says what to do when nothing is placed', () => {
+    const bill = planQuantities([room()], 'm')
+    expect(rowsOf(bill, 'furniture')).toEqual([])
+    expect(section(bill, 'furniture').empty).toMatch(/Select a room and add pieces/)
+  })
+})
+
+describe('colours', () => {
+  it('groups the floor by finish and colour, and the paint by the colour of each wall', () => {
+    const rooms = [
+      room({ id: 1, name: 'A', width: 4, height: 4, floorMaterial: 'tile', floorColor: '#CFD8DC', wallColor: '#ffffff' }),
+      room({ id: 2, name: 'B', x: 4, width: 4, height: 4, floorMaterial: 'tile', floorColor: '#cfd8dc', wallColor: '#ffffff', wallColors: { left: '#ff0000' } }),
+      room({ id: 3, name: 'C', x: 8, width: 4, height: 4, floorMaterial: 'wood', floorColor: '#c8a882', wallColor: '#ff0000', exteriorColor: '#00ff00' }),
+    ]
+    const bill = planQuantities(rooms, 'm')
+    const floors = rowsOf(bill, 'floors')
+    expect(floors.map((r) => [r.item, r.colour, r.detail])).toEqual([['Tiles floor', '#cfd8dc', 'A, B'], ['Wood planks floor', '#c8a882', 'C']])
+    const inside = rowsOf(bill, 'paint').filter((r) => r.item === 'Inside walls')
+    expect(new Set(inside.map((r) => r.colour))).toEqual(new Set(['#ffffff', '#ff0000']))
+    expect(rowsOf(bill, 'paint').filter((r) => r.item === 'Outside walls').map((r) => r.colour)).toContain('#00ff00')
+    near(bill.totals.paintInside, 3 * 4 * (4 - T) * H)
+  })
+})
+
+describe('units', () => {
+  it('says each quantity in the unit of the plan, with that unit beside it', () => {
+    const rooms = [room()]
+    const metres = rowsOf(planQuantities(rooms, 'm'), 'floors')[0]
+    const feet = rowsOf(planQuantities(rooms, 'ft'), 'floors')[0]
+    expect(metres.unit).toBe('m²')
+    expect(feet.unit).toBe('sq ft')
+    near(metres.qty, Math.round((5 - T) * (4 - T) * 100) / 100, 6)
+    near(feet.qty, Math.round((5 - T) * (4 - T) * 10.763910416709722 * 10) / 10, 6)
+    expect(feet.shown).toBe(`${feet.qtyText} sq ft`)
+    expect(rowsOf(planQuantities(rooms, 'm'), 'walls').map((r) => r.unit)).toEqual(['m', 'm²', 'm³'])
+    expect(rowsOf(planQuantities(rooms, 'ft'), 'walls').map((r) => r.unit)).toEqual(['ft', 'sq ft', 'cu ft'])
+    expect(rowsOf(planQuantities(rooms, 'yd'), 'walls').map((r) => r.unit)).toEqual(['yd', 'yd²', 'yd³'])
+    expect(rowsOf(planQuantities(rooms, 'in'), 'walls').map((r) => r.unit)).toEqual(['in', 'sq in', 'cu in'])
+  })
+
+  it('never changes what is counted: only how it is written', () => {
+    ;['m', 'yd', 'ft', 'in'].forEach((unit) => {
+      const bill = planQuantities(INITIAL_ROOMS, unit)
+      near(bill.totals.wallFootprint, planQuantities(INITIAL_ROOMS, 'm').totals.wallFootprint)
+      expect(bill.totals.doors).toBe(10)
+    })
+  })
+
+  it('rounds to what a quantity is good for, and groups thousands', () => {
+    expect(inUnit('area', 1, 'm')).toBe(1)
+    expect(inUnit('area', 1.23456, 'm')).toBe(1.23)
+    expect(inUnit('length', 1, 'ft')).toBe(3.3)
+    expect(inUnit('count', 3, 'ft')).toBe(3)
+    expect(quantityText('area', 1379, 'ft')).toBe('1,379.0')
+    expect(quantityText('count', 1234, 'ft')).toBe('1,234')
+  })
+})
+
+describe('the sample home and the ready-made homes', () => {
+  const homes = [['the sample home', () => INITIAL_ROOMS, null], ...TEMPLATES.map((t) => [`the ${t.title} home`, () => buildTemplate(t.key), templatePlot(t.key)])]
+
+  it.each(homes)('%s agrees with the Area card and gives sensible numbers', (name, make, plot) => {
+    const rooms = make()
+    const bill = planQuantities(rooms, 'ft')
+    agreesWithAreaCard(rooms, bill)
+    const t = bill.totals
+    // every number is a real, positive number
+    allRows(bill).forEach((r) => {
+      expect(Number.isFinite(r.raw) && r.raw > 0).toBe(true)
+      expect(r.qtyText).not.toMatch(/NaN|Infinity/)
+    })
+    // the walls: more than the floor's own edge, less than all the plot's; painted faces hold the wall twice over, less the holes
+    expect(t.wallLength).toBeGreaterThan(0)
+    expect(t.wallArea).toBeCloseTo(t.wallLength * H, 6)
+    expect(t.paintInside).toBeGreaterThan(t.wallArea * 0.9)
+    expect(t.paintInside + t.paintOutside).toBeLessThan(2 * t.wallArea)
+    expect(t.paintOutside).toBeGreaterThan(0)
+    // the house on its plot: the floor is most of the plot, and a bit more wall than a quarter of it
+    if (plot) {
+      const land = plot.width * plot.height
+      expect(t.floorArea / land).toBeGreaterThan(0.6)
+      expect(t.floorArea / land).toBeLessThan(1)
+      expect(t.wallFootprint / land).toBeGreaterThan(0.08)
+      expect(t.wallFootprint / land).toBeLessThan(0.25)
+    }
+    expect(t.doors).toBe(openingSchedule(rooms).filter((r) => r.kind === 'door').length)
+    expect(t.windows).toBe(openingSchedule(rooms).filter((r) => r.kind === 'window').length)
+  })
+
+  it('counts a deck with no walls round it as outdoors: the house wall beside it is an outside wall', () => {
+    const house = room({ id: 1, name: 'House', width: 4, height: 4 })
+    const deck = room({ id: 2, name: 'Deck', x: 4, width: 2, height: 4, walls: { top: false, bottom: false, left: false, right: false } })
+    const bill = planQuantities([house, deck], 'm')
+    const outside = rowsOf(bill, 'paint').filter((r) => r.item === 'Outside walls')
+    near(bill.totals.paintOutside, (16 + 4 * T) * H) // all four faces of the house, including the one on the deck
+    expect(outside).toHaveLength(1)
+    expect(rowsOf(bill, 'floors').map((r) => r.detail).join()).toContain('Deck')
+  })
+})
+
+describe('plans of every sort', () => {
+  // a seeded random number, so a failure can be run again
+  const random = (seed) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296)
+
+  it('gives real, positive numbers for plans with rooms of every shape, turned, on several floors, with openings, partitions and furniture', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const next = random(seed)
+      const rooms = Array.from({ length: 1 + Math.floor(next() * 7) }, (_, i) => {
+        const shape = ['rect', 'rect', 'L', 'quad'][Math.floor(next() * 4)]
+        const width = 2 + next() * 6
+        const height = 2 + next() * 6
+        return room({
+          id: i + 1,
+          name: `Room ${i + 1}`,
+          x: Math.round(next() * 12),
+          y: Math.round(next() * 12),
+          width,
+          height,
+          shape,
+          level: next() < 0.3 ? 1 : 0,
+          ...(next() < 0.3 ? { rotation: Math.floor(next() * 360) } : {}),
+          ...(shape === 'L' ? { notchWidth: width / 3, notchHeight: height / 3, walls: { ...DEFAULT_L_WALLS } } : {}),
+          ...(shape === 'quad' ? { corners: { tl: { x: next(), y: 0 }, tr: { x: width, y: next() }, br: { x: width - next(), y: height }, bl: { x: 0, y: height - next() } } } : {}),
+          ...(next() < 0.3 ? { walls: { top: next() < 0.5, bottom: true, left: next() < 0.5, right: true, ...(shape === 'L' ? { notchV: true, notchH: false } : {}) } } : {}),
+          ...(next() < 0.3 ? { wallThickness: 0.1 + next() * 0.3 } : {}),
+          doors: [{ id: `d${i}`, wall: 'top', offset: next(), width: 0.9 }],
+          windows: [{ id: `w${i}`, wall: 'bottom', offset: next(), width: 1.2, height: 1.2, sill: 0.9 }],
+          interiorWalls: next() < 0.4 ? [{ id: `p${i}`, x1: 1, y1: 0, x2: 1, y2: 2, thickness: 0.115, doors: [], windows: [] }] : [],
+          furniture: [{ id: `f${i}`, type: 'bed', label: 'Bed', x: 0, y: 0, width: 1.6, depth: 2, height: 0.6, rotation: 0 }],
+        })
+      })
+      const bill = planQuantities(rooms, ['m', 'ft', 'yd', 'in'][seed % 4])
+      allRows(bill).forEach((r) => {
+        expect(Number.isFinite(r.raw), `seed ${seed}: ${r.item}`).toBe(true)
+        expect(r.raw, `seed ${seed}: ${r.item}`).toBeGreaterThan(0)
+        expect(r.qtyText).not.toMatch(/NaN|Infinity|-/)
+      })
+      Object.entries(bill.totals).forEach(([name, value]) => expect(Number.isFinite(value) && value >= 0, `seed ${seed}: ${name}`).toBe(true))
+      near(bill.totals.floorArea, houseAreas(rooms).carpet)
+      expect(bill.totals.furniture).toBe(rooms.length)
+    }
+  })
+})
+
+describe('an empty plan', () => {
+  it('is empty, and says so without any lists', () => {
+    const bill = planQuantities([], 'ft')
+    expect(bill.empty).toBe(true)
+    expect(bill.sections).toEqual([])
+    expect(bill.notes).toEqual(QUANTITY_NOTES)
+  })
+
+  it('says in plain words that it counts from the plan, has no prices and adds nothing for waste', () => {
+    const text = QUANTITY_NOTES.join(' ')
+    expect(text).toMatch(/Check every figure on site/)
+    expect(text).toMatch(/no prices/)
+    expect(text).toMatch(/Price column/)
+    expect(text).toMatch(/nothing added for waste/)
+    expect(text).toMatch(/5 to 10 per cent/)
+  })
+})

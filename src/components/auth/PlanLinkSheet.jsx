@@ -8,6 +8,8 @@ import { makePlanLink } from '../../utils/planLink'
 import { downloadPlanFile } from '../../utils/planFile'
 import { saveSvg } from '../../utils/planExport'
 import { downloadPlanDxf } from '../../utils/planDxf'
+import { planQuantities } from '../../utils/quantities'
+import { downloadQuantitiesCsv } from '../../utils/quantitiesFile'
 import { openPlanPack, whyNotOpened } from '../../utils/planPack'
 import { levelCount, levelName } from '../../constants/levels'
 import { textInputStyle } from '../ui/uiStyles'
@@ -35,6 +37,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
   const [made, setMade] = useState(null) // null while it is being made, then { url, withoutPictures } | { tooBig } | { failed }
   const [floor, setFloor] = useState(null) // the floor for the CAD file: null is the one being looked at
   const [cad, setCad] = useState(null) // null | { ok, name } | { ok: false, reason }
+  const [lists, setLists] = useState(null) // null | { ok, name } | { ok: false, reason }: the shopping list and quantities as a spreadsheet
   const [withBrief, setWithBrief] = useState(true) // the brief for the architect goes into the link and the file unless this is switched off
   const [pack, setPack] = useState(null) // null | 'busy' | { ok: false, reason }: the plan pack for an architect
   const sharedBrief = withBrief ? brief : null
@@ -47,6 +50,8 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
 
   const cadFloor = Math.min(floor ?? activeLevel, floors - 1)
   const saveCad = () => setCad(downloadPlanDxf({ name: shownName, rooms, level: cadFloor, unit, north, plot }))
+
+  const saveLists = () => setLists(downloadQuantitiesCsv({ name: shownName, bill: planQuantities(rooms, unit) }))
 
   useEffect(() => {
     if (rooms.length === 0) return undefined
@@ -178,6 +183,21 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             {cad && (
               <p role="status" style={{ ...note, margin: '8px 0 0', color: cad.ok ? color.text : color.danger }}>
                 {cad.ok ? `Saved as ${cad.name}.` : cad.reason === 'empty' ? 'There is nothing on this floor to save yet.' : "Couldn't make the CAD file. Close this and try again."}
+              </p>
+            )}
+            <p style={{ ...note, margin: '12px 0 8px' }}>
+              Or what the plan needs, counted: the floor, walls, paint, doors, windows and every piece of furniture, as a spreadsheet with a Price column to fill in.
+            </p>
+            <button
+              className="pixel-btn"
+              onClick={saveLists}
+              style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Download the shopping list (spreadsheet)
+            </button>
+            {lists && (
+              <p role="status" style={{ ...note, margin: '8px 0 0', color: lists.ok ? color.text : color.danger }}>
+                {lists.ok ? `Saved as ${lists.name}.` : "Couldn't make the spreadsheet. Close this and try again."}
               </p>
             )}
           </div>

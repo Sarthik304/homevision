@@ -18,9 +18,17 @@ describe('packHtml', () => {
     expect(text).toMatch(/@page \{ size: A4 landscape/)
   })
 
-  it('has the cover, the plan, the 3D picture, the rooms, the doors and windows and the checklist, in that order', () => {
+  it('has the cover, the plan, the 3D picture, the rooms, the doors and windows, the shopping list and the checklist, in that order', () => {
     const headings = [...dom(html()).querySelectorAll('section h1, section h2')].map((h) => h.textContent)
-    expect(headings).toEqual(['Our flat', 'The brief', 'Plan', '3D view', 'Rooms and areas', 'Doors and windows', 'Measuring checklist'])
+    expect(headings).toEqual(['Our flat', 'The brief', 'Plan', '3D view', 'Rooms and areas', 'Doors and windows', 'Shopping list and quantities', 'Measuring checklist'])
+  })
+
+  it('has the shopping list and quantities in it, counted from the plan, with an empty Price column', () => {
+    const section = [...dom(html()).querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Shopping list and quantities')
+    expect(section.querySelectorAll('table.bill').length).toBeGreaterThan(3)
+    expect(section.textContent).toMatch(/Counted from your plan/)
+    expect(section.querySelector('th.price').textContent).toBe('Price')
+    expect(section.querySelector('td.price').textContent).toBe('')
   })
 
   it('puts the not-a-construction-drawing note on the page for every printed page to repeat', () => {
@@ -40,7 +48,7 @@ describe('packHtml', () => {
   it('shows the pictures it was given, one plan page for each floor', () => {
     const rooms = [...INITIAL_ROOMS, { ...INITIAL_ROOMS[0], id: 'up', name: 'Upstairs bedroom', level: 1 }]
     const page = dom(html({ rooms, floors: [{ level: 0, imageUrl: PICTURE }, { level: 1, imageUrl: PICTURE }] }))
-    expect([...page.querySelectorAll('section h2')].map((h) => h.textContent)).toEqual(['The brief', 'Plan: Ground floor', 'Plan: Level 1', '3D view', 'Rooms and areas', 'Doors and windows', 'Measuring checklist'])
+    expect([...page.querySelectorAll('section h2')].map((h) => h.textContent)).toEqual(['The brief', 'Plan: Ground floor', 'Plan: Level 1', '3D view', 'Rooms and areas', 'Doors and windows', 'Shopping list and quantities', 'Measuring checklist'])
     expect(page.querySelectorAll('figure img')).toHaveLength(3)
   })
 

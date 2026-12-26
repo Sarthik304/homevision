@@ -6,7 +6,7 @@ import useHouseStore from '../store/useHouseStore'
 import useDesignsStore from '../store/useDesignsStore'
 import { levelCount, roomsOnLevel } from '../constants/levels'
 import { canMakeFloorPictures, canMakeHousePicture, makeFloorPicture, makeHousePicture } from './planPictures'
-import { checklistPageHtml, packHtml } from './packHtml'
+import { checklistPageHtml, packHtml, quantitiesPageHtml } from './packHtml'
 import { readChecks } from './measureList'
 import { escapeHtml } from './planSheet'
 import { qrPng } from './qrCode'
@@ -107,7 +107,7 @@ async function shareQr() {
 const dateText = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 // what the design is called: the saved design's name, or the shared one's
-function designTitle() {
+export function designTitle() {
   const { activeDesignName, sharedDesign } = useDesignsStore.getState()
   return activeDesignName ?? sharedDesign?.name ?? DEFAULT_TITLE
 }
@@ -177,6 +177,16 @@ export function openChecklist() {
   const sheet = window.open('', '_blank')
   if (!sheet) return { ok: false, reason: 'blocked' }
   showAndPrint(sheet, checklistPageHtml({ title: designTitle(), dateText: dateText(), rooms, unit, checks: readChecks(checklistScope()), plot }))
+  return { ok: true }
+}
+
+// opens the shopping list and quantities on their own, and the print dialog -> { ok: true } | { ok: false, reason: 'empty' | 'blocked' }
+export function openQuantities() {
+  const { rooms, unit } = useHouseStore.getState()
+  if (rooms.length === 0) return { ok: false, reason: 'empty' }
+  const sheet = window.open('', '_blank')
+  if (!sheet) return { ok: false, reason: 'blocked' }
+  showAndPrint(sheet, quantitiesPageHtml({ title: designTitle(), dateText: dateText(), rooms, unit }))
   return { ok: true }
 }
 

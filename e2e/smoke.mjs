@@ -1034,6 +1034,49 @@ await step('the plan pack for an architect opens with the plan, the 3D picture, 
   await page.evaluate(() => { window.open = window.__realOpen })
   return `${seen.sections.length} sections, ${seen.pictures.length} pictures`
 })
+await step('the shopping list and quantities open from the side panel, agree with the Area card, download as a spreadsheet with an empty Price column, and print on a page of their own', async () => {
+  await page.getByRole('button', { name: 'Shopping list and quantities', exact: true }).click()
+  const dialog = page.locator('[data-modal="true"]')
+  await dialog.getByText(/Counted from your plan, so check each figure on site/).waitFor({ timeout: 8000 })
+  const parts = await dialog.evaluate((el) => ({
+    headings: [...el.querySelectorAll('h3')].map((h) => h.textContent),
+    lines: el.querySelectorAll('section li').length,
+  }))
+  const wanted = ['Floors', 'Walls', 'Paint', 'Doors', 'Windows', 'Stairs', 'Furniture and fittings']
+  const card = await page.evaluate(() => { // (the Area card's whole-home carpet area, in the unit of the plan)
+    const row = [...document.querySelectorAll('tr')].find((tr) => tr.querySelector('th')?.textContent === 'Whole home')
+    return row ? row.querySelectorAll('td')[0].textContent : ''
+  })
+  const download = page.waitForEvent('download', { timeout: 8000 })
+  await dialog.getByRole('button', { name: 'Download as a spreadsheet' }).click()
+  const file = await download
+  const text = readFileSync(await file.path(), 'utf8').replace(/^\uFEFF/, '')
+  const rows = text.trim().split('\r\n').map((line) => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((cell) => cell.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')).slice(0, 9))
+  const floorSum = rows.filter((r) => r[0] === 'Floors').reduce((sum, r) => sum + Number(r[6]), 0)
+  const carpet = Number(card.replace(/[^0-9.]/g, ''))
+  const facts = {
+    sections: wanted.every((w) => parts.headings.includes(w)),
+    header: rows[0].join() === 'Section,Group,Item,Size,Colour,Details,Quantity,Unit,Price',
+    everyLine: rows.length - 1 === parts.lines, // (a row in the file for each line on the screen)
+    priceEmpty: rows.slice(1).every((r) => r.length === 9 && r[8] === ''),
+    floorsAgree: carpet > 0 && Math.abs(floorSum - carpet) <= Math.max(1.5, carpet * 0.01), // (rounded to a tenth a room, and to a whole on the card)
+    named: /-quantities\.csv$/.test(file.suggestedFilename()),
+  }
+  // the page of its own: the same lists, a Price column, and the browser asked to print it once
+  await page.evaluate(() => { window.__printCalls = 0 })
+  const popupPromise = page.waitForEvent('popup', { timeout: 8000 })
+  await dialog.getByRole('button', { name: 'Print, or save as PDF' }).click()
+  const popup = await popupPromise
+  await page.waitForFunction(() => window.__printCalls >= 1, null, { timeout: 8000 })
+  const sheet = await popup.evaluate(() => ({ title: document.title, tables: document.querySelectorAll('table.bill').length, prices: document.querySelectorAll('th.price').length, note: /not a construction drawing/.test(document.querySelector('.disclaimer')?.textContent ?? ''), scripts: document.querySelectorAll('script').length }))
+  const printed = await page.evaluate(() => window.__printCalls)
+  await popup.close()
+  Object.assign(facts, { printTitle: /shopping list and quantities$/.test(sheet.title), printTables: sheet.tables > 0 && sheet.tables === sheet.prices, printNote: sheet.note, printNoScripts: sheet.scripts === 0, printedOnce: printed === 1 })
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  facts.closed = (await page.locator('[data-modal="true"]').count()) === 0
+  if (!Object.values(facts).every(Boolean)) throw new Error(JSON.stringify({ facts, headings: parts.headings, floorSum, card }))
+  return `${rows.length - 1} lines, floors ${floorSum.toFixed(1)} vs card ${card}`
+})
 
 // ---- 3D
 await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')

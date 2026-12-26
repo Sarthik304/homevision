@@ -5,13 +5,14 @@ import { BRIEF_QUESTIONS, answeredCount } from '../../utils/brief'
 import { openPlanPack, whyNotOpened } from '../../utils/planPack'
 import BriefDialog from './BriefDialog'
 import MeasureChecklist from './MeasureChecklist'
+import QuantitiesDialog from './QuantitiesDialog'
 
 // The sidebar's section for handing the plan to an architect: the brief (what you want from the home), the measuring checklist for the
-// site, and the plan pack that puts them with the plan, to print or save as a PDF.
+// site, the shopping list and quantities counted from the plan, and the plan pack that puts them with the plan, to print or save as a PDF.
 export default function BriefCard({ color, sectionHeader }) {
   const brief = useHouseStore((s) => s.brief)
   const hasRooms = useHouseStore((s) => s.rooms.length > 0)
-  const [open, setOpen] = useState(null) // null | 'brief' | 'checklist'
+  const [open, setOpen] = useState(null) // null | 'brief' | 'checklist' | 'quantities'
   const [making, setMaking] = useState(false)
   const [message, setMessage] = useState(null)
 
@@ -39,6 +40,9 @@ export default function BriefCard({ color, sectionHeader }) {
         <button className="pixel-btn" onClick={() => setOpen('checklist')} style={button}>
           Measuring checklist
         </button>
+        <button className="pixel-btn" onClick={() => setOpen('quantities')} disabled={!hasRooms} title="What the plan needs: floor, walls, paint, doors, windows and every piece of furniture, to print or open in a spreadsheet" style={{ ...button, opacity: hasRooms ? 1 : 0.5 }}>
+          Shopping list and quantities
+        </button>
         <button className="pixel-btn" onClick={makePack} disabled={making || !hasRooms} title="The plan, the brief and the checklist on pages to print, or save as a PDF" style={{ ...button, borderColor: color.brand, background: color.brandTint, color: color.brand, opacity: hasRooms ? 1 : 0.5 }}>
           {making ? 'Making your pack…' : 'Plan pack for my architect'}
         </button>
@@ -50,6 +54,7 @@ export default function BriefCard({ color, sectionHeader }) {
       )}
       {open === 'brief' && <BriefDialog onClose={() => setOpen(null)} color={color} />}
       {open === 'checklist' && <MeasureChecklist onClose={() => setOpen(null)} color={color} />}
+      {open === 'quantities' && <QuantitiesDialog onClose={() => setOpen(null)} color={color} />}
     </div>
   )
 }

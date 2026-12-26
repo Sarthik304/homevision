@@ -40,10 +40,19 @@ describe('BriefCard', () => {
     expect(screen.getByText(/Take this to the site/)).toBeInTheDocument()
   })
 
-  it('cannot make the pack for an empty plan', () => {
+  it('opens the shopping list and quantities, counted from the plan', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Shopping list and quantities' }))
+    expect(screen.getByText(/Counted from your plan, so check each figure on site/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByText(/Counted from your plan, so check each figure on site/)).toBeNull()
+  })
+
+  it('cannot make the pack or the lists for an empty plan', () => {
     useHouseStore.setState({ rooms: [] })
     open()
     expect(screen.getByRole('button', { name: 'Plan pack for my architect' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Shopping list and quantities' })).toBeDisabled()
   })
 
   it('says plainly when the browser blocks the new window', async () => {

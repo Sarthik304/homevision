@@ -271,6 +271,19 @@ describe('saving the plan for CAD', () => {
     open()
     expect(screen.queryByRole('button', { name: 'Download for CAD (DXF)' })).not.toBeInTheDocument()
   })
+
+  it('saves the shopping list and quantities as a spreadsheet named after the plan, with a Price column to fill in', async () => {
+    useDesignsStore.setState({ activeDesignName: 'Beach house' })
+    open()
+    const button = await screen.findByRole('button', { name: 'Download the shopping list (spreadsheet)' })
+    expect(button.style.minHeight).toBe('44px')
+    fireEvent.click(button)
+    expect(await screen.findByText('Saved as beach-house-quantities.csv.')).toBeInTheDocument()
+    expect(fileName).toBe('beach-house-quantities.csv')
+    const text = await blob.text()
+    expect(text.replace(/^\uFEFF/, '').startsWith('Section,Group,Item,Size,Colour,Details,Quantity,Unit,Price\r\n')).toBe(true)
+    expect(text).toContain('Living Room')
+  })
 })
 
 describe('the brief for the architect', () => {
