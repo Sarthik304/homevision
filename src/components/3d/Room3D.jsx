@@ -883,7 +883,7 @@ function useFloorTexture(kind, repeatX, repeatY) {
   return texture
 }
 
-export default function Room3D({ room, rooms = [], cut = null, isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
+export default function Room3D({ room, rooms = [], cut = null, ceiling = true, isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
   const lastFloorClickRef = useRef(0)
   const darkMode = useHouseStore((s) => s.darkMode)
   const selectedFurnitureId = useHouseStore((s) => s.selectedFurnitureId)
@@ -986,7 +986,8 @@ export default function Room3D({ room, rooms = [], cut = null, isSelected, onCli
         <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} />
       </mesh>
 
-      {anyWalls && cut === null && (
+      {/* the ceiling goes with the roof: it is left out when the roof is off, and in the dollhouse cut */}
+      {anyWalls && cut === null && ceiling && (
         <mesh position={[0, WALL_HEIGHT - 0.003, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
           {ceilingUsesShape ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[width, height]} />}
           <meshStandardMaterial color={palette.ceiling} />

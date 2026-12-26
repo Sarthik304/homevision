@@ -792,6 +792,29 @@ await step('the light menu shows which colour is on, and closes with Escape', as
   await page.keyboard.press('Escape'); await page.waitForTimeout(300)
   return on === 'true' && (await page.getByRole('button', { name: /^Warm/ }).count()) === 0
 })
+await step('3D: the Roof control puts a flat roof or a terrace over the house, steps aside when the walls are lowered, is remembered after a reload, and goes back to Off', async () => {
+  const roof = (name) => page.getByRole('group', { name: 'Roof' }).getByRole('button', { name })
+  const on = async (name) => (await roof(name).getAttribute('aria-pressed')) === 'true'
+  if (!(await on('Off'))) throw new Error('does not start with the roof off')
+  const open = await snap()
+  await roof('Flat roof').click(); await page.waitForTimeout(1500)
+  const flat = await snap()
+  await roof('Terrace').click(); await page.waitForTimeout(1500)
+  const terrace = await snap()
+  if (new Set([open, flat, terrace]).size !== 3) throw new Error(`off, flat roof and terrace look the same: ${open} / ${flat} / ${terrace} bytes`)
+  const walls = page.getByRole('slider', { name: 'Walls' })
+  await walls.fill('1.2'); await page.waitForTimeout(1500)
+  const told = (await page.getByText(/The roof is hidden while the walls are lowered/).count()) === 1 // (it steps aside, and says so)
+  await walls.fill('3'); await page.waitForTimeout(1500)
+  const back = (await page.getByText(/The roof is hidden/).count()) === 0
+  await page.reload(); await page.waitForTimeout(2500)
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000)
+  const kept = await on('Terrace')
+  await roof('Off').click(); await page.waitForTimeout(1000)
+  const off = await on('Off')
+  if (!(told && back && kept && off)) throw new Error(JSON.stringify({ told, back, kept, off }))
+  return `${open} / ${flat} / ${terrace} bytes`
+})
 await step('the chosen light colour is remembered after a reload', async () => {
   await page.waitForTimeout(1500)
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave')).lightTone)

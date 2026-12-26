@@ -9,7 +9,11 @@ import { DoorStates, WalkerPresence } from './walkerPresence'
 import OptionalEnvironment from './OptionalEnvironment'
 import WalkOverlay from './WalkOverlay'
 import WallCutSlider from './WallCutSlider'
+import Roof3D from './Roof3D'
+import RoofControl from './RoofControl'
 import useHouseStore from '../../store/useHouseStore'
+import useRoofStore from '../../store/useRoofStore'
+import { roofHiddenBy, roofNote } from '../../constants/roof'
 import { getColors, radius } from '../../theme'
 import { eventClientXY } from '../../utils/pointerPosition'
 import DimensionInput from '../ui/DimensionInput'
@@ -259,6 +263,13 @@ export default function HouseViewer() {
   useEffect(() => setViewUpTo(null), [levels]) // a floor was added or removed: show them all again
   const shownTop = viewUpTo === null ? levels - 1 : Math.min(viewUpTo, levels - 1)
   const visibleRooms = useMemo(() => rooms.filter((room) => levelOf(room) <= shownTop), [rooms, shownTop])
+
+  // the roof (a view choice kept in this browser, see useRoofStore): it steps aside by itself wherever you are looking into the
+  // house (walls lowered, or only some floors shown); the ceilings follow it, and a walk keeps them whatever was chosen
+  const roofMode = useRoofStore((s) => s.mode)
+  const setRoofMode = useRoofStore.getState().setRoofMode
+  const roofHiddenReason = roofHiddenBy({ mode: roofMode, lowered: wallCut !== null, someFloors: shownTop < levels - 1 })
+  const roofShown = roofMode !== 'off' && roofHiddenReason === null
 
   const handleSelectWall = (kind, key) => {
     if (kind === 'boundary') selectBoundaryWall(key)
@@ -541,6 +552,7 @@ export default function HouseViewer() {
                 room={room}
                 rooms={rooms}
                 cut={wallCut}
+                ceiling={walking || roofShown}
                 isSelected={room.id === selectedRoomId}
                 onClick={selectRoom}
                 onSelectWall={handleSelectWall}
@@ -552,6 +564,7 @@ export default function HouseViewer() {
                 onPictureDragChange={setDraggingPicture}
               />
             ))}
+            {roofShown && <Roof3D rooms={rooms} mode={roofMode} shadows={!walking} />}
           </group>
           </DoorStates.Provider>
         </WalkerPresence.Provider>
@@ -602,6 +615,7 @@ export default function HouseViewer() {
       ) : (
         rooms.length > 0 && (
           <div style={{ position: 'absolute', left: 'calc(12px + var(--safe-left))', bottom: 'calc(12px + var(--safe-bottom))', zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, maxWidth: isMobile ? 'calc(100% - 100px - var(--safe-left) - var(--safe-right))' : undefined }}>
+            <RoofControl mode={roofMode} onChange={setRoofMode} note={roofNote(roofHiddenReason)} color={color} />
             <WallCutSlider cutHeight={cutHeight} unit={unit} onChange={setCutHeight} color={color} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="pixel-btn" onClick={startWalking} title="Walk through the house in first person" style={{ ...overlayButton, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
