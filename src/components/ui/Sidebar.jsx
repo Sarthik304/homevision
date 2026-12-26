@@ -18,6 +18,7 @@ import { choiceButtonStyle, SLIM_BAR_HEIGHT, smallSolidButtonStyle, textInputSty
 import { FLOOR_MATERIALS } from '../../constants/floors'
 import StairsSection from './StairsSection'
 import AreaSummary from './AreaSummary'
+import WallThickness, { RoomWallThickness } from './WallThickness'
 import { OpeningItemRow, PresetPicker } from './OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
 import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../../constants/levels'
@@ -464,7 +465,7 @@ export default function Sidebar() {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
-    removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture,
+    removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness,
   } = useHouseStore.getState()
   const interiorWallActions = { updateInteriorWall, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
@@ -834,6 +835,8 @@ export default function Sidebar() {
           )}
         </div>
 
+        <WallThickness rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
+
         <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} />
       </div>
 
@@ -979,6 +982,8 @@ export default function Sidebar() {
           <div style={{ height: 1, background: color.border }} />
 
           <WallToggles room={selectedRoom} toggleWall={toggleWall} color={color} />
+
+          <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
 
           <WallColorSwatches
             room={selectedRoom}

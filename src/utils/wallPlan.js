@@ -13,8 +13,12 @@
 // simple one-slab-per-wall layout (see getRoomWallLayout).
 import { getLEdges } from '../constants/lshape'
 import { levelOf, roomsOnLevel } from '../constants/levels'
+import { isPlannable } from './plannable'
+import { indoorsOf, innerStretches } from './wallKinds'
+import { OUTER_WALL_THICKNESS, outerThickness, sharedThickness } from './wallThickness'
 
-export const DEFAULT_WALL_THICKNESS = 0.23 // matches wallGeometry's WALL_THICKNESS
+export { isPlannable }
+export const DEFAULT_WALL_THICKNESS = OUTER_WALL_THICKNESS // matches wallGeometry's WALL_THICKNESS
 const EPS = 1e-6
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
@@ -47,13 +51,33 @@ export function splitByFace(layers, insideSign) {
   return out
 }
 
-export function isPlannable(room) {
-  return (room.shape ?? 'rect') !== 'quad' && !room.rotation
+// the stretches of a wall (along it from S, in metres) and how thick each is: the inner stretches, with a neighbouring room beside
+// them (see wallKinds.js), are as thick as the room's shared walls, the rest as its outside walls. [{ s0, s1, half }], half being half the thickness.
+// A room whose walls are all one thickness (every plan that never set the inner walls apart) has a single stretch.
+function wallStretches(room, rooms, edge, length, indoors) {
+  const outer = outerThickness(room) / 2
+  const shared = sharedThickness(room) / 2
+  if (Math.abs(shared - outer) < EPS) return [{ s0: 0, s1: length, half: outer }]
+  const stretches = []
+  let cursor = 0
+  const add = (s0, s1, half) => {
+    if (s1 - s0 < EPS) return
+    const last = stretches[stretches.length - 1]
+    if (last && last.half === half) last.s1 = s1
+    else stretches.push({ s0, s1, half })
+  }
+  innerStretches(room, rooms, { a: edge.S, b: edge.E, inward: edge.n }, indoors).forEach(([s0, s1]) => {
+    add(cursor, s0, outer)
+    add(s0, s1, shared)
+    cursor = s1
+  })
+  add(cursor, length, outer)
+  return stretches
 }
 
 // a plannable room's walls as straight edges in house coordinates: from S to E (the direction its
 // doors and windows are measured in) with the unit normal n pointing into the room
-function roomOutline(room) {
+function roomOutline(room, rooms, indoors) {
   const { x, y, width: w, height: h } = room
   const enabled = room.walls ?? DEFAULT_WALLS
   let edges
@@ -72,34 +96,57 @@ function roomOutline(room) {
       { key: 'left', S: { x, y }, E: { x, y: y + h }, n: { x: 1, y: 0 } },
     ]
   }
-  const half = (room.wallThickness ?? DEFAULT_WALL_THICKNESS) / 2
   return {
     room,
-    half,
     contains: (px, py) => {
       if (px < x || px > x + w || py < y || py > y + h) return false
       return !(room.shape === 'L' && px > x + w - room.notchWidth && py < y + room.notchHeight)
     },
-    edges: edges
-      .filter((e) => enabled[e.key])
-      .map((e) => {
-        const length = Math.hypot(e.E.x - e.S.x, e.E.y - e.S.y)
-        const u = { x: (e.E.x - e.S.x) / length, y: (e.E.y - e.S.y) / length }
-        const horizontal = Math.abs(u.y) < EPS
-        const lo = (a, b) => Math.min(a, b)
-        const hi = (a, b) => Math.max(a, b)
-        return {
-          ...e,
-          length,
-          u,
-          horizontal,
-          // the strip: the edge widened by `half` each side and capped by `half` at both ends
-          strip: horizontal
-            ? { x0: lo(e.S.x, e.E.x) - half, x1: hi(e.S.x, e.E.x) + half, y0: e.S.y - half, y1: e.S.y + half }
-            : { x0: e.S.x - half, x1: e.S.x + half, y0: lo(e.S.y, e.E.y) - half, y1: hi(e.S.y, e.E.y) + half },
-        }
-      }),
+    edges: withStrips(
+      edges
+        .filter((e) => enabled[e.key])
+        .map((e) => {
+          const length = Math.hypot(e.E.x - e.S.x, e.E.y - e.S.y)
+          const u = { x: (e.E.x - e.S.x) / length, y: (e.E.y - e.S.y) / length }
+          return { ...e, length, u, horizontal: Math.abs(u.y) < EPS, stretches: wallStretches(room, rooms, e, length, indoors) }
+        })
+    ),
   }
+}
+
+const samePoint = (p, q) => Math.abs(p.x - q.x) < EPS && Math.abs(p.y - q.y) < EPS
+
+// Gives each wall of a room the rectangles it takes up, a strip for each stretch: the wall widened by half its thickness each
+// side. A wall's two ends are capped to close the corner it makes with the room's next wall: by half as thick as that wall, so
+// where a thick outside wall meets a thin shared one it stops at the thin one's face (with one thickness all round, a half wall).
+function withStrips(edges) {
+  const halfAtCorner = (edge, point, own) => {
+    const other = edges.find((o) => o !== edge && (samePoint(o.S, point) || samePoint(o.E, point)))
+    if (!other) return own
+    return samePoint(other.S, point) ? other.stretches[0].half : other.stretches[other.stretches.length - 1].half
+  }
+  return edges.map((edge) => {
+    const { stretches } = edge
+    const capS = halfAtCorner(edge, edge.S, stretches[0].half)
+    const capE = halfAtCorner(edge, edge.E, stretches[stretches.length - 1].half)
+    const strips = stretches.map((stretch, i) => stripOf(edge, stretch, i === 0 ? capS : 0, i === stretches.length - 1 ? capE : 0))
+    return { ...edge, strips, caps: [capS, capE], half: Math.max(...stretches.map((t) => t.half)) }
+  })
+}
+
+// the rectangle one stretch of a wall takes up; `capS` and `capE` are how far it reaches past the wall's start and end (0 for a
+// stretch that does not reach them)
+function stripOf({ S, E, u, horizontal, stretches }, { s0, s1, half }, capS, capE) {
+  const axis = horizontal ? 'x' : 'y'
+  let range
+  if (stretches.length === 1) {
+    const forward = u[axis] > 0
+    range = [Math.min(S[axis], E[axis]) - (forward ? capS : capE), Math.max(S[axis], E[axis]) + (forward ? capE : capS)]
+  } else {
+    const ends = [S[axis] + u[axis] * (s0 - capS), S[axis] + u[axis] * (s1 + capE)]
+    range = [Math.min(...ends), Math.max(...ends)]
+  }
+  return horizontal ? { x0: range[0], x1: range[1], y0: S.y - half, y1: S.y + half } : { x0: S.x - half, x1: S.x + half, y0: range[0], y1: range[1] }
 }
 
 // is rank list a ahead of b, comparing entry by entry
@@ -159,7 +206,8 @@ function mergePieces(pieces) {
 // room: `position`/`rotation` place the wall's centre line like Room3D's wall groups expect (relative to
 // the room's centre); `layers` are the boxes to build, as stretches `s0..s1` along the wall (0 = its start,
 // may run past either end to close a corner) and depths `d0..d1` across it (0 = the centre line, local +z
-// positive); `pictureDepth` is how far the room-facing surface is from the centre line.
+// positive); `pictureDepth` is how far the room-facing surface is from the centre line (where the wall is thicker in some
+// places, the most it is: `halves` then lists each stretch's own, [{ s0, s1, half }], see halfAt in wallGeometry.js).
 export function buildWallPlan(rooms) {
   // each floor of a house is planned on its own: rooms on different levels are never neighbours
   const plan = new Map()
@@ -168,14 +216,25 @@ export function buildWallPlan(rooms) {
 }
 
 function planLevel(rooms) {
-  const outlines = rooms.filter(isPlannable).map(roomOutline)
+  const indoors = indoorsOf(rooms)
+  const outlines = rooms.filter(isPlannable).map((room) => roomOutline(room, rooms, indoors))
   const edges = outlines.flatMap((outline, roomIndex) => outline.edges.map((edge, edgeIndex) => ({ ...edge, outline, roomIndex, edgeIndex })))
 
   const xs = []
   const ys = []
-  edges.forEach(({ S, E, outline: { half } }) => {
-    ;[S.x, E.x].forEach((x) => xs.push(x - half, x, x + half))
-    ;[S.y, E.y].forEach((y) => ys.push(y - half, y, y + half))
+  edges.forEach(({ S, E, stretches, strips, caps }) => {
+    // (a wall of one thickness all round: its centre line and a half to each side at both ends, as ever)
+    new Set([...stretches.map((t) => t.half), ...caps]).forEach((half) => {
+      ;[S.x, E.x].forEach((x) => xs.push(x - half, x, x + half))
+      ;[S.y, E.y].forEach((y) => ys.push(y - half, y, y + half))
+    })
+    // where a wall changes thickness, so no cell is part one thickness and part the other
+    if (stretches.length > 1) {
+      strips.forEach((strip) => {
+        xs.push(strip.x0, strip.x1)
+        ys.push(strip.y0, strip.y1)
+      })
+    }
   })
   const gridX = uniqueSorted(xs)
   const gridY = uniqueSorted(ys)
@@ -185,14 +244,15 @@ function planLevel(rooms) {
   // rooms don't line up
   const candidates = new Map() // `${i}|${j}` -> { i, j, edges: [...] }
   edges.forEach((edge) => {
-    const { strip } = edge
-    for (let i = firstIndexAtLeast(gridX, strip.x0); i < gridX.length - 1 && gridX[i + 1] <= strip.x1 + EPS; i++) {
-      for (let j = firstIndexAtLeast(gridY, strip.y0); j < gridY.length - 1 && gridY[j + 1] <= strip.y1 + EPS; j++) {
-        const id = `${i}|${j}`
-        if (!candidates.has(id)) candidates.set(id, { i, j, edges: [] })
-        candidates.get(id).edges.push(edge)
+    edge.strips.forEach((strip) => {
+      for (let i = firstIndexAtLeast(gridX, strip.x0); i < gridX.length - 1 && gridX[i + 1] <= strip.x1 + EPS; i++) {
+        for (let j = firstIndexAtLeast(gridY, strip.y0); j < gridY.length - 1 && gridY[j + 1] <= strip.y1 + EPS; j++) {
+          const id = `${i}|${j}`
+          if (!candidates.has(id)) candidates.set(id, { i, j, edges: [] })
+          if (!candidates.get(id).edges.includes(edge)) candidates.get(id).edges.push(edge)
+        }
       }
-    }
+    })
   })
 
   const pieces = new Map() // `${roomIndex}|${edgeIndex}` -> [{ s0, s1, d0, d1 }]
@@ -234,7 +294,7 @@ function planLevel(rooms) {
 
   const plan = new Map()
   outlines.forEach((outline, roomIndex) => {
-    const { room, half } = outline
+    const { room } = outline
     const centerX = room.x + room.width / 2
     const centerY = room.y + room.height / 2
     const defs = []
@@ -247,7 +307,9 @@ function planLevel(rooms) {
         position: [(edge.S.x + edge.E.x) / 2 - centerX, 0, (edge.S.y + edge.E.y) / 2 - centerY],
         rotation: [0, Math.atan2(-edge.u.y, edge.u.x), 0],
         layers: mergePieces(found),
-        pictureDepth: half,
+        pictureDepth: edge.half,
+        // a wall that is thicker along some stretches than others says how thick each is (half, from its centre line)
+        ...(edge.stretches.length > 1 ? { halves: edge.stretches } : {}),
       })
     })
     plan.set(room.id, defs)
@@ -264,7 +326,7 @@ export function getWallPlan(rooms) {
   if (rooms === lastRooms) return lastPlan // the same list as a moment ago (every room asks once per render)
   lastRooms = rooms
   const signature = JSON.stringify(
-    rooms.map((r) => [r.id, r.x, r.y, r.width, r.height, r.shape, r.notchWidth, r.notchHeight, r.rotation, r.walls, r.wallThickness, r.level])
+    rooms.map((r) => [r.id, r.x, r.y, r.width, r.height, r.shape, r.notchWidth, r.notchHeight, r.rotation, r.walls, r.wallThickness, r.innerWallThickness, r.level])
   )
   if (signature !== lastSignature) {
     lastPlan = buildWallPlan(rooms)

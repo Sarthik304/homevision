@@ -42,7 +42,7 @@ import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { placePopup } from '../../utils/popupPosition'
-import { WALL_THICKNESS, getRoomWallLayout } from '../../utils/wallGeometry'
+import { WALL_THICKNESS, getRoomWallLayout, halfAt } from '../../utils/wallGeometry'
 import { isPlannable } from '../../utils/wallPlan'
 import { ownedDoors, ownedWindows } from '../../utils/doorLeaf'
 import { doorHinges, withHinges } from '../../utils/walkGeometry'
@@ -229,6 +229,7 @@ function plannedMasonry(room, rooms) {
           rects: room.shape === 'quad' ? [] : wallMasonryRects(room, def, cut).map((r) => ({ x: r.x * SCALE, y: r.y * SCALE, w: r.w * SCALE, h: r.h * SCALE })),
           polygons: room.shape === 'quad' ? wallMasonryPolygons(room, def, cut).map((polygon) => polygon.flatMap((p) => [p.x * SCALE, p.y * SCALE])) : [],
           half: def.pictureDepth * SCALE,
+          halfAtPx: (px) => halfAt(def, px / SCALE) * SCALE, // (half the wall's thickness `px` along it: it can be thicker in some places than others)
           centre,
         },
       ]
@@ -426,11 +427,12 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
           const [sx, sy] = toPoint(start)
           const [ex, ey] = toPoint(end)
           // drawn as an architect would: three thin lines across the gap (both faces and the glass between)
+          const wallHalf = built ? built.halfAtPx((start + end) / 2) : 0
           return built ? (
             [-1, 0, 1].map((k) => (
               <Line
                 key={`${win.id}-${k}`}
-                points={[sx + nx * (built.centre + k * built.half), sy + ny * (built.centre + k * built.half), ex + nx * (built.centre + k * built.half), ey + ny * (built.centre + k * built.half)]}
+                points={[sx + nx * (built.centre + k * wallHalf), sy + ny * (built.centre + k * wallHalf), ex + nx * (built.centre + k * wallHalf), ey + ny * (built.centre + k * wallHalf)]}
                 stroke={color.window}
                 strokeWidth={k === 0 ? 1.6 : 1}
                 listening={false}

@@ -18,7 +18,7 @@ import { getColors, radius } from '../../theme'
 import { eventClientXY } from '../../utils/pointerPosition'
 import DimensionInput from '../ui/DimensionInput'
 import FurnitureCatalog from '../ui/FurnitureCatalog'
-import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS } from '../../utils/wallGeometry'
+import { INTERIOR_WALL_THICKNESS, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, WALL_THICKNESS, boundaryWallThickness } from '../../utils/wallGeometry'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { buildLevelSegments, doorSpots, getSpawnPoint, getSpawnYaw } from '../../utils/walkGeometry'
 import { allStairs } from '../../utils/stairs'
@@ -213,7 +213,7 @@ export default function HouseViewer() {
   const { rooms, selectedRoomId, activeLevel, darkMode, lightTone, unit, cutHeight } = useHouseStore(useShallow(selectHouseViewerState))
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
-    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, updateRoom, addFurniture,
+    selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, addFurniture,
     addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
@@ -442,12 +442,12 @@ export default function HouseViewer() {
     : colorPicker.kind === 'boundary'
       ? (activeRoom.windows ?? []).filter((w) => w.wall === colorPicker.key)
       : (activeInteriorWall?.windows ?? [])
-  // boundary walls share one thickness per room (its corners miter to a single value); interior
-  // walls each carry their own — see wallThickness/thickness comments in useHouseStore.js
+  // a room's boundary walls are as thick as the room says (outside, or shared with a neighbour — it is the one in the middle of
+  // this wall that is shown); interior walls each carry their own — see utils/wallThickness.js
   const activeThickness = !activeRoom
     ? WALL_THICKNESS
     : colorPicker.kind === 'boundary'
-      ? (activeRoom.wallThickness ?? WALL_THICKNESS)
+      ? boundaryWallThickness(activeRoom, rooms, colorPicker.key)
       : (activeInteriorWall?.thickness ?? INTERIOR_WALL_THICKNESS)
 
   const handleColorChange = (c) => {
@@ -462,7 +462,7 @@ export default function HouseViewer() {
   const handleThicknessChange = (meters) => {
     if (!colorPicker) return
     if (colorPicker.kind === 'boundary') {
-      updateRoom(colorPicker.roomId, { wallThickness: meters })
+      setRoomWallThickness(colorPicker.roomId, meters)
     } else {
       updateInteriorWall(colorPicker.roomId, colorPicker.key, { thickness: meters })
     }
@@ -765,6 +765,9 @@ export default function HouseViewer() {
                 boxSizing: 'border-box',
               }}
             />
+            {colorPicker.kind === 'boundary' && (
+              <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 4 }}>This sets all of this room's walls. The plan's other walls are in the sidebar.</div>
+            )}
           </div>
 
           <div style={{ height: 1, background: color.border, margin: '10px 0' }} />

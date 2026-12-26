@@ -239,6 +239,23 @@ await step('the Area card gives carpet and built-up for the sample home, and say
   await page.getByRole('button', { name: /Hide how these/ }).click()
   return text.includes('Whole home') && carpet > 500 && builtUp > carpet && explained ? `${carpet} carpet, ${builtUp} built-up sq ft` : `${text} / ${explained}`
 })
+await step('the Walls card sets how thick the outer and inner walls are: thinner inner walls give more carpet, thicker outer ones more built-up, a typed size is kept to what a wall can be, and undo puts them back', async () => {
+  const areas = async () => { const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' '); const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10)); return { carpet, builtUp } }
+  const sizes = (name) => page.getByRole('group', { name: `${name}: usual sizes` })
+  const before = await areas()
+  await sizes('Inner walls').getByRole('button', { name: '4.5 in', exact: true }).click(); await page.waitForTimeout(500)
+  const thinner = await areas()
+  await sizes('Outer walls').getByRole('button', { name: '12 in', exact: true }).click(); await page.waitForTimeout(500)
+  const thicker = await areas()
+  const typed = page.getByLabel('Outer walls: exact thickness in feet')
+  await typed.fill('9'); await typed.press('Enter'); await page.waitForTimeout(400)
+  const kept = (await page.getByText(/Walls can be .* thick, so outer walls are now/).count()) === 1 // (nine feet is no wall: it is kept to the thickest one)
+  await page.getByRole('button', { name: /Undo/ }).first().click(); await page.getByRole('button', { name: /Undo/ }).first().click(); await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(500)
+  const back = await areas()
+  const ok = thinner.carpet > before.carpet && thinner.builtUp === before.builtUp && thicker.builtUp > thinner.builtUp && kept && back.carpet === before.carpet && back.builtUp === before.builtUp && (await sizes('Outer walls').getByRole('button', { name: '9 in', exact: true }).getAttribute('aria-pressed')) === 'true'
+  if (!ok) throw new Error(JSON.stringify({ before, thinner, thicker, kept, back }))
+  return `inner 4.5 in: carpet ${before.carpet} to ${thinner.carpet} sq ft; outer 12 in: built-up ${thinner.builtUp} to ${thicker.builtUp}; undo restores both`
+})
 
 // ---- adding a room: a tidy size, on free space, selected, and in sight
 await step('"+ Add room" adds a 12 ft room on free space, selected and in view', async () => {

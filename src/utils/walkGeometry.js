@@ -3,7 +3,7 @@
 // HouseViewer recenters the house on the grid — and the player is a circle that gets pushed out
 // of any segment it overlaps, which also makes it slide along walls instead of sticking to them.
 import { INTERIOR_WALL_THICKNESS, faceDepthAt, farFaceDepth, getRoomWallLayout, wallInwardSign } from './wallGeometry'
-import { isPlannable } from './wallPlan'
+import { isPlannable } from './plannable'
 import { DOOR_LEAF_THICKNESS, NO_HINGE, leafPlacement, ownedDoors } from './doorLeaf'
 import { isDoorless } from '../constants/openings'
 import { openingRange } from './wallPlan2d'
@@ -15,6 +15,7 @@ export const EYE_HEIGHT = 1.6 // meters
 export const WALK_SPEED = 2 // m/s
 export const RUN_SPEED = 4 // m/s
 const EPS = 0.001
+const USUAL_THICKNESS = INTERIOR_WALL_THICKNESS * 2 // metres: the usual outside wall, which a doorway is made to be walked through
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
 // rotates (x, z) about the Y axis by phi, the same convention three.js's rotation.y uses
@@ -68,7 +69,18 @@ function overlapOf(first, second) {
 // `built` (the stretches the wall is actually built along) is given, only along those
 function wallSegments(room, position, rotationY, length, thickness, doors, built = null) {
   const solid = solidRanges(length, doors)
-  return (built ? overlapOf(solid, built) : solid).map(([from, to]) => {
+  // The wall is a segment with a rounded end as wide as the wall is thick, so a thick wall would pinch the doorway beside it.
+  // Past the usual thickness the ends at a doorway are pulled back by the extra, so a doorway is as easy to walk through as ever.
+  const pullBack = Math.max(0, (thickness - USUAL_THICKNESS) / 2)
+  const atDoor = (at) => doors.some((d) => {
+    const w = Math.min(d.width, length)
+    const start = Math.max(0, d.offset * length - w / 2)
+    return Math.abs(at - start) < EPS || Math.abs(at - Math.min(length, start + w)) < EPS
+  })
+  return (built ? overlapOf(solid, built) : solid).map(([wallFrom, wallTo]) => {
+    const pull = Math.min(pullBack, Math.max(0, (wallTo - wallFrom) / 2))
+    const from = pullBack > 0 && atDoor(wallFrom) ? wallFrom + pull : wallFrom
+    const to = pullBack > 0 && atDoor(wallTo) ? wallTo - pull : wallTo
     const a = rotY(from - length / 2, 0, rotationY)
     const b = rotY(to - length / 2, 0, rotationY)
     const start = roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
@@ -287,18 +299,13 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
     defs
       .filter((def) => walls[def.key])
       .forEach((def) => {
-        segments.push(
-          ...wallSegments(
-            room,
-            def.position,
-            def.rotation[1],
-            def.length,
-            thicknessByKey[def.key] ?? boundaryThickness,
-            doors.filter((d) => d.wall === def.key),
-            // a wall of a room that isn't planned with its neighbours is only there where it isn't shared away
-            isPlannable(room) ? null : def.layers.map((l) => [Math.max(0, l.s0), Math.min(def.length, l.s1)])
-          )
-        )
+        const onWall = doors.filter((d) => d.wall === def.key)
+        // a wall that is thicker along some stretches than others (outside, then shared with a neighbour) is as solid as each stretch is thick
+        const stretches = def.halves
+          ? def.halves.map(({ s0, s1, half }) => ({ thickness: half * 2, built: [[Math.max(0, s0), Math.min(def.length, s1)]] }))
+          : // a wall of a room that isn't planned with its neighbours is only there where it isn't shared away
+            [{ thickness: thicknessByKey[def.key] ?? boundaryThickness, built: isPlannable(room) ? null : def.layers.map((l) => [Math.max(0, l.s0), Math.min(def.length, l.s1)]) }]
+        stretches.forEach(({ thickness, built }) => segments.push(...wallSegments(room, def.position, def.rotation[1], def.length, thickness, onWall, built)))
       })
 
     ;(room.interiorWalls ?? []).forEach((wall) => {

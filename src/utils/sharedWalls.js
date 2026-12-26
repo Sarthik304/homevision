@@ -7,7 +7,8 @@
 import { getLEdges } from '../constants/lshape'
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { sameLevel } from '../constants/levels'
-import { DEFAULT_WALL_THICKNESS, isPlannable } from './wallPlan'
+import { isPlannable } from './plannable'
+import { outerThickness, sharedThickness } from './wallThickness'
 
 export const SHARED_TOLERANCE = 0.05 // metres: how far apart two walls can be and still count as one
 export const SHARED_MIN = 0.05 // metres: a shorter stretch than this is a corner touching, not a shared wall
@@ -91,7 +92,7 @@ export function sharedStretches(room, rooms, line) {
       const sb = (edge.b.x - a.x) * ux + (edge.b.y - a.y) * uy
       const s0 = Math.max(0, Math.min(sa, sb))
       const s1 = Math.min(length, Math.max(sa, sb))
-      if (s1 - s0 >= SHARED_MIN) found.push({ s0, s1, planned: isPlannable(other), thickness: other.wallThickness ?? DEFAULT_WALL_THICKNESS })
+      if (s1 - s0 >= SHARED_MIN) found.push({ s0, s1, planned: isPlannable(other), thickness: isPlannable(other) ? sharedThickness(other) : outerThickness(other) })
     })
   })
   // in order, with no overlaps (two neighbours can't both be beside the same stretch, but rounding can make them touch)

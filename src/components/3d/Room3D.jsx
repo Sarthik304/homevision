@@ -5,7 +5,7 @@ import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
 import { getLPolygon } from '../../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../../constants/quad'
-import { faceDepthAt, faceStretch, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign, wallsToDraw } from '../../utils/wallGeometry'
+import { faceDepthAt, faceStretch, facingStretches, farFaceDepth, getRoomWallLayout, pieceFace, wallInwardSign, wallsToDraw } from '../../utils/wallGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
 import { leftOver, wallTrimPieces } from '../../utils/wallTrim'
 import { getContactShadowTexture } from '../../utils/contactShadow'
@@ -684,7 +684,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, thickness, topTrim = 0, cut = null, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, thickness, topTrim = 0, cut = null, color, exteriorColor, glassColor, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   const openings = useMemo(() => computeOpenings(length, doors, windows), [length, doors, windows])
   const layers = useMemo(
@@ -717,9 +717,11 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
   // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
   // that reach the room-facing surface, and the ones that stop short of it where a neighbour shares the wall
   const facing = (sign) =>
-    layers
-      .filter((l) => l.roomFacing || Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS)
-      .map((l) => ({ extent: sign > 0 ? faceStretch(l) : [l.s0, l.s1], depth: sign > 0 ? l.d1 : -l.d0 }))
+    stepped
+      ? facingStretches(layers, sign) // (a wall that is thicker along some stretches than others has a room-facing surface at a different depth along each)
+      : layers
+          .filter((l) => l.roomFacing || Math.abs((sign > 0 ? l.d1 : -l.d0) - pictureDepth) < EPS)
+          .map((l) => ({ extent: sign > 0 ? faceStretch(l) : [l.s0, l.s1], depth: sign > 0 ? l.d1 : -l.d0 }))
   // skirting, door and window frames and sills go on each surface that faces a room: a boundary wall has
   // one (the stretches of it that are room-facing), an interior wall has both
   const trims = useMemo(() => {
@@ -848,16 +850,22 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, t
         )
       })}
 
-      {windowOpenings.map((win, i) => (
-        <mesh
-          key={`glass-${i}`}
-          position={[(win.start + win.end) / 2 - length / 2, (win.bottom + win.top) / 2, (depthLow + depthHigh) / 2]}
-          onClick={handleClick}
-        >
-          <boxGeometry args={[win.end - win.start, win.top - win.bottom, Math.max(0.02, (depthHigh - depthLow) * 0.4)]} />
-          <meshStandardMaterial color={glassColor} transparent opacity={0.35} />
-        </mesh>
-      ))}
+      {windowOpenings.map((win, i) => {
+        // (the wall's thickness where this window is, which differs along a wall that is thicker in some places)
+        const here = stepped ? layers.filter((l) => l.s0 < win.end - EPS && l.s1 > win.start + EPS) : layers
+        const low = here.length > 0 ? Math.min(...here.map((l) => l.d0)) : depthLow
+        const high = here.length > 0 ? Math.max(...here.map((l) => l.d1)) : depthHigh
+        return (
+          <mesh
+            key={`glass-${i}`}
+            position={[(win.start + win.end) / 2 - length / 2, (win.bottom + win.top) / 2, (low + high) / 2]}
+            onClick={handleClick}
+          >
+            <boxGeometry args={[win.end - win.start, win.top - win.bottom, Math.max(0.02, (high - low) * 0.4)]} />
+            <meshStandardMaterial color={glassColor} transparent opacity={0.35} />
+          </mesh>
+        )
+      })}
 
       {cutPictures(pictures, cut).map((pic) => (
         <PictureFrame
@@ -1004,6 +1012,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             position={w.position}
             rotation={w.rotation}
             layers={w.layers}
+            stepped={Boolean(w.halves)}
             exteriorColor={room.exteriorColor}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}

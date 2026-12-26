@@ -22,7 +22,7 @@ import { levelCount, levelName, roomsOnLevel } from '../constants/levels'
 import { isDoorless } from '../constants/openings'
 import { DISCLAIMER } from '../constants/disclaimer'
 import { houseExtent, roomExtent } from './dimensionLines'
-import { WALL_THICKNESS, getRoomWallLayout } from './wallGeometry'
+import { WALL_THICKNESS, getRoomWallLayout, halfAt } from './wallGeometry'
 import { isPlannable } from './wallPlan'
 import { openingRange, wallMasonryPolygons } from './wallPlan2d'
 import { ownedDoors, ownedWindows } from './doorLeaf'
@@ -331,7 +331,6 @@ function floorGeometry(floor) {
         const n = [-u[1] * edge.inward, u[0] * edge.inward] // into the room
         const at = (along, across) => ({ x: edge.from.x + u[0] * along + n[0] * across, y: edge.from.y + u[1] * along + n[1] * across })
         const def = defs.find((d) => d.key === edge.key)
-        const half = def?.pictureDepth ?? thickness / 2
 
         if (def) wallMasonryPolygons(room, def, openings.filter((o) => o.wall === edge.key)).forEach((polygon) => geometry.walls.push(polygon.map(toHouse)))
 
@@ -340,6 +339,7 @@ function floorGeometry(floor) {
           .filter((win) => win.wall === edge.key)
           .forEach((win) => {
             const [from, to] = openingRange(length, win)
+            const half = def ? halfAt(def, (from + to) / 2) : thickness / 2 // (the wall is as thick there as it is at the window)
             ;[-1, 0, 1].forEach((k) => geometry.windows.push([toHouse(at(from, centre + k * half)), toHouse(at(to, centre + k * half))]))
           })
 

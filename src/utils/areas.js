@@ -4,12 +4,13 @@
 //   carpet area    — the floor you can walk on: inside the walls, so without the masonry (boundary walls and the
 //                    partition walls drawn inside a room)
 //   built-up area  — carpet plus all the masonry, out to the outer face of the outside walls
-// The walls are the ones the plan draws (see wallPlan.js), so these agree with the picture. Doors and windows are
+// The walls are the ones the plan draws (see wallPlan.js), as thick as the plan says (wallThickness.js): thicker walls take
+// more of the floor, so they lower the carpet area and raise the built-up one. These agree with the picture. Doors and windows are
 // not taken out of the walls; open areas (no walls) count in all three. This file is the sums; AreaSummary.jsx shows them.
 import { getQuadPolygon, quadCornersOf } from '../constants/quad'
 import { levelCount, roomsOnLevel } from '../constants/levels'
-import { DEFAULT_WALL_THICKNESS, getWallPlan, isPlannable } from './wallPlan'
-import { INTERIOR_WALL_THICKNESS } from './wallGeometry'
+import { getWallPlan, isPlannable } from './wallPlan'
+import { outerThickness, partitionThickness } from './wallThickness'
 import { wallMasonryRects } from './wallPlan2d'
 import { localEdges } from './dimensionLines'
 import { toDisplayLength } from './units'
@@ -70,7 +71,7 @@ function offsetAreas(points, h) {
 }
 
 const interiorWallArea = (room) =>
-  (room.interiorWalls ?? []).reduce((sum, wall) => sum + Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) * (wall.thickness ?? INTERIOR_WALL_THICKNESS), 0)
+  (room.interiorWalls ?? []).reduce((sum, wall) => sum + Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) * partitionThickness(wall), 0)
 
 // -> { carpet, builtUp, roomsTotal, rooms: [{ id, name, area, carpet }] } in square metres, for the rooms of ONE floor.
 // `plan` is the walls of the whole house (what getWallPlan(rooms) gives), when the caller already has it.
@@ -91,7 +92,7 @@ export function floorAreas(rooms, plan = getWallPlan(rooms)) {
       // a turned or four-sided room is not part of the wall plan: its walls are taken as one even thickness all round
       // (none at all when every wall is switched off), half of it inside the outline and half outside
       const walled = Object.values(room.walls ?? { on: true }).some(Boolean)
-      const half = (walled ? (room.wallThickness ?? DEFAULT_WALL_THICKNESS) : 0) / 2
+      const half = (walled ? outerThickness(room) : 0) / 2
       const [inner, outer] = offsetAreas(localEdges(room).map((edge) => edge.from), half)
       carpet = inner
       masonry += outer - inner

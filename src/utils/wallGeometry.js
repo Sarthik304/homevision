@@ -3,15 +3,15 @@ import { getLEdges } from '../constants/lshape'
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { getWallPlan } from './wallPlan'
 import { roomVectorToHouse, roomWallEdges, sharedStretches } from './sharedWalls'
+import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, OUTER_WALL_THICKNESS, PARTITION_THICKNESS, outerThickness } from './wallThickness'
 
 // India standard brick-wall thicknesses: a 9" (230mm) external/load-bearing wall, a 4.5" (115mm)
-// internal partition wall — see IS 1905/SP 7 (National Building Code). Either can be overridden
-// per room (boundary) or per wall (interior) by typing an exact thickness in the 3D view's wall
-// popup, next to its colour picker.
-export const WALL_THICKNESS = 0.23
-export const INTERIOR_WALL_THICKNESS = 0.115
-export const MIN_WALL_THICKNESS = 0.05
-export const MAX_WALL_THICKNESS = 0.6
+// internal partition wall — see IS 1905/SP 7 (National Building Code). They can be changed for the whole plan
+// (the sidebar's Walls card), for one room (its outside and shared walls, in the 3D view's wall popup or the
+// sidebar) or for one partition wall — see wallThickness.js.
+export const WALL_THICKNESS = OUTER_WALL_THICKNESS
+export const INTERIOR_WALL_THICKNESS = PARTITION_THICKNESS
+export { MIN_WALL_THICKNESS, MAX_WALL_THICKNESS }
 const EPS = 0.001
 
 // {length, position, rotation, trimStart, trimEnd} for a rectangular room's 4 boundary walls.
@@ -155,6 +155,12 @@ function sharingOf(room, rooms, edges, def) {
   }
 }
 
+// how thick a wall of a room is, in the middle of it (a wall can be thicker in some places than others)
+export function boundaryWallThickness(room, rooms, key) {
+  const def = getRoomWallLayout(room, rooms).defs.find((d) => d.key === key)
+  return def ? halfAt(def, def.length / 2) * 2 : outerThickness(room)
+}
+
 // A wall's slabs: its stretch along the wall and across it, with the mitre at each end if it has one. Where a
 // neighbour shares the wall it is cut back: to nothing against a plain room (whose wall covers both sides), to
 // the half on this room's side against a room built the same way (marked `roomFacing`, since its face is nearer
@@ -200,6 +206,25 @@ export function faceDepthAt(layers, s, sign) {
   return layer ? (sign > 0 ? layer.d1 : -layer.d0) : 0
 }
 
+// The stretches of a wall that face a room on one side (`sign`, +1 or -1 along the wall's own z), each with how far its surface is
+// from the centre line: [{ extent: [from, to], depth }] (a box wholly on the far side faces nothing). A box faces the room where no deeper box lies alongside it, so a wall that is
+// thicker along some stretches than others (outside, then shared with a neighbour) has a facing stretch at each depth.
+export function facingStretches(layers, sign) {
+  const reach = (l) => (sign > 0 ? l.d1 : -l.d0)
+  return layers.filter((layer) => reach(layer) > EPS).flatMap((layer) => {
+    let free = [[layer.s0, layer.s1]]
+    layers
+      .filter((other) => other !== layer && reach(other) > reach(layer) + EPS)
+      .forEach((deeper) => {
+        free = free.flatMap(([from, to]) => {
+          if (deeper.s1 <= from + EPS || deeper.s0 >= to - EPS) return [[from, to]]
+          return [[from, Math.min(to, deeper.s0)], [Math.max(from, deeper.s1), to]].filter(([a, b]) => b - a > EPS)
+        })
+      })
+    return free.map((extent) => ({ extent, depth: reach(layer) }))
+  })
+}
+
 // The walls a room draws, from its wall definitions: the ones switched on that have masonry of their own, or carry
 // something hung on them (a door, a window or a picture). A wall a neighbour builds for both rooms has no masonry of its
 // own here, but what hangs on it is still this room's to draw.
@@ -212,7 +237,14 @@ export function wallsToDraw(defs, enabled, { doors = [], windows = [], pictures 
 // wall, and where a neighbour's wall shares it, that neighbour's half as well (its face is the wall's far face)
 export function farFaceDepth(def, s) {
   const stretch = (def.shared ?? []).find((st) => s >= st.s0 - EPS && s <= st.s1 + EPS)
-  return def.pictureDepth + (stretch ? stretch.thickness / 2 : 0)
+  return halfAt(def, s) + (stretch ? stretch.thickness / 2 : 0)
+}
+
+// half of how thick a wall is at `s` along it: the room-facing surface's distance from the centre line (a wall that is thicker
+// along some stretches than others lists them in `halves`; any other has the one, `pictureDepth`)
+export function halfAt(def, s) {
+  const stretch = (def.halves ?? []).find((st) => s >= st.s0 - EPS && s <= st.s1 + EPS)
+  return stretch ? stretch.half : def.pictureDepth
 }
 
 // A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them
@@ -227,7 +259,7 @@ export function farFaceDepth(def, s) {
 //     wall then has fewer layers, or none, along that stretch.
 // `thicknessByKey` is each wall's full thickness (what the walkthrough treats as solid).
 export function getRoomWallLayout(room, rooms) {
-  const boundaryThickness = room.wallThickness ?? WALL_THICKNESS
+  const boundaryThickness = outerThickness(room)
   const planned = getWallPlan(rooms.some((r) => r.id === room.id) ? rooms : [...rooms, room]).get(room.id)
   if (planned) {
     return { defs: planned, thicknessByKey: Object.fromEntries(planned.map((d) => [d.key, boundaryThickness])), boundaryThickness }

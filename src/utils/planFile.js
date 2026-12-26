@@ -22,7 +22,7 @@ export function planFileData({ name, rooms, unit, north = null, cutHeight = null
     name: (name ?? '').trim() || DEFAULT_NAME,
     exportedAt: now.toISOString(),
     units: { geometry: 'metres', shownIn: unit },
-    scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls).',
+    scale: '1 unit = 1 metre. In each room x runs left to right and y top to bottom from the room\'s own top-left corner; rotation is in degrees, clockwise. A room\'s x and y place it on the plan. north is the way north points, in degrees clockwise from the top of the plan (null when it was not set). cutHeight is how high the walls are cut in the 3D view (a dollhouse cutaway), in metres above each floor (null: full walls). Wall thickness is in metres: a room\'s wallThickness is how thick its outside walls are and innerWallThickness the stretches it shares with a neighbour (each absent when it is the usual 0.23, and innerWallThickness absent when it is the same as wallThickness); an interior wall\'s thickness is its own (usually 0.115).',
     north,
     cutHeight,
     rooms,

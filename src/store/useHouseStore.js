@@ -5,7 +5,7 @@ import { buildTemplate } from '../constants/templates'
 import { ROOM_KINDS, kindSize, uniqueRoomName } from '../constants/roomKinds'
 import { defaultQuadCorners, quadCornersOf, rescaleQuadCorners } from '../constants/quad'
 import { nextId } from '../utils/id'
-import { INTERIOR_WALL_THICKNESS } from '../utils/wallGeometry'
+import { newPartitionThickness, newRoomThickness, withPlanThickness, withRoomThickness } from '../utils/wallThickness'
 import { isPlainRect } from '../utils/roomAdjacency'
 import { resyncSharedOpenings, updateSharedOpening, withSharedOpening, withoutOpening } from '../utils/sharedOpenings'
 import { clearAutosave, readAutosave } from '../utils/autosave'
@@ -226,6 +226,7 @@ function createRoom(state, namePrefix, { floorColor, walls, shape, size, name })
     floorColor,
     walls,
     wallColors: {},
+    ...newRoomThickness(state.rooms), // (walls as thick as the rest of the plan's, once those were set)
     doors: [],
     windows: [],
     pictures: [],
@@ -521,6 +522,21 @@ const useHouseStore = create((set, get) => ({
       return { rooms: resyncSharedOpenings(rooms, movedRoom) }
     }),
 
+  // how thick the walls are: every room's outside walls (`outer`) and/or every inner wall, between rooms and inside them (`inner`), in
+  // metres; one left out stays as it was. One step in undo; nothing happens (and no step) when the walls are that thick already.
+  setWallThickness: (thickness) =>
+    set((state) => {
+      const rooms = withPlanThickness(state.rooms, thickness)
+      return rooms.every((room, i) => room === state.rooms[i]) ? {} : { rooms }
+    }),
+
+  // all of one room's walls, outside and shared with a neighbour, `meters` thick
+  setRoomWallThickness: (id, meters) =>
+    set((state) => {
+      const rooms = mapRoom(state.rooms, id, (room) => withRoomThickness(room, meters))
+      return rooms.every((room, i) => room === state.rooms[i]) ? {} : { rooms }
+    }),
+
   // sets one corner of a quad room, reshaping it into a rhombus/trapezoid/kite/parallelogram/any irregular quad
   updateQuadCorner: (roomId, cornerKey, point) =>
     set((state) => ({
@@ -627,7 +643,7 @@ const useHouseStore = create((set, get) => ({
             y1: room.height / 2,
             x2: room.width * 0.75,
             y2: room.height / 2,
-            thickness: INTERIOR_WALL_THICKNESS,
+            thickness: newPartitionThickness(room),
             doors: [],
             windows: [],
             pictures: [],
