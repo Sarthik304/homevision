@@ -64,3 +64,30 @@ describe('opening a plan file', () => {
     expect(screen.getByRole('button', { name: 'Open a plan file…' }).style.minHeight).toBe('44px')
   })
 })
+
+describe('a link that does not open', () => {
+  const paste = (text) => {
+    fireEvent.change(screen.getByLabelText('Design link'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  }
+
+  it('says what a link looks like, once, for text that is not a link', async () => {
+    render(<OpenDesignModal onClose={() => {}} color={color} />)
+    paste('not a link at all')
+    expect(await screen.findByText(/doesn't look like a HomeVision link/)).toBeInTheDocument()
+    expect(screen.getAllByText(/doesn't look like a HomeVision link/)).toHaveLength(1)
+    expect(useDesignsStore.getState().sharedDesignError).toBeNull()
+  })
+
+  it('shows the reason in the dialog only: the banner at the top of the page is not told as well', async () => {
+    const loadPublicDesign = vi.fn(async () => {
+      useDesignsStore.setState({ sharedDesignError: "This design isn't available — it may have expired." })
+      return false
+    })
+    useDesignsStore.setState({ loadPublicDesign })
+    render(<OpenDesignModal onClose={() => {}} color={color} />)
+    paste('https://example.com/?design=00000000-0000-0000-0000-000000000000')
+    expect(await screen.findByText(/isn't available/)).toBeInTheDocument()
+    expect(useDesignsStore.getState().sharedDesignError).toBeNull()
+  })
+})

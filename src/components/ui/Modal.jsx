@@ -89,6 +89,7 @@ export default function Modal({ title, onClose, children, color, width = 360 }) 
           boxSizing: 'border-box',
           outline: 'none', // (it takes focus so the dialog is announced; the controls inside show their own ring)
           '--pixel-shadow-color': color.text,
+          '--dialog-bg': color.bg, // (what the sticky submit button's cover is painted in on a short screen, see index.css)
         }}
       >
         <div

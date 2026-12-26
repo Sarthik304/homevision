@@ -6,6 +6,7 @@ import { getColors } from '../../theme'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
+import useAutosaveStatus from '../../store/useAutosaveStatus'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
 const color = getColors(false)
@@ -13,6 +14,7 @@ const saveCurrentDesign = vi.fn()
 const ROOMS = [{ id: 1, name: 'Hall' }]
 
 beforeEach(() => {
+  useAutosaveStatus.setState({ kept: true, warned: false })
   saveCurrentDesign.mockReset()
   useHouseStore.setState({ rooms: ROOMS, north: null, cutHeight: null, plot: null, brief: null })
   useAuthStore.setState({ user: null })
@@ -35,6 +37,26 @@ describe('SaveButton signed out', () => {
     const button = screen.getByRole('button', { name: 'Save free — create account' })
     expect(button).toHaveTextContent(/^Save$/)
     expect(button.title).toMatch(/already kept in this browser/)
+  })
+})
+
+describe('SaveButton signed out: where the plan is kept', () => {
+  it('says "Saved on this device" beside the button when the bar has room, and what clearing the browser does in the tooltip', () => {
+    render(<SaveButton color={color} note onNeedAccount={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Saved on this device')
+    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/Clearing the browser's data/)
+  })
+
+  it('says nothing beside the button when the bar has no room for it', () => {
+    render(<SaveButton color={color} onNeedAccount={() => {}} />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('is honest when the browser will not keep the plan', () => {
+    useAutosaveStatus.setState({ kept: false })
+    render(<SaveButton color={color} note onNeedAccount={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved on this device')
+    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/not keeping your plan/)
   })
 })
 

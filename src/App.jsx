@@ -71,7 +71,8 @@ export default function App() {
     document.body.style.background = color.workspace
     document.body.style.color = color.text
     document.documentElement.style.setProperty('--focus-ring', color.brand) // (the keyboard focus ring: the dark theme's lighter blue, so it can be seen on dark)
-  }, [color.workspace, color.text, color.brand])
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color.bg) // (the phone's status bar and the installed app's title bar follow the theme)
+  }, [color.workspace, color.text, color.brand, color.bg])
 
   return (
     <div

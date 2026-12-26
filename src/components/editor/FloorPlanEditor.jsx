@@ -31,7 +31,7 @@ import FurniturePlanArt from './FurniturePlanArt'
 import FurnitureLabel from './FurnitureLabel'
 import { eventClientXY } from '../../utils/pointerPosition'
 import { DRAG_STARTS_AFTER, isDoubleTap } from '../../utils/doubleTap'
-import { fitView } from '../../utils/viewFit'
+import { fitView, maxZoomFor, viewAfterResize } from '../../utils/viewFit'
 import { gridStepMetres, tidy } from '../../utils/snapGrid'
 import { NO_GUIDES, alignThreshold, findGuides, nearbyBoxes, sameGuides, snapEdge, snapMove } from '../../utils/snapRooms'
 import { DIMENSION_REACH, houseExtent } from '../../utils/dimensionLines'
@@ -95,10 +95,12 @@ const FIRST_ROOM_ZOOM = 1.5 // how close the first room of an empty plot is show
 const FIT_OPTIONS = { sceneScale: SCALE, padding: PADDING, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }
 // a phone has little room to spare, so the plan gets a thin margin instead of the roomy desktop one
 const PHONE_FIT_OPTIONS = { ...FIT_OPTIONS, margin: 12 }
-const fitOptions = () => {
+// `size`: the canvas it is for, which sets how close the plan may be framed (a monitor-sized canvas gets a closer limit than a laptop's: see maxZoomFor)
+const fitOptions = (size) => {
   const base = window.matchMedia?.('(pointer: coarse)').matches ? PHONE_FIT_OPTIONS : FIT_OPTIONS
+  const sized = { ...base, maxZoom: maxZoomFor(size, base.maxZoom) }
   // with the dimension lines showing, the plan keeps clear of them
-  return useHouseStore.getState().dimensionLines ? { ...base, margin: Math.max(base.margin ?? 40, DIMENSION_REACH + 12) } : base
+  return useHouseStore.getState().dimensionLines ? { ...sized, margin: Math.max(sized.margin ?? 40, DIMENSION_REACH + 12) } : sized
 }
 const ZOOM_STEP = 1.15
 const HANDLE_SIZE = 9 // px, edge resize handle size
@@ -968,7 +970,10 @@ export default function FloorPlanEditor() {
   const containerRef = useRef(null)
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 })
   const [stageScale, setStageScale] = useState(1)
-  const atMaxZoom = stageScale >= MAX_ZOOM - 1e-9 // the ends of the zoom range, for the buttons and the readout
+  const maxZoom = maxZoomFor(stageSize, MAX_ZOOM) // (300% on a laptop; more on a bigger canvas)
+  const maxZoomRef = useRef(maxZoom) // (for the native touch listeners' stable closures)
+  maxZoomRef.current = maxZoom
+  const atMaxZoom = stageScale >= maxZoom - 1e-9 // the ends of the zoom range, for the buttons and the readout
   const atMinZoom = stageScale <= MIN_ZOOM + 1e-9
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 })
   const [isShiftHeld, setIsShiftHeld] = useState(false)
@@ -1083,10 +1088,34 @@ export default function FloorPlanEditor() {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const updateSize = () => setStageSize({ width: el.clientWidth, height: el.clientHeight })
+    let lastSize = null
+    // the canvas changed size (the window was resized, the phone turned, the panel went wider): a plan nobody has zoomed or
+    // moved is framed again for the new size; one that has been keeps its zoom and what is in the middle (see viewAfterResize)
+    const updateSize = () => {
+      const size = { width: el.clientWidth, height: el.clientHeight }
+      setStageSize(size)
+      const before = lastSize
+      lastSize = size
+      if (!before || before.width <= 0 || before.height <= 0 || size.width <= 0 || size.height <= 0) return
+      if (before.width === size.width && before.height === size.height) return
+      const { rooms: all, activeLevel: level, plot: plotNow } = useHouseStore.getState()
+      const here = roomsOnLevel(all, level)
+      const fitFor = (box) => fitView(here, box, { ...fitOptions(box), plot: plotNow })
+      const next = viewAfterResize({
+        view: { scale: stageScaleRef.current, x: stagePosRef.current.x, y: stagePosRef.current.y },
+        from: before,
+        to: size,
+        fitFrom: fitFor(before),
+        fitTo: fitFor(size),
+        maxZoom: maxZoomFor(size, MAX_ZOOM),
+      })
+      setStageScale(next.scale)
+      setStagePos({ x: next.x, y: next.y })
+    }
     updateSize()
     // frame the whole house whenever the editor opens, instead of dropping it in the top-left corner
-    const fit = fitView(roomsOnLevel(useHouseStore.getState().rooms, useHouseStore.getState().activeLevel), { width: el.clientWidth, height: el.clientHeight }, { ...fitOptions(), plot: useHouseStore.getState().plot })
+    const first = { width: el.clientWidth, height: el.clientHeight }
+    const fit = fitView(roomsOnLevel(useHouseStore.getState().rooms, useHouseStore.getState().activeLevel), first, { ...fitOptions(first), plot: useHouseStore.getState().plot })
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
     const observer = new ResizeObserver(updateSize)
@@ -1822,7 +1851,7 @@ export default function FloorPlanEditor() {
   }
 
   function zoomAtCenter(nextScale) {
-    const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextScale))
+    const clamped = Math.min(maxZoom, Math.max(MIN_ZOOM, nextScale))
     const center = { x: stageSize.width / 2, y: stageSize.height / 2 }
     const focus = {
       x: (center.x - stagePos.x) / stageScale,
@@ -1850,10 +1879,10 @@ export default function FloorPlanEditor() {
     }
 
     // the zoom follows how far the wheel turned, anchored on the pointer, and one gesture never goes past the zoom that fits the whole plan
-    const rawScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldScale * wheelZoomFactor(e.evt)))
+    const rawScale = Math.min(maxZoom, Math.max(MIN_ZOOM, oldScale * wheelZoomFactor(e.evt)))
     let newScale = rawScale
     if (rooms.length > 0 || plot) {
-      const held = holdAtFit({ scale: rawScale, from: oldScale, fit: fitView(rooms, stageSize, { ...fitOptions(), plot }).scale, gesture: wheelGesture.current, now: Date.now() })
+      const held = holdAtFit({ scale: rawScale, from: oldScale, fit: fitView(rooms, stageSize, { ...fitOptions(stageSize), plot }).scale, gesture: wheelGesture.current, now: Date.now() })
       wheelGesture.current = held.gesture
       newScale = held.scale
     }
@@ -1901,7 +1930,7 @@ export default function FloorPlanEditor() {
       const oldScale = last.scale
       const oldPos = last.pos
       const focus = { x: (center.x - oldPos.x) / oldScale, y: (center.y - oldPos.y) / oldScale }
-      const newScale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, oldScale * (dist / last.dist)))
+      const newScale = Math.min(maxZoomRef.current, Math.max(MIN_ZOOM, oldScale * (dist / last.dist)))
 
       const newPos = {
         x: center.x - focus.x * newScale + (center.x - last.center.x),
@@ -1948,7 +1977,7 @@ export default function FloorPlanEditor() {
     setFlashRoomId(revealRoomId)
     if (allRooms.length === 1) {
       // the first room of an empty plot: framed at a comfortable size (not the full close-up a lone room would get)
-      const fit = fitView(rooms, stageSize, { ...fitOptions(), maxZoom: FIRST_ROOM_ZOOM })
+      const fit = fitView(rooms, stageSize, { ...fitOptions(stageSize), maxZoom: FIRST_ROOM_ZOOM })
       setStageScale(fit.scale)
       setStagePos({ x: fit.x, y: fit.y })
       return
@@ -2137,7 +2166,8 @@ export default function FloorPlanEditor() {
     if (!stageRef.current || rooms.length === 0) return
     const sheet = window.open('', '_blank') // opened first, while this is still the click that asked for it
     if (!sheet) {
-      window.alert('Allow pop-ups for this site to print the plan.')
+      // (a toast, not an alert box: it says what to do, and what to use meanwhile)
+      useToastStore.getState().show('Your browser blocked the print window. Allow pop-ups for this site and try again, or use the arrow button to save the plan as a picture.')
       return
     }
     const { picture, ctx, fit } = renderPlanPicture(96)
@@ -2159,13 +2189,16 @@ export default function FloorPlanEditor() {
     )
     // the sheet prints itself once its picture is in (done from here, not by a script inside the page, which a
     // strict Content-Security-Policy would not allow)
-    sheet.addEventListener('load', () => setTimeout(() => sheet.print(), 300))
+    sheet.addEventListener('load', () => {
+      sheet.document.getElementById('sheet-print')?.addEventListener('click', () => sheet.print()) // (for a phone or browser that does not open the print window by itself)
+      setTimeout(() => sheet.print(), 300)
+    })
     sheet.document.close()
   }
 
   // frames every room in the canvas
   function resetView() {
-    const fit = fitView(rooms, stageSize, { ...fitOptions(), plot })
+    const fit = fitView(rooms, stageSize, { ...fitOptions(stageSize), plot })
     setStageScale(fit.scale)
     setStagePos({ x: fit.x, y: fit.y })
   }
@@ -2631,7 +2664,7 @@ export default function FloorPlanEditor() {
       >
         {!touchScreen && (
           <>
-            <ZoomButton title="Zoom in" hint={atMaxZoom ? `Already as close as it goes (${MAX_ZOOM * 100}%)` : undefined} onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color} disabled={atMaxZoom}>
+            <ZoomButton title="Zoom in" hint={atMaxZoom ? `Already as close as it goes (${Math.round(maxZoom * 100)}%)` : undefined} onClick={() => zoomAtCenter(stageScale * ZOOM_STEP)} color={color} disabled={atMaxZoom}>
               +
             </ZoomButton>
             <ZoomButton title="Zoom out" hint={atMinZoom ? `Already as far out as it goes (${MIN_ZOOM * 100}%)` : undefined} onClick={() => zoomAtCenter(stageScale / ZOOM_STEP)} color={color} disabled={atMinZoom}>

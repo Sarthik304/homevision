@@ -48,6 +48,24 @@ describe('light tones', () => {
     }
   })
 
+  // what a plain white wall comes out as under a scene's lights, as a fraction of its red: sky and ground light, the sun and the fill
+  const whiteWall = (scene) => {
+    const parts = [[scene.sky, scene.ambient], [scene.key, scene.keyPower], [scene.fill, scene.fillPower]]
+    const total = [0, 1, 2].map((i) => parts.reduce((sum, [hex, power]) => sum + channels(hex)[i] * power, 0))
+    return { green: total[1] / total[0], blue: total[2] / total[0] }
+  }
+
+  it('keeps white walls cream in warm daylight, not brown or orange', () => {
+    const { green, blue } = whiteWall(lightingFor('warm', false))
+    expect(green).toBeGreaterThan(0.8)
+    expect(blue).toBeGreaterThan(0.65)
+    expect(blue).toBeLessThan(whiteWall(lightingFor('neutral', false)).blue) // (still warmer than neutral)
+  })
+
+  it('says what colour temperature each choice is', () => {
+    expect(LIGHT_TONES.map((tone) => tone.hint)).toEqual(['Daylight, about 5500 K', 'Cosy, about 3000 K', 'Crisp, about 7500 K'])
+  })
+
   it('has a walking lamp for the night scenes only, warm for warm and cool for cold', () => {
     expect(lightingFor('neutral', false).lamp).toBeUndefined()
     expect(lightingFor('warm', false).lamp).toBeUndefined()

@@ -180,3 +180,14 @@ button {
     user-select: none;
   }
 }
+
+/* a phone held sideways has little height: a dialog taller than the screen scrolls inside itself (see Modal), and the button that
+   sends its form (Sign in, Open…) stays in sight at the bottom of what is showing instead of waiting below the fold */
+@media (pointer: coarse) and (max-height: 500px) {
+  [role='dialog'] form button[type='submit'] {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    box-shadow: 0 8px 0 var(--dialog-bg, #fff), 0 -6px 0 var(--dialog-bg, #fff); /* (covers what scrolls under it) */
+  }
+}

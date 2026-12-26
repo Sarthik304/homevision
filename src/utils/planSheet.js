@@ -125,7 +125,7 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
       <tr><td colspan="3">Note: ${escapeHtml(warning)}</td></tr>`).join('')
     : ''
   return `<!doctype html>
-<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
   * { box-sizing: border-box; }
@@ -146,9 +146,16 @@ export function sheetHtml({ title, dateText, imageUrl, summary, background, text
   .scan { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 1.4; max-width: 90mm; }
   .scan img { width: 24mm; height: 24mm; image-rendering: pixelated; flex-shrink: 0; margin: 0; }
   .scan small { display: block; opacity: 0.7; word-break: break-all; }
-  @media screen { body { padding: 16px; } }
+  .toolbar { display: none; }
+  @media screen {
+    body { padding: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .toolbar button { min-height: 44px; padding: 0 16px; font: inherit; font-weight: 700; border-radius: 4px; border: 1px solid #0058a3; background: #0058a3; color: #fff; cursor: pointer; }
+    .toolbar span { flex: 1 1 220px; font-size: 12px; opacity: 0.8; }
+  }
 </style></head>
 <body>
+  <div class="toolbar"><button id="sheet-print" type="button">Print, or save as PDF</button><span>If the print window did not open by itself, press this. Choose "Save as PDF" as the printer to get a file you can send.</span></div>
   <header><h1>${escapeHtml(title)}</h1><span>${escapeHtml(dateText)} · drawn with HomeVision</span></header>
   <img src="${escapeHtml(imageUrl)}" alt="Floor plan">
   <table>

@@ -7,6 +7,11 @@ import { radius } from '../../theme'
 import Modal from './Modal'
 import { solidButtonStyle, textInputStyle } from './uiStyles'
 
+const DESIGN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// what to say to something that is not a link at all: what a link that opens looks like
+export const NOT_A_LINK = "That doesn't look like a HomeVision link. A link that opens looks like https://…/?design=… (the share link of a saved design), or is a long one with #plan=… in it (from Share at the top). Copy the whole link and paste it here."
+
 // accepts a plan link (#plan=…), a full share link (?design=<uuid>) or a bare design id
 function extractDesignId(input) {
   const trimmed = input.trim()
@@ -47,12 +52,22 @@ export default function OpenDesignModal({ onClose, color }) {
       setError('Paste a design link to open it.')
       return
     }
+    if (!packedPlan && !DESIGN_ID.test(designId)) {
+      setError(NOT_A_LINK)
+      return
+    }
     setLoading(true)
     setError(null)
     const ok = packedPlan ? await openPlanLink(packedPlan) : await loadPublicDesign(designId)
     setLoading(false)
-    if (ok) onClose()
-    else setError(useDesignsStore.getState().sharedDesignError ?? "This design isn't available — its link may have expired, been turned off, or the design been deleted.")
+    if (ok) {
+      onClose()
+      return
+    }
+    // The store keeps the reason for the banner at the top of the page too. It is told here, in the dialog, where the link was
+    // pasted, so the banner is cleared: one message, not two. (A shared design already open stays open.)
+    setError(useDesignsStore.getState().sharedDesignError ?? "This design isn't available — its link may have expired, been turned off, or the design been deleted.")
+    useDesignsStore.setState({ sharedDesignError: null })
   }
 
   return (

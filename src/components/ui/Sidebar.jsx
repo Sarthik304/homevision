@@ -553,6 +553,21 @@ export default function Sidebar() {
   const sidePanel = useIsLandscapePhone()
   const [mobileOpen, setMobileOpen] = useState(false)
   const walking = useHouseStore((s) => s.walking)
+  const panelRef = useRef(null) // the panel that scrolls, and the room's settings in it
+  const editRef = useRef(null)
+
+  // A room picked (in the list, on the plan or in 3D) brings its settings into view: they sit far below the list and the cards, so
+  // without this a pick seems to do nothing. Also when the phone's sheet or the sideways panel is opened with a room already picked.
+  // (In two columns the settings stand beside the list, in sight already.)
+  useEffect(() => {
+    const panel = panelRef.current
+    const block = editRef.current
+    if (!selectedRoomId || twoColumns || !panel || !block) return
+    const top = panel.scrollTop + block.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientTop
+    // (at once, not gliding: a long glide is slow on a slow device, and the settings should be there when the panel is looked at)
+    if (panel.scrollTo) panel.scrollTo({ top, behavior: 'auto' })
+    else panel.scrollTop = top
+  }, [selectedRoomId, mobileOpen, twoColumns])
 
   // a finger dragged down the sheet's top bar folds it away (touch-action none on that bar keeps the page from scrolling instead)
   const swipeStart = useRef(null)
@@ -690,6 +705,7 @@ export default function Sidebar() {
         />
       )}
       <div
+      ref={panelRef}
       data-roomy
       role="complementary"
       aria-label="Rooms and settings"
@@ -719,7 +735,7 @@ export default function Sidebar() {
               zIndex: isMobile ? 31 : undefined,
               borderLeft: isMobile ? 'none' : `1px solid ${color.border}`,
               borderTop: isMobile ? `1px solid ${color.border}` : 'none',
-              padding: isMobile ? '20px 16px calc(20px + var(--safe-bottom))' : '20px 16px',
+              padding: isMobile ? '20px 16px calc(20px + var(--safe-bottom))' : '20px calc(16px + var(--safe-right)) calc(20px + var(--safe-bottom)) 16px', // (a tablet's corners and home bar)
             }),
         background: color.bg,
         color: color.text,
@@ -941,10 +957,25 @@ export default function Sidebar() {
       </div>
 
       {selectedRoom && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, ...editColumn }}>
+        <div ref={editRef} style={{ display: 'flex', flexDirection: 'column', gap: 16, ...editColumn }}>
           {!twoColumns && <div style={{ height: 1, background: color.border }} />}
 
-          <div style={sectionHeader}>Edit: {selectedRoom.name}</div>
+          {/* the heading stays at the top of the panel while its settings scroll under it, with a way to put the room down again (its top is set past the panel's own padding, which a sticky box keeps clear of) */}
+          <div style={{ position: 'sticky', top: twoColumns ? 0 : sidePanel ? -12 : -20, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', background: color.bg }}>
+            <div style={{ ...sectionHeader, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Edit: {selectedRoom.name}</div>
+            <button
+              className="pixel-btn"
+              aria-label="Done editing this room"
+              title="Done: stop editing this room and show the list again"
+              onClick={() => {
+                selectRoom(null)
+                setColorTarget(null)
+              }}
+              style={{ ...secondaryButton, width: 'auto', flexShrink: 0, padding: '4px 12px' }}
+            >
+              Done
+            </button>
+          </div>
 
           <div>
             <button className="pixel-btn" onClick={() => setRoomLocked(selectedRoom.id, !selectedRoom.locked)} style={selectedRoom.locked ? { ...secondaryButton, borderColor: color.brand, color: color.brand } : secondaryButton}>

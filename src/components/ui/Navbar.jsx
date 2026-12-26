@@ -23,9 +23,11 @@ import useToastStore from '../../store/useToastStore'
 import usePlanPromptStore from '../../store/usePlanPromptStore'
 import useTourStore from '../../store/useTourStore'
 import useHelpStore from '../../store/useHelpStore'
+import useAutosaveStatus from '../../store/useAutosaveStatus'
 import useIsMobile from '../../hooks/useIsMobile'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
+import { BAR_FITS_FROM, QUERY } from '../../constants/breakpoints'
 
 const secondaryBtnStyle = (color) => ({
   padding: '6px 12px',
@@ -106,11 +108,12 @@ export default function Navbar() {
   // needs 120px more); narrower than that — a small laptop, a tablet — the controls fold into the ⋯ menu as on a phone,
   // with Save always in sight.
   const activeDesignIsPublic = designs.find((d) => d.id === activeDesignId)?.is_public ?? false
-  const narrowDesktop = useMediaQuery(`(max-width: ${user ? (activeDesignIsPublic ? 1615 : 1495) : 1349}px)`)
+  const narrowDesktop = useMediaQuery(QUERY.barFolded(user ? (activeDesignIsPublic ? BAR_FITS_FROM.signedInPublic : BAR_FITS_FROM.signedIn) : BAR_FITS_FROM.signedOut))
   const collapsed = isMobile || narrowDesktop
-  const roomyDesktop = useMediaQuery('(min-width: 1700px)') // wide enough for a hint about the plan in the bar too
-  const tinyScreen = useMediaQuery('(max-width: 350px)') // the smallest phones: the logo gives its room to the buttons
+  const roomyDesktop = useMediaQuery(QUERY.barHint) // wide enough for a hint about the plan in the bar too
+  const tinyScreen = useMediaQuery(QUERY.tinyPhone) // the smallest phones: the logo gives its room to the buttons
   const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
+  const keptHere = useAutosaveStatus((s) => s.kept)
   const [menuOpen, setMenuOpen] = useState(false)
   const [unitMenuOpen, setUnitMenuOpen] = useState(false)
   const [lightMenuOpen, setLightMenuOpen] = useState(false)
@@ -179,6 +182,13 @@ export default function Navbar() {
 
   const secondaryControls = (
     <>
+      {collapsed && !user && !initializing && ( // (across the bar the Save button's tooltip says the same)
+        <span role="status" style={{ fontSize: 12, lineHeight: 1.4, color: keptHere ? color.muted : color.danger }}>
+          {keptHere
+            ? 'Your plan is saved on this device only (clearing the browser’s data would lose it). A free account keeps it online.'
+            : 'This browser is not keeping your plan on this device, so closing the page would lose it. A free account keeps it online.'}
+        </span>
+      )}
       <div style={{ position: 'relative' }}>
         <button
           className="pixel-btn"
@@ -420,7 +430,7 @@ export default function Navbar() {
           borderBottom: `3px solid ${color.accent}`, // IKEA-style yellow rule under the blue-and-white bar
           display: 'flex',
           alignItems: 'center',
-          padding: isMobile ? '0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left))' : '0 20px',
+          padding: isMobile ? '0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left))' : '0 calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left))',
           gap: isMobile ? 10 : 12,
         }}
       >
@@ -432,7 +442,16 @@ export default function Navbar() {
             marginRight: isMobile ? 0 : 12,
           }}
         >
-          {!tinyScreen && <img src="/logo-small.png" alt="" width={28} height={28} style={{ display: 'block', objectFit: 'contain' }} />}
+          {!tinyScreen && (
+            <img
+              src="/logo-small.png"
+              alt=""
+              width={28}
+              height={28}
+              // (the picture has a white background of its own: on the dark bar it is turned light-on-dark and blended in, so no white box shows)
+              style={{ display: 'block', objectFit: 'contain', ...(darkMode ? { filter: 'invert(1) hue-rotate(180deg)', mixBlendMode: 'screen' } : null) }}
+            />
+          )}
           {!isMobile && (
             <span style={{ fontSize: 16, fontWeight: 700, color: color.text, letterSpacing: -0.2 }}>HomeVision</span>
           )}
@@ -497,6 +516,7 @@ export default function Navbar() {
           <SaveButton
             color={color}
             compact={isMobile}
+            note={roomyDesktop}
             onNeedAccount={() => {
               setAuthFromSave(true)
               setModal('auth')

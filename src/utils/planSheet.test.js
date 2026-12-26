@@ -106,6 +106,13 @@ describe('sheetHtml', () => {
     expect(html.indexOf(DISCLAIMER)).toBeGreaterThan(html.indexOf('</table>'))
   })
 
+  it('has a button to print it, shown on screen only, for a browser that does not open the print window by itself', () => {
+    expect(html).toContain('id="sheet-print"')
+    expect(html).toContain('Save as PDF')
+    expect(html).toMatch(/\.toolbar \{ display: none; \}/) // (hidden until the screen rules show it: nothing of it prints)
+    expect(html).toContain('name="viewport"')
+  })
+
   it('has no QR code unless the design has a link to point to', () => {
     expect(html).not.toContain('class="scan"')
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitView } from './viewFit'
+import { fitView, maxZoomFor, viewAfterResize } from './viewFit'
 
 const OPTIONS = { sceneScale: 20, padding: 40, minZoom: 0.25, maxZoom: 3, margin: 40 }
 
@@ -98,5 +98,58 @@ describe('fitView', () => {
     expect(stairRight.x).toBeGreaterThan(0)
     const withoutStair = fitView([{ ...room, stairs: [] }], size, OPTIONS)
     expect(view.scale).toBeLessThan(withoutStair.scale) // a wider area to frame: zoomed out a little more
+  })
+})
+
+describe('maxZoomFor', () => {
+  it('is the usual limit on a laptop, a tablet and a phone, and grows with a roomier canvas', () => {
+    expect(maxZoomFor({ width: 1006, height: 712 }, 3)).toBe(3)
+    expect(maxZoomFor({ width: 744, height: 712 }, 3)).toBe(3)
+    expect(maxZoomFor({ width: 844, height: 348 }, 3)).toBe(3)
+    expect(maxZoomFor({ width: 390, height: 788 }, 3)).toBe(3)
+    expect(maxZoomFor({ width: 2012, height: 1424 }, 3)).toBe(6)
+  })
+
+  it('follows the tighter side of a canvas that is roomy only one way', () => {
+    expect(maxZoomFor({ width: 2012, height: 712 }, 3)).toBe(3)
+    expect(maxZoomFor({ width: 1006, height: 1424 }, 3)).toBe(3)
+  })
+
+  it('lets a plan fill a monitor-sized canvas as well as it fills a laptop', () => {
+    const rooms = [{ x: 0, y: 0, width: 13.4, height: 8.2 }]
+    const filled = (size) => {
+      const view = fitView(rooms, size, { ...OPTIONS, maxZoom: maxZoomFor(size, 3) })
+      return (13.4 * 20 * view.scale) / size.width
+    }
+    expect(filled({ width: 1267, height: 1024 })).toBeGreaterThan(0.75)
+    expect(filled({ width: 1006, height: 712 })).toBeGreaterThan(0.75)
+  })
+})
+
+describe('viewAfterResize', () => {
+  const rooms = [{ x: 0, y: 0, width: 13.4, height: 8.2 }]
+  const fitFor = (size) => fitView(rooms, size, { ...OPTIONS, maxZoom: maxZoomFor(size, 3) })
+  const portrait = { width: 390, height: 788 }
+  const landscape = { width: 844, height: 348 }
+
+  it('frames the plan again for the new size when nobody has zoomed or moved it', () => {
+    const view = fitFor(portrait)
+    expect(viewAfterResize({ view, from: portrait, to: landscape, fitFrom: fitFor(portrait), fitTo: fitFor(landscape), maxZoom: 3 })).toEqual(fitFor(landscape))
+  })
+
+  it('keeps the zoom, and what is in the middle, of a plan someone has zoomed', () => {
+    const view = { scale: 2.5, x: -300, y: 40 }
+    const next = viewAfterResize({ view, from: portrait, to: landscape, fitFrom: fitFor(portrait), fitTo: fitFor(landscape), maxZoom: 3 })
+    expect(next.scale).toBe(2.5)
+    const middle = (v, size) => ({ x: (size.width / 2 - v.x) / v.scale, y: (size.height / 2 - v.y) / v.scale })
+    expect(middle(next, landscape).x).toBeCloseTo(middle(view, portrait).x)
+    expect(middle(next, landscape).y).toBeCloseTo(middle(view, portrait).y)
+  })
+
+  it('does not zoom closer than the new size allows', () => {
+    const big = { width: 1267, height: 1024 }
+    const small = { width: 1006, height: 712 }
+    const view = { scale: 3.7, x: -100, y: -50 }
+    expect(viewAfterResize({ view, from: big, to: small, fitFrom: fitFor(big), fitTo: fitFor(small), maxZoom: 3 }).scale).toBe(3)
   })
 })

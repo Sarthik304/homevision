@@ -3,9 +3,9 @@
 // with dark mode instead of replacing it.
 
 export const LIGHT_TONES = [
-  { key: 'neutral', label: 'Neutral', hint: 'Daylight', swatch: '#fff3e0' },
-  { key: 'warm', label: 'Warm', hint: 'Cosy, amber', swatch: '#ffa24d' },
-  { key: 'cold', label: 'Cold', hint: 'Crisp, bluish', swatch: '#8fbaff' },
+  { key: 'neutral', label: 'Neutral', hint: 'Daylight, about 5500 K', swatch: '#fff3e0' },
+  { key: 'warm', label: 'Warm', hint: 'Cosy, about 3000 K', swatch: '#ffa24d' },
+  { key: 'cold', label: 'Cold', hint: 'Crisp, about 7500 K', swatch: '#8fbaff' },
 ]
 
 export const DEFAULT_LIGHT_TONE = 'neutral'
@@ -22,7 +22,9 @@ const SCENES = {
     night: { sky: '#3a4a6b', ground: '#15151a', ambient: 0.35, key: '#aebbff', keyPower: 0.55, fill: '#6d7fff', fillPower: 0.12, environment: 0.2, lamp: '#ffe2b8' },
   },
   warm: {
-    day: { sky: '#ffdcb0', ground: '#b58a58', ambient: 0.6, key: '#ffa959', keyPower: 1.2, fill: '#ffc489', fillPower: 0.3, environment: 0.18 },
+    // (a cream, not an orange: a white wall under these lights comes out about (255, 220, 181) of full white, where the earlier amber
+    // lights gave (255, 187, 119), which turned every wall brown)
+    day: { sky: '#ffeed8', ground: '#b58a58', ambient: 0.6, key: '#ffd0a0', keyPower: 1.2, fill: '#ffe0c0', fillPower: 0.3, environment: 0.18 },
     night: { sky: '#6b4a30', ground: '#1c1410', ambient: 0.38, key: '#ffb870', keyPower: 0.6, fill: '#d98448', fillPower: 0.14, environment: 0.12, lamp: '#ffae5c' },
   },
   cold: {

@@ -1,5 +1,7 @@
 import useHouseStore from './useHouseStore'
 import useDesignsStore from './useDesignsStore'
+import useAutosaveStatus from './useAutosaveStatus'
+import useToastStore from './useToastStore'
 import { writeAutosave } from '../utils/autosave'
 
 // Saves the house to the browser shortly after each change (and right away when the page is hidden or
@@ -13,7 +15,11 @@ export default function installAutosave(delay = 500) {
     clearTimeout(timer)
     timer = null
     if (useDesignsStore.getState().sharedDesign) return
-    writeAutosave(useHouseStore.getState())
+    const kept = writeAutosave(useHouseStore.getState())
+    // a browser that will not keep the plan is said so once, in words: otherwise the first anyone knows is a plan gone after a refresh
+    if (useAutosaveStatus.getState().record(kept)) {
+      useToastStore.getState().show("This browser won't keep your plan on this device, so closing the page would lose it. A free account (Save, at the top) keeps it online.")
+    }
   }
 
   const unsubscribe = useHouseStore.subscribe((state, previous) => {

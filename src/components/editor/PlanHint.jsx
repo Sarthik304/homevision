@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { radius } from '../../theme'
 import { popupCardStyle } from '../ui/uiStyles'
 import useTourStore from '../../store/useTourStore'
 import InstallApp from '../ui/InstallApp'
 import useHelpStore from '../../store/useHelpStore'
+import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 
 // the gestures the plan understands, for a finger and for a mouse; the short line is always in view,
 // the rest opens from "More tips" so the plan is not buried under a paragraph
@@ -29,12 +30,26 @@ const PHONE_CLEARANCE = 'calc(76px + var(--safe-left))'
 
 export default function PlanHint({ color, isMobile, landscapePhone }) {
   const [open, setOpen] = useState(false)
+  const touch = useIsTouchScreen() // (a tablet is not "mobile" here, with its panel always beside the plan, but it is used with a finger)
+  const fingers = isMobile || touch
+  // Held sideways there is no height to spare: the line and the button share one row, and once the plan has been touched the
+  // line goes (leaving just the button) so the hint stops covering the plan.
+  const [used, setUsed] = useState(false)
+  useEffect(() => {
+    if (!landscapePhone || used) return undefined
+    const onPress = (e) => {
+      if (e.target instanceof HTMLCanvasElement) setUsed(true)
+    }
+    window.addEventListener('pointerdown', onPress, true)
+    return () => window.removeEventListener('pointerdown', onPress, true)
+  }, [landscapePhone, used])
   const line = landscapePhone
     ? 'Pinch to zoom · Drag to pan · Tap ⚙ for room options'
-    : isMobile
+    : fingers
     ? 'Pinch to zoom · Drag to pan · Tap a room to edit it'
     : 'Scroll to zoom · Drag empty space to pan · Drag a room to move it · Click a wall to select it'
-  const tips = isMobile ? TIPS_TOUCH : TIPS_MOUSE
+  const tips = fingers ? TIPS_TOUCH : TIPS_MOUSE
+  const hideLine = landscapePhone && used && !open
 
   return (
     <div
@@ -44,7 +59,7 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
         bottom: 'calc(12px + var(--safe-bottom))',
         ...(isMobile
           ? { left: PHONE_CLEARANCE, right: 'calc(76px + var(--safe-right))' }
-          : { left: '50%', transform: 'translateX(-50%)', maxWidth: 'calc(100% - 24px)' }),
+          : { left: '50%', transform: 'translateX(-50%)', width: 'max-content', maxWidth: 'calc(100% - 24px)' }), // (max-content: beside left 50% the text would otherwise wrap into the right half only)
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -90,15 +105,18 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
         </button>
       )}
       {open && <InstallApp color={color} style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }} />}
-      <div>{line}</div>
-      <button
-        className="pixel-btn"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', borderRadius: radius.pill, color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 700, textDecoration: 'underline' }}
-      >
-        {open ? 'Hide tips' : 'More tips'}
-      </button>
+      <div style={landscapePhone ? { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' } : undefined}>
+        {!hideLine && <div style={landscapePhone ? { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined}>{line}</div>}
+        <button
+          className="pixel-btn"
+          aria-expanded={open}
+          aria-label={open ? 'Hide tips' : 'More tips'}
+          onClick={() => setOpen((v) => !v)}
+          style={{ pointerEvents: 'auto', flexShrink: 0, minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', borderRadius: radius.pill, color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 700, textDecoration: 'underline' }}
+        >
+          {open ? 'Hide tips' : hideLine || (landscapePhone && used) ? 'Tips' : 'More tips'}
+        </button>
+      </div>
     </div>
   )
 }

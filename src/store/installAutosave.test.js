@@ -4,6 +4,8 @@ import installAutosave from './installAutosave'
 import useHouseStore from './useHouseStore'
 import useDesignsStore from './useDesignsStore'
 import { readAutosave } from '../utils/autosave'
+import useAutosaveStatus from './useAutosaveStatus'
+import useToastStore from './useToastStore'
 import { twoRoomState } from '../test/fixtureRooms'
 
 const initialState = useHouseStore.getState()
@@ -14,6 +16,8 @@ beforeEach(() => {
   localStorage.clear()
   useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
   useDesignsStore.setState({ sharedDesign: null })
+  useAutosaveStatus.setState({ kept: true, warned: false })
+  useToastStore.setState({ toast: null })
   stop = installAutosave(500)
 })
 
@@ -23,6 +27,27 @@ afterEach(() => {
 })
 
 describe('installAutosave', () => {
+  it('says once, in a toast, when the browser will not keep the plan, and not at all when it does', () => {
+    useHouseStore.getState().updateRoom(1, { name: 'Lounge' })
+    vi.advanceTimersByTime(600)
+    expect(useAutosaveStatus.getState().kept).toBe(true)
+    expect(useToastStore.getState().toast).toBeNull()
+
+    const failing = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    useHouseStore.getState().updateRoom(1, { name: 'Lounge 2' })
+    vi.advanceTimersByTime(600)
+    expect(useAutosaveStatus.getState().kept).toBe(false)
+    expect(useToastStore.getState().toast.message).toMatch(/won't keep your plan on this device/)
+
+    useToastStore.setState({ toast: null })
+    useHouseStore.getState().updateRoom(1, { name: 'Lounge 3' })
+    vi.advanceTimersByTime(600)
+    expect(useToastStore.getState().toast).toBeNull() // (said once, not at every edit)
+    failing.mockRestore()
+  })
+
   it('saves shortly after an edit, not on every keystroke', () => {
     useHouseStore.getState().updateRoom(1, { name: 'Lounge' })
     vi.advanceTimersByTime(300)

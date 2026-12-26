@@ -369,6 +369,31 @@ await step('the Area card gives carpet and built-up for the sample home, and say
   await page.getByRole('button', { name: /Hide how these/ }).click()
   return text.includes('Whole home') && carpet > 500 && builtUp > carpet && explained ? `${carpet} carpet, ${builtUp} built-up sq ft` : `${text} / ${explained}`
 })
+await step('picking a room scrolls the panel to its settings, under a heading that stays at the top with a Done button, and a big desktop screen gets a plan that fills its canvas', async () => {
+  const laptop = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  const monitor = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+  try {
+    for (const c of [laptop, monitor]) { await c.route('**/env/*.hdr', (r) => r.abort()); await c.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1')) } // (new browsers: the sample home, whatever the steps before did)
+    const p = await laptop.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const panel = p.getByRole('complementary', { name: 'Rooms and settings' })
+    const within = async (locator) => { const a = await panel.boundingBox(); const b = await locator.boundingBox(); return b != null && b.y >= a.y - 1 && b.y + b.height <= a.y + a.height + 1 }
+    await p.getByRole('button', { name: 'Wash', exact: true }).click(); await p.waitForTimeout(600)
+    const heading = p.getByText(/^Edit: Wash/)
+    const done = p.getByRole('button', { name: 'Done editing this room' })
+    const shown = (await within(heading)) && (await within(done))
+    const sticky = await heading.evaluate((e) => getComputedStyle(e.parentElement).position === 'sticky')
+    await panel.evaluate((e) => { e.scrollTop += 300 }); await p.waitForTimeout(300)
+    const kept = (await within(heading)) && (await within(done)) && (await heading.boundingBox()).y < (await panel.boundingBox()).y + 40
+    await done.click(); await p.waitForTimeout(400)
+    const put = (await p.getByText(/^Edit: /).count()) === 0
+    const big = await monitor.newPage()
+    await big.goto(BASE); await big.waitForTimeout(2500)
+    const fill = await big.evaluate(() => { const st = window.Konva.stages[0]; const gs = st.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0); let a = Infinity; let c = -Infinity; gs.forEach((g) => { const r = g.getClientRect({ skipStroke: true }); a = Math.min(a, r.x); c = Math.max(c, r.x + r.width) }); return (c - a) / st.width() })
+    if (!(shown && sticky && kept && put && fill > 0.7)) throw new Error(JSON.stringify({ shown, sticky, kept, put, fill }))
+    return `settings in view at once, heading sticky, Done puts the room down; plan fills ${Math.round(fill * 100)}% of a 1920 canvas`
+  } finally { await laptop.close(); await monitor.close() }
+})
 await step('the room editor has a wider panel on a laptop, its parts fold to a heading (a button, also from the keyboard), a fold is kept after a reload, and the plan keeps most of the width', async () => {
   const wipe = async () => { await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }) } // (past the autosave's delay, so what was just changed is written before it is wiped)
   const parts = ['Colours and floor', 'Size and position', 'Walls of this room', 'Doors and windows', 'Interior walls', 'Stairs', 'Furniture']
