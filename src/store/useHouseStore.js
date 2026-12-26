@@ -18,6 +18,7 @@ import { cleanCutHeight } from '../utils/cutaway'
 import { blankPlot, cleanPlot, samePlot } from '../utils/plot'
 import { cleanBrief, sameBrief } from '../utils/brief'
 import { tidyRooms } from '../utils/tidyRooms'
+import { firstFloorWithRooms } from '../utils/planPart'
 import { joinMessage, joinRooms as joinRoomsIn, splitMessage, splitRoom as splitRoomIn } from '../utils/roomSplitMerge'
 import { clampStair, newStair } from '../utils/stairs'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
@@ -355,7 +356,7 @@ const useHouseStore = create((set, get) => ({
 
   // replaces the whole house with a loaded design, resetting selection (and putting north, the 3D cut height the plot and the brief where that design had them)
   loadRooms: (rooms, north = null, cutHeight = null, plot = null, brief = null) => {
-    set((state) => ({ rooms, north: cleanNorth(north), cutHeight: cleanCutHeight(cutHeight), plot: cleanPlot(plot), brief: cleanBrief(brief), activeLevel: 0, layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
+    set((state) => ({ rooms, north: cleanNorth(north), cutHeight: cleanCutHeight(cutHeight), plot: cleanPlot(plot), brief: cleanBrief(brief), activeLevel: firstFloorWithRooms(rooms), layoutVersion: state.layoutVersion + 1, selectedRoomId: null, selectedRoomIds: [], ...CLEAR_SUB_SELECTION }))
     clearHistory() // undoing past a freshly opened design would swap in the house you had before it
   },
 

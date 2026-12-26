@@ -10,6 +10,7 @@ import OpenDesignModal from './OpenDesignModal'
 import PlanLinkSheet from '../auth/PlanLinkSheet'
 import StartOverModal from './StartOverModal'
 import SaveButton from './SaveButton'
+import InstallApp from './InstallApp'
 import Modal from './Modal'
 import Tooltip from './Tooltip'
 import { getColors, radius } from '../../theme'
@@ -21,6 +22,7 @@ import { TEMPLATE_CARDS } from '../../constants/templates'
 import useToastStore from '../../store/useToastStore'
 import usePlanPromptStore from '../../store/usePlanPromptStore'
 import useTourStore from '../../store/useTourStore'
+import useHelpStore from '../../store/useHelpStore'
 import useIsMobile from '../../hooks/useIsMobile'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -120,6 +122,16 @@ export default function Navbar() {
   useEffect(() => {
     if (user) fetchDesigns(user.id)
   }, [user, fetchDesigns])
+
+  // the Help dialog's "Open it for me" asks for one of this bar's boxes
+  const requested = useHelpStore((s) => s.request)
+  useEffect(() => {
+    if (!requested) return
+    useHelpStore.getState().clearRequest()
+    setMenuOpen(false)
+    setAuthFromSave(false)
+    setModal(requested)
+  }, [requested])
 
   // close the overflow menu whenever the viewport grows back to desktop width
   useEffect(() => {
@@ -294,6 +306,22 @@ export default function Navbar() {
           Show the tour again
         </button>
       )}
+
+      {collapsed && (
+        <button
+          className="pixel-btn"
+          onClick={() => {
+            setMenuOpen(false)
+            useHelpStore.getState().show()
+          }}
+          title="Short answers to 'how do I…', searched on this device"
+          style={secondaryBtn}
+        >
+          Help
+        </button>
+      )}
+
+      {collapsed && <InstallApp color={color} style={secondaryBtn} />}
 
       {!initializing && (
         <div

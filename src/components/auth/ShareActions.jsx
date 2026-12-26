@@ -5,7 +5,7 @@ import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
 // The link itself and the ways to send it: copy it, WhatsApp, email, or the phone's own share menu, with a short
 // message already written. Used by both share sheets (a saved design's link, and a plan carried in its own link).
-export default function ShareActions({ link, name, color }) {
+export default function ShareActions({ link, name, color, label = 'Share link' }) {
   const [notice, setNotice] = useState(null)
   const linkField = useRef(null)
   const noticeTimer = useRef(null)
@@ -59,7 +59,7 @@ export default function ShareActions({ link, name, color }) {
         ref={linkField}
         readOnly
         value={link}
-        aria-label="Share link"
+        aria-label={label}
         onFocus={(e) => e.target.select()}
         style={{ ...textInputStyle(color), marginBottom: 10 }}
       />

@@ -1,0 +1,242 @@
+// The Help topics: short answers to "how do I…", written in plain words from what the app does now. Everything is searched
+// on this device (see utils/helpSearch.js): there is no network and no AI behind it.
+//   id       a name that stays the same for ever
+//   group    the heading it is listed under when nothing is typed in the search
+//   title    the question, as someone would ask it
+//   answer   the reply: a few short sentences
+//   words    other words someone might type for the same thing (the title and the answer are searched too)
+//   actions  buttons that do the first step for the person: keys of HELP_ACTIONS in utils/helpActions.js (only ones that
+//            just open something and change nothing)
+export const HELP_GROUPS = ['Getting started', 'The plan', 'Doors, windows, furniture and floors', 'The 3D view', 'Saving and sharing']
+
+export const HELP_TOPICS = [
+  // ---- getting started
+  {
+    id: 'start-new',
+    group: 'Getting started',
+    title: 'How do I start a new plan?',
+    answer: 'Press Start over in the top bar (in the ⋯ menu on a phone). Choose a blank plan, the sample home, or a ready-made 1, 2, 3 or 4 BHK home. It asks before it replaces what is on screen, and your saved designs are never touched.',
+    words: ['new', 'blank', 'empty', 'restart', 'reset', 'fresh', 'again', 'template', 'sample', 'bhk', 'clear'],
+    actions: ['start-over'],
+  },
+  {
+    id: 'add-room',
+    group: 'Getting started',
+    title: 'How do I add a room?',
+    answer: 'In the side panel pick a shape (rectangle, L-shaped or four-sided), then press + Add room. The new room appears where you are looking on the plan at a usual size, and it is selected so you can drag it or change its size straight away.',
+    words: ['create', 'new room', 'bedroom', 'kitchen', 'bathroom', 'toilet', 'hall', 'shape', 'l-shaped', 'quad', 'open area'],
+  },
+  {
+    id: 'move-resize',
+    group: 'Getting started',
+    title: 'How do I move, resize, turn or lock a room?',
+    answer: 'Drag a room to move it, and drag the handles on its edges to resize it. The round handle turns it in 45° clicks; the side panel has boxes for an exact size, position and angle. Rooms click flush against their neighbours as you drag. Press Lock this room in the side panel to stop a room moving, and Unlock this room to free it.',
+    words: ['drag', 'bigger', 'smaller', 'larger', 'size', 'rotate', 'spin', 'position', 'snap', 'padlock', 'fix', 'freeze', 'dimension', 'change'],
+  },
+  {
+    id: 'pick-several',
+    group: 'Getting started',
+    title: 'How do I pick several rooms at once?',
+    answer: 'Double-click (on a phone, double-tap) empty space to pick every room on the floor. Or double-click and drag a box over just some of them. On a computer Shift-click adds one more room. Then drag any of the picked rooms to move them all together.',
+    words: ['select', 'multiple', 'group', 'many', 'all', 'together', 'box', 'shift', 'every'],
+  },
+  {
+    id: 'delete-undo',
+    group: 'Getting started',
+    title: 'How do I delete something, or undo a mistake?',
+    answer: 'Pick the room, wall or piece of furniture and press Backspace or Delete; it asks you to confirm. To step back, use the ↶ button in the top bar, or Ctrl/Cmd + Z. ↷ or Ctrl/Cmd + Shift + Z steps forward again. The last 100 steps are kept, and a whole drag counts as one step.',
+    words: ['remove', 'erase', 'redo', 'mistake', 'wrong', 'oops', 'revert', 'back', 'trash', 'backspace'],
+  },
+  {
+    id: 'zoom-pan',
+    group: 'Getting started',
+    title: 'How do I zoom and move around the plan?',
+    answer: 'On a computer, scroll to zoom and drag empty space to move the plan. On a phone, pinch to zoom and drag empty space with one finger. The Reset view button above the zoom buttons brings the whole house back into view.',
+    words: ['pan', 'scroll', 'pinch', 'lost', 'zoom in', 'zoom out', 'far', 'close', 'reset view', 'scale', 'navigate', 'scroll'],
+  },
+  {
+    id: 'units',
+    group: 'Getting started',
+    title: 'How do I change between feet and metres?',
+    answer: 'Press the units button in the top bar (it shows the one in use, such as Feet) and choose Meters, Yards, Feet or Inches. Sizes are kept in metres underneath, so the plan itself does not change.',
+    words: ['meters', 'metres', 'feet', 'ft', 'inches', 'yards', 'convert', 'measurement', 'unit', 'centimetres', 'cm'],
+  },
+
+  // ---- the plan
+  {
+    id: 'names-measurements',
+    group: 'The plan',
+    title: 'How do I show room names, measurements or a grid?',
+    answer: 'The buttons above the zoom controls: Aa shows or hides each room\'s name and size, and ↔ writes the house\'s width and depth and the length of each wall of the rooms you picked. The # button turns on a grid that rooms click onto as you drag them.',
+    words: ['label', 'labels', 'dimensions', 'size', 'length', 'width', 'depth', 'text', 'names', 'hide', 'show', 'snap', 'grid', 'measure', 'ruler'],
+  },
+  {
+    id: 'north',
+    group: 'The plan',
+    title: 'How do I say which way north points?',
+    answer: 'The card at the top-left of the plan has a scale bar and a compass. Open the compass and choose Up, Right, Down or Left, or any angle. The light and air hints and the optional Vastu checks need it.',
+    words: ['compass', 'direction', 'orientation', 'facing', 'east', 'west', 'south', 'sun', 'vastu'],
+  },
+  {
+    id: 'area',
+    group: 'The plan',
+    title: 'How do I see the floor area?',
+    answer: 'The Area card in the side panel shows the carpet area (the floor you can walk on, inside the walls) and the built-up area (carpet plus the walls) for each floor and for the whole home, in the unit you chose. It is an estimate from the plan, not a measured figure.',
+    words: ['square feet', 'sqft', 'sq ft', 'square metres', 'carpet', 'built-up', 'built up', 'size of house', 'total', 'how big', 'footage'],
+  },
+  {
+    id: 'light-air',
+    group: 'The plan',
+    title: 'How do I check light, air or Vastu?',
+    answer: 'The Light and air card in the side panel goes through the rooms and says which have a small window, a window on one side only, or no outside window. Set north first so it can say which way each window faces. The Vastu (optional) card below it holds the Vastu checks, which stay off until you ask for them.',
+    words: ['ventilation', 'sunlight', 'windows', 'daylight', 'airflow', 'cross', 'dark room', 'vaastu', 'facing'],
+  },
+  {
+    id: 'join-split',
+    group: 'The plan',
+    title: 'How do I join two rooms, or split one?',
+    answer: 'Pick the room and open Join or split in the side panel. Join a neighbour makes it and a room that shares a wall into one room. Split in two puts a new wall across a room. It tells you plainly when a join or split is not possible.',
+    words: ['merge', 'combine', 'divide', 'cut', 'wall between', 'knock down', 'one room', 'two rooms'],
+  },
+  {
+    id: 'plot',
+    group: 'The plan',
+    title: 'How do I mark my plot of land?',
+    answer: 'The Plot card in the side panel: press Add a plot, then set its width and depth. It is drawn as a dashed green line with its size on the plan, and as a patch of ground in 3D. You can move it and put the house in the middle of it, or remove it.',
+    words: ['land', 'site', 'boundary', 'compound', 'garden', 'lot', 'property', 'yard'],
+  },
+
+  // ---- doors, windows, furniture and floors
+  {
+    id: 'doors-windows',
+    group: 'Doors, windows, furniture and floors',
+    title: 'How do I add a door or window?',
+    answer: 'Pick the room, open Doors and windows in the side panel, choose the kind (a main door, bedroom door, open doorway, a window, a sliding window…), choose the wall, and press + Add. To slide one along its wall, click the wall on the plan and drag the round handle on the door or window. Tick Opens the other way to swing a door out of the room.',
+    words: ['doorway', 'opening', 'entrance', 'main door', 'gate', 'sliding', 'french', 'sill', 'swing', 'wall', 'width', 'move door', 'flip'],
+  },
+  {
+    id: 'furniture',
+    group: 'Doors, windows, furniture and floors',
+    title: 'How do I add furniture?',
+    answer: 'Pick a room and open Furniture in the side panel. Search it by name (sofa, almirah, AC, mandir) and press the piece to add it. Drag it into place, drag a corner to resize, or double-click (double-tap) it to type its exact size. For your own piece, choose Custom item and type a name and size: it goes in as a box so you can see whether it fits. In 3D, double-click the floor to add furniture there.',
+    words: ['sofa', 'bed', 'table', 'chair', 'wardrobe', 'almirah', 'ac', 'fan', 'custom', 'fridge', 'tv', 'decor', 'item', 'place', 'people', 'car', 'tree'],
+  },
+  {
+    id: 'add-floor',
+    group: 'Doors, windows, furniture and floors',
+    title: 'How do I add a second floor?',
+    answer: 'In the side panel under Floors press + Add a floor above. The new floor starts as the outline of the one below, with the floor underneath shown as a faint dashed guide. Switch between floors from the same place. In 3D all the floors are stacked.',
+    words: ['storey', 'story', 'level', 'upstairs', 'first floor', 'ground floor', 'duplex', 'multi', 'basement', 'upper'],
+  },
+  {
+    id: 'stairs',
+    group: 'Doors, windows, furniture and floors',
+    title: 'How do I add stairs?',
+    answer: 'Pick a room and open Stairs in the side panel, then press + Add stairs. Choose a shape (straight, L-shaped, U-shaped or a spiral), which way it climbs and how wide it is, and drag it on the plan to where you want it. It stays with its room.',
+    words: ['staircase', 'steps', 'spiral', 'climb', 'upstairs', 'go up', 'landing'],
+  },
+  {
+    id: 'colours',
+    group: 'Doors, windows, furniture and floors',
+    title: 'How do I change the colour of walls and floors?',
+    answer: 'Pick a room and open Colours and floor in the side panel: wall colour, floor colour, the floor finish (plain, wood, tiles or carpet) and the outside wall colour. In 3D, double-click a wall to change the colour of just that wall.',
+    words: ['paint', 'colour', 'color', 'tiles', 'wood', 'carpet', 'finish', 'wall colour', 'texture', 'material', 'outside'],
+  },
+
+  // ---- the 3D view
+  {
+    id: 'see-3d',
+    group: 'The 3D view',
+    title: 'How do I see my plan in 3D?',
+    answer: 'Press 3D in the top bar. Drag to turn the view, scroll or pinch to zoom, and right-click and drag to move it. Press 2D to go back to the plan. The same rooms, doors, windows and furniture are there.',
+    words: ['three d', '3d view', 'model', 'render', 'rotate', 'orbit', 'look', 'view', 'switch'],
+    actions: ['view-3d'],
+  },
+  {
+    id: 'views',
+    group: 'The 3D view',
+    title: 'How do I look from the top, the front or a corner?',
+    answer: 'In 3D press Views at the top right: Corner, Top, Front, Side, or Look at the room you picked. The camera glides there. Save angle keeps the view you have under a name, so you can come back to it.',
+    words: ['angle', 'camera', 'top view', 'front', 'side', 'above', 'bird', 'save view', 'viewpoint', 'perspective'],
+    actions: ['view-3d'],
+  },
+  {
+    id: 'walk',
+    group: 'The 3D view',
+    title: 'How do I walk through the house?',
+    answer: 'In 3D press Walk through. Tap or click the floor to walk there, drag to look around, and use W A S D or the arrow keys to walk (Shift to run). On a phone use the on-screen joystick. Press E at a door to open or shut it.',
+    words: ['first person', 'tour', 'inside', 'roam', 'explore', 'virtual', 'joystick', 'wasd', 'stand', 'eye'],
+    actions: ['view-3d'],
+  },
+  {
+    id: 'cutaway',
+    group: 'The 3D view',
+    title: 'How do I see inside the house from above?',
+    answer: 'In 3D, slide Walls to the left to lower every wall so the whole inside shows, like a dollhouse. With several floors, Show picks how many floors are drawn and Spread lifts them apart. Roof puts a flat roof or a terrace over the top.',
+    words: ['dollhouse', 'cutaway', 'cut away', 'walls down', 'roof', 'terrace', 'floors', 'see inside', 'hide walls', 'transparent', 'spread'],
+    actions: ['view-3d'],
+  },
+  {
+    id: 'lighting',
+    group: 'The 3D view',
+    title: 'How do I change the light, or use dark mode?',
+    answer: 'Press Lighting in the top bar. Choose neutral, warm or cold light for the 3D view and the walkthrough, or turn Dark mode on for the whole app.',
+    words: ['night', 'dark', 'theme', 'warm', 'cold', 'bright', 'colour of light', 'color of light', 'lamp', 'mode'],
+  },
+
+  // ---- saving and sharing
+  {
+    id: 'save',
+    group: 'Saving and sharing',
+    title: 'How do I save my plan?',
+    answer: 'Your plan is kept in this browser as you work, so a refresh does not lose it. To keep it in your account and open it on other devices, press Save in the top bar and sign in or create a free account. Your saved designs are under My designs.',
+    words: ['keep', 'store', 'account', 'sign in', 'login', 'log in', 'sign up', 'register', 'cloud', 'my designs', 'lost', 'autosave', 'backup', 'browser'],
+    actions: ['sign-in'],
+  },
+  {
+    id: 'share',
+    group: 'Saving and sharing',
+    title: 'How do I share my plan, or send it to someone?',
+    answer: 'Press Share. It makes a link that holds your plan, with no account needed: copy it, send it by WhatsApp or email, or use More… on a phone. Whoever opens it can look around in 2D and 3D but cannot change yours. To send just one room or one floor, open Share just one room or floor in the same box.',
+    words: ['sharing', 'link', 'whatsapp', 'email', 'family', 'friend', 'show', 'someone', 'publish', 'copy link', 'qr', 'single room', 'one room', 'part'],
+    actions: ['share'],
+  },
+  {
+    id: 'files',
+    group: 'Saving and sharing',
+    title: 'How do I download my plan as a file, a drawing or a shopping list?',
+    answer: 'Press Share. There you can download the plan as a file (open it again later from Open design), a drawing (SVG), a file for CAD programs such as AutoCAD (DXF), and a shopping list and quantities as a spreadsheet.',
+    words: ['export', 'download', 'pdf', 'dxf', 'cad', 'autocad', 'svg', 'json', 'csv', 'excel', 'spreadsheet', 'png', 'picture', 'image', 'quantities', 'bill'],
+    actions: ['share'],
+  },
+  {
+    id: 'open-sent',
+    group: 'Saving and sharing',
+    title: 'How do I open a plan someone sent me?',
+    answer: 'Open the link in your browser, or press Open design and paste it. A plan file you saved opens from the same place with Open a plan file. What you open is a copy: changes you make do not reach the person who sent it.',
+    words: ['received', 'link', 'paste', 'import', 'file', 'upload', 'load', 'open', 'shared'],
+    actions: ['open-design'],
+  },
+  {
+    id: 'print-architect',
+    group: 'Saving and sharing',
+    title: 'How do I print the plan, or give it to an architect?',
+    answer: 'The ⎙ button above the zoom controls opens a printable sheet of the plan with its sizes; use your browser\'s print window to print it or save it as a PDF. For an architect, the For your architect card has Write the brief, and Share has a plan pack: pages with your brief, each floor, a 3D picture, the rooms and areas, and a checklist for measuring on site.',
+    words: ['send', 'give', 'hand', 'pdf', 'paper', 'brief', 'architect', 'engineer', 'contractor', 'builder', 'checklist', 'pack', 'drawing', 'print out'],
+  },
+  {
+    id: 'offline-install',
+    group: 'Saving and sharing',
+    title: 'Can I use HomeVision with no internet, or install it as an app?',
+    answer: 'After one visit it opens with no connection, and your plan is kept on the device. Saving to your account waits until you are back online. To install it: where your browser offers it, press Install the app (under More tips below the plan, or in the ⋯ menu). On an iPhone tap the Share button in Safari, then Add to Home Screen.',
+    words: ['offline', 'internet', 'connection', 'wifi', 'install', 'app', 'home screen', 'phone', 'iphone', 'android', 'pwa', 'travel', 'site visit'],
+  },
+  {
+    id: 'shortcuts',
+    group: 'Saving and sharing',
+    title: 'What keyboard shortcuts are there?',
+    answer: 'Arrow keys nudge a picked room or piece of furniture (Shift for a bigger step), Tab picks the next room, Ctrl/Cmd + D duplicates, Ctrl/Cmd + Z undoes, Backspace deletes, and ? shows the whole list. The list opens from the keyboard button over the plan too.',
+    words: ['keys', 'keyboard', 'hotkey', 'shortcut', 'press', 'nudge', 'arrow', 'duplicate', 'copy'],
+    actions: ['shortcuts'],
+  },
+]

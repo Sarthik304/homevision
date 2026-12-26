@@ -51,6 +51,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **3D Views, saved angles, Just this floor and Spread** — the **Views** button at the top right of the 3D view opens Corner (how it opens), Top, Front and Side, and **Look at <room>** for the selected room; the camera glides there (and jumps under reduced motion), and stops the moment you grab the view. **Save angle** keeps the camera under a name (up to 10 per design, kept in this browser, not in the plan: `homevision:views`); one tap goes back, × removes it, and a ★ makes the plan pack draw its 3D picture from that angle. For a home with several floors, **Just this floor** (once a floor chip is picked) shows only that floor, and the **Spread** slider (0 to 4 m) lifts the floors apart with name tags, view only: the roof steps aside with a note, Walls and Roof still work with it, and a walkthrough always shows the floors stacked. Checked in Chrome with software 3D, not on a real GPU or phone
 - **Your own furniture, people for scale, and things outside** — the furniture list starts with a **Custom item**: type a name and a width, depth and height (in the plan's unit; 20 cm to 10 m, up to 4 m high) and it goes in the room as a box with its name on it, in 2D and in 3D, to see whether a sofa, cot or fridge you own fits (a note says when it is bigger than the room). **People for scale** (an adult, a tall adult, a child) are drawn dashed, never count as in the way of a door and never block the walkthrough, and one switch in the list hides them on the plan, in 3D and in the saved picture, print and SVG (kept in this browser, `homevision:hide-people`; the DXF always leaves them out). **Outside** has a car, a two-wheeler, a tree, a pine tree, a shrub, a gate and a compound wall: they stand on the ground beyond the walls, are put in a row below the house when added, can be dragged and resized anywhere (up to 40 m from their room), and are kept with a ground-floor room the way stairs are, so they move with that room. The plan view and the pictures are framed to include them. Saved with the plan like any furniture. Not on a real phone: touch-dragging a car was not tried
 - **Shopping list and quantities** — **Shopping list and quantities** in the **For your architect** card counts what the plan holds, with no prices: floors by finish and colour (the total is the Area card's carpet area), brick walls by thickness (length, area, volume; shared walls once), inside and outside paint by colour after taking out doors and windows, doors, windows and stairs by size, and every piece of furniture and fitting by kind and size with the rooms it is in. It prints or saves as a PDF, downloads as a spreadsheet (CSV, with a blank Price column to fill in), and is a section of the plan pack and a button in the Share sheet. Counted from the plan, to be checked on site; nothing is added for waste (5 to 10 per cent extra is usual); walls are counted at the app's one 3 m height; outside paint can read about 3 per cent high where a turned room sits flush against another. Not opened in real Excel or Sheets, and the print dialog itself was not tried
+- **Help, install, and share just one room or floor** — a **Help** window (in the ⋯ menu, under **More tips**, and in the keyboard-shortcuts list) has a search box over 30 plain answers written into the app (how to draw a room, set north, add stairs, share, print, and so on), each with an **Open it for me** button that opens the right panel; it works with no internet because the answers are part of the app. **Install HomeVision** in the top bar adds the app to the home screen or desktop where the browser allows it, and on an iPhone it shows the Add-to-Home-Screen steps; a small note says when you are offline (the plan itself keeps working and saving in the browser). The Share sheet has a folded **Share just one room or floor** section: pick a room or a floor and it makes a link that carries only that part (the plot and brief are left out); whoever opens it sees it on its own floor. Not done: syncing and conflict handling when you come back online, and a way to reach a person. Not tried on a real phone or by installing on a real device
 - **Copy a design to try an option** — in **My designs**, **Copy…** on any saved design asks what to call the copy (filled in as "Plan A copy", or "Plan A copy 2" if that is taken) and adds it to the list as it was last saved, leaving the editor where it is; while a saved design is open, **Save as a copy…** saves the plan on screen, changes not yet saved included, as a new design and carries on editing the copy, so the original stays as you last saved it. Each copy is its own design, so Option A and Option B can be loaded, compared and shared separately. A short message says what was made. Tested against a mock of the database, not a live Supabase account
 - **Share a plan with no account** — **Share** in the top bar makes a link that carries the plan itself (squeezed into the part after the "#", so no server or account is involved and the browser never sends it to the site): copy it, send it by WhatsApp or email, or use the phone's own share menu, with a short message already written and a name you can change. Whoever opens it lands on the plan in 2D and 3D, with "Sign in to save a copy"; their own work is untouched until they save one. The link holds the plan as it is when it is made, so later changes need a new link, and it cannot be switched off once sent (signed-in people can still share a design from My designs with a link that can be turned off). A plan with pictures on its walls drops them if they would make the link too long to send; a plan too big for any link says so and points to an account. "Open design" accepts these links too
 - **Floor area** — an **Area** card in the side panel gives the carpet area (the floor you can walk on, inside the walls) and the built-up area (carpet plus all the walls, out to the outer face) for each floor and for the whole home, in the unit shown, with a "How these are worked out" note and the carpet of each room on the floor being edited. The walls are the ones the plan draws, so the figures follow wall thickness, walls switched off, partition walls and open areas; doors and windows are not taken out of the walls. The printed sheet lists the floor's carpet and built-up area under the room total. It measures the drawing, not a legal figure
@@ -210,6 +211,9 @@ src/
 │   │   ├── BriefDialog.jsx      # The brief form (14 plain questions, saved as you type)
 │   │   ├── MeasureChecklist.jsx # The measuring checklist to tick off on site
 │   │   ├── QuantitiesDialog.jsx # The Shopping list and quantities dialog
+│   │   ├── HelpDialog.jsx       # The Help window: a search box over the local answers, each with an Open it for me button (answers in constants/helpTopics.js)
+│   │   ├── InstallApp.jsx       # The Install HomeVision button, and the Add-to-Home-Screen steps for an iPhone
+│   │   ├── OfflineNote.jsx      # The small note shown while the device is offline
 │   │   ├── Tooltip.jsx          # A small tooltip with the shortcut key, for mouse hover and keyboard focus only
 │   │   ├── Tour.jsx             # The first-run tour's cards (steps in utils/tourSteps.js, placement in utils/tourPlacement.js)
 │   │   ├── RoomJoinSplit.jsx    # Join a neighbour / Split in two panels in the room editor, and the join panel for two selected rooms
@@ -247,6 +251,7 @@ src/
 │   │   ├── ShareSheet.jsx           # One place to send a design from: copy link, WhatsApp, email, the phone's share menu; turn sharing on or off
 │   │   ├── ShareActions.jsx         # The link field and the ways to send it (copy, WhatsApp, email, the phone's share menu), used by both share sheets
 │   │   ├── PlanLinkSheet.jsx        # Share this plan with no account: a link that carries the plan itself, and what such a link cannot do
+│   │   ├── PartShare.jsx            # Share just one room or floor: a folded section of the Share sheet (the part is cut out by utils/planPart.js)
 │   │   └── DeleteAccountSection.jsx # Account deletion (shown in Account), gated behind typing a confirmation word
 │   └── ErrorBoundary.jsx        # Catches render crashes, offers retry/reload instead of a blank page
 ├── store/
@@ -257,6 +262,8 @@ src/
 │   ├── usePeopleStore.js        # The show or hide people switch, kept in the browser
 │   ├── usePlanPromptStore.js    # Asks for the keep-your-plan dialog, and says whether the plan on screen is only in this browser
 │   ├── useTourStore.js          # The first-run tour: when it starts, where it is, and the seen mark (utils/tourFlag.js)
+│   ├── useHelpStore.js          # Whether the Help window is open, and what it is searching for
+│   ├── useInstallStore.js       # The browser's install offer, kept until the Install button is pressed
 │   ├── installAutosave.js       # Saves the house to the browser shortly after each edit (skipped while viewing a shared design)
 │   └── useDesignsStore.js       # Saved-design list + save/load/delete/share against Supabase
 ├── lib/
@@ -274,6 +281,7 @@ src/
 │   ├── usePlanKeys.js           # Arrow-key nudging, Tab through the rooms, G and ? on the plan
 │   ├── useWhenSeen.js           # Calls back once when an element first scrolls into view
 │   ├── useNow.js                # The time now, looked at again every minute
+│   ├── useOnline.js             # Whether the device is online, kept up to date
 │   └── useEditShortcuts.js      # Ctrl/Cmd + Z / Shift+Z / Y / D: undo, redo, duplicate furniture or room
 ├── constants/
 │   ├── floors.js                # The floor finishes a room can have
@@ -282,6 +290,7 @@ src/
 │   ├── lshape.js                # L-shaped room edge/wall-key geometry
 │   ├── quad.js                  # Four-sided (freeform) room corners: the keys, and the starting rectangle
 │   ├── disclaimer.js            # The "not a construction drawing" wording used on saved pictures, the printed sheet, share emails and the shared-plan bar
+│   ├── helpTopics.js            # The 30 Help answers, each with the words it is found by and what Open it for me does
 │   ├── openings.js              # The named doors and windows (main door, bedroom door, open doorway, sliding window, French window…): usual sizes in metres and in feet, the usual sill
 │   ├── roomKinds.js             # The rooms a blank plan offers (living room, bedroom, kitchen, toilet): names, usual sizes, numbering
 │   ├── environment.js           # Where the 3D view's soft reflected lighting file lives (public/env)
@@ -390,6 +399,9 @@ src/
 │   ├── measureList.js           # What to measure on site, and the doors and windows schedule
 │   ├── packHtml.js              # Writes the plan pack's page (and the checklist's) as HTML to print
 │   ├── quantities.js            # The counting behind the shopping list and bill of quantities; quantitiesFile.js is its spreadsheet (CSV), quantitiesHtml.js its printed tables
+│   ├── helpSearch.js            # Finds Help answers for what was typed; helpActions.js is what Open it for me does
+│   ├── installApp.js            # The install offer and how an iPhone is told apart
+│   ├── planPart.js              # Cuts one room or one floor out of a plan for Share just one room or floor
 │   ├── planPack.js              # Gathers the pictures, opens the pack window and asks the browser to print; planPictures.js lets the 2D and 3D views hand over pictures
 │   ├── selectionDeletion.js     # What Backspace should delete for the current selection, and the confirmation to show
 │   └── id.js                    # Unique id generation for rooms/walls/doors/windows/furniture
@@ -416,7 +428,8 @@ sw/
 └── service-worker.template.js   # The offline service worker; the build fills in its file list and writes it out as /sw.js
 
 scripts/
-└── serviceWorkerPlugin.js       # Vite plugin that produces /sw.js from the template
+├── serviceWorkerPlugin.js       # Vite plugin that produces /sw.js from the template
+└── manifest.test.js             # Checks the web-app manifest (name, icons, id, install fields)
 
 api/
 ├── analyze-layout.js            # Photo import (on hold): a Vercel serverless function that reads a floor-plan photo with Gemini

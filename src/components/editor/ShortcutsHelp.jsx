@@ -1,6 +1,7 @@
 import useHouseStore from '../../store/useHouseStore'
 import useGridStore from '../../store/useGridStore'
 import useShortcutsHelp from '../../store/useShortcutsHelp'
+import useHelpStore from '../../store/useHelpStore'
 import Modal from '../ui/Modal'
 import { gridStepMetres } from '../../utils/snapGrid'
 import { nudgeSteps, stepWords } from '../../utils/nudge'
@@ -96,6 +97,16 @@ export default function ShortcutsHelp({ color }) {
         ]}
       />
       <Section title="Help" color={color} rows={[[['?'], 'Show or hide this list']]} />
+      <button
+        className="pixel-btn"
+        onClick={() => {
+          useShortcutsHelp.getState().hide()
+          useHelpStore.getState().show()
+        }}
+        style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.brand, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+      >
+        Search the help: how do I…?
+      </button>
     </Modal>
   )
 }

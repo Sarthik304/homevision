@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { radius } from '../../theme'
 import { popupCardStyle } from '../ui/uiStyles'
 import useTourStore from '../../store/useTourStore'
+import InstallApp from '../ui/InstallApp'
+import useHelpStore from '../../store/useHelpStore'
 
 // the gestures the plan understands, for a finger and for a mouse; the short line is always in view,
 // the rest opens from "More tips" so the plan is not buried under a paragraph
@@ -75,6 +77,19 @@ export default function PlanHint({ color, isMobile, landscapePhone }) {
           Show the tour again
         </button>
       )}
+      {open && (
+        <button
+          className="pixel-btn"
+          onClick={() => {
+            setOpen(false)
+            useHelpStore.getState().show()
+          }}
+          style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
+        >
+          Help: how do I…?
+        </button>
+      )}
+      {open && <InstallApp color={color} style={{ pointerEvents: 'auto', minHeight: 24, padding: '0 14px', background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }} />}
       <div>{line}</div>
       <button
         className="pixel-btn"

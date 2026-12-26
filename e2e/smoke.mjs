@@ -1034,6 +1034,42 @@ await step('the plan pack for an architect opens with the plan, the 3D picture, 
   await page.evaluate(() => { window.open = window.__realOpen })
   return `${seen.sections.length} sections, ${seen.pictures.length} pictures`
 })
+await step('Share just one room: folded away until asked, says it is only part of the plan, and its link opens with only that room; Help answers a typed question from More tips and opens the Share box for me', async () => {
+  const own = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own: the sample home, whatever the earlier steps did to the shared one)
+  await own.route('**/env/*.hdr', (r) => r.abort())
+  await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const p = await own.newPage()
+  await p.goto(BASE); await p.waitForTimeout(2500)
+  await p.locator('text=/^Kitchen Dining$/').first().click(); await p.waitForTimeout(500)
+  await p.getByRole('button', { name: 'Share', exact: true }).click()
+  const sheet = p.getByRole('dialog', { name: 'Share this plan' })
+  await sheet.getByLabel('Share link').waitFor()
+  const folded = (await sheet.getByLabel('Link for just this part').count()) === 0
+  await sheet.getByRole('button', { name: /Share just one room or floor/ }).click()
+  const partLink = sheet.getByLabel('Link for just this part')
+  await partLink.waitFor()
+  const said = (await sheet.getByText(/This is only part of the plan/).count()) === 1 && (await sheet.getByText(/This shares just "Kitchen Dining"/).count()) === 1
+  const link = await partLink.inputValue()
+  const whole = await sheet.getByLabel('Share link', { exact: true }).inputValue()
+  const friend = await own.newPage()
+  await friend.goto(link); await friend.waitForTimeout(3000)
+  const texts = await friend.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
+  const named = (await friend.getByText(/Viewing "Part of .*: Kitchen Dining"/).count()) === 1
+  await friend.close()
+  // Help, from More tips
+  await p.keyboard.press('Escape')
+  await p.getByRole('button', { name: 'More tips' }).click()
+  await p.getByRole('button', { name: 'Help: how do I…?' }).click()
+  const help = p.getByRole('dialog', { name: 'Help' })
+  await help.getByRole('searchbox', { name: 'Search the help' }).fill('how do I send a link to my family')
+  await help.getByRole('button', { name: 'Open it for me' }).click()
+  await p.getByRole('dialog', { name: 'Share this plan' }).waitFor({ timeout: 8000 })
+  const opened = (await p.getByRole('dialog', { name: 'Help' }).count()) === 0
+  await own.close()
+  const facts = { folded, said, shorter: link.includes('#plan=') && link.length < whole.length, onlyThatRoom: texts.includes('Kitchen Dining') && !texts.includes('Bedroom 1') && !texts.includes('Living Room'), named, opened }
+  if (!Object.values(facts).every(Boolean)) throw new Error(JSON.stringify(facts))
+  return 'one room in the link, called Part of …; Help opened the Share box'
+})
 await step('the shopping list and quantities open from the side panel, agree with the Area card, download as a spreadsheet with an empty Price column, and print on a page of their own', async () => {
   await page.getByRole('button', { name: 'Shopping list and quantities', exact: true }).click()
   const dialog = page.locator('[data-modal="true"]')

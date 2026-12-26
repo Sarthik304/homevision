@@ -14,6 +14,7 @@ import { openPlanPack, whyNotOpened } from '../../utils/planPack'
 import { levelCount, levelName } from '../../constants/levels'
 import { textInputStyle } from '../ui/uiStyles'
 import ShareActions from './ShareActions'
+import PartShare from './PartShare'
 
 const DEFAULT_NAME = 'My floor plan'
 
@@ -118,6 +119,8 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
           {made?.tooBig && <p style={{ ...note, color: color.danger }}>This plan is too big to fit in a link. Download it as a file below and send that instead.</p>}
           {made?.failed && <p style={{ ...note, color: color.danger }}>Couldn't make the link. Close this and try again.</p>}
           {!made && <p style={{ ...note, minHeight: 40 }}>Making your link…</p>}
+
+          <PartShare name={shownName} color={color} />
 
           <div style={{ margin: '0 0 12px', paddingTop: 12, borderTop: `1px solid ${color.border}` }}>
             <p style={{ ...note, margin: '0 0 8px' }}>

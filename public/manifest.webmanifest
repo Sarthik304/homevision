@@ -1,7 +1,10 @@
 {
+  "id": "/",
   "name": "HomeVision",
   "short_name": "HomeVision",
   "description": "Design your floor plan in 2D, then walk through the same house in 3D.",
+  "lang": "en",
+  "categories": ["productivity", "utilities"],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

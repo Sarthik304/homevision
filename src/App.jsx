@@ -3,11 +3,13 @@ import Navbar from './components/ui/Navbar'
 import Sidebar from './components/ui/Sidebar'
 import FloorPlanEditor from './components/editor/FloorPlanEditor'
 import SharedDesignBanner from './components/ui/SharedDesignBanner'
+import OfflineNote from './components/ui/OfflineNote'
 import StartScreen from './components/ui/StartScreen'
 import Toasts from './components/ui/Toasts'
 import AuthLinkHandler from './components/auth/AuthLinkHandler'
 import KeepPlanPrompt from './components/auth/KeepPlanPrompt'
 import Tour from './components/ui/Tour'
+import HelpDialog from './components/ui/HelpDialog'
 import useHouseStore from './store/useHouseStore'
 import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
@@ -87,10 +89,12 @@ export default function App() {
     >
       <Navbar />
       <SharedDesignBanner />
+      <OfflineNote />
       <Toasts />
       <AuthLinkHandler />
       <KeepPlanPrompt />
       <Tour />
+      <HelpDialog />
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
         <main aria-label="Floor plan and 3D view" style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
