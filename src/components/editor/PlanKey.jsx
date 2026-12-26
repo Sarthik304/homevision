@@ -3,6 +3,7 @@ import { radius } from '../../theme'
 import { SCALE } from '../../constants/floorPlan'
 import { ARROW, northText, scaleBar } from '../../utils/planKey'
 import { choiceButtonStyle, popupCardStyle } from '../ui/uiStyles'
+import Tooltip from '../ui/Tooltip'
 
 const BAR_MAX_PX = 110 // the longest the scale bar gets on the screen
 const PRESETS = [
@@ -52,17 +53,18 @@ export default function PlanKey({ color, unit, zoom, north, onNorth }) {
         className="pixel-shadow"
         style={{ display: 'flex', alignItems: 'center', gap: 10, background: color.bg, padding: 6, paddingRight: 12, borderRadius: radius.md, border: `1.5px solid ${color.text}`, '--pixel-shadow-color': color.text }}
       >
-        <button
-          ref={toggle}
-          className="pixel-btn zoom-btn"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label={north === null ? 'Set which way north points' : `North: ${northText(north)}. Change it`}
-          title={north === null ? 'Set which way north points' : northText(north)}
-          style={{ width: 30, height: 30, flexShrink: 0, borderRadius: radius.sm, border: `1px solid ${open ? color.brand : color.border}`, background: open ? color.brandTint : color.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}
-        >
-          <CompassIcon north={north} color={color} />
-        </button>
+        <Tooltip text={north === null ? 'Set which way north points' : northText(north)} side="bottom-start" color={color}>
+          <button
+            ref={toggle}
+            className="pixel-btn zoom-btn"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={north === null ? 'Set which way north points' : `North: ${northText(north)}. Change it`}
+            style={{ width: 30, height: 30, flexShrink: 0, borderRadius: radius.sm, border: `1px solid ${open ? color.brand : color.border}`, background: open ? color.brandTint : color.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}
+          >
+            <CompassIcon north={north} color={color} />
+          </button>
+        </Tooltip>
         {bar && (
           <div role="img" aria-label={`Scale bar: this long is ${bar.label}`} style={{ display: 'flex', flexDirection: 'column', gap: 3, color: color.text }}>
             <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>{bar.label}</span>

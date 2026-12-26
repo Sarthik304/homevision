@@ -406,6 +406,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
             <PopupHeader title={`${item.label} size`} onClose={() => setShowDimensionPopup(false)} color={color} />
             <FurnitureSizeForm
               item={item}
+              room={room}
               unit={unit}
               color={color}
               onChange={(updates) => updateFurniture(room.id, item.id, updates)}

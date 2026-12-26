@@ -13,7 +13,7 @@ const MAX_ROOMS = 200
 const MAX_NAME_LENGTH = 80
 const MIN_SIZE = 0.5 // meters
 const MAX_SIZE = 500
-const MAX_COORD = 5000
+export const MAX_COORD = 5000
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
 // only images embedded in the design itself — never an address the viewer's browser would go and fetch
 const EMBEDDED_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i

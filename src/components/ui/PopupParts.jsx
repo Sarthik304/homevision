@@ -1,4 +1,5 @@
 import DimensionInput from './DimensionInput'
+import { FurniturePositionFields } from './PositionFields'
 import { MIN_FURNITURE_SIZE } from '../../utils/furnitureGeometry'
 import { mountNote } from '../../utils/furnitureMount'
 import { radius } from '../../theme'
@@ -37,8 +38,9 @@ export function PopupHeader({ title, onClose, color }) {
 }
 
 // width / depth / height / rotation fields, a Duplicate button (when `onDuplicate` is given) and a Delete button for one
-// piece of furniture, and a warning when it stands in front of a door; `onChange` receives just the fields that changed
-export function FurnitureSizeForm({ item, unit, color, onChange, onDuplicate, onDelete, warning = null }) {
+// piece of furniture, and a warning when it stands in front of a door; `onChange` receives just the fields that changed. Given the
+// `room` it stands in, it also has fields to type where in the room it stands.
+export function FurnitureSizeForm({ item, room = null, unit, color, onChange, onDuplicate, onDelete, warning = null }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {[
@@ -59,6 +61,8 @@ export function FurnitureSizeForm({ item, unit, color, onChange, onDuplicate, on
           />
         </div>
       ))}
+
+      {room && <FurniturePositionFields item={item} room={room} unit={unit} color={color} fieldLabel={popupFieldLabel(color)} inputStyle={popupInputStyle(color)} onChange={onChange} />}
 
       <div>
         <label style={popupFieldLabel(color)}>Rotation (°)</label>

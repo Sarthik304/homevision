@@ -331,13 +331,94 @@ await step('the zoom buttons switch off at 300% and at 25%, and come back on', a
   const zoomIn = page.getByRole('button', { name: 'Zoom in' })
   const zoomOut = page.getByRole('button', { name: 'Zoom out' })
   for (let i = 0; i < 30 && (await zoomIn.isEnabled()); i++) await zoomIn.click()
-  const atMax = !(await zoomIn.isEnabled()) && (await zoomOut.isEnabled()) && (await page.getByText('300%').count()) > 0 && (await page.getByText('max', { exact: true }).isVisible()) && /Already as close/.test(await zoomIn.getAttribute('title'))
+  const atMax = !(await zoomIn.isEnabled()) && (await zoomOut.isEnabled()) && (await page.getByText('300%').count()) > 0 && (await page.getByText('max', { exact: true }).isVisible()) && /Already as close/.test(await zoomIn.getAttribute('aria-description'))
   await zoomOut.click()
   const backOn = await zoomIn.isEnabled()
   for (let i = 0; i < 40 && (await zoomOut.isEnabled()); i++) await zoomOut.click()
-  const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0 && (await page.getByText('min', { exact: true }).isVisible()) && /Already as far/.test(await zoomOut.getAttribute('title'))
+  const atMin = !(await zoomOut.isEnabled()) && (await zoomIn.isEnabled()) && (await page.getByText('25%').count()) > 0 && (await page.getByText('min', { exact: true }).isVisible()) && /Already as far/.test(await zoomOut.getAttribute('aria-description'))
   await page.getByRole('button', { name: 'Reset view' }).click(); await page.waitForTimeout(400) // (back to the framing the next steps expect)
   return atMax && backOn && atMin ? '300% and 25%' : false
+})
+
+// ---- editing with the keyboard and the mouse on a desktop
+await step('desktop editing: the arrow keys nudge a room (a held key is one undo step), a position can be typed, Tab goes through the rooms, a mouse hover lights up what it is over, a right-click opens a menu, and ? lists the shortcuts', async () => {
+  const keysContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  try {
+    await keysContext.route('**/env/*.hdr', (r) => r.abort())
+    await keysContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await keysContext.newPage()
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const left = p.getByLabel('Room position from the left')
+    const top = p.getByLabel('Room position from the top')
+    const num = async (field) => parseFloat(await field.inputValue())
+    const roomName = () => p.locator('input[aria-label="Room name"]').inputValue()
+    // Tab on the plan goes from room to room, in reading order
+    await p.locator('[data-plan]').focus()
+    await p.keyboard.press('Tab'); await p.waitForTimeout(150)
+    const first = await roomName()
+    await p.keyboard.press('Tab'); await p.waitForTimeout(150)
+    const second = await roomName()
+    await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(150)
+    const tabbed = first !== second && (await roomName()) === first
+    // an arrow key moves the room an inch (feet plan), Shift six
+    const x0 = await num(left); const y0 = await num(top)
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100)
+    const inch = Math.abs((await num(left)) - x0 - 1 / 12) < 0.002
+    await p.keyboard.press('Shift+ArrowDown'); await p.waitForTimeout(100)
+    const sixInches = Math.abs((await num(top)) - y0 - 0.5) < 0.002
+    // a key held down, even when it starts repeating slowly, is one step in undo
+    await p.waitForTimeout(700)
+    const x1 = await num(left)
+    await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(800)
+    for (let i = 0; i < 12; i++) { await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(33) }
+    await p.keyboard.up('ArrowLeft'); await p.waitForTimeout(150)
+    const held = (await num(left)) < x1 - 0.5
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(200)
+    const oneUndo = Math.abs((await num(left)) - x1) < 0.002
+    // a position typed exactly: Enter sets it, Escape puts it back
+    await left.fill('20'); await left.press('Enter'); await p.waitForTimeout(150)
+    const typed = (await num(left)) === 20
+    await left.fill('31'); await left.press('Escape'); await p.waitForTimeout(100)
+    const escaped = (await num(left)) === 20
+    await left.press('Escape'); await p.keyboard.press('Control+z'); await p.waitForTimeout(200) // (the typed move taken back, so the plan is as it was)
+    // the mouse resting on a room lights it up, and leaving puts it out
+    const findSpot = () => p.evaluate(() => {
+      const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect()
+      const rooms = s.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0)
+      const room = rooms.sort((a, c) => c.getClientRect().width * c.getClientRect().height - a.getClientRect().width * a.getClientRect().height).find((g) => g.draggable())
+      const r = room.getClientRect()
+      for (let y = r.y + 10; y < r.y + r.height - 10; y += 10) for (let x = r.x + 10; x < r.x + r.width - 10; x += 10) { const hit = s.getIntersection({ x, y }); if (hit && hit.getParent() === room && !hit.getAttr('planKind')) return { x: b.left + x, y: b.top + y } }
+      return null
+    })
+    let spot = await findSpot() // (a point on a room's bare floor: not on a wall, a piece of furniture or a handle)
+    for (let tries = 0; !spot && tries < 8; tries++) { await p.waitForTimeout(250); spot = await findSpot() }
+    await p.keyboard.press('Escape'); await p.waitForTimeout(100) // (nothing selected, so the room is not in its selected look)
+    await p.mouse.move(spot.x, spot.y); await p.waitForTimeout(200)
+    const lit = () => p.evaluate(() => window.Konva.stages[0].find('.editing-aid').some((n) => n.getClassName() === 'Line' && String(n.fill()).startsWith('rgba') && n.visible() && n.points().length >= 6))
+    const hovered = await lit()
+    await p.mouse.move(8, 440); await p.waitForTimeout(200)
+    const unlit = !(await lit())
+    // a right-click opens the menu with the room's actions, Escape closes it, and the room stays picked
+    await p.mouse.click(spot.x, spot.y, { button: 'right' }); await p.waitForTimeout(250)
+    const items = await p.locator('[role="menuitem"]').allTextContents()
+    const menu = items.length === 4 && /Rename/.test(items[0]) && /Duplicate/.test(items[1]) && /Lock/.test(items[2]) && /Delete/.test(items[3])
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150)
+    const closed = (await p.locator('[role="menu"]').count()) === 0 && (await p.locator('input[aria-label="Room name"]').count()) === 1
+    // a mouse resting on a button names it, and its shortcut
+    await p.getByRole('button', { name: /grid/i }).first().hover(); await p.waitForTimeout(900)
+    const tip = await p.evaluate(() => [...document.querySelectorAll('.hv-tip-bubble')].filter((b) => getComputedStyle(b).visibility === 'visible').map((b) => b.textContent))
+    const tipped = tip.length === 1 && /grid/i.test(tip[0]) && /G$/.test(tip[0])
+    // ? lists the shortcuts, Escape closes the list
+    await p.mouse.move(8, 440)
+    await p.keyboard.press('Shift+?'); await p.waitForTimeout(250)
+    const help = (await p.getByText('Keyboard shortcuts').count()) > 0 && (await p.getByText('Select the next room').count()) > 0
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150)
+    const helpGone = (await p.getByText('Select the next room').count()) === 0
+    if (!(tabbed && inch && sixInches && held && oneUndo && typed && escaped && hovered && unlit && menu && closed && tipped && help && helpGone)) throw new Error(JSON.stringify({ tabbed, inch, sixInches, held, oneUndo, typed, escaped, hovered, unlit, menu, closed, tipped, help, helpGone }))
+    return 'Tab, arrows (a held key is one undo), typed position, hover, right-click menu, tooltip and ? panel all work'
+  } finally {
+    await keysContext.close()
+  }
 })
 
 // ---- Save, in the header for everyone
@@ -407,7 +488,7 @@ await step('the grid: a button shows it with a "Snap to" size, a room dragged in
     await gridContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
     const p = await gridContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
-    const aids = () => p.evaluate(() => window.Konva.stages[0].find('.snap-aid').length)
+    const aids = () => p.evaluate(() => window.Konva.stages[0].find('.snap-aid').filter((n) => n.getClassName() === 'Group').length) // (the grid and the guides are groups; the mouse's hover highlight is a line, always there and mostly hidden)
     const rooms = () => p.evaluate(() => { const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect(); return s.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0).map((g) => { const r = g.getClientRect(); return { x: (g.x() - g.offsetX() - 40) / 20, y: (g.y() - g.offsetY() - 40) / 20, w: g.offsetX() / 10, h: g.offsetY() / 10, cx: b.left + r.x + r.width / 2, cy: b.top + r.y + r.height / 2 } }) })
     const downloads = async () => { // the saved picture and the SVG drawing, as they are right now
       const [picture] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the plan as a picture' }).click()])
@@ -801,7 +882,7 @@ await step('Share makes a link with the plan in it, and someone with no account 
 await step('the print button opens the sheet, with the not-a-construction-drawing note, and asks the browser to print it', async () => {
   await page.evaluate(() => { const open = window.open; window.__printCalls = 0; window.open = (...a) => { const w = open.apply(window, a); if (w) w.print = () => { window.__printCalls++ }; return w } })
   const popupPromise = page.waitForEvent('popup', { timeout: 8000 })
-  await page.getByTitle(/Print the plan/i).click()
+  await page.getByRole('button', { name: /Print the plan/i }).click()
   const popup = await popupPromise
   await popup.waitForLoadState('load'); await page.waitForTimeout(1200)
   const hasPlan = await popup.evaluate(() => !!document.querySelector('img[alt="Floor plan"]') && document.querySelectorAll('tbody tr').length > 0 && /not a construction drawing/.test(document.querySelector('.note')?.textContent ?? ''))

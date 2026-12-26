@@ -8,6 +8,7 @@ import { getWallKeys, MIN_NOTCH } from '../../constants/lshape'
 import { FURNITURE_PRESETS } from '../../constants/furniture'
 import { formatLength } from '../../utils/units'
 import DimensionInput from './DimensionInput'
+import { RoomPositionFields } from './PositionFields'
 import FurnitureCatalog from './FurnitureCatalog'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
@@ -933,6 +934,8 @@ export default function Sidebar() {
               </div>
             ))}
           </div>
+
+          <RoomPositionFields room={selectedRoom} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} />
 
           {selectedRoom.shape === 'L' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>

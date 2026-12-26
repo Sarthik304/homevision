@@ -11,6 +11,7 @@ import PlanLinkSheet from '../auth/PlanLinkSheet'
 import StartOverModal from './StartOverModal'
 import SaveButton from './SaveButton'
 import Modal from './Modal'
+import Tooltip from './Tooltip'
 import { getColors, radius } from '../../theme'
 import { SLIM_BAR_HEIGHT, smallSolidButtonStyle } from './uiStyles'
 import { shareLinkFor } from '../../utils/shareLink'
@@ -439,17 +440,18 @@ export default function Navbar() {
             { label: 'Undo', icon: '↶', enabled: canUndo, run: undo, shortcut: 'Ctrl/Cmd + Z' },
             { label: 'Redo', icon: '↷', enabled: canRedo, run: redo, shortcut: 'Ctrl/Cmd + Shift + Z' },
           ].map(({ label, icon, enabled, run, shortcut }) => (
-            <button
-              key={label}
-              className="pixel-btn"
-              onClick={run}
-              disabled={!enabled}
-              aria-label={label}
-              title={`${label} (${shortcut})`}
-              style={{ ...secondaryBtn, padding: '5px 9px', fontSize: 16, lineHeight: 1, opacity: enabled ? 1 : 0.35, cursor: enabled ? 'pointer' : 'default' }}
-            >
-              {icon}
-            </button>
+            <Tooltip key={label} text={label} keys={shortcut} side="bottom" color={color}>
+              <button
+                className="pixel-btn"
+                onClick={run}
+                disabled={!enabled}
+                aria-label={label}
+                aria-keyshortcuts={shortcut}
+                style={{ ...secondaryBtn, padding: '5px 9px', fontSize: 16, lineHeight: 1, opacity: enabled ? 1 : 0.35, cursor: enabled ? 'pointer' : 'default' }}
+              >
+                {icon}
+              </button>
+            </Tooltip>
           ))}
         </div>
 

@@ -389,6 +389,12 @@ const useHouseStore = create((set, get) => ({
     return true
   },
 
+  // A key held down goes on repeating a change after a pause (the first repeat can be slower than the half second that folds one
+  // edit into the step before it): this says the burst is still going, so the repeats stay in the step the first press began.
+  keepStepOpen: () => {
+    if (past.length > 0 && lastChangeAt > 0) lastChangeAt = Date.now()
+  },
+
   // stairs: a flight in a room that climbs to the floor above (an opening is cut in that floor)
   addStairs: (roomId) =>
     set((state) => {

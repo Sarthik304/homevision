@@ -11,6 +11,7 @@ import useAuthStore from './store/useAuthStore'
 import useDesignsStore from './store/useDesignsStore'
 import useDeleteSelectionShortcut from './hooks/useDeleteSelectionShortcut'
 import useEditShortcuts from './hooks/useEditShortcuts'
+import usePlanKeys from './hooks/usePlanKeys'
 import installAutosave from './store/installAutosave'
 import { getColors } from './theme'
 import { ENVIRONMENT_FILE } from './constants/environment'
@@ -26,6 +27,7 @@ export default function App() {
 
   useDeleteSelectionShortcut()
   useEditShortcuts()
+  usePlanKeys()
 
   // keep the house in this browser as you edit, so a refresh doesn't lose it
   useEffect(() => installAutosave(), [])

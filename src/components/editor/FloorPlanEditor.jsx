@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
 import { Stage, Layer, Rect, Group, Line, Circle, Arc, Arrow } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
@@ -39,6 +39,14 @@ import EmptyPlanCard from './EmptyPlanCard'
 import PlanHint from './PlanHint'
 import PlanKey from './PlanKey'
 import PlotBoundary, { PLOT_BOUNDARY, PLOT_LABEL } from './PlotBoundary'
+import PlanContextMenu from './PlanContextMenu'
+import ShortcutsHelp from './ShortcutsHelp'
+import { HoverAid } from './HoverAid'
+import { outOfRoom, overFurniture, overRoom, overWall } from '../../utils/hoverAid'
+import Tooltip from '../ui/Tooltip'
+import useShortcutsHelp from '../../store/useShortcutsHelp'
+import { menuTargetOf, planMenuItems, selectForMenu } from '../../utils/planMenu'
+import './planKeyboard.css'
 import RoomFlash from './RoomFlash'
 import GridOptions, { GridIcon } from './GridOptions'
 import { GridLines, GuideLines, SNAP_AID } from './SnapAids'
@@ -105,7 +113,7 @@ const FURNITURE_CORNERS = ['tl', 'tr', 'bl', 'br']
 const FURNITURE_CORNER_CURSORS = { tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize' }
 const MOBILE_POPUP_WIDTH = 240 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
 const DIMENSION_POPUP_WIDTH = 180
-const DIMENSION_POPUP_HEIGHT = 235
+const DIMENSION_POPUP_HEIGHT = 345 // (with the two fields for where it stands)
 const WALL_LENGTH_POPUP_WIDTH = 170
 const WALL_LENGTH_POPUP_HEIGHT = 100
 // manual double-click detection (Konva's dblclick is unreliable on draggable shapes)
@@ -158,6 +166,13 @@ const hoverCursor = (cursor) => ({
     e.target.getStage().container().style.cursor = 'default'
   },
 })
+
+// where each door and window of a wall `lengthPx` long is along it, in pixels, for the hover highlight
+const openingSpans = (lengthPx, openings) =>
+  openings.map((o) => {
+    const start = Math.max(0, o.offset * lengthPx - Math.min(o.width * SCALE, lengthPx) / 2)
+    return { id: o.id, start, end: Math.min(lengthPx, start + Math.min(o.width * SCALE, lengthPx)) }
+  })
 
 // A stair drawn on the plan the way an architect does: the outline of each flight and landing, a line for every
 // step and an arrow showing the way up (bending round a landing). Drag it to move it — anywhere: into the next room or
@@ -414,6 +429,9 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, isSelected
           strokeWidth={14}
           lineCap="round"
           hitStrokeWidth={14}
+          planKind="wall"
+          wallKey={edge.key}
+          onMouseMove={(e) => overWall(e, { key: edge.key, from: edge.from, to: edge.to, openings: openingSpans(lengthPx, [...wallDoors, ...wallWindows]) }, { selected: wallHighlighted })}
           onClick={(e) => {
             e.cancelBubble = true
             onSelectWall(edge.key, e.evt)
@@ -614,6 +632,9 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
           strokeWidth={Math.max(strokeW * 1.8, 14)}
           lineCap="round"
           hitStrokeWidth={Math.max(strokeW * 1.8, 14)}
+          planKind="interior-wall"
+          wallId={wall.id}
+          onMouseMove={(e) => overWall(e, { key: wall.id, from: { x: x1px, y: y1px }, to: { x: x2px, y: y2px }, openings: openingSpans(lengthPx, [...doors, ...windows]) }, { selected: wallSelected })}
           draggable={!locked}
           onClick={handleSelect}
           onTap={handleSelect}
@@ -719,6 +740,9 @@ function RoomFurniture({
           cornerRadius={kind?.round ? Math.min(pixelW, pixelD) / 2 : 3}
           hitStrokeWidth={thinPieceHitStroke(pixelW, pixelD)} // (a thin piece such as a curtain or an AC is still easy to pick up, an ordinary one gets no extra reach)
           draggable
+          planKind="furniture" // (what a right-click or the hover highlight is on: see HoverAid and utils/planMenu.js)
+          furnitureId={item.id}
+          onMouseOver={(e) => overFurniture(e, item.id, isSelected)}
           onClick={(e) => {
             e.cancelBubble = true
             onSelect(room.id, item.id, e.evt)
@@ -863,33 +887,38 @@ function QuadCornerHandle({ roomId, cornerKey, x, y, color, onDragStart }) {
   )
 }
 
-function ZoomButton({ children, onClick, title, hint, color, pressed, disabled }) {
+// one of the small square buttons over the plan; its label (with its shortcut `keys`, when it has one) shows beside it for a mouse
+// resting on it or the keyboard, and `hint` replaces that label when it has something more to say (why it is switched off)
+function ZoomButton({ children, onClick, title, hint, keys, color, pressed, disabled }) {
   return (
-    <button
-      className="pixel-btn zoom-btn"
-      onClick={onClick}
-      title={hint ?? title}
-      aria-label={title}
-      aria-pressed={pressed}
-      disabled={disabled}
-      style={{
-        width: 30,
-        height: 30,
-        borderRadius: radius.sm,
-        border: `1px solid ${pressed ? color.brand : color.border}`,
-        background: pressed ? color.brand : color.bg,
-        color: pressed ? color.onBrand : color.text,
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.4 : 1, // at the end of the zoom range: nothing more for the button to do
-        fontSize: 15,
-        fontWeight: 700,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {children}
-    </button>
+    <Tooltip text={hint ?? title} keys={keys} side="left" color={color}>
+      <button
+        className="pixel-btn zoom-btn"
+        onClick={onClick}
+        aria-label={title}
+        aria-description={hint}
+        aria-keyshortcuts={keys}
+        aria-pressed={pressed}
+        disabled={disabled}
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: radius.sm,
+          border: `1px solid ${pressed ? color.brand : color.border}`,
+          background: pressed ? color.brand : color.bg,
+          color: pressed ? color.onBrand : color.text,
+          cursor: disabled ? 'default' : 'pointer',
+          opacity: disabled ? 0.4 : 1, // at the end of the zoom range: nothing more for the button to do
+          fontSize: 15,
+          fontWeight: 700,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 
@@ -995,6 +1024,45 @@ export default function FloorPlanEditor() {
   }, [setSelectedRoomIds, dimensionPopup, wallLengthPopup])
 
   useEffect(() => () => boxSelectRef.current?.stop(), []) // (a selection box still being dragged when the editor goes away)
+
+  // the right-click menu (see PlanContextMenu and utils/planMenu.js): { x, y, title, items } while it is open
+  const [planMenu, setPlanMenu] = useState(null)
+  const closePlanMenu = useCallback(() => setPlanMenu(null), [])
+
+  function openPlanMenu(target, x, y) {
+    selectForMenu(target)
+    const { title, items } = planMenuItems(target, { editFurniture: () => openDimensionPopup(target.roomId, target.furnitureId, { clientX: x, clientY: y }) })
+    if (items.length === 0) return
+    outOfRoom()
+    setDimensionPopup(null)
+    setWallLengthPopup(null)
+    setPlanMenu({ x, y, title, items })
+  }
+
+  // a right-click on a room, or something in it. Only for a mouse: a long press on a touch screen is left to do what it did before.
+  function handleRoomContextMenu(e, roomId) {
+    const press = e.evt
+    if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches || press.pointerType === 'touch' || press.pointerType === 'pen') return
+    press.preventDefault() // (instead of the browser's own menu)
+    e.cancelBubble = true
+    openPlanMenu(menuTargetOf(e.target, roomId, e.target.getRelativePointerPosition()), press.clientX, press.clientY)
+  }
+
+  // Enter, or the menu key, with the plan focused: the same menu for what is selected, where it sits on the screen
+  function openMenuFromKeyboard() {
+    const rect = containerRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const house = useHouseStore.getState()
+    const toScreen = (point) => ({ x: rect.left + (point.x * SCALE + PADDING) * stageScale + stagePos.x, y: rect.top + (point.y * SCALE + PADDING) * stageScale + stagePos.y })
+    const owner = house.selectedFurnitureId == null ? null : rooms.find((r) => (r.furniture ?? []).some((f) => f.id === house.selectedFurnitureId))
+    const piece = owner?.furniture.find((f) => f.id === house.selectedFurnitureId)
+    const room = owner ?? rooms.find((r) => r.id === (house.selectedRoomIds[0] ?? house.selectedRoomId))
+    if (!room) return
+    const centre = piece ? roomPointToHouse(room, piece.x + piece.width / 2, piece.y + piece.depth / 2) : { x: room.x + room.width / 2, y: room.y + room.height / 2 }
+    const at = toScreen(centre)
+    const keep = (value, low, high) => Math.min(Math.max(value, low), high)
+    openPlanMenu(piece ? { kind: 'furniture', roomId: room.id, furnitureId: piece.id } : { kind: 'room', roomId: room.id }, keep(at.x, rect.left + 24, rect.right - 24), keep(at.y, rect.top + 24, rect.bottom - 24))
+  }
 
   // syncs viewCenter so new rooms spawn where the user is looking
   useEffect(() => {
@@ -2087,6 +2155,18 @@ export default function FloorPlanEditor() {
         position: 'relative',
         touchAction: 'none', // let Konva own pinch/pan on the canvas instead of the browser
       }}
+      // the plan can take the keyboard: Tab goes through its rooms, the arrow keys move the selected one, Enter (or the menu key) opens its menu
+      tabIndex={0}
+      data-plan="true"
+      role="group"
+      aria-label="Floor plan. Tab goes through the rooms, the arrow keys move the selected one, and the question mark lists the shortcuts."
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+          e.preventDefault()
+          openMenuFromKeyboard()
+        }
+      }}
     >
       <Stage
         ref={stageRef}
@@ -2159,9 +2239,15 @@ export default function FloorPlanEditor() {
                 draggable={!pinnedMessage}
                 name={pinnedMessage ? 'pinned-room' : undefined}
                 pinnedMessage={pinnedMessage ?? undefined}
-                onDragStart={(e) => startGroupDrag(e, room.id)}
+                onDragStart={(e) => {
+                  outOfRoom() // (nothing is highlighted while a room is carried about)
+                  startGroupDrag(e, room.id)
+                }}
                 onDragMove={(e) => handleGroupDragMove(e, room.id)}
                 onDragEnd={(e) => handleGroupDragEnd(e, room.id)}
+                onMouseOver={(e) => overRoom(e, room.id, isSelected)}
+                onMouseOut={outOfRoom}
+                onContextMenu={(e) => handleRoomContextMenu(e, room.id)}
                 onClick={(e) => (e.evt.shiftKey ? toggleRoomSelection(room.id) : selectRoom(room.id))}
                 onTap={() => selectRoom(room.id)}
               >
@@ -2270,6 +2356,8 @@ export default function FloorPlanEditor() {
               </Group>
             )
           })}
+
+          <HoverAid color={color} />
 
           {gridOn && <GridLines unit={unit} step={gridMetres} color={color} />}
           <GuideLines guides={guides} color={color} />
@@ -2439,6 +2527,7 @@ export default function FloorPlanEditor() {
           <PopupHeader title={`${dimensionPopupItem.label} size`} onClose={() => setDimensionPopup(null)} color={color} />
           <FurnitureSizeForm
             item={dimensionPopupItem}
+            room={dimensionPopupRoom}
             unit={unit}
             color={color}
             onChange={(updates) => updateFurniture(dimensionPopup.roomId, dimensionPopup.furnitureId, updates)}
@@ -2468,6 +2557,9 @@ export default function FloorPlanEditor() {
           />
         </PopupCard>
       )}
+
+      {planMenu && <PlanContextMenu menu={planMenu} color={color} onClose={closePlanMenu} />}
+      <ShortcutsHelp color={color} />
 
       <div
         className="pixel-shadow"
@@ -2515,7 +2607,7 @@ export default function FloorPlanEditor() {
           ↔
         </ZoomButton>
         <div style={{ position: 'relative', display: 'flex' }}>
-          <ZoomButton title={gridOn ? 'Hide the grid' : 'Show a grid that rooms snap to'} onClick={toggleGrid} color={color} pressed={gridOn}>
+          <ZoomButton title={gridOn ? 'Hide the grid' : 'Show a grid that rooms snap to'} keys="G" onClick={toggleGrid} color={color} pressed={gridOn}>
             <GridIcon />
           </ZoomButton>
           {gridOn && (
@@ -2533,6 +2625,11 @@ export default function FloorPlanEditor() {
         <ZoomButton title="Print the plan with dimensions, or save it as a PDF" onClick={printPlanSheet} color={color}>
           ⎙
         </ZoomButton>
+        {!touchScreen && (
+          <ZoomButton title="Keyboard shortcuts" keys="?" onClick={useShortcutsHelp.getState().toggle} color={color}>
+            ?
+          </ZoomButton>
+        )}
       </div>
 
       {selectedRoomIds.length > 1 && (
