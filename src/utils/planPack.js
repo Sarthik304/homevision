@@ -104,7 +104,7 @@ async function shareQr() {
   }
 }
 
-const dateText = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+export const dateText = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 // what the design is called: the saved design's name, or the shared one's
 export function designTitle() {
@@ -120,7 +120,7 @@ const waitingPage = (text) =>
 
 // Writes `html` into the window and prints it once it is in (the page asks for the print dialog from here, not from a script inside it,
 // which a strict Content-Security-Policy would not allow). Its two buttons are wired up here for the same reason.
-function showAndPrint(sheet, html) {
+export function showAndPrint(sheet, html) {
   sheet.document.open() // (opening a page again erases the listeners it had, so this comes before them)
   sheet.document.write(html)
   sheet.addEventListener('load', () => {

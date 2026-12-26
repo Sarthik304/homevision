@@ -47,7 +47,7 @@ export function inUnit(measure, value, unit) {
   return Math.round(shown * factor) / factor
 }
 
-const unitText = (measure, unit) => (measure === 'area' ? (AREA_UNIT[unit] ?? unit) : measure === 'volume' ? (VOLUME_UNIT[unit] ?? unit) : measure === 'length' ? (LENGTH_UNIT[unit] ?? unit) : 'pcs')
+export const unitText = (measure, unit) => (measure === 'area' ? (AREA_UNIT[unit] ?? unit) : measure === 'volume' ? (VOLUME_UNIT[unit] ?? unit) : measure === 'length' ? (LENGTH_UNIT[unit] ?? unit) : 'pcs')
 
 // "1,379.0": the number as people read it, with the decimals this measure keeps
 export function quantityText(measure, qty, unit) {
@@ -160,7 +160,10 @@ const insidePolygon = (points, x, y) =>
 // so that a stretch of wall face can be told from the floor beside it and from the outdoors:
 //   -> { rects: [{ x0, y0, x1, y1, room, key, thickness }]  every box of masonry,
 //        inside: Map(roomId -> Map(wallKey -> length))     the wall you see from inside each room, along its walls,
-//        outside: Map(roomId -> Map(wallKey -> length)) }  the wall that faces the outdoors, by the room that built it
+//        outside: Map(roomId -> Map(wallKey -> length)),  the wall that faces the outdoors, by the room that built it
+//        owners: [Map(roomId -> area)] }                   for each box of masonry, whose it is (for the room-by-room count): each little cell of it goes
+//                                                           equally to the rooms whose floor is beside it, so a wall between two rooms is half each and an
+//                                                           outside wall is the room's inside it; a cell with no room beside it (a corner) is its builder's
 // An open area with no rooms round it (a deck, a garden) is outdoors: the wall beside it is an outside wall, not one of its walls. So is the wall
 // beside a turned or four-sided room (`others`, their outlines) not: that is a wall between two rooms.
 function plannedWalls(planned, plan, indoors, others) {
@@ -176,7 +179,8 @@ function plannedWalls(planned, plan, indoors, others) {
   )
   const inside = new Map()
   const outside = new Map()
-  if (rects.length === 0) return { rects, inside, outside }
+  const owners = rects.map(() => new Map())
+  if (rects.length === 0) return { rects, inside, outside, owners }
 
   const feet = planned.map(footprint)
   const xs = sortedUnique([...rects.flatMap((r) => [r.x0, r.x1]), ...feet.flat().flatMap((f) => [f.x, f.x + f.w])])
@@ -237,15 +241,23 @@ function plannedWalls(planned, plan, indoors, others) {
         })
       } else if (wall >= 0) {
         // masonry: a side with nothing but the outdoors beside it is wall you see from outside
+        const beside = new Set() // (the rooms whose floor is next to this cell)
         sides(i, j).forEach((side) => {
-          if (!openBeside(i, j, side.ni, side.nj, side)) return
           const [from, to] = side.along
+          if (side.ni >= 0 && side.nj >= 0 && side.ni < nx && side.nj < ny) {
+            const next = side.nj * nx + side.ni
+            if (wallAt[next] < 0 && floorAt[next] >= 0 && roofed[floorAt[next]]) beside.add(planned[floorAt[next]].id)
+          }
+          if (!openBeside(i, j, side.ni, side.nj, side)) return
           note(outside, rects[wall].room.id, rects[wall].key, to - from)
         })
+        const cell = (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j])
+        if (beside.size === 0) add(owners[wall], rects[wall].room.id, cell)
+        else beside.forEach((id) => add(owners[wall], id, cell / beside.size))
       }
     }
   }
-  return { rects, inside, outside }
+  return { rects, inside, outside, owners }
 }
 
 // the corners of a turned or four-sided room's outline pulled in (or out) by `half`: how much shorter (or longer) each wall gets
@@ -295,25 +307,38 @@ const colourOf = (room, key) => hexOf(room.wallColors?.[key]) || hexOf(room.wall
 
 // ---- the figures, floor by floor and room by room
 
-// -> { classes: Map(thickness in mm -> { thickness, footprint, deficit }) (`deficit`: how much less than full-height walls the lower ones add up to, in cubic metres), inside: Map(colour -> { area, rooms }), outside: Map(colour -> { area, rooms }) }
+// -> { classes: Map(thickness in mm -> { thickness, footprint, deficit }) (`deficit`: how much less than full-height walls the lower ones add up to, in cubic metres), inside: Map(colour -> { area, rooms }), outside: Map(colour -> { area, rooms }),
+//      byRoom: Map(roomId -> { paintInside, paintOutside, wallArea, wallVolume }) the same figures room by room (they add up to the whole's) }
 function wallFigures(rooms) {
   const plan = getWallPlan(rooms)
   const classes = new Map()
   const inside = new Map()
   const outside = new Map()
-  const grow = (map, colour, amount, room) => {
+  const byRoom = new Map()
+  const mine = (id) => {
+    if (!byRoom.has(id)) byRoom.set(id, { paintInside: 0, paintOutside: 0, wallArea: 0, wallVolume: 0 })
+    return byRoom.get(id)
+  }
+  const grow = (map, colour, amount, room, field) => {
     if (amount <= EPS) return
     if (!map.has(colour)) map.set(colour, { area: 0, rooms: [] })
     const entry = map.get(colour)
     entry.area += amount
     if (!entry.rooms.includes(room)) entry.rooms.push(room)
+    mine(room.id)[field] += amount
   }
-  const grown = (thickness, footprintArea, height = WALL_HEIGHT) => {
+  // `owners` is [[roomId, share]] (the shares make 1): whose masonry this is, in the room-by-room count
+  const grown = (thickness, footprintArea, height, owners) => {
     const mm = Math.round(thickness * 1000)
     if (!classes.has(mm)) classes.set(mm, { thickness: mm / 1000, footprint: 0, deficit: 0 })
     const entry = classes.get(mm)
     entry.footprint += footprintArea
     entry.deficit += footprintArea * (WALL_HEIGHT - height) // (a wall set lower is counted at its own height)
+    owners.forEach(([id, share]) => {
+      const own = mine(id)
+      own.wallVolume += footprintArea * share * height
+      own.wallArea += (footprintArea * share * height) / entry.thickness // (one face: length times height)
+    })
   }
 
   for (let level = 0; level < levelCount(rooms); level += 1) {
@@ -322,7 +347,11 @@ function wallFigures(rooms) {
     const indoors = indoorsOf(onFloor)
     const others = onFloor.filter((room) => !isPlannable(room) && indoors(room)).map((room) => roomWallEdges(room).map((edge) => edge.a))
     const walls = plannedWalls(planned, plan, indoors, others)
-    walls.rects.forEach((r) => grown(r.thickness, (r.x1 - r.x0) * (r.y1 - r.y0), boundaryHeight(r.room, r.key)))
+    walls.rects.forEach((r, index) => {
+      const total = [...walls.owners[index].values()].reduce((sum, area) => sum + area, 0)
+      const owners = total > EPS ? [...walls.owners[index]].map(([id, area]) => [id, area / total]) : [[r.room.id, 1]]
+      grown(r.thickness, (r.x1 - r.x0) * (r.y1 - r.y0), boundaryHeight(r.room, r.key), owners)
+    })
 
     onFloor.forEach((room) => {
       const openings = openingsOf(room, rooms)
@@ -343,7 +372,7 @@ function wallFigures(rooms) {
           // each by a room built like this one
           const meets = sharedStretches(room, onFloor, line)
           const built = meets.reduce((sum, m) => sum + (m.s1 - m.s0) * (m.planned ? 1 : 0.5), 0)
-          grown(outerThickness(room), Math.max(0, edge.length - built) * outerThickness(room), boundaryHeight(room, edge.key))
+          grown(outerThickness(room), Math.max(0, edge.length - built) * outerThickness(room), boundaryHeight(room, edge.key), [[room.id, 1]])
           add(faces, edge.key, edge.inner)
           const beside = innerStretches(room, onFloor, line, indoors).reduce((sum, [s0, s1]) => sum + (s1 - s0), 0)
           add(outer, edge.key, beside >= edge.length - 0.05 ? 0 : Math.max(0, edge.outer - beside)) // (a wall wholly between rooms has no outside face, whatever its corners add)
@@ -351,21 +380,25 @@ function wallFigures(rooms) {
       }
       const taken = (key, wantOutdoors) => openings.filter((o) => o.wall === key && (!wantOutdoors || o.outdoors)).reduce((sum, o) => sum + o.area, 0)
 
-      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room))
-      outer.forEach((length, key) => grow(outside, hexOf(room.exteriorColor) || colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room))
+      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room, 'paintInside'))
+      outer.forEach((length, key) => grow(outside, hexOf(room.exteriorColor) || colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room, 'paintOutside'))
 
       // the walls drawn inside the room: two faces each, and they are masonry too
       ;(room.interiorWalls ?? []).forEach((wall) => {
         const length = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)
         const height = interiorHeight(wall)
-        grown(partitionThickness(wall), length * partitionThickness(wall), height)
+        grown(partitionThickness(wall), length * partitionThickness(wall), height, [[room.id, 1]])
         const holes = [...(wall.doors ?? []).map((door) => doorArea(door, height)), ...(wall.windows ?? []).map((win) => windowArea(win, height))].reduce((sum, a) => sum + a, 0)
-        grow(inside, hexOf(wall.color) || colourOf(room, ''), Math.max(0, 2 * (length * height - holes)), room)
+        grow(inside, hexOf(wall.color) || colourOf(room, ''), Math.max(0, 2 * (length * height - holes)), room, 'paintInside')
       })
     })
   }
-  return { classes, inside, outside }
+  return { classes, inside, outside, byRoom }
 }
+
+// the brickwork and the paint room by room: Map(roomId -> { paintInside, paintOutside, wallArea, wallVolume }) in square and cubic metres.
+// A wall between two rooms is split half and half between them; an outside wall is its room's. They add up to the totals of planQuantities.
+export const wallsByRoom = (rooms) => wallFigures(rooms).byRoom
 
 // ---- rows
 

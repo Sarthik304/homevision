@@ -1208,6 +1208,79 @@ await step('the shopping list and quantities open from the side panel, agree wit
   if (!Object.values(facts).every(Boolean)) throw new Error(JSON.stringify({ facts, headings: parts.headings, floorSum, card }))
   return `${rows.length - 1} lines, floors ${floorSum.toFixed(1)} vs card ${card}`
 })
+await step('the cost estimate opens beside the shopping list, asks for your own rates, gives a low and high range with Indian digit grouping that adds up room by room, downloads and prints with an indicative-only line, and keeps the rates in this browser and not in the plan', async () => {
+  const planNow = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('homevision:autosave') ?? '{}').rooms ?? null))
+  await page.waitForTimeout(800) // (a late autosave of an earlier step must not be taken for a change of ours)
+  const planBefore = await planNow()
+  const money = (text) => Number(text.replace(/[^0-9]/g, ''))
+  const indian = /^\u20B9(?:\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3})$/
+  await page.getByRole('button', { name: 'Cost estimate', exact: true }).click()
+  const dialog = page.locator('[data-modal="true"]')
+  await dialog.getByText(/Indicative only/).first().waitFor({ timeout: 8000 })
+  const empty = await dialog.innerText()
+  const facts = {
+    indicative: /Indicative only \u2014 not a quote\./.test(empty),
+    asksForRates: /Type your own rates \(from a quote or your contractor\) to see a cost range\./.test(empty),
+    noPrices: !/\u20B9\s?\d/.test(empty) && (await dialog.locator('[data-range]').count()) === 0,
+    quantitiesShown: (await dialog.getByRole('table', { name: 'Cost by room, low and high' }).locator('tbody th[scope="row"] button').count()) > 0,
+  }
+  // one rate gives one figure; a low and a high give a range
+  const low = dialog.locator('input[aria-label*=", low rate "]').first()
+  const label = await low.getAttribute('aria-label')
+  await low.fill('100')
+  const one = await dialog.locator('[data-range]').innerText()
+  await dialog.getByLabel(label.replace(', low rate ', ', high rate ')).fill('150')
+  const range = await dialog.locator('[data-range]').innerText()
+  const [lowText, highText] = range.split(' to ')
+  Object.assign(facts, { oneRate: indian.test(one), range: highText !== undefined && indian.test(lowText) && indian.test(highText) && money(highText) > money(lowText) })
+  // the rooms add up to the home
+  const table = await dialog.getByRole('table', { name: 'Cost by room, low and high' }).evaluate((el) => [...el.querySelectorAll('tbody > tr')].filter((tr) => tr.querySelector('th[scope="row"]')).map((tr) => ({ name: tr.querySelector('th').textContent.trim(), cells: [...tr.querySelectorAll('td')].map((td) => td.textContent) })))
+  const total = table.find((r) => r.name === 'Home total')
+  const roomRows = table.filter((r) => r.name !== 'Home total')
+  const sum = (i) => roomRows.reduce((acc, r) => acc + (money(r.cells[i]) || 0), 0)
+  Object.assign(facts, { roomsAddUp: roomRows.length > 0 && sum(0) === money(total.cells[0]) && sum(1) === money(total.cells[1]) && money(total.cells[0]) === money(lowText) && money(total.cells[1]) === money(highText) })
+  // the spreadsheet: the same total, and the lines add up to it
+  const download = page.waitForEvent('download', { timeout: 8000 })
+  await dialog.getByRole('button', { name: 'Download as a spreadsheet' }).click()
+  const file = await download
+  const text = readFileSync(await file.path(), 'utf8').replace(/^\uFEFF/, '')
+  const rows = text.trim().split('\r\n').map((line) => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((cell) => cell.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')).slice(0, 10))
+  const lines = rows.slice(1).filter((r) => r.length === 10 && r[0] !== 'Home total')
+  const grand = rows.find((r) => r[0] === 'Home total')
+  Object.assign(facts, {
+    csvHeader: rows[0].join() === 'Room,Floor,Group,Item,Quantity,Unit,Low rate (\u20B9),High rate (\u20B9),Low cost (\u20B9),High cost (\u20B9)',
+    csvTotal: Boolean(grand) && Number(grand[8]) === money(lowText) && Number(grand[9]) === money(highText),
+    csvLines: lines.length > 0 && lines.reduce((acc, r) => acc + (Number(r[8]) || 0), 0) === Number(grand?.[8]),
+    csvIndicative: rows.some((r) => r[0] === 'Indicative only \u2014 not a quote.'),
+    csvName: /-cost-estimate\.csv$/.test(file.suggestedFilename()),
+  })
+  // the page of its own
+  await page.evaluate(() => { if (!window.open.__counts) { const open = window.open; const wrapped = (...a) => { const w = open.apply(window, a); if (w) w.print = () => { window.__printCalls = (window.__printCalls ?? 0) + 1 }; return w }; wrapped.__counts = true; window.open = wrapped } window.__printCalls = 0 })
+  const popupPromise = page.waitForEvent('popup', { timeout: 8000 })
+  await dialog.getByRole('button', { name: 'Print, or save as PDF' }).click()
+  const popup = await popupPromise
+  await page.waitForFunction(() => window.__printCalls >= 1, null, { timeout: 8000 })
+  const sheet = await popup.evaluate(() => ({ title: document.title, rooms: document.querySelectorAll('.room').length, indicative: /Indicative only/.test(document.querySelector('.indicative')?.textContent ?? ''), range: document.querySelector('.range')?.textContent ?? '', note: /not a construction drawing/.test(document.querySelector('.disclaimer')?.textContent ?? ''), scripts: document.querySelectorAll('script').length }))
+  const printed = await page.evaluate(() => window.__printCalls)
+  await popup.close()
+  Object.assign(facts, { printTitle: /cost estimate$/.test(sheet.title), printRooms: sheet.rooms === roomRows.length, printIndicative: sheet.indicative, printRange: sheet.range === range, printNote: sheet.note, printNoScripts: sheet.scripts === 0, printedOnce: printed === 1 })
+  // kept in this browser, and not in the plan; back after closing and opening again
+  const kept = await page.evaluate(() => localStorage.getItem('homevision:rates') ?? '')
+  Object.assign(facts, { kept: /"low":/.test(kept) && /"high":/.test(kept), planUntouched: (await planNow()) === planBefore })
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Cost estimate', exact: true }).click()
+  await dialog.getByText(/Indicative only/).first().waitFor({ timeout: 8000 })
+  facts.backAgain = (await dialog.locator('[data-range]').innerText()) === range
+  // clearing asks first, then leaves no rates
+  await dialog.getByRole('button', { name: 'Clear all rates' }).click()
+  await dialog.getByRole('button', { name: 'Yes, clear them' }).click()
+  facts.cleared = (await dialog.locator('[data-range]').count()) === 0 && /Type your own rates/.test(await dialog.innerText())
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await page.evaluate(() => localStorage.removeItem('homevision:rates')) // (leave the browser as it was found)
+  facts.closed = (await page.locator('[data-modal="true"]').count()) === 0
+  if (!Object.values(facts).every(Boolean)) throw new Error(JSON.stringify({ facts, range, one, label }))
+  return `${roomRows.length} rooms, ${range}, ${lines.length} lines in the file`
+})
 
 // ---- 3D
 await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')

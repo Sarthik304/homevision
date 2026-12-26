@@ -48,11 +48,22 @@ describe('BriefCard', () => {
     expect(screen.queryByText(/Counted from your plan, so check each figure on site/)).toBeNull()
   })
 
+  it('opens the cost estimate, beside the shopping list, which asks for your own rates', () => {
+    open()
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names.indexOf('Cost estimate')).toBe(names.indexOf('Shopping list and quantities') + 1)
+    fireEvent.click(screen.getByRole('button', { name: 'Cost estimate' }))
+    expect(screen.getByText(/Type your own rates \(from a quote or your contractor\) to see a cost range/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByText(/Type your own rates/)).toBeNull()
+  })
+
   it('cannot make the pack or the lists for an empty plan', () => {
     useHouseStore.setState({ rooms: [] })
     open()
     expect(screen.getByRole('button', { name: 'Plan pack for my architect' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Shopping list and quantities' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cost estimate' })).toBeDisabled()
   })
 
   it('says plainly when the browser blocks the new window', async () => {

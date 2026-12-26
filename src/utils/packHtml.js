@@ -89,7 +89,7 @@ const STYLE = `
   @media screen and (max-width: 720px) { .cover { grid-template-columns: 1fr; } .brief dl { columns: 1; } h1 { font-size: 24px; } .scroll table { min-width: 620px; } .page th, .page td { overflow-wrap: normal; } }
 `
 
-const shell = (title, body) => `<!doctype html>
+export const shell = (title, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <style>${STYLE}</style></head>
 <body>
