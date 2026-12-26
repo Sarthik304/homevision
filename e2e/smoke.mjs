@@ -1001,6 +1001,53 @@ await step('the plan pack for an architect opens with the plan, the 3D picture, 
 // ---- 3D
 await step('3D view renders (not blank) with the floors chips', async () => { await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(6000); const n = await snap(); return n > 20000 && (await page.getByText('Show').count()) > 0 }, '')
 await step('hide the upper floor, then show all again', async () => { await page.mouse.click(143, 84); await page.waitForTimeout(800); await page.getByRole('button', { name: 'All', exact: true }).click(); await page.waitForTimeout(800); return true })
+await step('3D: Views jump to the corner, top, front and side, keep an angle you name and come back to it, and the floors can be spread apart or shown one at a time, all without touching the plan', async () => {
+  const planNow = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('homevision:autosave') ?? '{}').rooms ?? null))
+  const planBefore = await planNow()
+  const views = page.getByRole('button', { name: /Views/ })
+  const panel = page.getByRole('group', { name: 'Camera views' })
+  const look = async () => { await page.waitForTimeout(2800); const wasOpen = (await panel.count()) > 0; if (wasOpen) { await views.click(); await page.waitForTimeout(400) } const n = await snap(); if (wasOpen) await views.click(); return n } // (a picture with the panel folded away, put back as it was; the camera takes a moment to glide)
+  await views.click()
+  if ((await panel.count()) !== 1) throw new Error('the Views panel did not open')
+  const seen = {}
+  for (const name of ['Top', 'Front', 'Side', 'Corner']) { await panel.getByRole('button', { name, exact: true }).click(); seen[name] = await look() }
+  if (new Set(Object.values(seen)).size < 3 || seen.Top === seen.Corner) throw new Error(`the views do not look different: ${JSON.stringify(seen)}`) // (front and side could match on a house that is the same all round)
+  // keep the Top view under a name, go to the corner, and come back
+  await panel.getByRole('button', { name: 'Top', exact: true }).click(); await page.waitForTimeout(2800)
+  await panel.getByLabel(/then save it/).fill('E2E angle'); await panel.getByRole('button', { name: 'Save angle' }).click()
+  const listed = (await panel.getByRole('button', { name: 'E2E angle', exact: true }).count()) === 1
+  await panel.getByRole('button', { name: 'Corner', exact: true }).click(); await page.waitForTimeout(2800)
+  await panel.getByRole('button', { name: 'E2E angle', exact: true }).click()
+  const back = await look()
+  const closeToTop = Math.abs(back - seen.Top) / seen.Top < 0.03 && Math.abs(back - seen.Corner) / seen.Corner > 0.03
+  await panel.getByRole('button', { name: 'Remove the angle “E2E angle”' }).click()
+  const gone = (await panel.getByRole('button', { name: 'E2E angle', exact: true }).count()) === 0 && !(await page.evaluate(() => localStorage.getItem('homevision:views') ?? '')).includes('E2E angle')
+  await panel.getByRole('button', { name: 'Corner', exact: true }).click(); await views.click() // (the view as it opened, panel folded)
+  if (!(listed && closeToTop && gone)) throw new Error(JSON.stringify({ listed, closeToTop, gone, seen, back }))
+  // the floors (only when the house has more than one, which it does by now, but not assumed)
+  let floors = 'one floor'
+  if ((await page.getByTitle('Show every floor').count()) > 0) {
+    const spread = page.getByRole('slider', { name: 'Spread' })
+    const words = () => page.locator('[data-spread-words]').innerText()
+    if ((await words()) !== 'Together') throw new Error(`Spread starts as "${await words()}"`)
+    const together = await look()
+    await spread.fill('2'); const apart = await look(); const apartWords = await words()
+    await spread.fill('0'); await page.waitForTimeout(1500)
+    const joined = (await words()) === 'Together'
+    await page.getByTitle(/^Show floors up to the level \d/).last().click()
+    await page.getByRole('button', { name: 'Just this floor' }).click(); await page.waitForTimeout(1200)
+    const one = await look()
+    const spreadOff = await spread.isDisabled()
+    await page.getByRole('button', { name: 'Just this floor' }).click()
+    await page.getByTitle('Show every floor').click(); await page.waitForTimeout(1500)
+    const spreadBack = !(await spread.isDisabled())
+    if (!(/ apart$/.test(apartWords) && apart !== together && joined && one !== together && spreadOff && spreadBack)) throw new Error(JSON.stringify({ apartWords, apartDiffers: apart !== together, joined, oneDiffers: one !== together, spreadOff, spreadBack }))
+    floors = 'floors spread and isolated'
+  }
+  const planAfter = await planNow()
+  if (planBefore !== planAfter) throw new Error('the plan changed')
+  return floors
+})
 await step('3D: the Walls slider lowers the walls to see into the house, says how high they are, is remembered after a reload, and goes back to full height', async () => {
   const walls = page.getByRole('slider', { name: 'Walls' })
   const said = () => page.locator('[data-wall-height]').innerText()

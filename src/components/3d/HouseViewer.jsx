@@ -12,6 +12,10 @@ import WallCutSlider from './WallCutSlider'
 import Roof3D from './Roof3D'
 import Plot3D from './Plot3D'
 import RoofControl from './RoofControl'
+import CameraRig from './CameraRig'
+import FloorControls from './FloorControls'
+import ViewsControl from './ViewsControl'
+import { FloorLabel, FloorLift, SpreadDriver, WhileTogether } from './FloorLift'
 import useHouseStore from '../../store/useHouseStore'
 import useRoofStore from '../../store/useRoofStore'
 import { roofHiddenBy, roofNote } from '../../constants/roof'
@@ -26,7 +30,11 @@ import { findEntrance } from '../../utils/walkPlaces'
 import { escapeWasForFullscreen } from '../../utils/fullscreen'
 import { allStairs } from '../../utils/stairs'
 import { fitCameraToBox } from '../../utils/cameraFit'
-import { SLAB_THICKNESS, STOREY_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../../constants/levels'
+import { SLAB_THICKNESS, STOREY_HEIGHT, WALL_HEIGHT, levelCount, levelElevation, levelOf, roomsOnLevel } from '../../constants/levels'
+import { aimCamera, roomBox } from '../../utils/cameraViews'
+import { effectiveSpread, floorShown, liftOf, shownCount, spreadHeight } from '../../utils/floorSpread'
+import { packView } from '../../utils/savedViews'
+import useDesignsStore from '../../store/useDesignsStore'
 import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
@@ -177,6 +185,8 @@ function ScreenshotBridge({ captureRef }) {
       const wantedAspect = aspect < 1.4 ? 1.5 : aspect
       const wantedWidth = Math.min(1600, Math.max(1200, width))
       if (!camera.isPerspectiveCamera || !(width > 0)) return captureRef.current()
+      const angle = packView() // (the angle starred in Views, if there is one: the picture is drawn from there, and the camera put back)
+      const putBack = angle ? aimCamera(camera, angle) : null
       try {
         gl.setSize(wantedWidth, wantedWidth / wantedAspect, false)
         camera.aspect = wantedAspect
@@ -184,6 +194,7 @@ function ScreenshotBridge({ captureRef }) {
         gl.render(scene, camera)
         return gl.domElement.toDataURL('image/png')
       } finally {
+        putBack?.()
         gl.setSize(width, height, false)
         camera.aspect = aspect
         camera.updateProjectionMatrix()
@@ -288,15 +299,28 @@ export default function HouseViewer() {
   // several floors: which are shown (all, or only up to some floor so the ones below can be seen into)
   const levels = levelCount(rooms)
   const [viewUpTo, setViewUpTo] = useState(null)
-  useEffect(() => setViewUpTo(null), [levels]) // a floor was added or removed: show them all again
+  const [onlyThis, setOnlyThis] = useState(false) // with a floor picked: just that floor, not the ones below it too
+  const [spread, setSpread] = useState(0) // metres between one floor and the next when they are lifted apart (0: together); a way of looking, never saved
+  useEffect(() => {
+    setViewUpTo(null) // a floor was added or removed: show them all again
+    setOnlyThis(false)
+    if (levels < 2) setSpread(0)
+  }, [levels])
   const shownTop = viewUpTo === null ? levels - 1 : Math.min(viewUpTo, levels - 1)
-  const visibleRooms = useMemo(() => rooms.filter((room) => levelOf(room) <= shownTop), [rooms, shownTop])
+  const only = onlyThis && viewUpTo !== null
+  const floors = { shownTop, only }
+  const visibleRooms = useMemo(() => rooms.filter((room) => floorShown(levelOf(room), { shownTop, only })), [rooms, shownTop, only])
+  // lifted apart only with two floors or more on show, and never on a walk (which is through the real, stacked house, whole)
+  const shown = shownCount(levels, floors)
+  const spreadTarget = effectiveSpread(spread, shown)
+  const gapRef = useRef(0) // how far apart the floors are right now (they glide to spreadTarget)
+  const cameraRef = useRef(null) // the camera's controller (see CameraRig), for the Views control
 
   // the roof (a view choice kept in this browser, see useRoofStore): it steps aside by itself wherever you are looking into the
   // house (walls lowered, or only some floors shown); the ceilings follow it, and a walk keeps them whatever was chosen
   const roofMode = useRoofStore((s) => s.mode)
   const setRoofMode = useRoofStore.getState().setRoofMode
-  const roofHiddenReason = roofHiddenBy({ mode: roofMode, lowered: wallCut !== null, someFloors: shownTop < levels - 1 })
+  const roofHiddenReason = roofHiddenBy({ mode: roofMode, lowered: wallCut !== null, someFloors: !walking && shown < levels, spread: !walking && spreadTarget > 0 })
   const roofShown = roofMode !== 'off' && roofHiddenReason === null
 
   const handleSelectWall = (kind, key) => {
@@ -382,7 +406,7 @@ export default function HouseViewer() {
     lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null }
     setLeaving(false)
     // you walk the floor you are on: the selected room's, else the one being edited in 2D
-    const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : Math.min(activeLevel, shownTop)
+    const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : only ? shownTop : Math.min(activeLevel, shownTop)
     setOpenDoors(new Set()) // every door starts shut
     setNearDoor(null)
     const segments = buildLevelSegments(rooms, level, new Set())
@@ -454,6 +478,20 @@ export default function HouseViewer() {
       [bounds.maxX - bounds.minX, bounds.maxY - bounds.minY],
     ]
   }, [rooms, plot])
+
+  // what the Views control frames: the whole house (as tall as it is with its floors apart), or the room that is selected
+  const [houseWidth, houseDepth] = houseSize
+  const houseBox = { width: houseWidth, depth: houseDepth, height: spreadHeight(levels, spreadTarget), margin: spreadTarget > 0 ? 1.4 : undefined } // (room round it for the name tags when the floors are apart)
+  const selectedRoom = rooms.find((r) => r.id === selectedRoomId)
+  const roomToLookAt =
+    selectedRoom && floorShown(levelOf(selectedRoom), floors)
+      ? { name: selectedRoom.name, ...roomBox(selectedRoom, { elevation: levelElevation(levelOf(selectedRoom)) + liftOf(levelOf(selectedRoom), spreadTarget), offset: houseOffset, wallHeight: WALL_HEIGHT }) }
+      : null
+  const labelCorner = useMemo(() => {
+    const body = houseBounds(rooms) // (the rooms alone: a plot round them can be far wider)
+    return body ? [body.maxX + 0.5, body.maxY + 0.5] : [0, 0]
+  }, [rooms])
+  const viewsScopeKey = useDesignsStore((s) => s.activeDesignId) ?? 'plan' // (the angles saved in Views belong to the design that is open)
 
   const activeRoom = colorPicker ? rooms.find((r) => r.id === colorPicker.roomId) : null
   const activeColor = activeRoom ? getWallColor(activeRoom, colorPicker.kind, colorPicker.key) : '#ffffff'
@@ -582,25 +620,31 @@ export default function HouseViewer() {
           <DoorStates.Provider value={doorStates}>
           <group position={[houseOffset[0], 0, houseOffset[1]]}>
             <Plot3D plot={plot} darkMode={darkMode} shadows={!walking} />
-            {visibleRooms.map((room) => (
-              <Room3D
-                key={room.id}
-                room={room}
-                rooms={rooms}
-                cut={wallCut}
-                ceiling={walking || roofShown}
-                isSelected={room.id === selectedRoomId}
-                onClick={selectRoom}
-                onSelectWall={handleSelectWall}
-                onWallDoubleClick={handleWallDoubleClick}
-                onFloorDoubleClick={handleFloorDoubleClick}
-                pickMode={pickMode}
-                onWallColorPick={handleWallColorPick}
-                onFurnitureDragChange={setDraggingFurniture}
-                onPictureDragChange={setDraggingPicture}
-              />
+            {(walking ? rooms : visibleRooms).map((room) => (
+              <FloorLift key={room.id} level={levelOf(room)} gapRef={gapRef}>
+                <Room3D
+                  room={room}
+                  rooms={rooms}
+                  cut={wallCut}
+                  ceiling={walking || roofShown}
+                  isSelected={room.id === selectedRoomId}
+                  onClick={selectRoom}
+                  onSelectWall={handleSelectWall}
+                  onWallDoubleClick={handleWallDoubleClick}
+                  onFloorDoubleClick={handleFloorDoubleClick}
+                  pickMode={pickMode}
+                  onWallColorPick={handleWallColorPick}
+                  onFurnitureDragChange={setDraggingFurniture}
+                  onPictureDragChange={setDraggingPicture}
+                />
+              </FloorLift>
             ))}
-            {roofShown && <Roof3D rooms={rooms} mode={roofMode} shadows={!walking} />}
+            {roofShown && (
+              <WhileTogether gapRef={gapRef}>
+                <Roof3D rooms={rooms} mode={roofMode} shadows={!walking} />
+              </WhileTogether>
+            )}
+            {!walking && spread > 0 && Array.from({ length: levels }, (_, level) => level).filter((level) => floorShown(level, floors)).map((level) => <FloorLabel key={level} level={level} gapRef={gapRef} corner={labelCorner} color={color} />)}
           </group>
           </DoorStates.Provider>
         </WalkerPresence.Provider>
@@ -615,6 +659,9 @@ export default function HouseViewer() {
         </mesh>
 
         <FitCameraToHouse width={houseSize[0]} depth={houseSize[1]} height={levels * STOREY_HEIGHT - SLAB_THICKNESS} layoutVersion={layoutVersion} />
+
+        <SpreadDriver gapRef={gapRef} target={walking ? 0 : spreadTarget} snap={walking} />
+        <CameraRig apiRef={cameraRef} paused={walking} refitKey={spreadTarget} box={houseBox} />
 
         <OrbitControls
           makeDefault
@@ -692,24 +739,13 @@ export default function HouseViewer() {
         </div>
       )}
 
-      {levels > 1 && !walking && (
-        <div style={{ position: 'absolute', top: 12, left: 'calc(12px + var(--safe-left))', zIndex: 10, display: 'flex', alignItems: 'center', gap: 4, background: color.bg, border: `1.5px solid ${color.text}`, borderRadius: radius.pill, padding: 3 }}>
-          <span style={{ fontSize: 11, color: color.muted, padding: '0 6px' }}>Show</span>
-          {[null, ...Array.from({ length: levels }, (_, level) => level)].map((level) => {
-            const active = level === null ? viewUpTo === null : shownTop === level && viewUpTo !== null
-            return (
-              <button
-                key={level ?? 'all'}
-                className="pixel-btn"
-                aria-pressed={active}
-                title={level === null ? 'Show every floor' : `Show floors up to the ${levelName(level).toLowerCase()}, so you can see into the ones below`}
-                onClick={() => setViewUpTo(level)}
-                style={{ padding: '4px 10px', borderRadius: radius.pill, border: 'none', background: active ? color.brand : 'transparent', color: active ? '#fff' : color.text, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}
-              >
-                {level === null ? 'All' : levelName(level)}
-              </button>
-            )
-          })}
+      {!walking && rooms.length > 0 && (
+        // (wraps, so on a narrow screen Views drops under the floor controls rather than over them; empty gaps let drags through to the 3D view)
+        <div style={{ position: 'absolute', top: 12, left: 'calc(12px + var(--safe-left))', right: 'calc(12px + var(--safe-right))', zIndex: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+          {levels > 1 && (
+            <FloorControls levels={levels} viewUpTo={viewUpTo} onViewUpTo={setViewUpTo} only={only} onOnly={setOnlyThis} spread={spread} onSpread={setSpread} canSpread={shown > 1} unit={unit} color={color} />
+          )}
+          <ViewsControl cameraRef={cameraRef} house={houseBox} room={roomToLookAt} scope={viewsScopeKey} color={color} />
         </div>
       )}
 

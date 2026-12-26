@@ -38,6 +38,14 @@ describe('roofHiddenBy', () => {
     expect(roofHiddenBy({ mode: 'terrace', lowered: false, someFloors: true })).toBe('floors')
     expect(roofHiddenBy({ mode: 'terrace', lowered: true, someFloors: true })).toBe('lowered')
   })
+
+  it('also steps aside while the floors are spread apart, after the other two reasons', () => {
+    expect(roofHiddenBy({ mode: 'roof', lowered: false, someFloors: false, spread: true })).toBe('spread')
+    expect(roofHiddenBy({ mode: 'terrace', lowered: false, someFloors: true, spread: true })).toBe('floors')
+    expect(roofHiddenBy({ mode: 'terrace', lowered: true, someFloors: false, spread: true })).toBe('lowered')
+    expect(roofHiddenBy({ mode: 'off', lowered: false, someFloors: false, spread: true })).toBeNull()
+    expect(roofHiddenBy({ mode: 'roof', lowered: false, someFloors: false })).toBeNull() // (spread is optional)
+  })
 })
 
 describe('roofNote', () => {
@@ -46,6 +54,8 @@ describe('roofNote', () => {
     expect(roofNote('lowered')).toMatch(/Slide Walls to the right/)
     expect(roofNote('floors')).toMatch(/only some floors/)
     expect(roofNote('floors')).toMatch(/Choose All/)
+    expect(roofNote('spread')).toMatch(/spread apart/)
+    expect(roofNote('spread')).toMatch(/Together/)
   })
 
   it('says nothing when the roof is showing or off', () => {

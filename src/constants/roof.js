@@ -27,20 +27,23 @@ export const ROOF_COLORS = {
   parapet: '#e8e2d8', // when a room has no wall colour to match
 }
 
-// The roof can be hidden for two reasons, both of which are ways of looking into the house, so the roof gets out of the way by
+// The roof can be hidden for three reasons, all of which are ways of looking into the house, so the roof gets out of the way by
 // itself: the walls are lowered (the dollhouse cut), or only some of the floors are shown (their floors above are gone, and
-// so is the point of a roof on top of the shown ones). Returns which one, or null when nothing hides it.
-// (Walking through the house is not one: it keeps its ceilings.)
-export function roofHiddenBy({ mode, lowered, someFloors }) {
+// so is the point of a roof on top of the shown ones), or the floors are spread apart (the roof would be left hanging where
+// the top floor used to be). Returns which one, or null when nothing hides it.
+// (Walking through the house is not one: it keeps its ceilings, and always sees the house with its floors together.)
+export function roofHiddenBy({ mode, lowered, someFloors, spread = false }) {
   if (mode === 'off') return null
   if (lowered) return 'lowered'
   if (someFloors) return 'floors'
+  if (spread) return 'spread'
   return null
 }
 
 const NOTES = {
   lowered: 'The roof is hidden while the walls are lowered. Slide Walls to the right to see it.',
   floors: 'The roof is hidden while only some floors are shown. Choose All to see it.',
+  spread: 'The roof is hidden while the floors are spread apart. Slide Spread back to Together to see it.',
 }
 
 // the words under the Roof control when it is on but not showing (null when it is showing, or off)
