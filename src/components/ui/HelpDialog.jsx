@@ -133,6 +133,10 @@ function HelpContent({ onClose, color }) {
         >
           Show the tour again
         </button>
+        {/* a plain page that explains HomeVision with no scripts: in a new tab so the plan on screen stays as it is */}
+        <a href="/how-it-works/" target="_blank" rel="noopener" style={{ ...link, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+          How HomeVision works (new tab)
+        </a>
       </div>
     </Modal>
   )

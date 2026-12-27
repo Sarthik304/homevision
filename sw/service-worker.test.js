@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { PUBLIC_FILES, renderServiceWorker } from '../scripts/serviceWorkerPlugin'
+import { PUBLIC_FILES, STATIC_PAGES, renderServiceWorker } from '../scripts/serviceWorkerPlugin'
 
 const ORIGIN = 'https://app.test'
 const template = readFileSync(new URL('./service-worker.template.js', import.meta.url), 'utf8')
@@ -69,12 +69,12 @@ const textOf = (response) => response.text()
 
 describe('install', () => {
   it('saves the page and every built file, then takes over at once', async () => {
-    Object.assign(network, { '/': page('index'), '/assets/app-1.js': page('js'), '/assets/app-1.css': page('css'), '/manifest.webmanifest': page('m'), ...Object.fromEntries(PUBLIC_FILES.map((file) => [`/${file}`, page(file)])) })
+    Object.assign(network, { '/': page('index'), '/how-it-works/': page('how'), '/assets/app-1.js': page('js'), '/assets/app-1.css': page('css'), '/manifest.webmanifest': page('m'), ...Object.fromEntries(PUBLIC_FILES.map((file) => [`/${file}`, page(file)])) })
     const caches = fakeCaches()
     const { self, settle } = loadWorker(caches)
     await settle('install')
     const saved = [...caches.stores.values()][0]
-    expect([...saved.keys()].sort()).toEqual(['/', '/assets/app-1.css', '/assets/app-1.js', ...PUBLIC_FILES.map((file) => `/${file}`)].map(abs).sort())
+    expect([...saved.keys()].sort()).toEqual(['/', ...STATIC_PAGES, '/assets/app-1.css', '/assets/app-1.js', ...PUBLIC_FILES.map((file) => `/${file}`)].map(abs).sort())
     expect(self.skipWaiting).toHaveBeenCalled()
   })
 
@@ -154,6 +154,60 @@ describe('fetch: the page', () => {
     const { settle, request } = loadWorker(fakeCaches())
     const response = await settle('fetch', { request: request('/', { mode: 'navigate' }) })
     expect(response.type).toBe('error')
+  })
+})
+
+describe('fetch: the plain "How it works" page', () => {
+  const visit = (worker, path) => worker.settle('fetch', { request: worker.request(path, { mode: 'navigate' }) })
+
+  it('comes from the network when online, and is saved under its own address without touching the editor\'s copy', async () => {
+    Object.assign(network, { '/': page('editor'), '/how-it-works/': page('how it works') })
+    const caches = fakeCaches()
+    const worker = loadWorker(caches)
+    expect(await textOf(await visit(worker, '/'))).toBe('editor')
+    expect(await textOf(await visit(worker, '/how-it-works/'))).toBe('how it works')
+    const saved = [...caches.stores.values()][0]
+    expect(await textOf(saved.get(abs('/how-it-works/')))).toBe('how it works')
+    expect(await textOf(saved.get(abs('/')))).toBe('editor') // (it used to be overwritten by whatever page was opened last)
+  })
+
+  it('is its own saved copy offline, never the editor, with or without the closing slash', async () => {
+    Object.assign(network, { '/': page('editor'), '/how-it-works/': page('how it works') })
+    const worker = loadWorker(fakeCaches())
+    await visit(worker, '/').then(textOf)
+    await visit(worker, '/how-it-works/').then(textOf)
+    online = false
+    expect(await textOf(await visit(worker, '/how-it-works/'))).toBe('how it works')
+    expect(await textOf(await visit(worker, '/how-it-works'))).toBe('how it works')
+    expect(await textOf(await visit(worker, '/how-it-works/index.html'))).toBe('how it works')
+    expect(await textOf(await visit(worker, '/'))).toBe('editor') // and the editor is still the editor
+  })
+
+  it('is a plain network error offline when it was never saved, not the editor\'s page', async () => {
+    network['/'] = page('editor')
+    const worker = loadWorker(fakeCaches())
+    await visit(worker, '/').then(textOf)
+    online = false
+    expect((await visit(worker, '/how-it-works/')).type).toBe('error')
+  })
+
+  it('is saved when the worker installs, so it opens offline after one visit to the app', async () => {
+    Object.assign(network, { '/': page('editor'), '/how-it-works/': page('how it works') })
+    const caches = fakeCaches()
+    const worker = loadWorker(caches)
+    await worker.settle('install')
+    online = false
+    expect(await textOf(await visit(worker, '/how-it-works/'))).toBe('how it works')
+  })
+
+  it.each(['/robots.txt', '/sitemap.xml', '/og-image.png'])('leaves %s opened as a page to the network, and does not replace the editor\'s saved copy', async (path) => {
+    network['/'] = page('editor')
+    network[path] = page('a file')
+    const caches = fakeCaches()
+    const worker = loadWorker(caches)
+    await visit(worker, '/').then(textOf)
+    expect(await visit(worker, path)).toBeUndefined()
+    expect(await textOf([...caches.stores.values()][0].get(abs('/')))).toBe('editor')
   })
 })
 

@@ -1,0 +1,404 @@
+/* The "How it works" page. Plain CSS, no scripts: it reads at any width from 320 px up, in the light or the dark colours the
+   visitor's device asks for. The colours are the app's own (src/theme.js); the font is Noto Sans where the device has it, and
+   the device's usual font otherwise (the app's copy of the font is a hashed build file, so a plain page cannot link to it). */
+:root {
+  --bg: #ffffff;
+  --surface: #f5f5f5;
+  --border: #dfdfdf;
+  --text: #111111;
+  --muted: #6b6b6b;
+  --brand: #0058a3;
+  --on-brand: #ffffff;
+  --brand-tint: #f0f5fa;
+  --accent: #ffdb00;
+  --paper: #fafafa;
+  --wall: #333333;
+  --pad-left: max(16px, env(safe-area-inset-left, 0px));
+  --pad-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1f;
+    --surface: #26262b;
+    --border: #33333a;
+    --text: #f2f2f2;
+    --muted: #9a9aa2;
+    --brand: #4c9ae8;
+    --on-brand: #0b1520;
+    --brand-tint: #1e2a38;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding-left: var(--pad-left);
+  padding-right: var(--pad-right);
+}
+
+a {
+  color: var(--brand);
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+
+/* the first thing a keyboard visitor reaches: hidden until it has the focus */
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -80px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
+  border-radius: 4px;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+/* ---- the bar across the top */
+.bar {
+  border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.brand img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+/* ---- buttons: always at least 44 px tall */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.bar .button {
+  padding: 0 14px;
+}
+
+.button:hover {
+  filter: brightness(1.1);
+}
+
+.button.big {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.125rem;
+}
+
+/* ---- the page */
+section {
+  padding: 40px 0;
+}
+
+section + section {
+  border-top: 1px solid var(--border);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 6vw + 0.5rem, 3.25rem);
+  font-weight: 800;
+  max-width: 20ch;
+}
+
+h2 {
+  font-size: clamp(1.5rem, 3vw + 0.75rem, 2rem);
+}
+
+h3 {
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 1em;
+  max-width: 44rem;
+}
+
+.hero {
+  padding-top: 48px;
+  padding-bottom: 48px;
+  background: var(--brand-tint);
+}
+
+.promise {
+  font-size: clamp(1.125rem, 1.5vw + 0.8rem, 1.4rem);
+  max-width: 34rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* ---- three steps */
+.steps {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding: 20px 20px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #111111;
+  font-weight: 800;
+}
+
+/* ---- the ready-made homes */
+.homes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  margin-bottom: 12px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.plan .room {
+  stroke: var(--wall);
+  stroke-width: 0.35;
+  stroke-linejoin: round;
+}
+
+.plan .plot {
+  stroke: var(--wall);
+  stroke-width: 0.8;
+}
+
+.facts {
+  margin: 0 0 8px;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.room-names {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---- questions */
+details {
+  margin: 0 0 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::after {
+  content: '+';
+  flex: none;
+  color: var(--brand);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+details[open] > summary::after {
+  content: '\2212';
+}
+
+.answer {
+  padding: 0 16px 8px;
+}
+
+.end {
+  margin-top: 24px;
+}
+
+footer {
+  padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+footer p {
+  margin-bottom: 4px;
+}
+
+footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* ---- wider screens */
+@media (min-width: 34rem) {
+  .homes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 62rem) {
+  .homes {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (min-width: 48rem) {
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  section {
+    padding: 56px 0;
+  }
+}
+
+/* a phone held sideways is short: keep the top of the page compact */
+@media (max-height: 500px) {
+  .hero {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
+  section {
+    padding: 28px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: filter 0.15s;
+  }
+}

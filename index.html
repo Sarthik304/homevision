@@ -13,6 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HomeVision</title>
     <meta name="description" content="Design your floor plan in 2D, then walk through the same house in 3D. Free, in your browser, works offline." />
+    <link rel="canonical" href="https://homevision-beta.vercel.app/" />
     <!-- what a shared link looks like in chat apps and social posts -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="HomeVision" />
@@ -22,9 +23,32 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- tells a search engine what this is: the app itself, free, on the web (not run as code, so the script rule is untouched) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "HomeVision",
+        "url": "https://homevision-beta.vercel.app/",
+        "description": "Design your floor plan in 2D, then walk through the same house in 3D. Free, in your browser, works offline.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "Needs JavaScript and a recent web browser",
+        "image": "https://homevision-beta.vercel.app/og-image.png",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="margin: 0; padding: 16px; font: 16px/1.5 sans-serif">
+        HomeVision is a floor plan designer that runs in your browser: draw your home in 2D, then walk through the same house in 3D.
+        It needs JavaScript, which is switched off here. <a href="/how-it-works/">Read how it works</a> (this page needs no JavaScript).
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

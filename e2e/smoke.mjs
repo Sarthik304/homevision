@@ -1569,6 +1569,36 @@ await step('the service worker registers and the app reloads with no network', a
   return registered && loaded
 })
 
+// ---- the public How it works page: a plain page of its own, with and without a network, and never the editor's page
+await step('the How it works page, robots.txt and sitemap.xml open as themselves, the page also with no network, and the editor is still the editor after', async () => {
+  const other = await context.newPage() // (a tab of its own: the plan open in the main one is not touched)
+  const kept = await page.evaluate(() => localStorage.getItem('homevision:autosave'))
+  try {
+    const here = (path) => new URL(path, BASE).href
+    const read = async () => other.evaluate(() => ({ h1: document.querySelectorAll('h1').length, homes: document.querySelectorAll('.home').length, canvas: document.querySelectorAll('canvas').length, open: document.querySelector('a.button')?.getAttribute('href') ?? null, text: document.body.innerText.slice(0, 400) }))
+    await other.goto(here('how-it-works/')); await other.waitForTimeout(800)
+    const online = await read()
+    await other.goto(here('robots.txt')); const robots = (await read()).text
+    await other.goto(here('sitemap.xml')); const sitemap = await other.content()
+    await other.goto(here('how-it-works/')); await other.waitForTimeout(500) // (the page is saved under its own address now)
+    await context.setOffline(true)
+    await other.goto(here('how-it-works/')); await other.waitForTimeout(800)
+    const offline = await read()
+    await other.goto(here('')); await other.waitForTimeout(3000)
+    const editor = await read()
+    const pageOk = online.h1 === 1 && online.homes > 0 && online.canvas === 0 && online.open === '/'
+    const filesOk = /Sitemap:.*\/sitemap\.xml/.test(robots) && sitemap.includes('/how-it-works/')
+    const offlineOk = offline.h1 === 1 && offline.homes === online.homes && offline.canvas === 0
+    const editorOk = editor.canvas > 0 && editor.homes === 0 && editor.open === null
+    if (!(pageOk && filesOk && offlineOk && editorOk)) throw new Error(JSON.stringify({ pageOk, filesOk, offlineOk, editorOk, online, offline, editor, robots: robots.slice(0, 60) }))
+    return `${online.homes} ready-made homes, the same with no network; the editor still opens as the editor`
+  } finally {
+    await context.setOffline(false)
+    await other.close()
+    if (kept !== (await page.evaluate(() => localStorage.getItem('homevision:autosave')))) await page.evaluate((value) => (value === null ? localStorage.removeItem('homevision:autosave') : localStorage.setItem('homevision:autosave', value)), kept)
+  }
+})
+
 // ---- phone
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 await phone.route('**/env/*.hdr', (r) => r.abort())
