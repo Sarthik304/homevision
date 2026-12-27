@@ -8,7 +8,7 @@ const BASE = process.env.E2E_URL ?? 'http://localhost:4173/'
 const results = []
 const errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
-const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 160)) } }
+const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 400)) } }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1350px, below that it folds into a menu)
@@ -1040,7 +1040,9 @@ await step('the plan downloads as an SVG drawing: well-formed, drawn to scale wi
       await p.getByRole('button', { name: 'Share', exact: true }).click()
       const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as a drawing (SVG)' }).click()])
       const text = readFileSync(await download.path(), 'utf8')
-      const saved = await p.getByText(/^Saved as .*\.svg\.$/).count()
+      const toast = p.getByText(/^Saved as .*\.svg\.$/)
+      await toast.first().waitFor({ timeout: 4000 }).catch(() => {}) // (the message can come a moment after the file)
+      const saved = await toast.count()
       await p.getByRole('button', { name: 'Close' }).click()
       await p.waitForTimeout(400)
       return { text, name: download.suggestedFilename(), saved }
