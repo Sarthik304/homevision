@@ -16,7 +16,7 @@ export default function useDeleteSelectionShortcut() {
       if (isDialogOpen()) return
 
       const store = useHouseStore.getState()
-      const target = getDeletionTarget({ ...store, selectedColumnId: useColumnStore.getState().selectedColumnId })
+      const target = getDeletionTarget({ ...store, selectedColumnId: useColumnStore.getState().selectedColumnId, selectedBeamId: useColumnStore.getState().selectedBeamId })
       if (!target) return
 
       e.preventDefault() // some browsers treat Backspace as "go back"

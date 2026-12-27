@@ -8,7 +8,12 @@ const WALL_NAMES = { top: 'top', bottom: 'bottom', left: 'left', right: 'right',
 
 // -> { kind, message, ... } describing the deletion and the confirmation to show, or null if nothing is selected
 export function getDeletionTarget(state) {
-  const { rooms, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, selectedColumnId = null } = state
+  const { rooms, selectedRoomId, selectedRoomIds, selectedInteriorWallId, selectedBoundaryWallKey, selectedFurnitureId, selectedColumnId = null, selectedBeamId = null } = state
+
+  if (selectedBeamId) {
+    const room = rooms.find((r) => (r.beams ?? []).some((b) => b.id === selectedBeamId))
+    if (room) return { kind: 'beam', roomId: room.id, beamId: selectedBeamId, message: `Delete this beam from "${room.name}"? This can't be undone.` }
+  }
 
   if (selectedColumnId) {
     const room = rooms.find((r) => (r.columns ?? []).some((c) => c.id === selectedColumnId))

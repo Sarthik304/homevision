@@ -16,7 +16,7 @@ import { footprint } from './clearance'
 import { nextId } from './id'
 import { isPlainRect } from './roomAdjacency'
 import { stairSize } from './stairs'
-import { columnSize, holdColumn } from './structure'
+import { MAX_BEAMS, MIN_BEAM_LENGTH, beamLength, columnSize, holdBeam, holdColumn } from './structure'
 import { roundDisplayLength } from './units'
 import { openingRange } from './wallPlan2d'
 
@@ -341,6 +341,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   const shiftedStairs = (room) => (room.stairs ?? []).map((s) => ({ ...s, x: round(s.x + moved(room).dx), y: round(s.y + moved(room).dy) }))
 
   const shiftedColumns = (room) => (room.columns ?? []).map((c) => ({ ...c, x: round(c.x + moved(room).dx), y: round(c.y + moved(room).dy) }))
+  const shiftedBeams = (room) => (room.beams ?? []).map((beam) => ({ ...beam, x1: round(beam.x1 + moved(room).dx), y1: round(beam.y1 + moved(room).dy), x2: round(beam.x2 + moved(room).dx), y2: round(beam.y2 + moved(room).dy) }))
   const merged = {
     ...a,
     ...joined,
@@ -361,6 +362,10 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   const columns = withDistinctIds([...shiftedColumns(a), ...shiftedColumns(b)])
   if (columns.length > 0) merged.columns = columns
   else delete merged.columns
+  // beams go with their rooms too (a joined room holds no more than a room can: the ones over are left out, and the person is told)
+  const allBeams = withDistinctIds([...shiftedBeams(a), ...shiftedBeams(b)])
+  if (allBeams.length > 0) merged.beams = allBeams.slice(0, MAX_BEAMS)
+  else delete merged.beams
   if (!isL) {
     delete merged.notchWidth
     delete merged.notchHeight
@@ -368,7 +373,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   }
 
   const next = rooms.filter((r) => r.id !== b.id).map((r) => (r.id === a.id ? merged : r))
-  return { ok: true, rooms: next, room: merged, firstName: a.name, secondName: b.name, removedItems: removed.size, mixedWalls: [...new Set(mixedWalls)], lostLoadBearing: loadBearingLostIn([a, b], edges) }
+  return { ok: true, rooms: next, room: merged, firstName: a.name, secondName: b.name, removedItems: removed.size, mixedWalls: [...new Set(mixedWalls)], lostLoadBearing: loadBearingLostIn([a, b], edges), lostBeams: Math.max(0, allBeams.length - MAX_BEAMS) }
 }
 
 // The walls marked load-bearing that the two rooms lose by being joined: each one's name ('the top wall of "Kitchen"') for a wall of either room
@@ -401,6 +406,7 @@ export function joinMessage(result) {
   if (n === 1) parts.push('A doorway, window or picture on the wall between them was taken out.')
   else if (n > 1) parts.push(`${n} doorways, windows or pictures on the wall between them were taken out.`)
   if (result.lostLoadBearing?.length > 0) parts.push(`${result.lostLoadBearing.length === 1 ? 'A wall' : 'Walls'} marked load-bearing went with it (${result.lostLoadBearing.join(' and ')}): check with your architect.`)
+  if (result.lostBeams > 0) parts.push(`A room holds no more than ${MAX_BEAMS} beams, so ${result.lostBeams === 1 ? 'one beam was' : `${result.lostBeams} beams were`} left out.`)
   const walls = result.mixedWalls
   if (walls.length > 0) parts.push(`Check the ${walls.join(' and ')} ${walls.length === 1 ? 'wall' : 'walls'}: the two rooms did not agree, so ${walls.length === 1 ? 'it is' : 'they are'} on.`)
   return parts.join(' ')
@@ -536,6 +542,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       interiorWalls: [],
       furniture: [],
       columns: [], // (each column goes to the room it stands in, below)
+      beams: [], // (and each beam, cut in two when it crosses the new wall)
       ...(room.stairs !== undefined ? { stairs: [] } : {}),
     }
     if (Object.keys(heights).length > 0) half.wallHeights = heights
@@ -594,6 +601,30 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
   })
   halves.forEach((half) => {
     if (half.columns.length === 0) delete half.columns
+  })
+
+  // beams: one that lies on a side of the new wall goes to that room; one that crosses it is cut in two at the wall, a piece in each room (a piece
+  // too short to be a beam is left out). `from` and `to` are the beam's two ends along the wall's own direction, `fromOther` and `toOther` across it.
+  const [from, to] = along === 'x' ? ['x1', 'x2'] : ['y1', 'y2']
+  const [fromOther, toOther] = along === 'x' ? ['y1', 'y2'] : ['x1', 'x2']
+  ;(room.beams ?? []).forEach((beam) => {
+    const { side, onTheLine } = sideOf([Math.min(beam[from], beam[to]), Math.max(beam[from], beam[to])], cut)
+    const pieces = [[side, beam]]
+    if (onTheLine) {
+      // where the beam meets the new wall, across the room, and the piece of the beam on each side of it
+      const meets = beam[fromOther] + ((cut - beam[from]) / (beam[to] - beam[from])) * (beam[toOther] - beam[fromOther])
+      const startsFirst = beam[from] <= cut // (its first end is in the top or left room)
+      const nearStart = startsFirst ? { ...beam, [to]: cut, [toOther]: meets } : { ...beam, [from]: cut, [fromOther]: meets }
+      const nearEnd = startsFirst ? { ...beam, [from]: cut, [fromOther]: meets } : { ...beam, [to]: cut, [toOther]: meets }
+      pieces.splice(0, 1, [0, nearStart], [1, nearEnd])
+    }
+    pieces.forEach(([half, piece], i) => {
+      const placed = holdBeam(halves[half], { ...piece, id: i === 0 ? piece.id : newId(), [from]: round(piece[from] - origin[half]), [to]: round(piece[to] - origin[half]) })
+      if (beamLength(placed) >= MIN_BEAM_LENGTH - 1e-9) halves[half].beams.push(placed)
+    })
+  })
+  halves.forEach((half) => {
+    if (half.beams.length === 0) delete half.beams
   })
 
   const next = rooms.flatMap((r) => (r.id === room.id ? halves : [r]))

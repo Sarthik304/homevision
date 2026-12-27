@@ -5,14 +5,26 @@ import { radius } from '../../theme'
 import { getWallKeys } from '../../constants/lshape'
 import { boundaryWallName } from '../../utils/wallHeight'
 import {
+  BEAM_PRESETS,
   COLUMN_PRESETS,
   LOAD_BEARING_LABEL,
   LOAD_BEARING_NOTE,
+  MAX_BEAMS,
+  MAX_BEAM_DEPTH,
+  MAX_BEAM_WIDTH,
   MAX_COLUMNS,
   MAX_COLUMN_SIZE,
+  MIN_BEAM_DEPTH,
+  MIN_BEAM_WIDTH,
   MIN_COLUMN_SIZE,
   SHORT_LOAD_BEARING_NOTE,
+  beamDepth,
+  beamLength,
+  beamPresetLabel,
+  beamSectionText,
+  beamWidth,
   columnSize,
+  isBeamPreset,
   isBoundaryLoadBearing,
   isRoundColumn,
   markedWalls,
@@ -20,7 +32,9 @@ import {
   sameSize,
   sharedNote,
   sizeText,
+  tooShortBeamText,
 } from '../../utils/structure'
+import { formatLength } from '../../utils/units'
 import DimensionInput from './DimensionInput'
 import { PositionGrid } from './PositionFields'
 import { choiceButtonStyle } from './uiStyles'
@@ -170,22 +184,105 @@ function ColumnCard({ room, column, number, selected, unit, color, fieldLabel, i
   )
 }
 
-// The room's "Structure" part: columns (add one, pick it, size it, say where it stands, copy it, delete it) and a line about the walls marked
-// load-bearing. Everything is kept with the room, so it goes wherever the plan goes.
+// one beam: a line to pick it by, and, while it is picked, its section and where it starts and ends
+function BeamCard({ room, beam, number, selected, unit, color, fieldLabel, inputStyle, onSelect, onChange, onCopy, onDelete }) {
+  const name = `Beam ${number}`
+  const width = beamWidth(beam)
+  const depth = beamDepth(beam)
+  const section = beamSectionText(width, depth, unit)
+  const sizeInput = { ...inputStyle, flex: 1, minWidth: 0, padding: '6px 8px', fontSize: 12 }
+  return (
+    <div data-roomy data-beam={beam.id} style={cardStyle(color, selected)}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`${name}, ${section}, ${formatLength(beamLength(beam), unit)} long${selected ? ', picked' : ': pick it'}`} style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', color: selected ? color.brand : color.text, cursor: 'pointer', fontSize: 12, fontWeight: selected ? 700 : 500, padding: '4px 2px' }}>
+          {name} · {section} · {formatLength(beamLength(beam), unit)} long
+        </button>
+        <button type="button" onClick={onCopy} aria-label={`Copy ${name}`} title="Copy this beam" style={smallButton(color)}>
+          Copy
+        </button>
+        <button type="button" onClick={onDelete} aria-label={`Delete ${name}`} title="Delete this beam" style={smallButton(color, { color: color.danger })}>
+          Delete
+        </button>
+      </div>
+
+      {selected && (
+        <>
+          <div role="group" aria-label={`${name}: usual sizes`} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+            {BEAM_PRESETS.map((preset) => {
+              const active = isBeamPreset(beam, preset)
+              return (
+                <button key={preset.key} type="button" className="pixel-btn" aria-pressed={active} title="Width × depth" onClick={() => onChange({ width: preset.width, depth: preset.depth })} style={{ ...choiceButtonStyle(color, active, '6px 2px'), fontSize: 11 }}>
+                  {beamPresetLabel(preset, unit)}
+                </button>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div>
+              <label style={fieldLabel}>Width ({unit})</label>
+              <DimensionInput label={`${name}: exact width in ${unit}`} valueMeters={width} unit={unit} min={MIN_BEAM_WIDTH} max={MAX_BEAM_WIDTH} step={unit === 'm' ? 0.01 : 0.25} decimals={2} onCommit={(meters) => onChange({ width: meters })} style={sizeInput} />
+            </div>
+            <div>
+              <label style={fieldLabel}>Depth ({unit})</label>
+              <DimensionInput label={`${name}: exact depth in ${unit}`} valueMeters={depth} unit={unit} min={MIN_BEAM_DEPTH} max={MAX_BEAM_DEPTH} step={unit === 'm' ? 0.01 : 0.25} decimals={2} onCommit={(meters) => onChange({ depth: meters })} style={sizeInput} />
+            </div>
+          </div>
+
+          <div style={{ fontSize: 12, color: color.muted }}>Starts at</div>
+          <PositionGrid
+            fields={[
+              { key: 'x1', label: 'From left wall', aria: `${name}: start, distance from the left wall`, value: beam.x1, min: 0, max: room.width },
+              { key: 'y1', label: 'From top wall', aria: `${name}: start, distance from the top wall`, value: beam.y1, min: 0, max: room.height },
+            ]}
+            unit={unit}
+            disabled={false}
+            onCommit={(key, meters) => onChange({ [key]: meters })}
+            color={color}
+            fieldLabel={fieldLabel}
+            inputStyle={inputStyle}
+          />
+          <div style={{ fontSize: 12, color: color.muted }}>Ends at</div>
+          <PositionGrid
+            fields={[
+              { key: 'x2', label: 'From left wall', aria: `${name}: end, distance from the left wall`, value: beam.x2, min: 0, max: room.width },
+              { key: 'y2', label: 'From top wall', aria: `${name}: end, distance from the top wall`, value: beam.y2, min: 0, max: room.height },
+            ]}
+            unit={unit}
+            disabled={false}
+            onCommit={(key, meters) => onChange({ [key]: meters })}
+            color={color}
+            fieldLabel={fieldLabel}
+            inputStyle={inputStyle}
+          />
+          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>Width across, depth down from the ceiling. Both ends are measured to the middle of the beam and kept inside the room.</div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// The room's "Structure" part: columns and beams (add one, pick it, size it, say where it stands or runs, copy it, delete it) and a line about the walls
+// marked load-bearing. Everything is kept with the room, so it goes wherever the plan goes.
 export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secondaryButton }) {
   const selectedColumnId = useColumnStore((s) => s.selectedColumnId)
+  const selectedBeamId = useColumnStore((s) => s.selectedBeamId)
   const select = useColumnStore((s) => s.selectColumn)
+  const selectBeam = useColumnStore((s) => s.selectBeam)
   const [message, setMessage] = useState('')
   const columns = room.columns ?? []
+  const beams = room.beams ?? []
   const full = columns.length >= MAX_COLUMNS
+  const beamsFull = beams.length >= MAX_BEAMS
   const marked = markedWalls(room)
   const store = () => useHouseStore.getState()
+  const roomNow = () => store().rooms.find((r) => r.id === room.id)
 
   const add = () => {
     const id = store().addColumn(room.id)
     if (id) {
       select(id)
-      setMessage(`Column ${(store().rooms.find((r) => r.id === room.id)?.columns ?? []).length} added and picked. Drag it on the plan, or type where it stands.`)
+      setMessage(`Column ${(roomNow()?.columns ?? []).length} added and picked. Drag it on the plan, or type where it stands.`)
     }
   }
   const copy = (column, number) => {
@@ -201,10 +298,34 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
     setMessage(`Column ${number} deleted.`)
   }
 
+  const addBeam = () => {
+    const id = store().addBeam(room.id)
+    if (id) {
+      selectBeam(id)
+      setMessage(`Beam ${(roomNow()?.beams ?? []).length} added across the room and picked. Type where it starts and ends, or pick another size.`)
+    }
+  }
+  const copyBeam = (beam, number) => {
+    const id = store().duplicateBeam(room.id, beam.id)
+    if (id) {
+      selectBeam(id)
+      setMessage(`Beam ${number} copied.`)
+    }
+  }
+  const removeBeam = (beam, number) => {
+    store().removeBeam(room.id, beam.id)
+    if (selectedBeamId === beam.id) selectBeam(null)
+    setMessage(`Beam ${number} deleted.`)
+  }
+  const changeBeam = (beam, patch) => {
+    if (store().updateBeam(room.id, beam.id, patch)) setMessage('')
+    else setMessage(tooShortBeamText(unit))
+  }
+
   return (
     <div data-room-structure style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-        A column is a post that holds up the floor above. It is drawn on the plan and built in 3D up to the ceiling. To note that a wall holds the building up, tick “{LOAD_BEARING_LABEL}” on the wall.
+        A column is a post that holds up the floor above. It is drawn on the plan and built in 3D up to the ceiling. A beam is a bar under the ceiling between two points in the room: it is drawn dashed on the plan (it is above you) and built in 3D just under the ceiling. To note that a wall holds the building up, tick “{LOAD_BEARING_LABEL}” on the wall.
       </div>
 
       <button type="button" className="pixel-btn" data-roomy disabled={full} onClick={add} style={{ ...secondaryButton, ...(full ? { opacity: 0.5, cursor: 'default' } : null) }}>
@@ -227,6 +348,29 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
           onChange={(patch) => store().updateColumn(room.id, column.id, patch)}
           onCopy={() => copy(column, index + 1)}
           onDelete={() => remove(column, index + 1)}
+        />
+      ))}
+
+      <button type="button" className="pixel-btn" data-roomy disabled={beamsFull} onClick={addBeam} style={{ ...secondaryButton, ...(beamsFull ? { opacity: 0.5, cursor: 'default' } : null) }}>
+        + Add a beam
+      </button>
+      {beamsFull && <div style={{ fontSize: 11, color: color.muted }}>This room has {MAX_BEAMS} beams, the most one room can hold.</div>}
+
+      {beams.map((beam, index) => (
+        <BeamCard
+          key={beam.id}
+          room={room}
+          beam={beam}
+          number={index + 1}
+          selected={selectedBeamId === beam.id}
+          unit={unit}
+          color={color}
+          fieldLabel={fieldLabel}
+          inputStyle={inputStyle}
+          onSelect={() => selectBeam(selectedBeamId === beam.id ? null : beam.id)}
+          onChange={(patch) => changeBeam(beam, patch)}
+          onCopy={() => copyBeam(beam, index + 1)}
+          onDelete={() => removeBeam(beam, index + 1)}
         />
       ))}
 

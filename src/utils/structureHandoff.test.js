@@ -79,8 +79,8 @@ describe('the measuring checklist', () => {
     expect(items.find((i) => i.key === 'other:columns').plan).toBe('not on the plan')
   })
 
-  it('says how many columns are on the plan, and that beams are not', () => {
-    expect(measureItems(marked(), 'm').find((i) => i.key === 'other:columns').plan).toBe('2 columns are on the plan (see Structural notes); beams are not on the plan')
+  it('says how many columns are on the plan', () => {
+    expect(measureItems(marked(), 'm').find((i) => i.key === 'other:columns').plan).toBe('2 columns are on the plan (see Structural notes)')
   })
 
   it('writes the plain note under the table of the printed checklist only when something is marked', () => {

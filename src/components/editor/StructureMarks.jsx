@@ -1,10 +1,12 @@
+import { Fragment } from 'react'
 import { Circle, Line, Rect } from 'react-konva'
 import { SCALE } from '../../constants/floorPlan'
-import { columnSize, holdColumn, isRoundColumn, markColour } from '../../utils/structure'
+import { beamColour, beamCorners, beamLength, columnSize, holdColumn, isRoundColumn, markColour } from '../../utils/structure'
 import FurnitureLabel from './FurnitureLabel'
 
-// How the plan shows the structure marks. Both are part of the drawing, not an editing aid, so they are in the saved picture, the printed sheet
-// and the SVG: a column is a solid square or circle, and a wall marked load-bearing is striped in orange with "Load-bearing" beside it.
+// How the plan shows the structure marks. All are part of the drawing, not an editing aid, so they are in the saved picture, the printed sheet
+// and the SVG: a column is a solid square or circle, a wall marked load-bearing is striped in orange with "Load-bearing" beside it, and a beam is a
+// dashed purple band (it is above the floor, so dashed, as the plan shows what hangs overhead) with "Beam" along it.
 
 const SNAP = 0.05 // metres: a dragged column settles on this grid
 const HIT_MOUSE = 8 // how far past a column's edge a mouse can pick it up, in the plan's pixels
@@ -79,5 +81,33 @@ export function RoomColumns({ room, selectedColumnId, color, onSelect, onMove, c
       ...cursor,
     }
     return isRoundColumn(column) ? <Circle key={column.id} radius={side / 2} {...common} /> : <Rect key={column.id} offsetX={side / 2} offsetY={side / 2} width={side} height={side} {...common} />
+  })
+}
+
+// The room's beams, in the room's own pixels (its top-left corner is the origin): each a faint band with a dashed edge, along the line from one end to
+// the other, drawn over everything in the room as the plan draws what is overhead. They take no clicks (listening is off), so what is under them
+// is still what is picked up and dragged; a beam is picked in the Structure card, and the one picked is outlined in the brand colour.
+const BEAM_DASH = [5, 3]
+const BEAM_LABEL_THICKNESS = 12
+const MIN_BEAM_LABEL_ROOM = 44 // a beam shorter than this (in pixels) has no room for the word
+const BEAM_LABEL_LENGTH = 40
+
+export function RoomBeams({ room, selectedBeamId, color }) {
+  const ink = beamColour(color)
+  return (room.beams ?? []).map((beam) => {
+    const points = beamCorners(beam).flatMap((corner) => [corner.x * SCALE, corner.y * SCALE])
+    const selected = beam.id === selectedBeamId
+    const lengthPx = beamLength(beam) * SCALE
+    const angle = (Math.atan2(beam.y2 - beam.y1, beam.x2 - beam.x1) * 180) / Math.PI
+    const upright = angle > 90 || angle <= -90 ? angle + 180 : angle // (the word is never upside down)
+    return (
+      <Fragment key={beam.id}>
+        <Line points={points} closed fill={ink} opacity={0.18} listening={false} name="plan-beam" />
+        <Line points={points} closed stroke={selected ? color.brand : ink} strokeWidth={selected ? 2.2 : 1.3} dash={BEAM_DASH} lineJoin="round" listening={false} name="plan-beam-edge" />
+        {lengthPx >= MIN_BEAM_LABEL_ROOM && (
+          <FurnitureLabel text="Beam" x={((beam.x1 + beam.x2) / 2) * SCALE} y={((beam.y1 + beam.y2) / 2) * SCALE} width={Math.min(BEAM_LABEL_LENGTH, lengthPx - 6)} height={BEAM_LABEL_THICKNESS} rotation={upright} fill={ink} halo={color.bg} />
+        )}
+      </Fragment>
+    )
   })
 }

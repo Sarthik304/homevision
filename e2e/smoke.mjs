@@ -1027,6 +1027,63 @@ await step('structure: a column can be added, sized and drawn on the plan, a wal
     await structureContext.close()
   }
 })
+await step('beams and lowered walls: a lowered wall gets a dotted mark with its height, a beam is added from the Structure card and drawn as a dashed band, both are in the SVG drawing, kept after a reload and gone when taken off', async () => {
+  const beamContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  try {
+    await beamContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await beamContext.route('**/env/*.hdr', (r) => r.abort())
+    const p = await beamContext.newPage() // (a browser of its own: the sample home the other checks use is untouched)
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const kept = async () => { await p.waitForTimeout(1200); return p.evaluate(() => { const plan = JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null'); return (plan?.rooms ?? plan ?? []).find((r) => r.name === 'Living Room') }) }
+    const onPlan = () => p.evaluate(() => {
+      const s = window.Konva.stages[0]; const marks = [...s.find('.low-wall-mark'), ...s.find('.plan-beam'), ...s.find('.plan-beam-edge')]
+      const words = s.find('Text').map((t) => t.text())
+      return { low: s.find('.low-wall-mark').length, beam: s.find('.plan-beam').length, edge: s.find('.plan-beam-edge').length, lowWords: words.filter((w) => /^Low \d/.test(w)).length, beamWords: words.filter((w) => w === 'Beam').length, takesClicks: marks.some((n) => n.listening() || String(n.name()).includes('editing-aid')) }
+    })
+    const openCard = async (name) => { const card = p.getByRole('button', { name, exact: true }); if ((await card.count()) && (await card.getAttribute('aria-expanded')) !== 'true') await card.click(); await p.waitForTimeout(250) }
+    const drawingNow = async () => {
+      await p.getByRole('button', { name: 'Share', exact: true }).click()
+      const [drawing] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as a drawing (SVG)' }).click()])
+      await p.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(400)
+      return readFileSync(await drawing.path(), 'utf8')
+    }
+    const lowestWall = async (button) => { // (the first wall in the list of this room: Half wall to lower it, Full height to put it back)
+      await openCard('Walls of this room')
+      const heights = p.locator('[data-room-wall-heights]')
+      await heights.locator('select').selectOption({ index: 1 })
+      await heights.getByRole('group', { name: /: usual heights$/ }).getByRole('button', { name: button }).click(); await p.waitForTimeout(500)
+    }
+    const svgBefore = await drawingNow()
+    await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
+    const start = await onPlan()
+    await lowestWall(/^Half wall/)
+    const lowered = await onPlan()
+    await openCard('Structure')
+    await p.getByRole('button', { name: '+ Add a beam' }).click(); await p.waitForTimeout(500)
+    const added = await onPlan()
+    await p.getByRole('group', { name: 'Beam 1: usual sizes' }).getByRole('button').nth(1).click(); await p.waitForTimeout(300)
+    const beam = (await kept())?.beams?.[0]
+    const svg = await drawingNow()
+    // it is all kept after a reload, and taking it all off leaves nothing behind in the plan
+    await p.reload(); await p.waitForTimeout(2500)
+    const reloaded = await onPlan()
+    await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
+    await openCard('Structure')
+    await p.getByRole('button', { name: 'Delete Beam 1' }).click(); await p.waitForTimeout(300)
+    await lowestWall('Full height')
+    const cleared = await kept(); const end = await onPlan()
+    const ok = lowered.low > start.low && lowered.lowWords === start.lowWords + 1 && added.beam === start.beam + 1 && added.edge === start.edge + 1 && added.beamWords === start.beamWords + 1
+      && !lowered.takesClicks && !added.takesClicks
+      && beam && ['id', 'x1', 'y1', 'x2', 'y2', 'width', 'depth'].every((k) => beam[k] !== undefined) && beam.width === 0.23 && beam.depth === 0.45
+      && />Beam</.test(svg) && />Low \d[^<]*</.test(svg) && /stroke-dasharray="5 3"/.test(svg) && /stroke-dasharray="2\.5 2\.5"/.test(svg) && !/>Beam</.test(svgBefore)
+      && reloaded.beam === added.beam && reloaded.low === lowered.low
+      && cleared && cleared.beams === undefined && end.beam === start.beam && end.low === start.low && end.lowWords === start.lowWords
+    if (!ok) throw new Error(JSON.stringify({ start, lowered, added, beam, svgBeam: />Beam</.test(svg), svgLow: />Low \d[^<]*</.test(svg), reloaded, cleared: { beams: cleared?.beams, wallHeights: cleared?.wallHeights }, end }))
+    return `a lowered wall (${lowered.low - start.low} dotted pieces) and a 23 × 45 cm beam drawn, in the SVG, kept after a reload and gone when taken off`
+  } finally {
+    await beamContext.close()
+  }
+})
 await step('the plan downloads as an SVG drawing: well-formed, drawn to scale with its units written in it, with each room named, a scale bar and north, and nothing of what is selected in it', async () => {
   const drawingContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {

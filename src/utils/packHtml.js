@@ -213,17 +213,18 @@ function openingsHtml(rooms, unit) {
 </section>`
 }
 
-// the columns and walls marked load-bearing, room by room, with the plain note that they are the person's own marks and not an engineering check;
+// the columns, beams and walls marked load-bearing, room by room, with the plain note that they are the person's own marks and not an engineering check;
 // nothing at all (no page) when nothing is marked
 export function structureHtml(rooms, unit) {
-  const rows = structuralNotes(rooms, unit).flatMap(({ room, floor, columns, walls }) => [
+  const rows = structuralNotes(rooms, unit).flatMap(({ room, floor, columns, beams, walls }) => [
     ...columns.map(({ text }) => `<tr><td>${esc(floor + room.name)}</td><td>Column</td><td>${esc(cap(text))}</td></tr>`),
+    ...beams.map(({ detail }) => `<tr><td>${esc(floor + room.name)}</td><td>Beam</td><td>${esc(cap(detail))}</td></tr>`),
     ...walls.map(({ name }) => `<tr><td>${esc(floor + room.name)}</td><td>Wall marked load-bearing</td><td>${esc(name)}: do not move</td></tr>`),
   ])
   if (rows.length === 0) return ''
   return `<section class="page">
   <h2>Structural notes</h2>
-  <p class="small muted">The columns drawn on the plan, and the walls marked "load-bearing — do not move", room by room. Columns are measured to their middle, from the room's left and top walls.</p>
+  <p class="small muted">The columns and beams drawn on the plan, and the walls marked "load-bearing — do not move", room by room. Columns and beams are measured to their middle, from the room's left and top walls; a beam hangs from the ceiling, its depth down.</p>
   <div class="scroll"><table>
     <thead><tr><th>Room</th><th>What</th><th>Where, and how big</th></tr></thead>
     <tbody>${rows.join('')}</tbody>

@@ -6,7 +6,7 @@ import { clampStair } from './stairs'
 import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/openings'
 import { cleanWallHeight } from './wallHeight'
 import { cleanColourNames } from './paintColours'
-import { cleanColumns, cleanLoadBearing } from './structure'
+import { cleanBeams, cleanColumns, cleanLoadBearing } from './structure'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -155,6 +155,10 @@ function cleanRoom(room) {
   const columns = cleanColumns(room.columns, cleaned)
   if (columns) cleaned.columns = columns
   else delete cleaned.columns
+  // beams: only real ones (both ends numbers, inside the room, long enough, a sane width and depth), none twice, no more than a sensible number
+  const beams = cleanBeams(room.beams, cleaned)
+  if (beams) cleaned.beams = beams
+  else delete cleaned.beams
   // walls marked load-bearing: only this room's own walls (by key), and only `true`
   const marked = cleanLoadBearing(room.loadBearing, wallKeys)
   if (marked) cleaned.loadBearing = marked

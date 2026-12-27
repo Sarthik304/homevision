@@ -13,6 +13,7 @@ import { holdPiece, isFigure, isOutside } from '../../utils/furnitureOutside'
 import usePeopleStore from '../../store/usePeopleStore'
 import FurnitureParts from './FurnitureParts'
 import RoomColumns3D from './RoomColumns3D'
+import RoomBeams3D from './RoomBeams3D'
 import { isBoundaryLoadBearing, isInteriorLoadBearing } from '../../utils/structure'
 import { RoomLightContext } from './roomLightContext'
 import { LIGHT_FITTINGS, hasCeilingLight, lightSpot } from '../../utils/roomLights'
@@ -1177,6 +1178,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
       ))}
 
       <RoomColumns3D room={room} cut={cut} onClick={onClick} />
+      <RoomBeams3D room={room} cut={cut} onClick={onClick} />
 
       {isSelected && (
         <mesh position={[0, wallTopFor(cut) / 2, 0]} raycast={() => null}>

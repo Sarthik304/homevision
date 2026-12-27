@@ -17,7 +17,7 @@ import { DEFAULT_LIGHT_TONE, isLightTone } from '../utils/lighting'
 import { cleanNorth } from '../utils/planKey'
 import { cleanCutHeight } from '../utils/cutaway'
 import { cleanWallHeight, withBoundaryHeight } from '../utils/wallHeight'
-import { MAX_COLUMNS, copyOfColumn, holdColumns, newColumn, patchedColumn, withBoundaryLoadBearing, withInteriorMark, withoutMark } from '../utils/structure'
+import { MAX_BEAMS, MAX_COLUMNS, copyOfBeam, copyOfColumn, holdBeams, holdColumns, newBeam, newColumn, patchedBeam, patchedColumn, withBoundaryLoadBearing, withInteriorMark, withoutMark } from '../utils/structure'
 import { normalizeHex, withNote } from '../utils/paintColours'
 import { blankPlot, cleanPlot, samePlot } from '../utils/plot'
 import { cleanBrief, sameBrief } from '../utils/brief'
@@ -170,10 +170,10 @@ function withoutLock(room) {
   return rest
 }
 
-// a room's outline on a new floor: same place, shape, walls and colours, but empty (and with none of the columns or load-bearing notes
+// a room's outline on a new floor: same place, shape, walls and colours, but empty (and with none of the columns, beams or load-bearing notes
 // of the floor below: those are about that floor)
 function outlineCopy(source, level) {
-  const { columns: _columns, loadBearing: _marked, ...rest } = withoutLock(source) // eslint-disable-line no-unused-vars
+  const { columns: _columns, beams: _beams, loadBearing: _marked, ...rest } = withoutLock(source) // eslint-disable-line no-unused-vars
   return {
     ...rest,
     id: nextId(),
@@ -216,6 +216,7 @@ function copyRoom(source) {
     furniture: fresh(source.furniture),
     ...(source.stairs ? { stairs: fresh(source.stairs) } : {}),
     ...(source.columns ? { columns: fresh(source.columns) } : {}),
+    ...(source.beams ? { beams: fresh(source.beams) } : {}),
   }
 }
 
@@ -576,6 +577,12 @@ const useHouseStore = create((set, get) => ({
         }
         // and its columns must stay inside it
         if (merged.columns?.length && ('width' in updates || 'height' in updates)) merged.columns = holdColumns(merged)
+        // and so must its beams (one squeezed to nothing goes, and the field with them when none is left)
+        if (merged.beams?.length && ('width' in updates || 'height' in updates)) {
+          const beams = holdBeams(merged)
+          if (beams.length > 0) merged.beams = beams
+          else delete merged.beams
+        }
         return merged
       })
       const geometryChanged = ['x', 'y', 'width', 'height', 'notchWidth', 'notchHeight', 'rotation'].some(
@@ -760,6 +767,47 @@ const useHouseStore = create((set, get) => ({
         const { columns: _unused, ...rest } = room // eslint-disable-line no-unused-vars
         const left = (room.columns ?? []).filter((column) => column.id !== columnId)
         return left.length > 0 ? { ...rest, columns: left } : rest
+      }),
+    })),
+
+  // beams, kept with the room they are in (see structure.js). addBeam puts one of `size` ({ width, depth }) across the room and returns its id (null for no
+  // such room, or a room that already has as many as there can be)
+  addBeam: (roomId, size) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    if (!room || (room.beams ?? []).length >= MAX_BEAMS) return null
+    const beam = newBeam(room, size)
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'beams', append(beam)) }))
+    return beam.id
+  },
+
+  // puts a change in a beam's ends or section; returns false when it was left alone because it would leave the beam too short
+  updateBeam: (roomId, beamId, patch) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    const beam = room?.beams?.find((b) => b.id === beamId)
+    if (!beam) return false
+    const next = patchedBeam(room, beam, patch)
+    if (next === beam) return false
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'beams', (list) => list.map((b) => (b.id === beamId ? next : b))) }))
+    return true
+  },
+
+  // a copy to one side of the beam, selected by whoever called (returns its id, or null)
+  duplicateBeam: (roomId, beamId) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    const original = room?.beams?.find((beam) => beam.id === beamId)
+    if (!original || room.beams.length >= MAX_BEAMS) return null
+    const copy = copyOfBeam(room, original)
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'beams', append(copy)) }))
+    return copy.id
+  },
+
+  // takes a beam out; the room has no `beams` field at all when it has none
+  removeBeam: (roomId, beamId) =>
+    set((state) => ({
+      rooms: mapRoom(state.rooms, roomId, (room) => {
+        const { beams: _unused, ...rest } = room // eslint-disable-line no-unused-vars
+        const left = (room.beams ?? []).filter((beam) => beam.id !== beamId)
+        return left.length > 0 ? { ...rest, beams: left } : rest
       }),
     })),
 

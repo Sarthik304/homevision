@@ -3,15 +3,18 @@
 // down for the architect. Framework-free, for testing.
 //   - a column is a small post standing inside a room: the room's `columns`, [{ id, x, y, size?, round? }], x and y being its middle in metres from
 //     the room's top-left corner, `size` its side (or its width across, when `round`) and absent when it is the usual 30 cm, `round` only ever true;
+//   - a beam is a straight bar under the ceiling between two points inside a room: the room's `beams`, [{ id, x1, y1, x2, y2, width, depth }], the
+//     ends in metres from the room's top-left corner, `width` across it and `depth` how far it hangs below the ceiling (a few of these per room);
 //   - a wall marked load-bearing: the room's `loadBearing`, { top: true }, by the wall's key (only the walls marked), and for a wall drawn
 //     inside a room its own `loadBearing: true`.
-// A plan with nothing marked stores nothing, so every plan made before this is exactly as it was.
+// A plan with nothing marked stores nothing (a room with no columns or beams has no such field), so every plan made before this is exactly as it was.
 import { getLPolygon, getWallKeys } from '../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../constants/quad'
-import { levelCount, levelName, levelOf } from '../constants/levels'
+import { WALL_HEIGHT, levelCount, levelName, levelOf } from '../constants/levels'
 import { darkColors } from '../theme'
 import { nextId } from './id'
 import { formatLength } from './units'
+import { wallTopFor } from './cutaway'
 import { boundaryWallName, wallPartners } from './wallHeight'
 
 export const MAX_COLUMNS = 40 // in one room (a limit against nonsense, not a rule of the plan)
@@ -28,7 +31,7 @@ export const COLUMN_PRESETS = [
 
 export const LOAD_BEARING_LABEL = 'Load-bearing — do not move'
 // the plain sentence that goes wherever a mark is shown or handed over: it is a note, and somebody qualified has to confirm it
-export const LOAD_BEARING_NOTE = 'This is only a note you make on the plan, not an engineering check. An architect or structural engineer must confirm which walls and columns hold the building up before anything is moved or removed.'
+export const LOAD_BEARING_NOTE = 'This is only a note you make on the plan, not an engineering check. An architect or structural engineer must confirm which walls, columns and beams hold the building up before anything is moved or removed.'
 export const SHORT_LOAD_BEARING_NOTE = 'Only a note you make, not an engineering check: an architect or structural engineer must confirm it.'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -205,6 +208,251 @@ export function patchedColumn(room, column, patch) {
   return holdColumn(room, next)
 }
 
+// ---- beams
+
+export const MAX_BEAMS = 20 // in one room (a limit against nonsense, not a rule of the plan)
+export const DEFAULT_BEAM_WIDTH = 0.23 // metres: across a beam nobody has sized (a brick wall's thickness)
+export const DEFAULT_BEAM_DEPTH = 0.3 // metres: how far it hangs below the ceiling
+export const MIN_BEAM_WIDTH = 0.1
+export const MAX_BEAM_WIDTH = 0.6
+export const MIN_BEAM_DEPTH = 0.1
+export const MAX_BEAM_DEPTH = 1
+export const MIN_BEAM_LENGTH = 0.3 // a bar shorter than this is not a beam
+
+// the sections offered as buttons (metres): the usual one, a deeper one, and a heavy one
+export const BEAM_PRESETS = [
+  { key: 'standard', width: 0.23, depth: 0.3, cm: '23 × 30 cm', inches: '9 × 12 in' },
+  { key: 'deep', width: 0.23, depth: 0.45, cm: '23 × 45 cm', inches: '9 × 18 in' },
+  { key: 'heavy', width: 0.3, depth: 0.6, cm: '30 × 60 cm', inches: '12 × 24 in' },
+]
+
+const clamped = (value, low, high) => toCentimetre(Math.min(high, Math.max(low, value)))
+const toMillimetre = (metres) => Math.round(metres * 1000) / 1000
+
+// a width or a depth in metres a beam can be built to, to the centimetre; null when there is no usable number
+export const cleanBeamWidth = (value) => (isNumber(value) ? clamped(value, MIN_BEAM_WIDTH, MAX_BEAM_WIDTH) : null)
+export const cleanBeamDepth = (value) => (isNumber(value) ? clamped(value, MIN_BEAM_DEPTH, MAX_BEAM_DEPTH) : null)
+
+export const beamWidth = (beam) => cleanBeamWidth(beam?.width) ?? DEFAULT_BEAM_WIDTH
+export const beamDepth = (beam) => cleanBeamDepth(beam?.depth) ?? DEFAULT_BEAM_DEPTH
+
+// how long a beam is, end to end, in metres
+export const beamLength = (beam) => Math.hypot(beam.x2 - beam.x1, beam.y2 - beam.y1)
+
+// the section as text in the plan's unit, width first: "23 × 30 cm" for metres, whole and half inches for feet, yards and inches (a section the
+// buttons offer is written as its button is: 9 × 18 in)
+export function beamSectionText(width, depth, unit) {
+  const preset = BEAM_PRESETS.find((p) => sameSize(p.width, width) && sameSize(p.depth, depth))
+  if (preset) return unit === 'm' ? preset.cm : preset.inches
+  if (unit === 'm') return `${Math.round(width * 100)} × ${Math.round(depth * 100)} cm`
+  const inches = (metres) => Math.round((metres / 0.0254) * 2) / 2
+  return `${inches(width)} × ${inches(depth)} in`
+}
+
+export const beamPresetLabel = (preset, unit) => (unit === 'm' ? preset.cm : preset.inches)
+export const isBeamPreset = (beam, preset) => sameSize(beamWidth(beam), preset.width) && sameSize(beamDepth(beam), preset.depth)
+
+// the four corners of the beam as seen from above: a band `width` wide along the line from one end to the other, in metres from the room's top-left
+export function beamCorners(beam) {
+  const length = beamLength(beam)
+  const half = beamWidth(beam) / 2
+  const ux = length === 0 ? 1 : (beam.x2 - beam.x1) / length
+  const uy = length === 0 ? 0 : (beam.y2 - beam.y1) / length
+  const nx = -uy * half
+  const ny = ux * half
+  return [
+    { x: beam.x1 + nx, y: beam.y1 + ny },
+    { x: beam.x2 + nx, y: beam.y2 + ny },
+    { x: beam.x2 - nx, y: beam.y2 - ny },
+    { x: beam.x1 - nx, y: beam.y1 - ny },
+  ]
+}
+
+// the ends of a beam kept inside the room's box (to the millimetre); the beam's own width and depth are not touched
+export function holdBeam(room, beam) {
+  const inside = (value, extent) => toMillimetre(Math.min(extent, Math.max(0, value)))
+  return { ...beam, x1: inside(beam.x1, room.width), y1: inside(beam.y1, room.height), x2: inside(beam.x2, room.width), y2: inside(beam.y2, room.height) }
+}
+
+// one beam slid along as far as it has to go to lie inside the room (so it keeps its length and its slope), or with its ends kept inside it when it
+// is longer than the room
+function slideBeamIn(room, beam) {
+  const slide = (a, b, extent) => {
+    const low = Math.min(a, b)
+    const high = Math.max(a, b)
+    if (high - low > extent) return [Math.min(extent, Math.max(0, a)), Math.min(extent, Math.max(0, b))] // (clamping a number that is inside gives it back)
+    const by = low < 0 ? -low : high > extent ? extent - high : 0
+    return by === 0 ? [a, b] : [toMillimetre(a + by), toMillimetre(b + by)]
+  }
+  const [x1, x2] = slide(beam.x1, beam.x2, room.width)
+  const [y1, y2] = slide(beam.y1, beam.y2, room.height)
+  return { ...beam, x1, y1, x2, y2 }
+}
+
+// the room's beams kept inside it, for a room that has just been made smaller (each beam is slid in; one longer than the room is shortened to
+// fit): the same list when none had to move; a beam left shorter than a beam can be is taken out
+export function holdBeams(room) {
+  const list = room.beams
+  if (!Array.isArray(list) || list.length === 0) return list
+  const held = list.map((beam) => slideBeamIn(room, beam))
+  if (held.every((beam, i) => beam.x1 === list[i].x1 && beam.y1 === list[i].y1 && beam.x2 === list[i].x2 && beam.y2 === list[i].y2)) return list
+  return held.filter((beam) => beamLength(beam) >= MIN_BEAM_LENGTH - 1e-9)
+}
+
+// the same beam, whichever end is called the first
+const sameLine = (a, b) => {
+  const near = (p, q) => Math.abs(p - q) < 0.01
+  const straight = near(a.x1, b.x1) && near(a.y1, b.y1) && near(a.x2, b.x2) && near(a.y2, b.y2)
+  const turned = near(a.x1, b.x2) && near(a.y1, b.y2) && near(a.x2, b.x1) && near(a.y2, b.y1)
+  return straight || turned
+}
+
+// one beam from untrusted data, or null (no four numbers for its ends, or too short to be a beam once its ends are kept inside the room)
+function cleanBeam(item, room) {
+  if (![item.x1, item.y1, item.x2, item.y2].every(isNumber)) return null
+  const held = holdBeam(room, item)
+  if (beamLength(held) < MIN_BEAM_LENGTH - 1e-9) return null
+  return {
+    id: typeof item.id === 'string' || isNumber(item.id) ? item.id : nextId(),
+    x1: held.x1,
+    y1: held.y1,
+    x2: held.x2,
+    y2: held.y2,
+    width: beamWidth(item),
+    depth: beamDepth(item),
+  }
+}
+
+// The room's beams as they are kept: only real ones (ends that are numbers, inside the room, at least MIN_BEAM_LENGTH long, a sane width and
+// depth), each with an id of its own, none on top of another (the same line twice is one beam), no more than MAX_BEAMS; undefined when there are
+// none (nothing is written down for a room with no beams)
+export function cleanBeams(list, room) {
+  if (!Array.isArray(list)) return undefined
+  const seen = new Set()
+  const kept = []
+  list.filter(isObject).forEach((item) => {
+    const beam = cleanBeam(item, room)
+    if (!beam || kept.length >= MAX_BEAMS || kept.some((other) => sameLine(other, beam))) return
+    if (seen.has(beam.id)) beam.id = nextId()
+    seen.add(beam.id)
+    kept.push(beam)
+  })
+  return kept.length > 0 ? kept : undefined
+}
+
+// how far apart two straight stretches (a-b and c-d) are: 0 when they cross
+function segmentGap(a, b, c, d) {
+  const turn = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  const crosses = turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0
+  if (crosses) return 0
+  return Math.min(distanceToSegment(a.x, a.y, c, d), distanceToSegment(b.x, b.y, c, d), distanceToSegment(c.x, c.y, a, b), distanceToSegment(d.x, d.y, a, b))
+}
+
+const ends = (beam) => [{ x: beam.x1, y: beam.y1 }, { x: beam.x2, y: beam.y2 }]
+
+// whether the point is in the room or on one of its walls
+const onOrIn = (room, x, y) => [[0, 0], [1e-4, 0], [-1e-4, 0], [0, 1e-4], [0, -1e-4]].some(([dx, dy]) => insideRoom(room, x + dx, y + dy))
+
+// Where a new beam goes: across the room the long way, wall to wall, about a third of the way across (the middle of the room is where its name is
+// written on the plan), clear of the beams that are there already. Walks across the room from there in steps of 25 cm, and on each line takes the
+// longest stretch that is wholly in the room (an L-shaped or four-sided room may have a notch in the way). Falls back to the first line that has a
+// stretch when the room is full of beams, and to a short beam in the middle of a room with no line long enough. -> { x1, y1, x2, y2 }
+export function freeBeamSpot(room, width = DEFAULT_BEAM_WIDTH) {
+  const lengthways = room.width >= room.height // (a beam runs along the room's longer side)
+  const run = lengthways ? room.width : room.height
+  const across = lengthways ? room.height : room.width
+  const point = (along, offset) => (lengthways ? { x: along, y: offset } : { x: offset, y: along })
+  const samples = []
+  for (let along = 0; along < run; along += 0.05) samples.push(Math.round(along * 100) / 100)
+  samples.push(run)
+  const stretchAt = (offset) => {
+    let best = null
+    let start = null
+    samples.forEach((along, i) => {
+      const here = point(along, offset)
+      const inside = onOrIn(room, here.x, here.y)
+      if (inside && start === null) start = along
+      const last = i === samples.length - 1
+      if (start !== null && (!inside || last)) {
+        const end = inside ? along : samples[i - 1]
+        if (!best || end - start > best.end - best.start) best = { start, end }
+        start = null
+      }
+    })
+    return best && best.end - best.start >= MIN_BEAM_LENGTH ? best : null
+  }
+  const step = 0.25
+  const first = across / 3
+  const offsets = [first]
+  // (never right along a wall: the lines stay 30 cm clear of both)
+  for (let k = 1; first - k * step >= 0.3 || first + k * step <= across - 0.3; k++) {
+    offsets.push(...[first + k * step, first - k * step].filter((offset) => offset >= 0.3 - 1e-9 && offset <= across - 0.3 + 1e-9))
+  }
+  const others = (room.beams ?? []).map((beam) => ({ ends: ends(beam), width: beamWidth(beam) }))
+  const free = (spot) => {
+    const [a, b] = ends(spot)
+    return others.every((other) => segmentGap(a, b, other.ends[0], other.ends[1]) > (width + other.width) / 2 + 0.05)
+  }
+  const make = (offset, stretch) => {
+    const a = point(stretch.start, offset)
+    const b = point(stretch.end, offset)
+    return { x1: toMillimetre(a.x), y1: toMillimetre(a.y), x2: toMillimetre(b.x), y2: toMillimetre(b.y) }
+  }
+  let middle = null
+  for (const offset of offsets) {
+    const stretch = stretchAt(offset)
+    if (!stretch) continue
+    const spot = make(offset, stretch)
+    middle = middle ?? spot
+    if (free(spot)) return spot
+  }
+  if (middle) return middle
+  const half = Math.max(MIN_BEAM_LENGTH, run * 0.6) / 2
+  return lengthways
+    ? { x1: toMillimetre(Math.max(0, room.width / 2 - half)), y1: toMillimetre(room.height / 2), x2: toMillimetre(Math.min(room.width, room.width / 2 + half)), y2: toMillimetre(room.height / 2) }
+    : { x1: toMillimetre(room.width / 2), y1: toMillimetre(Math.max(0, room.height / 2 - half)), x2: toMillimetre(room.width / 2), y2: toMillimetre(Math.min(room.height, room.height / 2 + half)) }
+}
+
+// a new beam for `room`, of the section `size` ({ width, depth }, the usual one when none is given), in a free place
+export function newBeam(room, size = {}, id = nextId()) {
+  const width = cleanBeamWidth(size.width) ?? DEFAULT_BEAM_WIDTH
+  const depth = cleanBeamDepth(size.depth) ?? DEFAULT_BEAM_DEPTH
+  return { id, ...freeBeamSpot(room, width), width, depth }
+}
+
+// a copy of a beam, a little way to one side of it (kept inside the room: the other side when this one has no room), with an id of its own
+export function copyOfBeam(room, beam, id = nextId()) {
+  const length = beamLength(beam)
+  const gap = beamWidth(beam) + 0.15
+  const nx = length === 0 ? 0 : (-(beam.y2 - beam.y1) / length) * gap
+  const ny = length === 0 ? gap : ((beam.x2 - beam.x1) / length) * gap
+  const moved = (sign) => ({ ...beam, id, x1: beam.x1 + sign * nx, y1: beam.y1 + sign * ny, x2: beam.x2 + sign * nx, y2: beam.y2 + sign * ny })
+  const fits = (copy) => ['x1', 'x2'].every((key) => copy[key] >= -1e-9 && copy[key] <= room.width + 1e-9) && ['y1', 'y2'].every((key) => copy[key] >= -1e-9 && copy[key] <= room.height + 1e-9)
+  const copy = [moved(1), moved(-1)].find(fits) ?? moved(1)
+  return holdBeam(room, copy)
+}
+
+// The beam with `patch` put in (ends, width, depth): the section kept to what a beam can be, the ends kept inside the room. The same beam
+// comes back (not a copy of it) when the change would leave it shorter than a beam can be, so the caller can say why nothing happened.
+export function patchedBeam(room, beam, patch) {
+  const next = { ...beam, ...patch }
+  next.width = beamWidth(next)
+  next.depth = beamDepth(next)
+  const held = holdBeam(room, next)
+  return beamLength(held) < MIN_BEAM_LENGTH - 1e-9 ? beam : held
+}
+
+// Where a beam is in 3D, in metres above the floor: it hangs from the ceiling (the top of the full walls), `depth` down. The 3D view's wall cut (see
+// cutaway.js) takes the top off it like any wall, and a beam wholly above the cut is gone. -> { bottom, top } or null for a beam that is not there.
+export function beamSpan(beam, cut = null) {
+  const bottom = WALL_HEIGHT - beamDepth(beam)
+  const top = wallTopFor(cut)
+  return top - bottom > 0.02 ? { bottom, top } : null
+}
+
+// the sentence for a change that would leave a beam too short
+export const tooShortBeamText = (unit) => `A beam has to be at least ${formatLength(MIN_BEAM_LENGTH, unit)} long. Move its other end first.`
+
 // ---- walls marked load-bearing
 
 export const isBoundaryLoadBearing = (room, key) => room?.loadBearing?.[key] === true
@@ -312,35 +560,49 @@ export function deleteRoomsQuestion(rooms) {
 // the colour the marks are drawn in: a strong orange that reads on the light plan and on the dark one
 export const markColour = (color) => (color === darkColors ? '#FFB454' : '#B54708')
 
+// the colour a beam is drawn in on the plan: a purple that reads on both plans and is neither the orange of a load-bearing mark nor the blue of a lowered wall
+export const beamColour = (color) => (color === darkColors ? '#B79CF0' : '#6D4AA8')
+
 // one column in words: "30 cm square, 1.2m from the left wall and 2.0m from the top wall" (`columnText` says "column" too)
 export function columnDetail(column, unit) {
   return `${sizeText(columnSize(column), unit)} ${isRoundColumn(column) ? 'round' : 'square'}, ${formatLength(column.x, unit)} from the left wall and ${formatLength(column.y, unit)} from the top wall`
 }
 
+// one beam in words, from where it starts to where it ends: "23 × 30 cm, 4.0m long, starts 0.0m from the left wall and 2.0m from the top wall, ends …"
+export function beamDetail(beam, unit) {
+  const place = (x, y) => `${formatLength(x, unit)} from the left wall and ${formatLength(y, unit)} from the top wall`
+  return `${beamSectionText(beamWidth(beam), beamDepth(beam), unit)} (wide × deep), ${formatLength(beamLength(beam), unit)} long, under the ceiling, starts ${place(beam.x1, beam.y1)} and ends ${place(beam.x2, beam.y2)}`
+}
+
+export const beamText = (beam, unit) => `Beam ${beamDetail(beam, unit)}`
+
 export function columnText(column, unit) {
   return `${sizeText(columnSize(column), unit)} ${isRoundColumn(column) ? 'round' : 'square'} column, ${formatLength(column.x, unit)} from the left wall and ${formatLength(column.y, unit)} from the top wall`
 }
 
-// -> [{ room, floor, columns: [{ id, text }], walls: [{ key, name, text }] }]: the rooms that have a column or a marked wall, in plan order.
+// -> [{ room, floor, columns: [{ id, text, detail }], beams: [{ id, text, detail }], walls: [{ key, name, text }] }]: the rooms that have a column, a beam or
+// a marked wall, in plan order.
 // `floor` is "Ground floor, " in front of a name, but only in a house with more than one floor.
 export function structuralNotes(rooms, unit) {
   const several = levelCount(rooms) > 1
   return rooms
     .map((room) => {
       const columns = (room.columns ?? []).map((column) => ({ id: column.id, text: columnText(column, unit), detail: columnDetail(column, unit) }))
+      const beams = (room.beams ?? []).map((beam) => ({ id: beam.id, text: beamText(beam, unit), detail: beamDetail(beam, unit) }))
       const walls = markedWalls(room).map((wall) => {
         const length = wall.kind === 'interior' ? Math.hypot(wall.wall.x2 - wall.wall.x1, wall.wall.y2 - wall.wall.y1) : null
         return { key: wall.key, name: wall.name, text: `${wall.name}${length === null ? '' : `, ${formatLength(length, unit)} long`}: marked load-bearing, do not move` }
       })
-      return { room, floor: several ? `${levelName(levelOf(room))}, ` : '', columns, walls }
+      return { room, floor: several ? `${levelName(levelOf(room))}, ` : '', columns, beams, walls }
     })
-    .filter(({ columns, walls }) => columns.length > 0 || walls.length > 0)
+    .filter(({ columns, beams, walls }) => columns.length > 0 || beams.length > 0 || walls.length > 0)
 }
 
-// how many columns and marked walls the plan has, for a sentence or a count: { columns, walls }
+// how many columns, beams and marked walls the plan has, for a sentence or a count: { columns, beams, walls }
 export function structureCounts(rooms) {
   return {
     columns: rooms.reduce((n, room) => n + (room.columns ?? []).length, 0),
+    beams: rooms.reduce((n, room) => n + (room.beams ?? []).length, 0),
     walls: rooms.reduce((n, room) => n + markedWalls(room).length, 0),
   }
 }

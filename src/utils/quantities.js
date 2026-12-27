@@ -24,7 +24,7 @@ import { indoorsOf, innerStretches } from './wallKinds'
 import { isPlannable } from './plannable'
 import { wallMasonryRects } from './wallPlan2d'
 import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
-import { columnSize, isRoundColumn } from './structure'
+import { beamDepth, beamLength, beamWidth, columnSize, isRoundColumn } from './structure'
 import { noteInRooms, noteText } from './paintColours'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
@@ -523,6 +523,31 @@ function columnRows(rooms, unit) {
   )
 }
 
+// the beams: for each section (width × depth), how many there are and how long they are all together, with the rooms they are in; no rows for a plan with none
+function beamRows(rooms, unit) {
+  const groups = new Map()
+  rooms.forEach((room) =>
+    (room.beams ?? []).forEach((beam) => {
+      const width = beamWidth(beam)
+      const depth = beamDepth(beam)
+      const key = `${cm(width)}|${cm(depth)}`
+      if (!groups.has(key)) groups.set(key, { width, depth, length: 0, rooms: [] })
+      const group = groups.get(key)
+      group.length += beamLength(beam)
+      group.rooms.push(room)
+    })
+  )
+  return [...groups.values()]
+    .sort((a, b) => a.width - b.width || a.depth - b.depth)
+    .flatMap((g) => {
+      const group = `Beams ${sizeText([g.width, g.depth], unit)}`
+      return [
+        row('count', g.rooms.length, unit, { group, item: 'Beam', size: `${sizeText([g.width, g.depth], unit)} (wide × deep), hanging from the ceiling`, detail: whereText(g.rooms, rooms) }),
+        row('length', g.length, unit, { group, item: 'Length of beam', detail: 'end to end, added up for beams of this size' }),
+      ]
+    })
+}
+
 const OTHER_GROUP = 'Other'
 const CATEGORY_ORDER = [...FURNITURE_CATEGORIES, OTHER_GROUP]
 
@@ -568,6 +593,7 @@ export const SECTION_TITLES = {
   windows: 'Windows',
   stairs: 'Stairs',
   columns: 'Columns',
+  beams: 'Beams',
   furniture: 'Furniture and fittings',
 }
 
@@ -598,6 +624,7 @@ export function planQuantities(rooms, unit = 'ft') {
   const windows = openingRows(rooms, 'window', unit)
   const stairs = stairRows(rooms, unit)
   const columns = columnRows(rooms, unit)
+  const beams = beamRows(rooms, unit)
   const insidePaint = paintRows(inside, unit, rooms, 'Inside walls')
   const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls')
 
@@ -648,6 +675,10 @@ export function planQuantities(rooms, unit = 'ft') {
     ...(columns.length > 0
       ? [{ key: 'columns', title: SECTION_TITLES.columns, note: 'Each column marked on the plan, floor to ceiling. What it is made of, and what it carries, is for your architect or structural engineer to say.', empty: '', rows: columns }]
       : []),
+    // and so have beams
+    ...(beams.length > 0
+      ? [{ key: 'beams', title: SECTION_TITLES.beams, note: 'Each beam marked on the plan, hung under the ceiling, counted by its size (width × deep) with the length of each size added up. What it is made of, and what it carries, is for your architect or structural engineer to say.', empty: '', rows: beams }]
+      : []),
     {
       key: 'furniture',
       title: SECTION_TITLES.furniture,
@@ -675,6 +706,8 @@ export function planQuantities(rooms, unit = 'ft') {
       windows: sum(windows, (r) => r.raw),
       stairs: sum(stairs, (r) => r.raw),
       columns: sum(columns, (r) => r.raw),
+      beams: sum(beams.filter((r) => r.measure === 'count'), (r) => r.raw),
+      beamLength: sum(beams.filter((r) => r.measure === 'length'), (r) => r.raw),
       furniture: sum(furniture.filter((r) => r.group !== 'Pictures on the walls'), (r) => r.raw),
     },
   }

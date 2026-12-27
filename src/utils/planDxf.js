@@ -38,7 +38,8 @@ import { paperScale } from './planSvg'
 import { wrapLines } from './footnote'
 import { mergedOutlines } from './outlineUnion'
 import { UNIT_OPTIONS, formatLength } from './units'
-import { columnSize, isRoundColumn } from './structure'
+import { beamCorners, beamDepth, beamWidth, columnSize, isRoundColumn } from './structure'
+import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
 
 export const DXF_VERSION = 'AC1009' // release 12
 export const MM_PER_METRE = 1000
@@ -53,6 +54,8 @@ export const DXF_LAYERS = [
   { name: 'STAIRS', color: 6 }, // outline, steps and the way up
   { name: 'COLUMNS', color: 5 }, // each column: a square or a circle, as marked on the plan
   { name: 'LOAD-BEARING', color: 30, linetype: 'DASHED' }, // a dashed line along each wall marked "load-bearing, do not move" (the person's own note, not an engineering check)
+  { name: 'BEAMS', color: 200, linetype: 'DASHED' }, // each beam under the ceiling, as a dashed band, with its size written on it (the person's own note)
+  { name: 'LOW-WALLS', color: 140, linetype: 'DASHED' }, // a dashed line along each wall set lower than the usual full height, with its height written beside it
   { name: 'ROOM-OUTLINES', color: 9 }, // each room's outline, a closed shape to measure the area of
   { name: 'ROOM-LABELS', color: 7 }, // each room's name, size and area
   { name: 'DIMENSIONS', color: 1 }, // the floor's overall width and depth
@@ -255,12 +258,14 @@ function dxfFile(drawing, { textHeight }) {
 function tidyRoom(room) {
   if (!isObject(room) || ![room.x, room.y, room.width, room.height].every(isNumber) || room.width <= 0 || room.height <= 0) return null
   const tidy = { ...room, rotation: isNumber(room.rotation) ? room.rotation : 0 }
-  ;['doors', 'windows', 'pictures', 'furniture', 'interiorWalls', 'stairs', 'columns'].forEach((key) => {
+  ;['doors', 'windows', 'pictures', 'furniture', 'interiorWalls', 'stairs', 'columns', 'beams'].forEach((key) => {
     if (tidy[key] !== undefined) tidy[key] = Array.isArray(tidy[key]) ? tidy[key].filter(isObject) : []
   })
   if (tidy.walls !== undefined && !isObject(tidy.walls)) delete tidy.walls
   if (tidy.columns !== undefined) tidy.columns = tidy.columns.filter((column) => isNumber(column.x) && isNumber(column.y))
+  if (tidy.beams !== undefined) tidy.beams = tidy.beams.filter((beam) => [beam.x1, beam.y1, beam.x2, beam.y2].every(isNumber))
   if (tidy.loadBearing !== undefined && !isObject(tidy.loadBearing)) delete tidy.loadBearing
+  if (tidy.wallHeights !== undefined && !isObject(tidy.wallHeights)) delete tidy.wallHeights
   if (tidy.shape === 'L' && !(isNumber(room.notchWidth) && isNumber(room.notchHeight))) tidy.shape = 'rect' // (an L with no notch is a rectangle)
   if (tidy.shape === 'quad' && room.corners && !['tl', 'tr', 'br', 'bl'].every((key) => isNumber(room.corners[key]?.x) && isNumber(room.corners[key]?.y))) delete tidy.corners
   return tidy
@@ -317,7 +322,7 @@ function solidStretches(length, cuts) {
 // { hinge, shut, open, reach }, outlines, furniture, stairs. Each kind is a list the writer turns into entities.
 function floorGeometry(floor) {
   const hinges = doorHinges(floor)
-  const geometry = { walls: [], windows: [], doors: [], outlines: [], furniture: [], stairs: [], columns: [], marked: [] }
+  const geometry = { walls: [], windows: [], doors: [], outlines: [], furniture: [], stairs: [], columns: [], marked: [], beams: [], low: [] }
 
   floor.forEach((room) => {
     const toHouse = (p) => {
@@ -435,6 +440,20 @@ function floorGeometry(floor) {
       if (wall.loadBearing === true && [wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) geometry.marked.push([toHouse({ x: wall.x1, y: wall.y1 }), toHouse({ x: wall.x2, y: wall.y2 })])
     })
 
+    // beams: each as the band it covers seen from above, with its size to write on it
+    ;(room.beams ?? []).forEach((beam) => {
+      const [a, b] = [toHouse({ x: beam.x1, y: beam.y1 }), toHouse({ x: beam.x2, y: beam.y2 })]
+      geometry.beams.push({ outline: beamCorners(beam).map(toHouse), middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], from: a, to: b, text: `Beam ${Math.round(beamWidth(beam) * 1000)} x ${Math.round(beamDepth(beam) * 1000)} mm` })
+    })
+
+    // walls set lower than the full height: a line along each, with its height
+    edgesOf(room)
+      .filter((edge) => enabledWalls(room)[edge.key] && isLowered(boundaryHeight(room, edge.key)))
+      .forEach((edge) => geometry.low.push({ from: toHouse(edge.from), to: toHouse(edge.to), metres: boundaryHeight(room, edge.key) }))
+    ;(room.interiorWalls ?? []).forEach((wall) => {
+      if (isLowered(interiorHeight(wall)) && [wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) geometry.low.push({ from: toHouse({ x: wall.x1, y: wall.y1 }), to: toHouse({ x: wall.x2, y: wall.y2 }), metres: interiorHeight(wall) })
+    })
+
     // stairs: outline, the step lines, the way up and (for a spiral) its column
     ;(room.stairs ?? []).forEach((stair) => {
       try {
@@ -500,6 +519,20 @@ export function planDxf({ rooms, level = 0, unit = 'm', north = null, plot: plot
   geometry.furniture.forEach((outline) => drawing.polyline('FURNITURE', outline.map(cad), true))
   geometry.columns.forEach(({ outline, at, radius }) => (outline ? drawing.polyline('COLUMNS', outline.map(cad), true) : drawing.circle('COLUMNS', cad(at), radius * MM_PER_METRE)))
   geometry.marked.forEach(([a, b]) => drawing.line('LOAD-BEARING', cad(a), cad(b)))
+  // writing along a line, turned to run with it and never upside down
+  const alongLine = (from, to) => {
+    const angle = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI
+    return angle > 90 ? angle - 180 : angle <= -90 ? angle + 180 : angle
+  }
+  geometry.beams.forEach(({ outline, middle, from, to, text }) => {
+    drawing.polyline('BEAMS', outline.map(cad), true)
+    drawing.text('BEAMS', text, cad(middle), labelHeight * 0.7, { align: 'middle', turn: alongLine(cad(from), cad(to)) })
+  })
+  geometry.low.forEach(({ from, to, metres }) => {
+    drawing.line('LOW-WALLS', cad(from), cad(to))
+    const [x, y] = cad([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2])
+    drawing.text('LOW-WALLS', `Low wall, ${Math.round(metres * MM_PER_METRE)} mm high`, [x, y], labelHeight * 0.7, { align: 'above', turn: alongLine(cad(from), cad(to)) })
+  })
   geometry.stairs.forEach(({ outline, steps, path, column }) => {
     drawing.polyline('STAIRS', outline.map(cad), true)
     steps.forEach(([a, b]) => drawing.line('STAIRS', cad(a), cad(b)))

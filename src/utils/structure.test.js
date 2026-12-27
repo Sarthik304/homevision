@@ -271,8 +271,8 @@ describe('the structural notes for the architect', () => {
   })
 
   it('counts the columns and the marked walls, and says nothing for a plan with none', () => {
-    expect(structureCounts(house())).toEqual({ columns: 2, walls: 2 })
+    expect(structureCounts(house())).toEqual({ columns: 2, beams: 0, walls: 2 })
     expect(structuralNotes(rooms(), 'm')).toEqual([])
-    expect(structureCounts(rooms())).toEqual({ columns: 0, walls: 0 })
+    expect(structureCounts(rooms())).toEqual({ columns: 0, beams: 0, walls: 0 })
   })
 })

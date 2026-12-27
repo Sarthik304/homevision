@@ -136,9 +136,10 @@ export function measureItems(rooms, unit, plot = null) {
     else items.push({ key: `window:${row.id}`, group: 'windows', what: `${row.name}, ${row.where}: width × height, and how high the sill is`, plan: `${both(row.width, row.height, unit)}, sill ${formatLength(row.sill, unit)}` })
   })
 
-  // the columns and the walls marked load-bearing: where each is, to be checked against the building (these are the person's own notes)
-  structuralNotes(rooms, unit).forEach(({ room, floor, columns, walls }) => {
+  // the columns, the beams and the walls marked load-bearing: where each is, to be checked against the building (these are the person's own notes)
+  structuralNotes(rooms, unit).forEach(({ room, floor, columns, beams, walls }) => {
     columns.forEach(({ id, detail }, i) => items.push({ key: `column:${id}`, group: 'structure', what: `${floor}${room.name}: column${columns.length > 1 ? ` (${i + 1})` : ''}, where it stands and how big it is`, plan: detail }))
+    beams.forEach(({ id, detail }, i) => items.push({ key: `beam:${id}`, group: 'structure', what: `${floor}${room.name}: beam${beams.length > 1 ? ` (${i + 1})` : ''}, where it starts and ends, how long it is and how big it is, and how far it hangs below the ceiling`, plan: detail }))
     walls.forEach(({ key, name }) => items.push({ key: `bearing:${room.id}:${key}`, group: 'structure', what: `${floor}${room.name}: ${name.toLowerCase()}, marked load-bearing. Ask your architect or structural engineer to confirm it before it is moved or removed`, plan: 'marked load-bearing' }))
   })
 
@@ -155,8 +156,9 @@ export function measureItems(rooms, unit, plot = null) {
     })
   })
   items.push({ key: 'other:thickness', group: 'other', what: 'How thick the outside walls and the inside walls are', plan: `outside ${thick(outer)}, inside ${thick(inner)}` })
-  const { columns: columnCount } = structureCounts(rooms)
-  items.push({ key: 'other:columns', group: 'other', what: 'Columns and beams: where each one stands, and how big it is', plan: columnCount > 0 ? `${columnCount} ${columnCount === 1 ? 'column is' : 'columns are'} on the plan (see Structural notes); beams are not on the plan` : 'not on the plan' })
+  const { columns: columnCount, beams: beamCount } = structureCounts(rooms)
+  const marked = [columnCount > 0 && `${columnCount} ${columnCount === 1 ? 'column' : 'columns'}`, beamCount > 0 && `${beamCount} ${beamCount === 1 ? 'beam' : 'beams'}`].filter(Boolean)
+  items.push({ key: 'other:columns', group: 'other', what: 'Columns and beams: where each one stands, and how big it is', plan: marked.length > 0 ? `${marked.join(' and ')} ${marked.length === 1 && columnCount + beamCount === 1 ? 'is' : 'are'} on the plan (see Structural notes)` : 'not on the plan' })
   items.push({ key: 'other:plot', group: 'other', what: 'The plot: the length of each side, and where the corners are', plan: plot ? plotSizeText(plot, unit) : 'not on the plan' })
   return items
 }

@@ -29,7 +29,9 @@ import { OUTSIDE_REACH, holdPiece, isFigure, isOutside } from '../../utils/furni
 import usePeopleStore from '../../store/usePeopleStore'
 import FurniturePlanArt from './FurniturePlanArt'
 import FurnitureLabel from './FurnitureLabel'
-import { LoadBearingMark, RoomColumns } from './StructureMarks'
+import { LoadBearingMark, RoomBeams, RoomColumns } from './StructureMarks'
+import LowWallMark from './LowWallMark'
+import { cleanWallHeight } from '../../utils/wallHeight'
 import useColumnStore from '../../store/useColumnStore'
 import { confirmMove } from '../../utils/structure'
 import { eventClientXY } from '../../utils/pointerPosition'
@@ -283,7 +285,7 @@ function roomEdges(room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners) {
         ]
 }
 
-function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners, isSelected, color, selectedWallKey, onSelectWall }) {
+function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners, isSelected, color, unit, selectedWallKey, onSelectWall }) {
   const edges = roomEdges(room, pixelW, pixelH, pixelNW, pixelNH, pixelCorners)
   return (
     <EdgeWalls
@@ -294,6 +296,8 @@ function RoomWalls({ room, rooms, pixelW, pixelH, pixelNW, pixelNH, pixelCorners
       pictures={room.pictures ?? []}
       masonry={plannedMasonry(room, rooms)}
       marked={room.loadBearing}
+      heights={room.wallHeights}
+      unit={unit}
       isSelected={isSelected}
       color={color}
       selectedWallKey={selectedWallKey}
@@ -387,7 +391,7 @@ function RoomOpeningHandles({ room, pixelW, pixelH, pixelNW, pixelNH, pixelCorne
 // wall/door/window rendering for any room whose boundary is a list of straight edges, at any angle. An edge's
 // normal (the way a door swings, and picture markers hang) is its left-hand side as drawn; `edge.inward: -1`
 // flips it for an edge drawn the other way round.
-function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, isSelected, color, selectedWallKey, onSelectWall }) {
+function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, heights, unit, isSelected, color, selectedWallKey, onSelectWall }) {
   return edges.filter((edge) => walls[edge.key]).map((edge) => {
     const dx = edge.to.x - edge.from.x
     const dy = edge.to.y - edge.from.y
@@ -435,6 +439,10 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, is
 
         {marked?.[edge.key] === true && (
           <LoadBearingMark from={edge.from} u={[ux, uy]} n={[nx, ny]} shift={built ? built.centre : 0} width={built ? built.halfAtPx(lengthPx / 2) * 2 : 5} stretches={solids} color={color} />
+        )}
+
+        {cleanWallHeight(heights?.[edge.key]) !== null && (
+          <LowWallMark from={edge.from} u={[ux, uy]} n={[nx, ny]} shift={built ? built.centre : 0} width={built ? built.halfAtPx(lengthPx / 2) * 2 : 3} stretches={solids} metres={cleanWallHeight(heights[edge.key])} unit={unit} color={color} />
         )}
 
         {/* wide click target so the wall's own length can be typed, same pattern as interior walls */}
@@ -539,7 +547,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, is
   })
 }
 
-function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointStart, onEndpointMove, onEndpointEnd }) {
+function InteriorWalls({ room, hinges, selectedWallId, color, unit, onSelectWall, onBodyStart, onBodyMove, onBodyEnd, onEndpointStart, onEndpointMove, onEndpointEnd }) {
   const wallsList = room.interiorWalls ?? []
   const locked = room.locked === true // (a locked room's walls can still be picked, but not dragged about)
 
@@ -588,6 +596,8 @@ function InteriorWalls({ room, hinges, selectedWallId, color, onSelectWall, onBo
         })}
 
         {wall.loadBearing === true && <LoadBearingMark from={{ x: x1px, y: y1px }} u={[ux, uy]} n={[nx, ny]} width={strokeW} stretches={solids} color={color} />}
+
+        {cleanWallHeight(wall.height) !== null && <LowWallMark from={{ x: x1px, y: y1px }} u={[ux, uy]} n={[nx, ny]} width={strokeW} stretches={solids} metres={cleanWallHeight(wall.height)} unit={unit} color={color} />}
 
         {windows.map((win) => {
           const w = Math.min(win.width * SCALE, lengthPx)
@@ -974,6 +984,7 @@ export default function FloorPlanEditor() {
   // out of reach here — it can't be dragged, snapped to or selected), and the floor below shows as a faint guide
   const rooms = useMemo(() => roomsOnLevel(allRooms, activeLevel), [allRooms, activeLevel])
   const selectedColumnId = useColumnStore((s) => s.selectedColumnId) // the column picked in the plan or the side panel, if any
+  const selectedBeamId = useColumnStore((s) => s.selectedBeamId) // and the beam picked in the side panel, if any
   // rooms whose stairs reach outside them are drawn last, so those stairs are not hidden under a neighbouring room
   const lockedSelected = selectedRoomIds.map((id) => rooms.find((r) => r.id === id)).find((r) => r?.locked) ?? null // (a locked room among those selected)
   const pinnedPressRef = useRef(null) // what to say if the plan starts panning from a press on a room that cannot be dragged
@@ -2430,6 +2441,7 @@ export default function FloorPlanEditor() {
                   pixelCorners={pixelCorners}
                   isSelected={isSelected}
                   color={color}
+                  unit={unit}
                   selectedWallKey={selectedBoundaryWallKey}
                   onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
                 />
@@ -2439,6 +2451,7 @@ export default function FloorPlanEditor() {
                   hinges={doorHinges(rooms)}
                   selectedWallId={selectedInteriorWallId}
                   color={color}
+                  unit={unit}
                   onSelectWall={(wallId, nativeEvent) => handleInteriorWallClick(room.id, wallId, nativeEvent)}
                   onBodyStart={startInteriorWallBodyDrag}
                   onBodyMove={handleInteriorWallBodyMove}
@@ -2465,6 +2478,7 @@ export default function FloorPlanEditor() {
                 />
 
                 <RoomColumns room={room} selectedColumnId={selectedColumnId} color={color} onSelect={handleColumnClick} onMove={handleColumnMove} cursor={hoverCursor('move')} />
+                <RoomBeams room={room} selectedBeamId={selectedBeamId} color={color} />
 
                 <RoomOpeningHandles
                   room={room}
