@@ -209,3 +209,27 @@ describe('sanitizeRooms: colours of single walls and the names written for colou
     ;[null, 5, 'x', [1], {}].forEach((colourNames) => expect('colourNames' in sanitizeRooms([bare({ colourNames })])[0]).toBe(false))
   })
 })
+
+describe('sanitizeRooms: wall finishes', () => {
+  it('keeps the finish of a room\'s inside and outside walls when it is one we have', () => {
+    const [room] = sanitizeRooms([bare({ wallFinish: 'brick', outerFinish: 'tiles' })])
+    expect(room).toMatchObject({ wallFinish: 'brick', outerFinish: 'tiles' })
+  })
+
+  it('leaves out a finish that is not one we have (a made-up name, plain, another kind of value), so the walls are plain paint', () => {
+    ;['marble-slab', 'plain', 'Brick', '', 5, null, true, {}, ['brick']].forEach((value) => {
+      const [room] = sanitizeRooms([bare({ wallFinish: value, outerFinish: value })])
+      expect('wallFinish' in room).toBe(false)
+      expect('outerFinish' in room).toBe(false)
+    })
+  })
+
+  it('keeps one side\'s finish when the other side\'s is bad, and writes nothing for a room that has none', () => {
+    const [room] = sanitizeRooms([bare({ wallFinish: 'stone', outerFinish: 'gold' })])
+    expect(room.wallFinish).toBe('stone')
+    expect('outerFinish' in room).toBe(false)
+    const [plain] = sanitizeRooms([bare()])
+    expect('wallFinish' in plain).toBe(false)
+    expect('outerFinish' in plain).toBe(false)
+  })
+})

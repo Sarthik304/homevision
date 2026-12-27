@@ -1570,6 +1570,47 @@ await step('warm and cold light change the 3D view, and neutral brings the origi
   await chooseLight(/^Neutral/); const back = await snap()
   return new Set([neutral, warm, cold]).size === 3 && Math.abs(back - neutral) < neutral * 0.02 ? `${neutral} / ${warm} / ${cold} bytes` : false
 })
+await step('a wall finish shows in the 3D view only: brick on every room changes the 3D picture and is kept in the saved plan, the 2D plan stays as it was, and plain paint brings the original back', async () => {
+  const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
+  await fresh.route('**/env/*.hdr', (r) => r.abort())
+  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const p = await fresh.newPage()
+  p.setDefaultTimeout(90000)
+  try {
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const fills = () => p.evaluate(() => window.Konva.stages[0].find('Rect').map((n) => n.fill()).join())
+    const saved = () => p.evaluate(() => [...new Set(JSON.parse(localStorage.getItem('homevision:autosave') ?? '{"rooms":[]}').rooms.map((r) => `${r.wallFinish ?? 'plain'}/${r.outerFinish ?? 'plain'}`))].join(', '))
+    const inThree = async () => { await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(6000); const size = (await p.screenshot()).length; await p.getByRole('button', { name: '2D Plan' }).click(); await p.waitForTimeout(800); return size }
+    const putOnEveryRoom = async (name) => {
+      await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+      await p.getByRole('button', { name: /^Wall finish/ }).click()
+      await p.getByRole('combobox', { name: 'Put it on' }).selectOption('house')
+      await p.getByRole('button', { name }).click(); await p.waitForTimeout(800)
+      await p.getByRole('button', { name: 'Done editing this room' }).click(); await p.waitForTimeout(500)
+    }
+    const plan2d = await fills()
+    await putOnEveryRoom('Plain paint, inside') // (changes nothing, but leaves the panels as the later pictures will have them)
+    const original = await inThree()
+    await putOnEveryRoom('Brick, inside')
+    const kept = await saved()
+    const plan2dWith = await fills()
+    const brick = await inThree()
+    await putOnEveryRoom('Plain paint, inside')
+    const plain = await saved()
+    const back = await inThree()
+    await putOnEveryRoom('Brick, inside')
+    await p.reload(); await p.waitForTimeout(2500)
+    const keptAfterReload = await saved()
+    const changed = Math.abs(brick - original) > original * 0.03
+    const restored = Math.abs(back - original) < original * 0.02
+    if (!(kept === 'brick/plain' && keptAfterReload === 'brick/plain' && plain === 'plain/plain' && plan2dWith === plan2d && changed && restored)) {
+      throw new Error(JSON.stringify({ kept, keptAfterReload, plain, same2d: plan2dWith === plan2d, original, brick, back }))
+    }
+    return `${original} / ${brick} / ${back} bytes`
+  } finally {
+    await fresh.close()
+  }
+})
 await step('the light menu shows which colour is on, and closes with Escape', async () => {
   await chooseLight(/^Cold/)
   await lightingMenu().click()

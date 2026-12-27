@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry } from 'three'
+import { applyWallUVs } from './wallUV'
 
 // A wall is built from dozens of little boxes (the pieces between its doors and windows, its skirting,
 // its frames…). Drawn one by one each costs the graphics card a separate job; joined into one geometry
@@ -90,5 +91,6 @@ export function prismAt(points, height) {
   return geometry
 }
 
-// all these boxes as a single geometry (null when there are none)
-export const boxesToGeometry = (boxes) => mergeGeometries(boxes.map(boxAt))
+// all these boxes as a single geometry (null when there are none). With `uv` ({ length, tile }: see wallUV.js) every box's texture coordinates are laid
+// out in metres along and up its wall, for a wall finish's picture; without it they are the box's own 0-1 on each face, as they have always been
+export const boxesToGeometry = (boxes, uv) => mergeGeometries(boxes.map((box) => (uv ? applyWallUVs(boxAt(box), uv) : boxAt(box))))

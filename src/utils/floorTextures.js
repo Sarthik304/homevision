@@ -6,7 +6,7 @@ import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 const SIZE = 512
 
 // a small deterministic random generator, so a floor looks the same every time it is drawn
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed
   return () => {
     a |= 0
@@ -17,7 +17,7 @@ function seeded(seed) {
   }
 }
 
-const grey = (level) => {
+export const grey = (level) => {
   const v = Math.round(Math.max(0, Math.min(1, level)) * 255)
   return `rgb(${v},${v},${v})`
 }

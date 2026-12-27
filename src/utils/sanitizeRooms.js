@@ -6,6 +6,7 @@ import { clampStair } from './stairs'
 import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/openings'
 import { cleanWallHeight } from './wallHeight'
 import { cleanColourNames } from './paintColours'
+import { cleanWallFinish } from '../constants/wallFinishes'
 import { cleanBeams, cleanColumns, cleanLoadBearing } from './structure'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
@@ -171,6 +172,10 @@ function cleanRoom(room) {
   })
   // locked is only ever true; anything else means the room is not locked
   if (room.locked !== true) delete cleaned.locked
+  // wall finishes (inside, and outside) are kept only when they are one we have; anything else is plain paint, which is not written down
+  ;['wallFinish', 'outerFinish'].forEach((key) => {
+    if (cleanWallFinish(room[key]) === undefined) delete cleaned[key]
+  })
   // an outside colour is optional, so a bad one is dropped rather than replaced
   if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
   return cleaned

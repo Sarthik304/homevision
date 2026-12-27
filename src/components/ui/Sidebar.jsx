@@ -19,6 +19,7 @@ import CollapsibleSection from './CollapsibleSection'
 import ColourNote from './ColourNote'
 import ColourPicker from './ColourPicker'
 import MaterialLibrary from './MaterialLibrary'
+import WallFinishLibrary from './WallFinishLibrary'
 import { noteOf, noteText } from '../../utils/paintColours'
 import { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS } from '../../utils/wallGeometry'
 import { furnitureInTheWay, inTheWayText } from '../../utils/clearance'
@@ -533,7 +534,7 @@ export default function Sidebar() {
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
-    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish,
+    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish, applyWallFinish,
   } = useHouseStore.getState()
   const interiorWallActions = { updateInteriorWall, setInteriorWallHeight, setInteriorLoadBearing, setColourNote, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
@@ -1027,6 +1028,8 @@ export default function Sidebar() {
               </button>
             )}
           </div>
+
+          <WallFinishLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyWallFinish} onColour={copyColourToRooms} />
 
           <MaterialLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyFloorFinish} />
 

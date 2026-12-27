@@ -32,6 +32,8 @@ import { buildSolidSegments } from '../../utils/wallSolids'
 import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
+import { wallFinishOf } from '../../constants/wallFinishes'
+import useWallTexture from './useWallTexture'
 import { floorRoughness } from '../../constants/floors'
 import { DEFAULT_SILL, DOOR_HEIGHT, isDoorless } from '../../constants/openings'
 import { FurnitureSizeForm, PopupHeader } from '../ui/PopupParts'
@@ -729,7 +731,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, finish = null, outerFinish = null, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
   // view's cut lowers it further only where the cut is lower than the wall
@@ -740,8 +742,15 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
     [plannedLayers, length, thickness]
   )
   const insideSign = useMemo(() => wallInwardSign(position, rotation[1]), [position, rotation])
-  // with a separate outside colour, each box is cut at the wall's centre so the two faces can differ
-  const faces = useMemo(() => (exteriorColor ? splitByFace(layers, insideSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, insideSign, exteriorColor])
+  // the wall finish (see constants/wallFinishes.js) on the faces that look into the room and on the ones that look out, null for plain paint; a wall
+  // drawn inside a room is given the same for both
+  const insideFinish = wallFinishOf(finish)
+  const outsideFinish = wallFinishOf(outerFinish)
+  const insideTexture = useWallTexture(insideFinish?.key)
+  const outsideTexture = useWallTexture(outsideFinish?.key)
+  // with a separate outside colour or finish, each box is cut at the wall's centre so the two faces can differ
+  const splitFaces = Boolean(exteriorColor) || insideFinish !== outsideFinish
+  const faces = useMemo(() => (splitFaces ? splitByFace(layers, insideSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, insideSign, splitFaces])
   // where the wall ends: its full height, or the cut height when the 3D view is cut away like a dollhouse
   const wallTop = wallTopFor(cut)
   const builtLayers = useMemo(() => {
@@ -802,8 +811,10 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
         ;(layer.outside ? outside : inside).push({ x: seg.x + seg.w / 2 - length / 2, y: seg.y + seg.h / 2, z: (layer.d0 + layer.d1) / 2, w: seg.w, h: seg.h, d: layer.d1 - layer.d0, face })
       })
     )
-    return { inside: boxesToGeometry(inside), outside: boxesToGeometry(outside) }
-  }, [builtLayers, length])
+    // (a finish's picture is laid out in metres along and up the wall, so it is the same size on every wall; plain paint has no coordinates to set)
+    const metres = (kind) => (kind ? { length, tile: kind.tile } : undefined)
+    return { inside: boxesToGeometry(inside, metres(insideFinish)), outside: boxesToGeometry(outside, metres(outsideFinish)) }
+  }, [builtLayers, length, insideFinish, outsideFinish])
   const trimGeometry = useMemo(
     () => boxesToGeometry(trims.map((piece) => ({ x: piece.x + piece.w / 2 - length / 2, y: piece.y + piece.h / 2, z: piece.sign * (piece.depth + piece.proud / 2), w: piece.w, h: piece.h, d: piece.proud }))),
     [trims, length]
@@ -864,13 +875,13 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
         </mesh>
       )}
       {[
-        [wallGeometries.inside, color],
-        [wallGeometries.outside, exteriorColor],
+        [wallGeometries.inside, color, insideFinish, insideTexture],
+        [wallGeometries.outside, exteriorColor ?? color, outsideFinish, outsideTexture],
       ].map(
-        ([geometry, fill], i) =>
+        ([geometry, fill, kind, texture], i) =>
           geometry && (
             <mesh key={`mass-${i}`} geometry={geometry} castShadow receiveShadow onClick={handleClick}>
-              <meshStandardMaterial color={fill} />
+              {kind && texture ? <meshStandardMaterial key={kind.key} color={fill} map={texture} roughness={kind.roughness} /> : <meshStandardMaterial color={fill} />}
             </mesh>
           )
       )}
@@ -1089,6 +1100,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             selected={pickedSide === w.key}
             highlightColor={palette.brand}
             exteriorColor={room.exteriorColor}
+            finish={room.wallFinish}
+            outerFinish={room.outerFinish}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
             glassColor={palette.glass}
             windowGlow={lit ? lamp : null}
@@ -1137,6 +1150,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             selected={pickedInner === wall.id}
             highlightColor={palette.brand}
             color={wall.color ?? wallColor}
+            finish={room.wallFinish}
+            outerFinish={room.wallFinish}
             glassColor={palette.glass}
             windowGlow={lit ? lamp : null}
             trimColor={palette.trim}

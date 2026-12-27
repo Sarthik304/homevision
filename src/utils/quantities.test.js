@@ -523,3 +523,33 @@ describe('the name of a floor finish', () => {
     expect(rowsOf(planQuantities([room()], 'm'), 'floors')[0].detail).toBe('Hall') // (an old plan has no name: just the rooms, as ever)
   })
 })
+
+describe('wall finishes (brick, tiles...) shown in 3D', () => {
+  it('leave every figure and every line of the lists as they were for a room with none, or with one we do not have', () => {
+    const plain = planQuantities([room()], 'm')
+    const unknown = planQuantities([room({ wallFinish: 'gold', outerFinish: 'plain' })], 'm')
+    expect(unknown).toEqual(plain)
+    expect(rowsOf(plain, 'paint').every((r) => !/finish/i.test(r.detail))).toBe(true)
+  })
+
+  it('add a note to the paint line of the side they are on, naming the finish and the rooms, with no change to any figure and no price', () => {
+    const plain = planQuantities([room()], 'm')
+    const bill = planQuantities([room({ wallFinish: 'brick', outerFinish: 'tiles' })], 'm')
+    expect(bill.totals).toEqual(plain.totals)
+    const [inside] = rowsOf(bill, 'paint').filter((r) => r.item === 'Inside walls')
+    const [outside] = rowsOf(bill, 'paint').filter((r) => r.item === 'Outside walls')
+    expect(inside.detail).toContain('Wall finish shown in 3D: Brick (Hall). Not paint')
+    expect(inside.detail).not.toContain('Tiles')
+    expect(outside.detail).toContain('Wall finish shown in 3D: Tiles (small) (Hall)')
+    expect(inside.qty).toBe(rowsOf(plain, 'paint').find((r) => r.item === 'Inside walls').qty)
+    expect(JSON.stringify(bill)).not.toMatch(/price\s*[:=]\s*\d/i)
+  })
+
+  it('name the rooms that have it, not the rest of the rooms that share the colour', () => {
+    const rooms = [room({ id: 1, name: 'Hall', wallFinish: 'stone' }), room({ id: 2, name: 'Study', x: 6 })]
+    const [inside] = rowsOf(planQuantities(rooms, 'm'), 'paint').filter((r) => r.item === 'Inside walls')
+    expect(inside.detail).toContain('Hall, Study')
+    expect(inside.detail).toContain('Stone cladding (Hall)')
+    expect(inside.detail).not.toContain('Stone cladding (Hall, Study)')
+  })
+})

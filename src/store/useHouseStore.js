@@ -29,6 +29,7 @@ import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
 import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
+import { cleanWallFinish } from '../constants/wallFinishes'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -711,6 +712,21 @@ const useHouseStore = create((set, get) => ({
     if (!colour || !FLOOR_MATERIAL_KEYS.includes(finish.material)) return
     set((state) => ({
       rooms: state.rooms.map((room) => (roomIds.includes(room.id) ? withNote({ ...room, floorMaterial: finish.material, floorColor: colour }, colour, { name: finish.name }) : room)),
+    }))
+  },
+
+  // a wall finish (see constants/wallFinishes.js) put on these rooms' walls, on the `side` that looks into the room ('inside', which is also every face of a
+  // wall drawn inside the room) or out of it ('outside'). A key we do not have, or null, is plain paint, which is not written down: the room has no field then.
+  // The wall colour is not touched: it tints the pattern.
+  applyWallFinish: (roomIds, side, key) => {
+    const field = side === 'outside' ? 'outerFinish' : 'wallFinish'
+    const kept = cleanWallFinish(key)
+    set((state) => ({
+      rooms: state.rooms.map((room) => {
+        if (!roomIds.includes(room.id)) return room
+        const { [field]: _unused, ...rest } = room // eslint-disable-line no-unused-vars
+        return kept ? { ...rest, [field]: kept } : rest
+      }),
     }))
   },
 

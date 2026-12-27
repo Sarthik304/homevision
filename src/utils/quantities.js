@@ -26,6 +26,7 @@ import { wallMasonryRects } from './wallPlan2d'
 import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
 import { beamDepth, beamLength, beamWidth, columnSize, isRoundColumn } from './structure'
 import { noteInRooms, noteText } from './paintColours'
+import { roomFinish } from '../constants/wallFinishes'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
 const EPS = 1e-6
@@ -446,12 +447,21 @@ function wallRows(classes, unit) {
   return rows
 }
 
-function paintRows(figures, unit, rooms, title) {
+// a note for rooms whose walls have a finish in 3D (brick, tiles...): which, and where. It is a drawn pattern, not a product, and the area is what
+// there is to cover whatever goes on it, so the figure is left as it is. '' when none of these rooms has one.
+function finishNote(list, side, rooms) {
+  const names = [...new Set(list.map((room) => roomFinish(room, side)?.name).filter(Boolean))]
+  if (names.length === 0) return ''
+  const where = names.map((name) => `${name} (${whereText(list.filter((room) => roomFinish(room, side)?.name === name), rooms)})`).join(', ')
+  return ` \u00b7 Wall finish shown in 3D: ${where}. Not paint: the area is the same, but ask your supplier for the real material.`
+}
+
+function paintRows(figures, unit, rooms, title, side) {
   return [...figures.entries()]
     .sort((a, b) => b[1].area - a[1].area)
     .map(([colour, entry]) => {
       const named = noteText(noteInRooms(entry.rooms, colour)) // (the name and code written for this colour, if any)
-      return row('area', entry.area, unit, { item: title, colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(entry.rooms, rooms)}` })
+      return row('area', entry.area, unit, { item: title, colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(entry.rooms, rooms)}${finishNote(entry.rooms, side, rooms)}` })
     })
 }
 
@@ -625,8 +635,8 @@ export function planQuantities(rooms, unit = 'ft') {
   const stairs = stairRows(rooms, unit)
   const columns = columnRows(rooms, unit)
   const beams = beamRows(rooms, unit)
-  const insidePaint = paintRows(inside, unit, rooms, 'Inside walls')
-  const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls')
+  const insidePaint = paintRows(inside, unit, rooms, 'Inside walls', 'inside')
+  const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls', 'outside')
 
   const sections = [
     {
