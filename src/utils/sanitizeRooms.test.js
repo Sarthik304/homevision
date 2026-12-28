@@ -157,7 +157,7 @@ describe('sanitizeRooms', () => {
 
   it('still mends the size of a catalogue piece that was damaged', () => {
     const [room] = sanitizeRooms([bare({ furniture: [{ id: 'f', type: 'ceiling-fan', label: 'Ceiling fan', x: 1, y: 1, width: 'wide', depth: NaN, height: -3, color: '#fff', rotation: 0 }] })])
-    expect(room.furniture[0]).toMatchObject({ type: 'ceiling-fan', width: 1, depth: 1, height: 0.05 })
+    expect(room.furniture[0]).toMatchObject({ type: 'ceiling-fan', width: 1, depth: 1, height: 0.01 })
   })
 
   it('caps how many rooms load', () => {

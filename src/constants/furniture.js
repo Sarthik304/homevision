@@ -1,5 +1,8 @@
 import { FITTINGS } from './furnitureFittings'
 import { EXTRAS } from './furnitureExtras'
+import { LIVING } from './furnitureLiving'
+import { BED_STORAGE } from './furnitureBedStorage'
+import { WORK_KITCHEN_BATH } from './furnitureWork'
 
 // The furniture catalogue: each preset is what the sidebar and the 3D view's "add furniture" picker offer.
 //   type, label, width, depth, height, color  what a placed piece is made from (metres)
@@ -15,7 +18,7 @@ import { EXTRAS } from './furnitureExtras'
 //                                             can walk through, which is never in the way of a door; `custom`: the box you give a name and
 //                                             a size to
 // Pieces already in a saved design only keep type, label and size: what else they are is looked up here by `type`.
-export const FURNITURE_CATEGORIES = ['Your own', 'Living & dining', 'Bedroom', 'Kitchen & utility', 'Bathroom', 'Pooja & decor', 'Lights, fans & AC', 'Outside', 'People for scale']
+export const FURNITURE_CATEGORIES = ['Your own', 'Living & dining', 'Bedroom', 'Storage & shelves', 'Study & office', 'Kitchen & utility', 'Bathroom', 'Pooja & decor', 'Lights, fans & AC', 'Outside', 'People for scale']
 
 // the first pieces: plain coloured boxes, just enough to preview room layout/scale (the sample home and the ready-made homes use these)
 const BASIC = [
@@ -28,7 +31,7 @@ const BASIC = [
   { type: 'wardrobe', label: 'Wardrobe', width: 1.2, depth: 0.6, height: 2.0, color: '#6d6875', category: 'Bedroom', keywords: ['almirah', 'cupboard', 'closet', 'cabinet', 'storage', 'bedroom'], plan: 'plain', model: 'box' },
 ]
 
-export const FURNITURE_PRESETS = [...BASIC, ...FITTINGS, ...EXTRAS]
+export const FURNITURE_PRESETS = [...BASIC, ...FITTINGS, ...LIVING, ...BED_STORAGE, ...WORK_KITCHEN_BATH, ...EXTRAS]
 
 const BY_TYPE = new Map(FURNITURE_PRESETS.map((preset) => [preset.type, preset]))
 

@@ -101,7 +101,7 @@ function cleanFurniture(item) {
     y: numberIn(item.y, -MAX_COORD, MAX_COORD, 0),
     width: numberIn(item.width, 0.05, MAX_SIZE, 1),
     depth: numberIn(item.depth, 0.05, MAX_SIZE, 1),
-    height: numberIn(item.height, 0.05, MAX_SIZE, 1),
+    height: numberIn(item.height, 0.01, MAX_SIZE, 1), // (a rug is a couple of centimetres thick)
     rotation: numberIn(item.rotation, -3600, 3600, 0),
   }
 }

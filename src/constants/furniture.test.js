@@ -40,7 +40,7 @@ describe('the furniture catalogue', () => {
     it('has a name, a real size and a colour', () => {
       expect(preset.label.length).toBeGreaterThan(0)
       ;['width', 'depth', 'height'].forEach((key) => {
-        expect(preset[key]).toBeGreaterThanOrEqual(0.05)
+        expect(preset[key]).toBeGreaterThanOrEqual(0.01) // (a rug is a few centimetres thick)
         expect(preset[key]).toBeLessThanOrEqual(5)
       })
       expect(preset.color).toMatch(/^#[0-9a-f]{6}$/i)

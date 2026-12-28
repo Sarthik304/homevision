@@ -34,7 +34,7 @@ describe('searchFurniture', () => {
   it('finds a piece by its name, whatever the case, and by the start of a word', () => {
     expect(found('sofa')).toContain('Sofa')
     expect(found('SOFA')).toContain('Sofa')
-    expect(found('war')).toEqual(['Wardrobe'])
+    expect(found('war')[0]).toBe('Wardrobe') // (the plain wardrobe first, then the sliding-door one)
     expect(found('  fridge ')).toEqual(['Fridge'])
   })
 
@@ -59,7 +59,7 @@ describe('searchFurniture', () => {
     expect(found('light').sort()).toEqual(['Ceiling light', 'Pendant light'].sort())
     expect(found('lights')).toEqual(found('light'))
     expect(found('curtains')).toEqual(['Curtain'])
-    expect(found('washer')).toEqual(['Washing machine'])
+    expect(found('washer')[0]).toBe('Washing machine') // (the dishwasher is found too, as "dish washer")
   })
 
   it('needs every word typed to match', () => {
@@ -79,7 +79,7 @@ describe('searchFurniture', () => {
   })
 
   it('finds the pieces for a room', () => {
-    expect(found('bathroom').sort()).toEqual(['Geyser', 'Toilet', 'Wash basin', 'Washing machine'].sort())
+    expect(found('bathroom').sort()).toEqual(['Bathtub', 'Geyser', 'Mirror cabinet', 'Shower enclosure', 'Toilet', 'Vanity unit', 'Wash basin', 'Washing machine'].sort())
     expect(found('kitchen')).toEqual(expect.arrayContaining(['Kitchen counter', 'Fridge', 'Chimney']))
     expect(found('bedroom')).toEqual(expect.arrayContaining(['Bed', 'Wardrobe']))
   })
