@@ -191,6 +191,8 @@ src/
 │   │   ├── WallCutSlider.jsx    # The Walls slider over the 3D view (dollhouse cutaway)
 │   │   ├── ViewsControl.jsx     # The Views button, its panel and the saved angles (utils/cameraViews.js, savedViews.js)
 │   │   ├── LightControl.jsx     # The Sun & lights button and its panel: time of day, shadows, Night view, a light in each room
+│   │   ├── PopoverControl.jsx   # The button-and-panel shell that Views and Sun & lights share
+│   │   ├── usePopover.js        # Open/shut, Escape, notice and panel height for those panels
 │   │   ├── RoomBeams3D.jsx      # A room's beams as boxes just under the ceiling in the 3D view
 │   │   ├── useWallTexture.js    # Shares the wall finish textures between walls and frees them when the last wall lets go
 │   │   ├── SceneLights.jsx      # The sky, sun, fill light and backdrop of the 3D view, from those choices
@@ -351,7 +353,7 @@ src/
 │   ├── furnitureLiving.js       # Living room, dining and decor pieces (armchair, corner sofa, tables, stools, rugs, plant, mirror, floor lamp)
 │   ├── furnitureBedStorage.js   # Beds, cot, wardrobes, drawers, bookcases and shelving
 │   ├── furnitureWork.js         # Desks, office chair, kitchen and utility units, cooker, bathtub, shower and vanity
-│   └── furnitureFittings.js     # The first 14 added pieces: size, search words, 2D drawing, 3D model, wall or ceiling mounting
+│   └── furnitureFittings.js     # The first 14 added pieces: size, search words, 2D drawing, 3D model, wall or ceiling mounting; also the `entry`, `grid`, `doors` and `shelves` helpers the other furniture files use
 ├── utils/
 │   ├── roomGeometry.js          # Drag-snap math for the 2D editor
 │   ├── quadGeometry.js          # Corner-dragging for four-sided rooms, plus room outline and wall-angle helpers for every shape
@@ -426,6 +428,9 @@ src/
 │   ├── designList.js            # Search, sort and the words for a design card (edited, share status, rooms)
 │   ├── designSummary.js         # What a card shows of a saved design, worked out from its rooms: area, rooms, floors, the drawing
 │   ├── planFile.js              # The plan as a downloadable JSON file, and reading one back safely
+│   ├── downloadBlob.js          # Hands the browser a file to save (used by the plan file, designs file, cost CSV and DXF downloads)
+│   ├── aToPTestHelpers.js       # Test helpers for the utils whose names start a to p (a rectangular room, a download stand-in)
+│   ├── qToZTestHelpers.js       # Test helpers for the utils whose names start q to z (room fixtures, a seeded random plan)
 │   ├── planKey.js               # North (degrees, or not set) and the scale bar's round length; draws both onto a saved picture
 │   ├── konvaSvg.js              # Turns what is drawn on a Konva layer (rectangles, lines, circles, arrows) into SVG elements
 │   ├── planSvg.js               # The 2D plan as one SVG drawing to scale: room writing, overall sizes, scale bar, north, title, small print, units written in
