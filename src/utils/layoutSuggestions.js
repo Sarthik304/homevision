@@ -11,7 +11,7 @@ import { roundDisplayLength } from './units'
 
 const REACH = 0.6 // metres: the room to leave beside a bed, and in front of a wardrobe for its doors
 const SLACK = 0.01 // metres: a hair under that (a centimetre) still counts as the room asked for
-const BEDS = ['bed', 'lego-bed']
+const BEDS = ['bed', 'lego-bed', 'single-bed', 'double-bed', 'king-bed', 'bunk-bed'] // (the beds of the catalogue, old and newer: Auto-furnish puts in the newer ones)
 
 // "60 cm", "2 ft": a length said roughly, the way a suggestion would say it
 export function roughLength(metres, unit) {
@@ -23,11 +23,11 @@ export function roughLength(metres, unit) {
 // what a room of each use needs before it counts as furnished, and what to call it
 const NEEDS = {
   bedroom: { types: BEDS, what: 'a bed and a wardrobe', one: 'bed' },
-  living: { types: ['sofa', 'lego-sofa'], what: 'a sofa and a TV unit', one: 'sofa' },
-  dining: { types: ['table'], what: 'a table and chairs', one: 'table' },
-  kitchen: { types: ['kitchen-counter'], what: 'a counter and a fridge', one: 'kitchen counter' },
+  living: { types: ['sofa', 'lego-sofa', 'corner-sofa'], what: 'a sofa and a TV unit', one: 'sofa' },
+  dining: { types: ['table', 'large-dining-table', 'round-dining-table'], what: 'a table and chairs', one: 'table' },
+  kitchen: { types: ['kitchen-counter', 'sink-unit', 'cooker', 'base-cabinet', 'kitchen-island'], what: 'a counter and a fridge', one: 'kitchen counter' },
   bathroom: { types: ['toilet'], what: 'a toilet and a wash basin', one: 'toilet' },
-  study: { types: ['table'], what: 'a desk and a chair', one: 'desk' },
+  study: { types: ['table', 'desk', 'corner-desk'], what: 'a desk and a chair', one: 'desk' },
   pooja: { types: ['pooja-unit'], what: 'a pooja unit', one: 'pooja unit' },
 }
 

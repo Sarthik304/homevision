@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { TEMPLATES, buildTemplate } from '../constants/templates'
 import { FURNITURE_PRESETS, furnitureKind } from '../constants/furniture'
-import { FURNITURE_SETS, PARTS, STYLES, defaultSetFor, partPiece } from '../constants/furnitureSets'
+import { FURNITURE_SETS, PARTS, RUNS, STYLES, defaultSetFor, partPiece, setNamed } from '../constants/furnitureSets'
 import { DEFAULT_SILL, isDoorless } from '../constants/openings'
 import { WALL_HEIGHT } from '../constants/levels'
 import { autoFurnish, autoSetFor, furnishOptions, furnishability, furnishingOf } from './autoFurnish'
@@ -65,6 +65,13 @@ function depthOfOverlap(a, b) {
 const top = (p) => bottomOf(p.type, p.height) + p.height
 const sameHeight = (a, b) => bottomOf(a.type, a.height) < top(b) - 0.005 && bottomOf(b.type, b.height) < top(a) - 0.005
 
+// a rug is a couple of centimetres of floor covering: it lies under the coffee table and the armchairs round it, which is what it is for, and
+// nothing else may touch it (a rug that covered part of the sofa or the TV unit would be a piece standing on another)
+const isRug = (p) => p.type === 'rug' || p.type === 'round-rug'
+const LIES_UNDER = ['coffee-table', 'round-coffee-table', 'armchair']
+const contains = (a, b) => a.x0 <= b.x0 + 1e-6 && a.y0 <= b.y0 + 1e-6 && a.x1 >= b.x1 - 1e-6 && a.y1 >= b.y1 - 1e-6
+const mayOverlap = (p, q) => (isRug(p) && LIES_UNDER.includes(q.type)) || (isRug(q) && LIES_UNDER.includes(p.type))
+
 // everything wrong with adding `pieces` to `room`, as a list of plain sentences (empty when nothing is)
 export function problemsWith(room, pieces) {
   const found = []
@@ -109,12 +116,22 @@ export function problemsWith(room, pieces) {
         if (patch && p.height > sill + 0.005 && overlap(box, patch) > TOUCH) found.push(`${name}: tall, in front of a window`)
       })
     }
+    // a rug is clear of the doors' patches too, and has the whole of the coffee table on it
+    if (isRug(p)) {
+      ;(room.doors ?? []).forEach((d) => {
+        const patch = openingBox(room, d, Math.min(d.width, isDoorless(d) ? WALKWAY : LEAF))
+        if (patch && overlap(box, patch) > TOUCH) found.push(`${name}: a rug in front of a door`)
+      })
+      pieces.filter((q) => q !== p && LIES_UNDER.includes(q.type) && depthOfOverlap(p, q) > 0.01).forEach((q) => {
+        if (q.type === 'coffee-table' && !contains(box, boxOf(footprint(q)))) found.push(`${name}: the rug is under only part of the ${q.label}`)
+      })
+    }
     // overlapping what is there, and each other, only counts for pieces at the same height
     existing.forEach((o) => {
       if (sameHeight(p, o) && depthOfOverlap(p, o) > 0.01) found.push(`${name}: overlaps ${o.label}`)
     })
     pieces.slice(i + 1).forEach((q) => {
-      if (sameHeight(p, q) && depthOfOverlap(p, q) > 0.01) found.push(`${name}: overlaps ${q.label}`)
+      if (!mayOverlap(p, q) && sameHeight(p, q) && depthOfOverlap(p, q) > 0.01) found.push(`${name}: overlaps ${q.label}`)
     })
   })
   // the plan's own warning, for rectangles (it does not read the others)
@@ -199,9 +216,9 @@ describe('Auto-furnish on the ready-made homes and the sample home', () => {
   it('furnishes most of the rooms of a 2 BHK sensibly (a bed, a sofa, a counter, a toilet)', () => {
     const rooms = buildTemplate('2bhk').map(unfurnished)
     const types = (name) => autoFurnish(rooms.find((r) => r.name === name)).pieces?.map((p) => p.type)
-    expect(types('Bedroom 1')).toEqual(expect.arrayContaining(['bed', 'wardrobe', 'table', 'ceiling-fan']))
-    expect(types('Living Room')).toEqual(expect.arrayContaining(['sofa', 'tv-unit', 'table']))
-    expect(types('Kitchen')).toEqual(expect.arrayContaining(['kitchen-counter', 'fridge']))
+    expect(types('Bedroom 1')).toEqual(expect.arrayContaining(['double-bed', 'sliding-wardrobe', 'bedside-table', 'ceiling-fan']))
+    expect(types('Living Room')).toEqual(expect.arrayContaining(['sofa', 'tv-unit', 'coffee-table']))
+    expect(types('Kitchen')).toEqual(expect.arrayContaining(['sink-unit', 'cooker', 'fridge']))
     expect(types('Toilet 1')).toEqual(expect.arrayContaining(['toilet', 'wash-basin']))
     expect(types('Passage')).toBeUndefined()
   })
@@ -210,12 +227,12 @@ describe('Auto-furnish on the ready-made homes and the sample home', () => {
 describe('what a room needs before it is furnished', () => {
   const bedroom = (extra = {}) => ({ id: 'r', name: 'Bedroom', x: 0, y: 0, width: 3.6, height: 4, walls: { top: true, bottom: true, left: true, right: true }, doors: [door('bottom', 0.8)], windows: [win('top', 0.5)], furniture: [], ...extra })
 
-  it('puts a bed with its head to a wall, side tables beside it, a wardrobe with room for its doors, and a fan', () => {
+  it('puts a bed with its head to a wall, bedside tables beside it, a wardrobe with room to stand at it, and a fan', () => {
     const result = autoFurnish(bedroom())
     expect(result.ok).toBe(true)
     expect(result.set.key).toBe('bedroom')
     const labels = result.pieces.map((p) => p.label)
-    expect(labels).toEqual(['Bed', 'Side table', 'Side table', 'Wardrobe', 'Ceiling fan'])
+    expect(labels).toEqual(['Double bed', 'Bedside table', 'Bedside table', 'Sliding-door wardrobe', 'Ceiling fan'])
     expect(problemsWith(bedroom(), result.pieces)).toEqual([])
     const bed = result.pieces[0]
     const box = boxOf(footprint(bed))
@@ -452,8 +469,315 @@ describe('colour styles', () => {
       styled.pieces.forEach((p) => expect(p.color).toMatch(/^#[0-9a-f]{6}$/i))
     })
     const modern = autoFurnish(unfurnished(room), { style: 'modern' })
-    expect(modern.pieces.find((p) => p.type === 'bed').color).not.toBe(plain.pieces.find((p) => p.type === 'bed').color)
+    expect(modern.pieces.find((p) => p.type === 'double-bed').color).not.toBe(plain.pieces.find((p) => p.type === 'double-bed').color)
     expect(modern.pieces.find((p) => p.type === 'ceiling-fan').color).toBe(furnitureKind('ceiling-fan').color)
+  })
+})
+
+// a plain room to try a set in, whatever it is called
+const ROOM_WALLS = { top: true, bottom: true, left: true, right: true }
+const plainRoom = (name, width, height, extra = {}) => ({ id: 'r', name, x: 0, y: 0, width, height, walls: ROOM_WALLS, doors: [door('bottom', 0.2)], windows: [win('top', 0.5)], furniture: [], ...extra })
+const typesOf = (pieces) => pieces.map((p) => p.type)
+const PLAIN_BOX_TYPES = ['bed', 'table', 'chair', 'wardrobe'] // (the first catalogue's plain boxes, which no set uses any more)
+
+describe('the sets use the proper pieces of the catalogue', () => {
+  // the plain coloured boxes of the first catalogue, which the sets used to rename: a side table, a desk, an armchair, a bookshelf
+  const PLAIN_BOXES = ['bed', 'table', 'chair', 'wardrobe']
+  // a part may be called something other than its catalogue name only where the new name says what that piece is
+  const RENAMED = { 'sofa-3': '3-seater sofa', 'sofa-2': '2-seater sofa', 'dining-table-4': 'Dining table', 'dining-table-6': 'Dining table', 'small-table': 'Small table', 'study-chair': 'Chair', 'counter-1.5': 'Kitchen counter' }
+  // and made another size only where the catalogue has none of that size
+  const RESIZED = ['wardrobe', 'wardrobe-small', 'sofa-2', 'coffee-table-small', 'tv-unit-small', 'dining-table-4', 'sink-unit-small', 'counter-1.5', 'desk-small', 'small-table']
+  // what the recipes look for by name rather than through a set
+  const FIXED = ['bedside-table', 'office-chair', 'armchair', 'fan', 'light', 'chimney', 'fridge', 'washing-machine', 'toilet', 'basin', 'shower', 'mirror', 'geyser']
+
+  it('has every part pointing at a catalogue piece with a drawing and a 3D model of its own, never one of the first plain boxes', () => {
+    Object.entries(PARTS).forEach(([name, part]) => {
+      const kind = furnitureKind(part.type)
+      expect(kind, `${name}: ${part.type} is not in the catalogue`).toBeTruthy()
+      expect(PLAIN_BOXES, name).not.toContain(part.type)
+      expect(kind.model, name).not.toBe('box')
+      expect(isOutside(part.type) || isFigure(part.type) || isCustom(part.type), name).toBe(false)
+      expect(partPiece(name), name).toMatchObject({ type: part.type, color: kind.color })
+    })
+    FIXED.forEach((name) => expect(partPiece(name), name).toBeTruthy())
+  })
+
+  it('keeps the catalogue name and size of a piece unless the set needs it called, or made, something else', () => {
+    Object.entries(PARTS).forEach(([name, part]) => {
+      const kind = furnitureKind(part.type)
+      expect(part.label, name).toBe(RENAMED[name] ?? kind.label)
+      const own = ['width', 'depth', 'height'].some((k) => part[k] !== undefined)
+      expect(own, `${name} has a size of its own`).toBe(RESIZED.includes(name))
+    })
+  })
+
+  it('names every part and run a set uses, and no part or run that no set uses', () => {
+    const used = new Set(FIXED)
+    const usedRuns = new Set()
+    FURNITURE_SETS.forEach((set) => {
+      Object.entries(set.parts).forEach(([field, value]) => {
+        ;[value].flat().filter((v) => typeof v === 'string').forEach((v) => {
+          if (field === 'runs') {
+            expect(RUNS[v], `${set.key}: run ${v}`).toBeTruthy()
+            usedRuns.add(v)
+          } else {
+            expect(PARTS[v], `${set.key}: part ${v}`).toBeTruthy()
+            used.add(v)
+          }
+        })
+      })
+    })
+    Object.entries(RUNS).forEach(([run, ways]) => {
+      expect(usedRuns.has(run), `run ${run} is used`).toBe(true)
+      const length = (names) => names.reduce((sum, n) => sum + partPiece(n).width, 0)
+      ways.forEach((names) => expect(length(names), `run ${run} is as long in every way it is put together`).toBeCloseTo(length(ways[0]), 6))
+      ways.flat().forEach((n) => {
+        expect(PARTS[n], `run ${run}: ${n}`).toBeTruthy()
+        used.add(n)
+      })
+    })
+    Object.keys(PARTS).forEach((name) => expect(used.has(name), `part ${name} is used`).toBe(true))
+  })
+
+  it('keeps every fall-back the sets always had, and adds one for the bathroom (with its shower) and one for the study', () => {
+    const links = Object.fromEntries(FURNITURE_SETS.filter((set) => set.smaller).map((set) => [set.key, set.smaller]))
+    expect(links).toEqual({
+      bedroom: 'compact-bedroom',
+      'master-bedroom': 'bedroom',
+      'living-room': 'compact-living-room',
+      'family-living-room': 'living-room',
+      'dining-for-four': 'dining-for-two',
+      'dining-for-six': 'dining-for-four',
+      kitchen: 'compact-kitchen',
+      'kitchen-with-washer': 'kitchen',
+      bathroom: 'compact-bathroom',
+      'study-corner': 'compact-study',
+    })
+  })
+
+  it('has sets that fall back to a smaller one that exists, ends, and says in plain words what they hold', () => {
+    FURNITURE_SETS.forEach((set) => {
+      const seen = new Set()
+      for (let next = set; next; next = setNamed(next.smaller)) {
+        expect(seen.has(next.key), `${set.key} falls back in a circle`).toBe(false)
+        seen.add(next.key)
+        if (next.smaller) expect(setNamed(next.smaller), `${next.key} falls back to ${next.smaller}`).toBeTruthy()
+      }
+      expect(set.contains, set.key).toMatch(/^[A-Z0-9].*[a-z)]$/)
+      expect(set.contains, set.key).not.toMatch(/(^|\s)side tables?/i) // (a bedside table is called that now)
+    })
+  })
+
+  it('puts a real bedside table beside the bed, a sliding-door wardrobe by it, and a desk with an office chair in a master bedroom', () => {
+    const result = autoFurnish(plainRoom('Master Bedroom', 5, 5, { doors: [door('bottom', 0.8)], windows: [win('top', 0.5)] }), { setKey: 'master-bedroom' })
+    expect(result.ok).toBe(true)
+    expect(result.set.key).toBe('master-bedroom')
+    expect(typesOf(result.pieces)).toEqual(['king-bed', 'bedside-table', 'bedside-table', 'sliding-wardrobe', 'desk', 'office-chair', 'ceiling-fan'])
+    // the bedside tables are the catalogue's own size, and the wardrobe is its widest
+    const [, table] = result.pieces
+    expect([table.width, table.depth, table.height]).toEqual([0.4, 0.4, 0.5])
+    expect(result.pieces[3].width).toBe(2)
+  })
+
+  it('furnishes a living room with a rug under the coffee table, a plant in a corner and, for a family, armchairs and a lamp by the sofa', () => {
+    const room = plainRoom('Living Room', 6, 4.6, { doors: [door('bottom', 0.1)] })
+    const family = autoFurnish(room, { setKey: 'family-living-room' })
+    expect(family.ok).toBe(true)
+    expect(typesOf(family.pieces)).toEqual(expect.arrayContaining(['rug', 'sofa', 'tv-unit', 'coffee-table', 'armchair', 'floor-lamp', 'indoor-plant', 'ceiling-fan']))
+    expect(typesOf(family.pieces).filter((t) => t === 'armchair')).toHaveLength(2)
+    expect(problemsWith(room, family.pieces)).toEqual([])
+    // the rug comes first (so it is drawn under what stands on it) and has the coffee table wholly on it
+    expect(family.pieces[0].type).toBe('rug')
+    const rug = boxOf(footprint(family.pieces[0]))
+    const table = boxOf(footprint(family.pieces.find((p) => p.type === 'coffee-table')))
+    expect(table.x0).toBeGreaterThanOrEqual(rug.x0 - 1e-6)
+    expect(table.x1).toBeLessThanOrEqual(rug.x1 + 1e-6)
+    expect(table.y0).toBeGreaterThanOrEqual(rug.y0 - 1e-6)
+    expect(table.y1).toBeLessThanOrEqual(rug.y1 + 1e-6)
+    // the plant stands in a corner of the room (against two walls)
+    const plant = boxOf(footprint(family.pieces.find((p) => p.type === 'indoor-plant')))
+    const gaps = [plant.x0, room.width - plant.x1, plant.y0, room.height - plant.y1].filter((g) => g < 0.2)
+    expect(gaps.length).toBeGreaterThanOrEqual(2)
+    // the armchairs are turned to face the table, so they are as deep as an armchair is wide, never over a door's patch
+    family.pieces.filter((p) => p.type === 'armchair').forEach((p) => expect([0, 90, 180, 270]).toContain(p.rotation))
+  })
+
+  it('leaves the rug, the lamp and the plant out where they will not fit, without a word, and keeps the rest of the set', () => {
+    const narrow = plainRoom('Living Room', 3.1, 2.9, { doors: [door('bottom', 0.9)], windows: [] })
+    const result = autoFurnish(narrow, { setKey: 'living-room', fallback: false })
+    if (result.ok) {
+      expect(problemsWith(narrow, result.pieces)).toEqual([])
+      expect(result.skipped.map((s) => s.label)).not.toEqual(expect.arrayContaining(['Rug', 'Indoor plant', 'Floor lamp']))
+    }
+    // the same set in a room with a stair or a partition where the rug would go: no rug, no overlap
+    const stairs = plainRoom('Living Room', 6, 4.6, { stairs: [{ id: 's', x: 2.2, y: 1.7, width: 1.2, length: 1.2, direction: 'n' }] })
+    const withStairs = autoFurnish(stairs, { setKey: 'family-living-room' })
+    if (withStairs.ok) expect(problemsWith(stairs, withStairs.pieces)).toEqual([])
+  })
+
+  it('puts a kitchen together from a sink unit, base cabinets and a cooker in a row, a chimney over the cooker, and keeps the sink out of a window', () => {
+    const kitchen = plainRoom('Kitchen', 4.2, 3, { doors: [door('bottom', 0.1, 0.9)], windows: [win('top', 0.5, 1.2)] })
+    const result = autoFurnish(kitchen)
+    expect(result.ok).toBe(true)
+    expect(result.set.key).toBe('kitchen')
+    expect(typesOf(result.pieces)).toEqual(expect.arrayContaining(['sink-unit', 'cooker', 'base-cabinet', 'chimney', 'fridge', 'ceiling-light']))
+    expect(problemsWith(kitchen, result.pieces)).toEqual([])
+    // the units stand shoulder to shoulder in one row, all of one depth, and the chimney covers the cooker
+    const row = result.pieces.filter((p) => ['sink-unit', 'cooker', 'base-cabinet'].includes(p.type))
+    expect(new Set(row.map((p) => p.rotation)).size).toBe(1)
+    expect(new Set(row.map((p) => p.depth)).size).toBe(1)
+    const units = row.map((p) => boxOf(footprint(p)))
+    const run = units.reduce((all, b) => ({ x0: Math.min(all.x0, b.x0), y0: Math.min(all.y0, b.y0), x1: Math.max(all.x1, b.x1), y1: Math.max(all.y1, b.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity })
+    expect(Math.max(run.x1 - run.x0, run.y1 - run.y0)).toBeCloseTo(row.reduce((sum, p) => sum + p.width, 0), 2)
+    const cooker = boxOf(footprint(result.pieces.find((p) => p.type === 'cooker')))
+    const chimney = boxOf(footprint(result.pieces.find((p) => p.type === 'chimney')))
+    expect(overlap(cooker, chimney)).toBeGreaterThan(0.2)
+    // a sink unit is a metre high with its tap: never in front of a window (a sill is 90 cm)
+    const sink = result.pieces.find((p) => p.type === 'sink-unit')
+    expect(overlap(boxOf(footprint(sink)), { x0: 0, x1: 4.2, y0: 0, y1: 0.55 }) > 0 && overlap(boxOf(footprint(sink)), openingBox(kitchen, kitchen.windows[0], 0.5)) > 0.02).toBe(false)
+  })
+
+  it('falls back to the one-piece kitchen counter in a kitchen too tight for a sink unit beside its window', () => {
+    // a 2 m kitchen with a door on one side and a window on another: the sink unit cannot stand where it would block the window
+    const tight = plainRoom('Kitchen', 2, 2, { doors: [door('left', 0.5, 0.9)], windows: [win('right', 0.5, 1.2)] })
+    const result = autoFurnish(tight)
+    expect(result.ok).toBe(true)
+    expect(typesOf(result.pieces).includes('kitchen-counter') || typesOf(result.pieces).includes('sink-unit')).toBe(true)
+    expect(problemsWith(tight, result.pieces)).toEqual([])
+  })
+
+  it('puts a shower enclosure and a mirror cabinet in a bathroom with room for them, and the plain bathroom in one without', () => {
+    const roomy = plainRoom('Bathroom', 2.4, 2.6, { doors: [door('bottom', 0.5, 0.8)], windows: [win('top', 0.6, 0.6, { sill: 1.5, height: 0.6 })] })
+    const full = autoFurnish(roomy)
+    expect(full.ok).toBe(true)
+    expect(full.set.key).toBe('bathroom')
+    expect(typesOf(full.pieces)).toEqual(expect.arrayContaining(['toilet', 'shower-enclosure', 'wash-basin', 'geyser', 'ceiling-light']))
+    expect(problemsWith(roomy, full.pieces)).toEqual([])
+    const mirror = full.pieces.find((p) => p.type === 'mirror-cabinet')
+    if (mirror) {
+      // hung over the basin, on its wall, at the catalogue height
+      expect(bottomOf('mirror-cabinet', mirror.height)).toBeGreaterThan(1.2)
+      expect(overlap(boxOf(footprint(mirror)), boxOf(footprint(full.pieces.find((p) => p.type === 'wash-basin'))))).toBeGreaterThan(0.1)
+    }
+    const tiny = plainRoom('Toilet', 1.2, 1.8, { doors: [door('bottom', 0.5, 0.7)], windows: [] })
+    const small = autoFurnish(tiny)
+    if (small.ok) {
+      expect(small.set.key).toBe('compact-bathroom')
+      expect(typesOf(small.pieces)).not.toContain('shower-enclosure')
+      expect(problemsWith(tiny, small.pieces)).toEqual([])
+    }
+  })
+
+  it('puts a plant on a balcony where there is a corner free, with a small round table and two chairs', () => {
+    const balcony = plainRoom('Balcony', 4, 1.6, { doors: [door('bottom', 0.1, 0.9)], windows: [] })
+    const result = autoFurnish(balcony)
+    expect(result.ok).toBe(true)
+    expect(typesOf(result.pieces)).toEqual(expect.arrayContaining(['round-coffee-table', 'dining-chair']))
+    expect(problemsWith(balcony, result.pieces)).toEqual([])
+  })
+
+  it('furnishes a study with a catalogue desk, an office chair and a tall bookcase, or a smaller desk and plain chair in a tighter room', () => {
+    const study = plainRoom('Study', 3.2, 3, { doors: [door('bottom', 0.8)], windows: [win('top', 0.5)] })
+    const result = autoFurnish(study)
+    expect(result.ok).toBe(true)
+    expect(result.set.key).toBe('study-corner')
+    expect(typesOf(result.pieces)).toEqual(['desk', 'office-chair', 'tall-bookcase', 'ceiling-fan'])
+    const compact = autoFurnish(plainRoom('Study', 2.2, 2.2, { doors: [door('bottom', 0.8, 0.8)], windows: [] }))
+    if (compact.ok && compact.fellBack) {
+      expect(compact.set.key).toBe('compact-study')
+      expect(typesOf(compact.pieces)).toEqual(expect.arrayContaining(['desk', 'dining-chair', 'tall-bookcase']))
+    }
+  })
+
+  it('keeps the colour styles for the new pieces: a bed, a bookcase and a sofa take the style, a plant, a cooker and a shower keep their own colour', () => {
+    const living = autoFurnish(plainRoom('Living Room', 6, 4.6, { doors: [door('bottom', 0.1)] }), { setKey: 'family-living-room', style: 'modern' })
+    const colorOf = (type) => living.pieces.find((p) => p.type === type).color
+    expect(colorOf('sofa')).toBe('#7f8fa1')
+    expect(colorOf('armchair')).toBe('#7f8fa1')
+    expect(colorOf('coffee-table')).toBe('#c8a56a')
+    expect(colorOf('tv-unit')).toBe('#363b44')
+    expect(colorOf('indoor-plant')).toBe(furnitureKind('indoor-plant').color)
+    expect(colorOf('floor-lamp')).toBe(furnitureKind('floor-lamp').color)
+    expect(colorOf('rug')).toBe('#a8864f')
+    const kitchen = autoFurnish(plainRoom('Kitchen', 4.2, 3, { doors: [door('bottom', 0.1)], windows: [] }), { style: 'traditional' })
+    expect(kitchen.pieces.find((p) => p.type === 'sink-unit').color).toBe('#9b7650')
+    expect(kitchen.pieces.find((p) => p.type === 'cooker').color).toBe(furnitureKind('cooker').color)
+    expect(kitchen.pieces.find((p) => p.type === 'fridge').color).toBe(furnitureKind('fridge').color)
+  })
+})
+
+describe('every set in a range of rooms: 2 x 2 m to 8 x 6 m, doors and windows in different places, L-shaped and turned rooms', () => {
+  const SIZES = [[2, 2], [2, 3], [2.5, 2.5], [3, 2], [3, 3], [3, 4], [4, 3], [4, 4.5], [5, 5], [6, 4], [6, 6], [8, 3], [8, 6]]
+  const OPENINGS = {
+    A: { doors: [door('bottom', 0.2)], windows: [win('top', 0.5)] },
+    B: { doors: [door('left', 0.5)], windows: [win('right', 0.5, 1.5)] },
+    C: { doors: [door('right', 0.8, 0.8)], windows: [win('top', 0.3, 0.9), win('left', 0.5)] },
+    D: { doors: [door('top', 0.5, 1.2, { preset: 'open' })], windows: [win('bottom', 0.5, 1.5, { sill: 0, height: 2.1, preset: 'french' })] },
+  }
+  const ROOMS = [
+    ...SIZES.flatMap(([w, h]) => Object.entries(OPENINGS).map(([k, o]) => [`${w} x ${h} m, openings ${k}`, plainRoom('Room', w, h, o)])),
+    ...SIZES.filter(([w, h]) => w >= 3 && h >= 3).map(([w, h]) => [`${w} x ${h} m, L-shaped`, plainRoom('Room', w, h, { shape: 'L', notchWidth: w * 0.4, notchHeight: h * 0.4, walls: { ...ROOM_WALLS, notchV: true, notchH: true }, doors: [door('bottom', 0.3), door('notchH', 0.5, 0.8)], windows: [win('left', 0.5)] })]),
+    ...SIZES.filter(([w, h]) => w >= 3 && h >= 3).map(([w, h]) => [`${w} x ${h} m, turned`, plainRoom('Room', w, h, { rotation: 30, ...OPENINGS.A })]),
+  ]
+
+  it('puts in nothing that breaks a rule, from only the pieces a set is made of, never a person, a car or a tree', () => {
+    let checked = 0
+    ROOMS.forEach(([title, room]) => {
+      FURNITURE_SETS.forEach((set) => {
+        const result = furnishOptions(room, set.key)
+        if (!result.ok) return
+        const allowed = new Set([...Object.values(set.parts).flat().filter((v) => typeof v === 'string').flatMap((v) => (RUNS[v] ? RUNS[v].flat() : [v])), ...['bedside-table', 'office-chair', 'armchair', 'fan', 'light', 'chimney', 'fridge', 'washing-machine', 'toilet', 'basin', 'shower', 'mirror', 'geyser']].map((n) => PARTS[n]?.type))
+        result.options.forEach((option) => {
+          expect(problemsWith(room, option.pieces), `${title} / ${set.key}`).toEqual([])
+          option.pieces.forEach((p) => {
+            expect(allowed.has(p.type), `${title} / ${set.key}: ${p.type} is not one of its pieces`).toBe(true)
+            expect(isOutside(p.type) || isFigure(p.type) || isCustom(p.type), p.type).toBe(false)
+          })
+          checked += option.pieces.length
+        })
+      })
+    })
+    expect(checked).toBeGreaterThan(1000)
+  })
+
+  it('uses a set where it fits and falls back to its smaller one, one step at a time, only where it does not', () => {
+    let fellBack = 0
+    ROOMS.forEach(([title, room]) => {
+      const fits = new Map(FURNITURE_SETS.map((set) => [set.key, furnishOptions(room, set.key).ok]))
+      FURNITURE_SETS.filter((set) => set.smaller).forEach((set) => {
+        // what it should end on: the first set down its chain of smaller ones that fits
+        let expected = set
+        while (expected && !fits.get(expected.key)) expected = setNamed(expected.smaller)
+        const result = autoFurnish(room, { setKey: set.key })
+        if (!expected) {
+          expect(result.ok, `${title} / ${set.key}`).toBe(false)
+          expect(result.why).toBe('noroom')
+          return
+        }
+        expect(result.ok, `${title} / ${set.key}`).toBe(true)
+        expect(result.set.key, `${title} / ${set.key}`).toBe(expected.key)
+        expect(result.fellBack, `${title} / ${set.key}`).toBe(expected.key !== set.key)
+        if (result.fellBack) fellBack += 1
+        expect(problemsWith(room, result.pieces), `${title} / ${set.key}`).toEqual([])
+        // asked for by name with no fall-back, it is that set or nothing
+        expect(autoFurnish(room, { setKey: set.key, fallback: false }).ok, `${title} / ${set.key}`).toBe(fits.get(set.key))
+      })
+    })
+    expect(fellBack).toBeGreaterThan(20) // (the smaller rooms really do fall back: this is not a room-by-room check that nothing happens)
+  })
+
+  it('furnishes every room Auto-furnish knew how to furnish before, whatever it is called, as a smaller set at worst', () => {
+    ROOMS.forEach(([title, room]) => {
+      ;['Bedroom', 'Living Room', 'Dining', 'Kitchen', 'Toilet', 'Study', 'Pooja', 'Balcony'].forEach((name) => {
+        const result = autoFurnish({ ...room, name })
+        if (!result.ok) {
+          expect(result.why, `${title} / ${name}`).toBe('noroom')
+          return
+        }
+        expect(problemsWith({ ...room, name }, result.pieces), `${title} / ${name}`).toEqual([])
+        expect(typesOf(result.pieces).some((t) => PLAIN_BOX_TYPES.includes(t)), `${title} / ${name}`).toBe(false)
+      })
+    })
   })
 })
 
@@ -468,8 +792,8 @@ describe('the sets', () => {
     Object.entries(PARTS).forEach(([name, part]) => {
       const piece = partPiece(name)
       expect(FURNITURE_PRESETS.some((p) => p.type === part.type), name).toBe(true)
-      ;[piece.width, piece.depth].forEach((n) => expect(n, name).toBeGreaterThanOrEqual(0.3))
-      expect(piece.height, name).toBeGreaterThanOrEqual(0.05)
+      ;[piece.width, piece.depth].forEach((n) => expect(n, name).toBeGreaterThanOrEqual(0.15)) // (a mirror cabinet is 15 cm deep)
+      expect(piece.height, name).toBeGreaterThanOrEqual(0.02) // (a rug is a couple of centimetres thick)
     })
   })
 

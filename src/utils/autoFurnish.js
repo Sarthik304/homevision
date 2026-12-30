@@ -5,12 +5,14 @@
 //     geyser) hangs on a wall, a ceiling piece from the ceiling, the rest on the floor with their backs to a wall
 //   - nothing stands where a door needs room (the patch utils/clearance.js warns about), nor a piece taller than a window's sill in front of the
 //     window, and a wall piece is never over a door or a window
-//   - it overlaps nothing already in the room, nor anything else it puts in (a fan over a bed is fine: they are at different heights)
+//   - it overlaps nothing already in the room, nor anything else it puts in (a fan over a bed is fine: they are at different heights, and a
+//     rug lies under the coffee table and the armchairs round it, which it is there for)
 //   - what is already in the room is never moved, stairs and partition walls are kept clear of, and people can still walk between the doors
-// It is deterministic (no randomness). If a piece does not fit it is left out (and said so), rather than squeezed in. A room whose shape is not
-// understood (a four-sided one) gets nothing, and says why. Nothing here touches the store: the pieces come back as plain objects.
+// It is deterministic (no randomness). If a piece does not fit it is left out (and said so), rather than squeezed in; a bonus piece (a rug, a
+// plant, a lamp) that does not fit is just not added. A room whose shape is not understood (a four-sided one) gets nothing, and says why.
+// Nothing here touches the store: the pieces come back as plain objects.
 
-import { FURNITURE_SETS, defaultSetFor, partPiece, setNamed, styledColor } from '../constants/furnitureSets'
+import { FURNITURE_SETS, RUNS, defaultSetFor, partPiece, setNamed, styledColor } from '../constants/furnitureSets'
 import { doorsConnected, freeAhead, overlaps, problemWith, roomSpace, specOf } from './roomSpace'
 import { roomUseOf } from './roomUse'
 import { isFigure, isOutside } from './furnitureOutside'
@@ -77,7 +79,8 @@ function runsAlong(space, layout, spec, frame, accessDepth) {
 
 // Everywhere a piece can stand with its back to a wall: [{ key, a, box, access, rotation, spec, score }].
 //   walls   which walls to try (the walls that exist, or when there are none, all four)
-//   style   'centre' (as near the middle of the wall as the floor allows) or 'snug' (pushed up against a corner, a door's patch, another piece)
+//   style   'centre' (as near the middle of the wall as the floor allows), 'snug' (pushed up against a corner, a door's patch, another piece)
+//           or 'along' (snug, and every tenth of a metre between)
 //   access  how much open floor it needs in front of it (its doors open, you stand at it)
 //   score   how good a place is, higher is better; accept(cand) turns a place down
 //   open    'also' to try sides with no wall as well (at a cost)
@@ -90,7 +93,9 @@ function against(space, layout, piece, { walls = WALL_ORDER, style = 'centre', a
     const frame = frameOf(space, key)
     runsAlong(space, layout, spec, frame, access).forEach((run) => {
       const middle = (frame.lo + frame.hi) / 2 - spec.width / 2
-      const spots = style === 'snug' ? [run.from, run.to] : [Math.min(run.to, Math.max(run.from, middle))]
+      const between = []
+      if (style === 'along') for (let at = run.from + 0.1; at < run.to - 1e-9; at += 0.1) between.push(at)
+      const spots = style === 'snug' ? [run.from, run.to] : style === 'along' ? [run.from, ...between, run.to] : [Math.min(run.to, Math.max(run.from, middle))]
       spots.forEach((a) => {
         if (found.some((c) => c.key === key && Math.abs(c.a - a) < 1e-6)) return
         const box = frame.rect(a, 0, spec.width, spec.depth)
@@ -157,6 +162,11 @@ const put = (layout, piece, cand, tag = null) => ({
   placed: [...layout.placed, { piece, spec: cand.spec, box: cand.box, rotation: cand.rotation, key: cand.key, access: cand.access ?? null, bottom: cand.spec.bottom, top: cand.spec.top, walkBy: cand.spec.walkBy, floor: cand.spec.floor, tag }],
   score: layout.score + cand.score + PIECE_VALUE,
 })
+// (a rug goes in first, so that it is drawn under what stands on it)
+const putFirst = (layout, piece, cand, tag = null) => {
+  const added = put(layout, piece, cand, tag)
+  return { ...added, placed: [added.placed[added.placed.length - 1], ...added.placed.slice(0, -1)] }
+}
 const skip = (layout, piece, why) => ({ ...layout, skipped: [...layout.skipped, { label: piece.label, why }] })
 const NO_ROOM = 'there was no room for it'
 
@@ -164,6 +174,18 @@ const NO_ROOM = 'there was no room for it'
 function placeOrSkip(layout, piece, cands, why = NO_ROOM) {
   const cand = best(cands)
   return cand ? put(layout, piece, cand) : skip(layout, piece, why)
+}
+
+// A bonus piece (a plant, a lamp): put where it fits best among `cands` if people can still get between the doors with it there. When there is
+// no such place it is simply not added: nothing is said, it was never promised.
+function bonus(space, layout, piece, cands) {
+  const open = [...cands].sort(byScore).find((c) => doorsConnected(space, [...layout.placed, { box: c.box, walkBy: c.spec.walkBy }]))
+  return open ? put(layout, piece, open, 'bonus') : layout
+}
+
+// the places along a wall where a piece stands in a corner (or right up to the end of the floor along that wall), best first
+function cornerSpots(space, layout, piece) {
+  return against(space, layout, piece, { style: 'snug', score: (c) => (c.a <= c.frame.lo + 0.03 || c.a + c.spec.width >= c.frame.hi - 0.03 ? 1 : 0) - 0.5 * windowsBehind(space, c.box) })
 }
 
 // where a piece of the layout stands: the middle of its box, along its wall
@@ -203,10 +225,10 @@ function bedroom({ space, parts }) {
         let layout = put(NOTHING, bed, head, 'bed')
         const bedItem = layout.placed[0]
         const frame = head.frame
-        // the side tables, at the head of the bed, one each side
-        const table = partPiece('side-table')
+        // the bedside tables, at the head of the bed, one each side
+        const table = partPiece('bedside-table')
         const sides = [frame.rect(head.a + bed.width + TUCK, 0, table.width, table.depth), frame.rect(head.a - TUCK - table.width, 0, table.width, table.depth)]
-        let wanted = parts.sideTables
+        let wanted = parts.bedsideTables
         sides.forEach((box) => {
           if (wanted === 0) return
           const spec = specOf(table.type, table)
@@ -234,10 +256,10 @@ function bedroom({ space, parts }) {
           }
         }
         if (!placedWardrobe) layout = skip(layout, partPiece(parts.wardrobes[0]), 'there was no room for its doors to open')
-        // a desk with a chair, in a bigger bedroom
+        // a desk with an office chair, in a bigger bedroom
         parts.extras.forEach((name) => {
           const desk = partPiece(name)
-          const chair = partPiece('desk-chair')
+          const chair = partPiece('office-chair')
           const cands = against(space, layout, desk, { style: 'snug', accept: (c) => bedKept(c, desk), score: (c) => (c.key === head.key ? 0 : 0.5) })
           const placed = [...cands].sort(byScore).find((c) => {
             const f = c.frame
@@ -290,9 +312,9 @@ function living({ space, parts }) {
       else layout = skip(layout, tv, NO_ROOM)
       // the coffee table, centred on the sofa, a little way out from it
       let tableAt = null
+      const gap = 0.45
       if (view >= 1.4) {
         const f = seat.frame
-        const gap = 0.45
         const along = sofaMiddle - table.width / 2
         const box = f.rect(along, sofa.depth + gap, table.width, table.depth)
         tableAt = fits(space, layout, specOf(table.type, table), box) ? { key: null, box, rotation: f.turn, spec: specOf(table.type, table), score: 0 } : null
@@ -303,15 +325,39 @@ function living({ space, parts }) {
         const chair = partPiece('armchair')
         const f = seat.frame
         const sideTurn = { top: [270, 90], bottom: [270, 90], left: [0, 180], right: [0, 180] }[key] // (the one on the low side of the wall faces up it, the other down it)
-        const at = (offset) => f.rect(offset, sofa.depth + 0.45 + (table.depth - chair.depth) / 2, chair.width, chair.depth)
-        const spots = [at(sofaMiddle - table.width / 2 - 0.15 - chair.width), at(sofaMiddle + table.width / 2 + 0.15)]
+        const along = chair.depth // (turned to face the table, which is along the wall from it: its depth lies along the wall and its width out from it)
+        const out = chair.width
+        const at = (offset) => f.rect(offset, sofa.depth + 0.45 + (table.depth - out) / 2, along, out)
+        const spots = [at(sofaMiddle - table.width / 2 - 0.15 - along), at(sofaMiddle + table.width / 2 + 0.15)]
         spots.forEach((box, i) => {
-          const spec = specOf(chair.type, chair)
-          if (fits(space, layout, spec, box)) layout = put(layout, chair, { key: null, box, rotation: sideTurn[i], spec, score: 0 })
+          const c = freeAt(space, layout, chair, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, sideTurn[i])
+          if (c) layout = put(layout, chair, c, 'armchair')
           else layout = skip(layout, chair, NO_ROOM)
         })
       }
+      // a rug under the coffee table, as wide as the group round it allows: it lies under the table and the armchairs, and touches nothing else
+      if (parts.rug && tableAt) {
+        const rug = partPiece(parts.rug)
+        const spec = specOf(rug.type, rug)
+        const f = seat.frame
+        const box = f.rect(sofaMiddle - rug.width / 2, sofa.depth + gap + table.depth / 2 - rug.depth / 2, rug.width, rug.depth)
+        const standing = layout.placed.filter((p) => p.tag !== 'table' && p.tag !== 'armchair')
+        if (!problemWith(space, spec, box, standing) && !space.zones.some((z) => overlaps(box, z.rect))) layout = putFirst(layout, rug, { key: null, box, rotation: f.turn, spec, access: null, score: 0 }, 'rug')
+      }
       if (parts.fan) layout = hang(space, layout, 'fan')
+      // a lamp standing at the end of the sofa
+      if (parts.beside && layout.placed.some((p) => p.tag === 'sofa')) {
+        const lamp = partPiece(parts.beside)
+        const f = seat.frame
+        const spec = specOf(lamp.type, lamp)
+        const ends = [f.rect(seat.a + sofa.width + TUCK, 0, lamp.width, lamp.depth), f.rect(seat.a - TUCK - lamp.width, 0, lamp.width, lamp.depth)]
+        layout = bonus(space, layout, lamp, ends.filter((box) => fits(space, layout, spec, box)).map((box) => ({ key, box, rotation: f.turn, spec, access: null, score: 0 })))
+      }
+      // a plant in a corner
+      if (parts.corner) {
+        const plant = partPiece(parts.corner)
+        layout = bonus(space, layout, plant, cornerSpots(space, layout, plant))
+      }
       const viewScore = view >= 1.8 && view <= 4.5 ? 1 : view >= 1.2 ? 0 : -2
       found.push({ ...layout, ok: layout.placed.some((p) => p.tag === 'tv'), score: layout.score + viewScore })
     })
@@ -323,7 +369,7 @@ function living({ space, parts }) {
 
 function dining({ space, parts }) {
   const table = partPiece(parts.table)
-  const chair = partPiece('chair')
+  const chair = partPiece(parts.chair)
   const found = []
   const { bounds } = space
   const middle = { x: (bounds.x0 + bounds.x1) / 2, y: (bounds.y0 + bounds.y1) / 2 }
@@ -394,38 +440,89 @@ function chairsAround(box, along, n, chair, mode = 'sides') {
 
 // ---- kitchens
 
+const COUNTER_HEIGHT = 0.9 // metres: the worktop (a sink unit is taller by its tap, which the run as a whole is not counted for)
+
+// a run of units: the pieces of `names` one after the other, each as { piece, offset } (how far along the run it starts), and the run as a whole
+function runOf(names) {
+  let offset = 0
+  const items = names.map((name) => {
+    const piece = partPiece(name)
+    const item = { piece, offset }
+    offset += piece.width
+    return item
+  })
+  return { items, width: offset, depth: Math.max(...items.map((i) => i.piece.depth)) }
+}
+
+// the units of `run` along the wall from `cand` (a place for the whole run), in a layout by themselves: null when any one of them will not stand there
+function runAt(space, cand, run, reach) {
+  let layout = NOTHING
+  for (const { piece, offset } of run.items) {
+    const spec = specOf(piece.type, piece)
+    const f = cand.frame
+    const box = f.rect(cand.a + offset, 0, piece.width, piece.depth)
+    const access = f.rect(cand.a + offset, piece.depth, piece.width, reach)
+    if (!fits(space, layout, spec, box, access)) return null
+    layout = put(layout, piece, { key: cand.key, box, rotation: f.turn, spec, access, score: 0 }, piece.type === 'cooker' ? 'cooker' : 'run')
+  }
+  return layout
+}
+
+// the chimney over a run: over the cooker (at least 40 cm of the cooker's 60 under it: a window over the cooker is where it cannot go), or over the
+// run when it is a counter with its own hob -> { layout, covers }; with no such place it is noted as left out and `covers` is false
+function chimneyOver(space, layout, cand, whole) {
+  const chimney = partPiece('chimney')
+  const spec = specOf(chimney.type, chimney)
+  const f = cand.frame
+  const cooker = layout.placed.find((p) => p.tag === 'cooker')
+  const sideways = cand.key === 'top' || cand.key === 'bottom'
+  const [lo, hi] = cooker ? (sideways ? [cooker.box.x0, cooker.box.x1] : [cooker.box.y0, cooker.box.y1]) : [cand.a, cand.a + whole.width]
+  const middle = (lo + hi) / 2 - chimney.width / 2
+  const under = (at) => (cooker ? Math.min(at + chimney.width, hi) - Math.max(at, lo) : chimney.width) // (how much of the cooker is under it)
+  const spots = []
+  for (let a = cand.a; a <= cand.a + whole.width - chimney.width + 1e-9; a += STEP) spots.push(a)
+  const a = spots.filter((at) => under(at) >= 0.4 && fits(space, layout, spec, f.rect(at, 0, chimney.width, chimney.depth))).sort((p, q) => Math.abs(p - middle) - Math.abs(q - middle))[0]
+  if (a === undefined) return { layout: skip(layout, chimney, 'a window or door is where it would go'), covers: false }
+  return { layout: put(layout, chimney, { key: cand.key, box: f.rect(a, 0, chimney.width, chimney.depth), rotation: f.turn, spec, score: 0 }), covers: true }
+}
+
 function kitchen({ space, parts }) {
-  const found = []
-  for (const counterName of parts.counters) {
-    const counter = partPiece(counterName)
+  let withoutChimney = null // (the first size of run that fits, kept for when none has room for its chimney over the cooker)
+  for (const runName of parts.runs) {
+    const found = []
+    const variants = RUNS[runName].flatMap((names) => [runOf(names), runOf([...names].reverse())]) // (each way of putting the units in a row, and its mirror image)
+    const whole = { type: 'base-cabinet', width: variants[0].width, depth: variants[0].depth, height: COUNTER_HEIGHT }
     WALL_ORDER.forEach((key) => {
+      // everywhere the run could stand along this wall, either way round, with its sink, cooker and cabinets each standing where they may and
+      // the chimney hanging over the cooker if it can (a window over the cooker, or the sink, is a reason to try the other way round)
       const options = ['0.8', '0.6'].flatMap((reach) =>
-        against(space, NOTHING, counter, {
+        against(space, NOTHING, whole, {
           walls: [key],
-          style: 'snug',
+          style: 'along',
           access: Number(reach),
-          score: (c) => 0.5 * windowsBehind(space, c.box) - (hasDoor(space, key) ? 1 : 0) + 0.1 * (c.frame.hi - c.frame.lo) + (c.a <= c.frame.lo + 0.2 || c.a >= c.frame.hi - counter.width - 0.2 ? 0.5 : 0) - (reach === '0.8' ? 0 : 1),
-        })
+          score: (c) => 0.5 * windowsBehind(space, c.box) - (hasDoor(space, key) ? 1 : 0) + 0.1 * (c.frame.hi - c.frame.lo) + (c.a <= c.frame.lo + 0.2 || c.a >= c.frame.hi - whole.width - 0.2 ? 0.5 : 0) - (reach === '0.8' ? 0 : 1),
+        }).flatMap((cand) =>
+          variants.flatMap((run, order) => {
+            const units = runAt(space, cand, run, Number(reach))
+            if (!units) return []
+            const hung = parts.chimney ? chimneyOver(space, units, cand, whole) : { layout: units, covers: true }
+            return [{ cand, layout: hung.layout, score: cand.score + (hung.covers ? 1.5 : -0.5) - 0.01 * order }]
+          })
+        )
       )
-      ;[...options].sort(byScore).slice(0, 2).forEach((cand) => {
-        let layout = put(NOTHING, counter, cand, 'counter')
-        const counterItem = layout.placed[0]
-        if (parts.chimney) {
-          const chimney = partPiece('chimney')
-          const spec = specOf(chimney.type, chimney)
-          const f = cand.frame
-          const spots = []
-          for (let a = cand.a; a <= cand.a + counter.width - chimney.width + 1e-9; a += STEP) spots.push(a)
-          const centre = cand.a + (counter.width - chimney.width) / 2
-          const a = spots.filter((s) => fits(space, layout, spec, f.rect(s, 0, chimney.width, chimney.depth))).sort((p, q) => Math.abs(p - centre) - Math.abs(q - centre))[0]
-          layout = a === undefined ? skip(layout, chimney, 'a window or door is where it would go') : put(layout, chimney, { key, box: f.rect(a, 0, chimney.width, chimney.depth), rotation: f.turn, spec, score: 0 })
-        }
+      // the best two, not at the same place
+      const picked = []
+      ;[...options].sort(byScore).forEach((option) => {
+        if (picked.length < 2 && picked.every((o) => Math.abs(o.cand.a - option.cand.a) >= 0.4)) picked.push(option)
+      })
+      picked.forEach(({ cand, layout: units, score }) => {
+        let layout = { ...units, score: units.score + score }
         if (parts.fridge) {
           const fridge = partPiece('fridge')
           layout = placeOrSkip(layout, fridge, against(space, layout, fridge, {
             style: 'snug',
             access: 0.6,
-            score: (c) => (overlaps({ ...c.box, x0: c.box.x0 - 0.05, x1: c.box.x1 + 0.05, y0: c.box.y0 - 0.05, y1: c.box.y1 + 0.05 }, counterItem.box, 0.001) ? 0.5 : 0) + (c.key === key ? 0 : 0.2),
+            score: (c) => (overlaps({ ...c.box, x0: c.box.x0 - 0.05, x1: c.box.x1 + 0.05, y0: c.box.y0 - 0.05, y1: c.box.y1 + 0.05 }, cand.box, 0.001) ? 0.5 : 0) + (c.key === key ? 0 : 0.2),
           }))
         }
         if (parts.washingMachine) {
@@ -433,12 +530,14 @@ function kitchen({ space, parts }) {
           layout = placeOrSkip(layout, washer, against(space, layout, washer, { style: 'snug', access: 0.6 }))
         }
         if (parts.light) layout = hang(space, layout, 'light')
-        found.push({ ...layout, ok: doorsConnected(space, layout.placed) })
+        found.push({ ...layout, ok: doorsConnected(space, layout.placed), hung: !parts.chimney || layout.placed.some((p) => p.piece.type === 'chimney') })
       })
     })
-    if (found.some((l) => l.ok)) break
+    // a smaller run with its chimney over the cooker is a better kitchen than a longer one without
+    if (found.some((l) => l.ok && l.hung)) return found
+    if (!withoutChimney && found.some((l) => l.ok)) withoutChimney = found
   }
-  return found
+  return withoutChimney ?? []
 }
 
 // ---- bathrooms
@@ -452,9 +551,32 @@ function bathroom({ space, parts }) {
     const spots = ['strict', 'relaxed'].flatMap((mode) => against(space, NOTHING, toilet, { walls: [key], access: mode === 'strict' ? 0.55 : 0.45, accept: mode === 'strict' ? roomy : () => true, score: (c) => -offCentre(c) * 0.3 - (hasDoor(space, key) ? 0.5 : 0) - (mode === 'strict' ? 0 : 1) }))
     ;[...spots].sort(byScore).slice(0, 2).forEach((cand) => {
       let layout = put(NOTHING, toilet, cand, 'toilet')
+      // a shower enclosure in a corner first, being the biggest: a room with no room for it is for the set without one
+      if (parts.shower) {
+        const shower = partPiece('shower')
+        const corner = (c) => (c.a <= c.frame.lo + 0.03 || c.a + c.spec.width >= c.frame.hi - 0.03 ? 1 : 0)
+        const place = best(against(space, layout, shower, { style: 'snug', access: 0.5, score: (c) => corner(c) - (hasDoor(space, c.key) ? 0.5 : 0) + (c.key === key ? 0 : 0.3) }))
+        if (!place) return
+        layout = put(layout, shower, place, 'shower')
+      }
       if (parts.basin) {
         const basin = partPiece('basin')
-        layout = placeOrSkip(layout, basin, against(space, layout, basin, { style: 'snug', access: 0.45, score: (c) => (c.key === key ? 0 : 0.5) }))
+        const place = best(against(space, layout, basin, { style: 'snug', access: 0.45, score: (c) => (c.key === key ? 0 : 0.5) }))
+        if (place) layout = put(layout, basin, place, 'basin')
+        else if (parts.shower) return // (a bathroom with a shower and no basin is not this set)
+        else layout = skip(layout, basin, NO_ROOM)
+        // a mirror cabinet on the wall over the basin, as near the middle of it as the wall allows (not added where a window or door is)
+        const placed = layout.placed.find((p) => p.tag === 'basin')
+        if (parts.mirror && placed) {
+          const mirror = partPiece('mirror')
+          const spec = specOf(mirror.type, mirror)
+          const f = frameOf(space, placed.key)
+          const sideways = placed.key === 'top' || placed.key === 'bottom'
+          const middle = (sideways ? placed.box.x0 : placed.box.y0) + (basin.width - mirror.width) / 2
+          const spots = [0, -0.05, 0.05, -0.1, 0.1, -0.15, 0.15].map((d) => Math.min(f.hi - mirror.width, Math.max(f.lo, middle + d)))
+          const a = spots.find((at) => fits(space, layout, spec, f.rect(at, 0, mirror.width, mirror.depth)))
+          if (a !== undefined) layout = put(layout, mirror, { key: placed.key, box: f.rect(a, 0, mirror.width, mirror.depth), rotation: f.turn, spec, score: 0 })
+        }
       }
       if (parts.geyser) {
         const geyser = partPiece('geyser')
@@ -527,6 +649,10 @@ function balcony({ space, parts }) {
     })
     if (wanted === parts.chairs) return // (a table with no chair is not a set)
     for (let i = 0; i < wanted; i++) layout = skip(layout, chair, NO_ROOM)
+    if (parts.corner) {
+      const plant = partPiece(parts.corner)
+      layout = bonus(space, layout, plant, cornerSpots(space, layout, plant))
+    }
     found.push({ ...layout, ok: true })
   })
   return found

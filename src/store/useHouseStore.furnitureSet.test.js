@@ -17,7 +17,7 @@ describe('addFurnitureSet', () => {
     expect(furniture).toHaveLength(pieces.length)
     expect(new Set(furniture.map((f) => f.id)).size).toBe(pieces.length)
     expect(furniture.map((f) => f.label)).toEqual(pieces.map((p) => p.label))
-    expect(furniture[0]).toMatchObject({ type: 'bed', x: pieces[0].x, y: pieces[0].y, rotation: pieces[0].rotation, width: pieces[0].width, depth: pieces[0].depth, height: pieces[0].height })
+    expect(furniture[0]).toMatchObject({ type: 'double-bed', x: pieces[0].x, y: pieces[0].y, rotation: pieces[0].rotation, width: pieces[0].width, depth: pieces[0].depth, height: pieces[0].height })
     expect(useToastStore.getState().toast.message).toBe(`Added ${pieces.length} pieces. Undo to take them back.`)
     expect(getRoom(1).furniture).toEqual([]) // (no other room is touched)
   })

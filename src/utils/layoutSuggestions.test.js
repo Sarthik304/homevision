@@ -141,7 +141,18 @@ describe('layoutSuggestions', () => {
         expect(codes(furnished), r.name).not.toContain('wardrobe-doors')
         expect(codes(furnished), r.name).not.toContain('window-blocked')
         expect(codes(furnished), r.name).not.toContain('empty')
+        expect(codes(furnished), r.name).not.toContain('missing') // (the newer bed, desk, sink unit and so on count as the room's own kind of piece)
       })
+    })
+
+    it('knows the newer beds when it looks at the room round them, and the pieces that make a room what it is', () => {
+      const tight = room({ width: 2.2, height: 2.5, furniture: [piece('double-bed', 0.1, 0.2, 1.5, 2.05, 0.95)] })
+      expect(codes(tight)).toContain('bed-access')
+      expect(codes(room({ furniture: [piece('king-bed', 1, 1, 1.8, 2.1, 0.95)] }))).not.toContain('missing')
+      expect(codes(room({ name: 'Study', furniture: [piece('desk', 1, 1, 1.4, 0.65, 0.75)] }))).not.toContain('missing')
+      expect(codes(room({ name: 'Kitchen', furniture: [piece('sink-unit', 1, 1, 1.2, 0.6, 1)] }))).not.toContain('missing')
+      expect(codes(room({ name: 'Dining', furniture: [piece('large-dining-table', 1, 1, 1.8, 0.9, 0.75)] }))).not.toContain('missing')
+      expect(codes(room({ name: 'Living Room', furniture: [piece('corner-sofa', 1, 1, 2.6, 1.6, 0.85)] }))).not.toContain('missing')
     })
   })
 })

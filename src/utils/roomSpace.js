@@ -85,7 +85,9 @@ export function boxOf(item) {
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
 }
 
-export const overlaps = (a, b, tol = OVERLAP) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tol
+// (a hair of slack on the tolerance, so that a piece brushing the edge of a patch by exactly the tolerance is judged the same whether it is measured
+// where it was worked out or where it is kept, rounded to a millimetre)
+export const overlaps = (a, b, tol = OVERLAP) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol + 1e-9 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tol + 1e-9
 
 // what a piece is, as far as where it can stand goes: how it is mounted and how high it reaches
 export function specOf(type, { width, depth, height }) {
