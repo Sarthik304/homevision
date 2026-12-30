@@ -77,6 +77,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
 - **Each face of a wall is painted on its own** — a wall has two faces, and a colour goes on one: **Inside**, **Outside** or **Both** for a room's own wall (Per-wall colour in the sidebar, or the popup when you double-click a wall in 3D, which starts on the side you clicked), and the two sides of a wall inside a room (named by where they look on the plan, e.g. Top and Bottom). The other side stays as it was, the paint lists count each face in its own colour, and a wall painted before this keeps one colour on both sides of a wall inside a room until you paint one side.
+- **Add photo on a wall** — in the 3D wall popup, **Add photo** puts a photo on the wall as a **picture frame** (as before), as a **wallpaper** stretched over one side of the wall, or as a **pattern** repeated over it (each copy 0.2–3 m wide); it goes on the side picked in **Paint which side**, runs on past doors and windows like real wallpaper, and the other side is not touched. The paint stays underneath (take the wallpaper off and it shows again). Up to 10 wallpapered sides per plan; a papered side is left out of the paint quantities, and no price is made up for wallpaper.
 - **Real doors** — every doorway has a wooden door, standing open in the 3D view and drawn with its swing on the plan (once per shared doorway, in the room it swings into). Tick "Opens the other way" to swing it out of the room instead. A door right at the end of a wall is hung a little further in (or, failing that, at its other end), so the open leaf rests against the wall beside it instead of standing inside it. In the walkthrough every door starts shut and blocks its doorway: face a door and press E to swing it open (a button appears on touch screens), and press E again to shut it; it stays as you leave it, and an open door is something you can bump into. Doors on interior walls work the same way
 - **Depth in 3D** — skirting boards, door and window frames with sills, and a soft shadow on the floor where it meets each wall, so rooms read as built rather than extruded
 - **Floor finishes** — pick plain, wood planks, tiles or carpet for each room (tinted by its floor colour); the sample plan has tiles in the wet areas and kitchen, wood in the living areas and carpet in the bedrooms
@@ -194,6 +195,7 @@ src/
 │   │   ├── LightControl.jsx     # The Sun & lights button and its panel: time of day, shadows, Night view, a light in each room
 │   │   ├── PopoverControl.jsx   # The button-and-panel shell that Views and Sun & lights share
 │   │   ├── usePopover.js        # Open/shut, Escape, notice and panel height for those panels
+│   │   ├── usePaperTexture.js   # Loads a wallpaper photo as a texture (shared, freed when unused)
 │   │   ├── RoomBeams3D.jsx      # A room's beams as boxes just under the ceiling in the 3D view
 │   │   ├── useWallTexture.js    # Shares the wall finish textures between walls and frees them when the last wall lets go
 │   │   ├── SceneLights.jsx      # The sky, sun, fill light and backdrop of the 3D view, from those choices
@@ -254,6 +256,7 @@ src/
 │   │   ├── WallHeight.jsx       # The Wall height control: Full, Half, Low or an exact height, for a room wall, an inside wall or the 3D wall popup
 │   │   ├── ColourPicker.jsx     # The colour picker: hex, R/G/B, name and code, plain colour names, recent and favourites
 │   │   ├── FacePicker.jsx       # "Inside | Outside | Both": the side of a wall a colour goes on
+│   │   ├── WallPhotos.jsx       # The "Add photo" part of the wall popup: frame, wallpaper or pattern
 │   │   ├── MaterialLibrary.jsx  # The Floor materials gallery: 18 finishes with a canvas preview each
 │   │   ├── WallFinishLibrary.jsx # The Wall finish gallery: brick, stone, wood, tiles, plaster, inside or outside, on this room, floor or house
 │   │   ├── SuggestionsCard.jsx  # The gentle Suggestions list under a room's furniture
@@ -466,6 +469,10 @@ src/
 │   ├── roomSpace.js             # The free space in a room for furnishing: walls, door and window patches, notch, stairs
 │   ├── wallHeight.js            # How high each wall is: the rules, the cutaway limit, and the wording
 │   ├── wallFaces.js             # Each face of a wall is painted on its own: inside/outside of a room's wall, front/back of one inside a room
+│   ├── wallPapers.js            # Wallpaper data rules: modes (fill / tile), size, the limit per plan, cleaning, set and patch
+│   ├── wallPaperGeometry.js     # Cuts the papered face out of a wall's geometry and makes its texture coordinates
+│   ├── paperTextures.js         # One shared texture per wallpaper photo, freed when no wall uses it
+│   ├── wallPhotoFile.js         # Shrinks a chosen photo so it fits in the plan
 │   ├── wallUV.js                # Texture coordinates in metres for wall boxes; wallTextures.js draws the patterns, shares the textures and makes the previews
 │   ├── sunModel.js              # A simple sun: where it is at a time of day and which way it shines on the plan
 │   ├── sceneLight.js            # The 3D light as numbers, from the Lighting menu, dark mode, the sun and Night view
