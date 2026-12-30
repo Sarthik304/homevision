@@ -5,19 +5,20 @@
 // Sizes are width x depth x height in metres. In the 3D models x runs across the piece, y up from the floor and z towards the front
 // (the side a drawer, a door or a sleeper's feet face); the back, and a bed's headboard, is at -z. In the 2D drawings the top is the back.
 
-import { fitting } from './furnitureFittings'
+import { entry, fitting } from './furnitureFittings'
 
 // ---- beds
 
 // a bed with a headboard at the back, a frame with a low footboard, a mattress, a cover over its lower part and one or two pillows
-function bed({ type, label, width: W, depth: D, height: H, color, keywords, pillows, blanket, mattress }) {
+function bed(fields, { pillows, blanket, mattress }) {
+  const { width: W, depth: D, height: H } = fields
   const hx = W / 2
   const back = -D / 2
   const front = D / 2
   const pillowWidth = pillows === 1 ? 0.55 : Math.min(0.7, W / 2 - 0.12)
   const pillowMiddles = pillows === 1 ? [0] : [-W / 4, W / 4]
   return fitting(
-    { type, label, width: W, depth: D, height: H, color, category: 'Bedroom', keywords },
+    fields,
     (p) => [
       p.rect(0, 0, W, 0.06, 'dark'), // the headboard
       p.rect(0.04, 0.06, W - 0.08, D - 0.1), // the mattress
@@ -37,57 +38,26 @@ function bed({ type, label, width: W, depth: D, height: H, color, keywords, pill
   )
 }
 
-const SINGLE_BED = bed({
-  type: 'single-bed',
-  label: 'Single bed',
-  width: 0.95,
-  depth: 2.05,
-  height: 0.9,
-  color: '#d8b88a',
-  keywords: ['palang', 'twin bed', 'kids bed', 'guest bed', 'narrow bed', 'mattress', 'bedroom'],
-  pillows: 1,
-  blanket: 'blue',
-  mattress: 'cream',
-})
+const SINGLE_BED = bed(
+  entry('single-bed', 'Single bed', [0.95, 2.05, 0.9], '#d8b88a', 'Bedroom',
+    ['palang', 'twin bed', 'kids bed', 'guest bed', 'narrow bed', 'mattress', 'bedroom']),
+  { pillows: 1, blanket: 'blue', mattress: 'cream' }
+)
 
-const DOUBLE_BED = bed({
-  type: 'double-bed',
-  label: 'Double bed',
-  width: 1.5,
-  depth: 2.05,
-  height: 0.95,
-  color: '#8a6a4a',
-  keywords: ['palang', 'queen bed', 'master bed', 'couple bed', 'mattress', 'bedroom'],
-  pillows: 2,
-  blanket: 'green',
-  mattress: 'white',
-})
+const DOUBLE_BED = bed(
+  entry('double-bed', 'Double bed', [1.5, 2.05, 0.95], '#8a6a4a', 'Bedroom', ['palang', 'queen bed', 'master bed', 'couple bed', 'mattress', 'bedroom']),
+  { pillows: 2, blanket: 'green', mattress: 'white' }
+)
 
-const KING_BED = bed({
-  type: 'king-bed',
-  label: 'King bed',
-  width: 1.8,
-  depth: 2.1,
-  height: 0.95,
-  color: '#6d7078',
-  keywords: ['palang', 'large bed', 'master bed', 'super king', 'mattress', 'bedroom'],
-  pillows: 2,
-  blanket: 'metal',
-  mattress: 'white',
-})
+const KING_BED = bed(
+  entry('king-bed', 'King bed', [1.8, 2.1, 0.95], '#6d7078', 'Bedroom', ['palang', 'large bed', 'master bed', 'super king', 'mattress', 'bedroom']),
+  { pillows: 2, blanket: 'metal', mattress: 'white' }
+)
 
 // four posts, a bunk above a bunk, a guard board along the top one and a ladder at the foot end
 const BUNK_BED = fitting(
-  {
-    type: 'bunk-bed',
-    label: 'Bunk bed',
-    width: 0.97,
-    depth: 2.07,
-    height: 1.7,
-    color: '#d4a373',
-    category: 'Bedroom',
-    keywords: ['bunk', 'bunks', 'kids bed', 'children', 'two level', 'ladder', 'sleepover', 'bedroom'],
-  },
+  entry('bunk-bed', 'Bunk bed', [0.97, 2.07, 1.7], '#d4a373', 'Bedroom',
+    ['bunk', 'bunks', 'kids bed', 'children', 'two level', 'ladder', 'sleepover', 'bedroom']),
   (p) => [
     p.rect(0.07, 0.07, 0.83, 1.93), // the mattress
     ...p.rects([0, 0.91], [0, 2.01], 0.06, 0.06, 'dark'), // the four posts
@@ -107,16 +77,7 @@ const BUNK_BED = fitting(
 
 // a baby cot: posts, a mattress, a rail round the top and a few thin bars
 const COT = fitting(
-  {
-    type: 'cot',
-    label: 'Cot',
-    width: 0.7,
-    depth: 1.3,
-    height: 0.95,
-    color: '#f1ece1',
-    category: 'Bedroom',
-    keywords: ['baby cot', 'crib', 'cradle', 'baby bed', 'nursery', 'infant', 'palna', 'jhula'],
-  },
+  entry('cot', 'Cot', [0.7, 1.3, 0.95], '#f1ece1', 'Bedroom', ['baby cot', 'crib', 'cradle', 'baby bed', 'nursery', 'infant', 'palna', 'jhula']),
   (p) => [
     p.rect(0.02, 0.02, 0.66, 1.26), // the rails round the top
     p.rect(0.07, 0.07, 0.56, 1.16, 'light'), // the mattress
@@ -137,16 +98,8 @@ const COT = fitting(
 // ---- bedroom storage
 
 const BEDSIDE_TABLE = fitting(
-  {
-    type: 'bedside-table',
-    label: 'Bedside table',
-    width: 0.4,
-    depth: 0.4,
-    height: 0.5,
-    color: '#c9a77c',
-    category: 'Bedroom',
-    keywords: ['night table', 'nightstand', 'night stand', 'bed side', 'lamp table', 'drawer', 'bedroom'],
-  },
+  entry('bedside-table', 'Bedside table', [0.4, 0.4, 0.5], '#c9a77c', 'Bedroom',
+    ['night table', 'nightstand', 'night stand', 'bed side', 'lamp table', 'drawer', 'bedroom']),
   (p) => [p.rect(0.03, 0.03, 0.34, 0.34, 'light'), p.line([0.05, 0.36, 0.35, 0.36])],
   (m) => [
     m.box([-0.2, 0.2], [0.46, 0.5], [-0.2, 0.2], 'pale'), // the top
@@ -163,16 +116,8 @@ const CHEST_OF_DRAWERS = (() => {
   const row = (i) => [0.12 + i * 0.178, 0.12 + i * 0.178 + 0.166]
   const rows = [0, 1, 2, 3, 4]
   return fitting(
-    {
-      type: 'chest-of-drawers',
-      label: 'Chest of drawers',
-      width: 0.8,
-      depth: 0.45,
-      height: 1.05,
-      color: '#d9c7a8',
-      category: 'Bedroom',
-      keywords: ['drawers', 'dresser', 'tallboy', 'chest', 'clothes storage', 'storage', 'bedroom'],
-    },
+    entry('chest-of-drawers', 'Chest of drawers', [0.8, 0.45, 1.05], '#d9c7a8', 'Bedroom',
+      ['drawers', 'dresser', 'tallboy', 'chest', 'clothes storage', 'storage', 'bedroom']),
     (p) => [p.rect(0.03, 0.03, 0.74, 0.39, 'light'), p.line([0.03, 0.4, 0.77, 0.4])],
     (m) => [
       m.box([-0.37, 0.37], [0, 0.1], [-0.2, 0.17], 'dim'), // the base
@@ -186,16 +131,8 @@ const CHEST_OF_DRAWERS = (() => {
 
 // a table top with a drawer, and a mirror standing at the back: the table top is at 0.75 m, the mirror rises above it
 const DRESSING_TABLE = fitting(
-  {
-    type: 'dressing-table',
-    label: 'Dressing table',
-    width: 1.0,
-    depth: 0.45,
-    height: 1.5,
-    color: '#ece6da',
-    category: 'Bedroom',
-    keywords: ['vanity', 'makeup table', 'make up', 'dresser', 'mirror', 'dressing mirror', 'bedroom'],
-  },
+  entry('dressing-table', 'Dressing table', [1.0, 0.45, 1.5], '#ece6da', 'Bedroom',
+    ['vanity', 'makeup table', 'make up', 'dresser', 'mirror', 'dressing mirror', 'bedroom']),
   (p) => [
     p.rect(0.02, 0.02, 0.96, 0.41, 'light'), // the top
     p.rect(0.2, 0.02, 0.6, 0.04, 'dark'), // the mirror standing at the back
@@ -214,16 +151,8 @@ const DRESSING_TABLE = fitting(
 
 // two doors sliding side by side, with a gap line between them and a mirror on one
 const SLIDING_WARDROBE = fitting(
-  {
-    type: 'sliding-wardrobe',
-    label: 'Sliding-door wardrobe',
-    width: 2.0,
-    depth: 0.62,
-    height: 2.3,
-    color: '#d9d3c7',
-    category: 'Bedroom',
-    keywords: ['sliding wardrobe', 'sliding door', 'closet', 'built in', 'big cupboard', 'two door', 'bedroom'],
-  },
+  entry('sliding-wardrobe', 'Sliding-door wardrobe', [2.0, 0.62, 2.3], '#d9d3c7', 'Bedroom',
+    ['sliding wardrobe', 'sliding door', 'closet', 'built in', 'big cupboard', 'two door', 'bedroom']),
   (p) => [
     p.rect(0.02, 0.02, 1.96, 0.58, 'light'), // the top
     p.line([0.03, 0.55, 1.97, 0.55]), // the doors, sliding in front
@@ -241,16 +170,8 @@ const SLIDING_WARDROBE = fitting(
 
 // an open rail on two uprights, with a few clothes hanging and a shelf at the bottom
 const CLOTHES_RAIL = fitting(
-  {
-    type: 'clothes-rail',
-    label: 'Clothes rail',
-    width: 1.0,
-    depth: 0.5,
-    height: 1.7,
-    color: '#3d3d42',
-    category: 'Bedroom',
-    keywords: ['garment rail', 'hanging rail', 'clothes stand', 'coat rack', 'hanger', 'open closet', 'dressing', 'bedroom'],
-  },
+  entry('clothes-rail', 'Clothes rail', [1.0, 0.5, 1.7], '#3d3d42', 'Bedroom',
+    ['garment rail', 'hanging rail', 'clothes stand', 'coat rack', 'hanger', 'open closet', 'dressing', 'bedroom']),
   (p) => [
     ...p.rects([0, 0.96], [0.03], 0.04, 0.44, 'dark'), // the two feet
     p.line([0.04, 0.25, 0.96, 0.25]), // the rail
@@ -270,16 +191,8 @@ const CLOTHES_RAIL = fitting(
 )
 
 const STORAGE_BENCH = fitting(
-  {
-    type: 'storage-bench',
-    label: 'Storage bench',
-    width: 1.0,
-    depth: 0.4,
-    height: 0.45,
-    color: '#b08968',
-    category: 'Bedroom',
-    keywords: ['bench', 'blanket box', 'bed end bench', 'trunk', 'hallway bench', 'storage seat', 'seat', 'bedroom'],
-  },
+  entry('storage-bench', 'Storage bench', [1.0, 0.4, 0.45], '#b08968', 'Bedroom',
+    ['bench', 'blanket box', 'bed end bench', 'trunk', 'hallway bench', 'storage seat', 'seat', 'bedroom']),
   (p) => [p.rect(0.03, 0.03, 0.94, 0.34, 'light'), p.line([0.05, 0.08, 0.95, 0.08])], // the lid, and where it hinges
   (m) => [
     ...m.grid([[-0.48, -0.44], [0.44, 0.48]], [0, 0.06], [[-0.17, -0.13], [0.13, 0.17]], 'dark'), // four short feet
@@ -292,16 +205,8 @@ const STORAGE_BENCH = fitting(
 
 // a low unit for the playroom: two rows of three open bins in red, blue and green
 const TOY_BOX = fitting(
-  {
-    type: 'toy-box',
-    label: 'Toy storage',
-    width: 1.0,
-    depth: 0.35,
-    height: 0.65,
-    color: '#f0e6d2',
-    category: 'Bedroom',
-    keywords: ['toys', 'toy box', 'toy chest', 'kids storage', 'nursery', 'play room', 'children', 'bins', 'kids room'],
-  },
+  entry('toy-box', 'Toy storage', [1.0, 0.35, 0.65], '#f0e6d2', 'Bedroom',
+    ['toys', 'toy box', 'toy chest', 'kids storage', 'nursery', 'play room', 'children', 'bins', 'kids room']),
   (p) => [p.rect(0.03, 0.03, 0.94, 0.29, 'light'), p.line([0.34, 0.06, 0.34, 0.3]), p.line([0.66, 0.06, 0.66, 0.3])],
   (m) => [
     ...m.grid([[-0.5, -0.48], [0.48, 0.5]], [0, 0.65], [[-0.175, 0.175]]), // the two sides
@@ -322,16 +227,8 @@ const TOY_BOX = fitting(
 
 // sides, a thin back, five shelves and a top; a few rows of books on some
 const TALL_BOOKCASE = fitting(
-  {
-    type: 'tall-bookcase',
-    label: 'Tall bookcase',
-    width: 0.8,
-    depth: 0.28,
-    height: 2.0,
-    color: '#a47551',
-    category: 'Storage & shelves',
-    keywords: ['bookshelf', 'book shelf', 'books', 'library', 'shelves', 'rack', 'study'],
-  },
+  entry('tall-bookcase', 'Tall bookcase', [0.8, 0.28, 2.0], '#a47551', 'Storage & shelves',
+    ['bookshelf', 'book shelf', 'books', 'library', 'shelves', 'rack', 'study']),
   (p) => [p.rect(0.02, 0.02, 0.76, 0.24, 'light'), p.rect(0.02, 0.02, 0.76, 0.02, 'dark')],
   (m) => [
     ...m.grid([[-0.4, -0.38], [0.38, 0.4]], [0, 2.0], [[-0.14, 0.14]]), // the two sides
@@ -346,16 +243,8 @@ const TALL_BOOKCASE = fitting(
 )
 
 const LOW_BOOKCASE = fitting(
-  {
-    type: 'low-bookcase',
-    label: 'Low bookcase',
-    width: 0.8,
-    depth: 0.28,
-    height: 1.05,
-    color: '#b58863',
-    category: 'Storage & shelves',
-    keywords: ['bookshelf', 'book shelf', 'books', 'low shelf', 'shelves', 'rack', 'study'],
-  },
+  entry('low-bookcase', 'Low bookcase', [0.8, 0.28, 1.05], '#b58863', 'Storage & shelves',
+    ['bookshelf', 'book shelf', 'books', 'low shelf', 'shelves', 'rack', 'study']),
   (p) => [p.rect(0.02, 0.02, 0.76, 0.24, 'light'), p.rect(0.02, 0.02, 0.76, 0.02, 'dark')],
   (m) => [
     ...m.grid([[-0.4, -0.38], [0.38, 0.4]], [0, 1.05], [[-0.14, 0.14]]),
@@ -374,16 +263,8 @@ const CUBE_SHELF = (() => {
   const bin = (x, row, colour) => ({ x, row, colour })
   const bins = [bin(-0.1875, 0, 'blue'), bin(0.1875, 1, 'red'), bin(-0.1875, 2, 'cream'), bin(0.1875, 3, 'green')]
   return fitting(
-    {
-      type: 'cube-shelf',
-      label: 'Cube shelf',
-      width: 0.77,
-      depth: 0.39,
-      height: 1.47,
-      color: '#f2efe9',
-      category: 'Storage & shelves',
-      keywords: ['cubes', 'cubby', 'storage cubes', 'square shelf', 'bookshelf', 'shelves', 'toys', 'kids room'],
-    },
+    entry('cube-shelf', 'Cube shelf', [0.77, 0.39, 1.47], '#f2efe9', 'Storage & shelves',
+      ['cubes', 'cubby', 'storage cubes', 'square shelf', 'bookshelf', 'shelves', 'toys', 'kids room']),
     (p) => [p.rect(0.02, 0.02, 0.73, 0.35, 'light'), p.line([0.385, 0.02, 0.385, 0.37]), p.rect(0.02, 0.02, 0.73, 0.02, 'dark')],
     (m) => [
       ...m.grid([[-0.385, -0.365], [-0.01, 0.01], [0.365, 0.385]], [0, 1.47], [[-0.195, 0.195]]), // the two sides and the board between the columns
@@ -399,16 +280,8 @@ const SIDEBOARD = (() => {
   const doors = [0, 1, 2, 3].map((i) => [-0.78 + 0.39 * i + 0.004, -0.78 + 0.39 * i + 0.386])
   const handleAt = [doors[0][1] - 0.035, doors[1][0] + 0.035, doors[2][1] - 0.035, doors[3][0] + 0.035]
   return fitting(
-    {
-      type: 'sideboard',
-      label: 'Sideboard',
-      width: 1.6,
-      depth: 0.4,
-      height: 0.8,
-      color: '#c9b79c',
-      category: 'Storage & shelves',
-      keywords: ['buffet', 'credenza', 'console', 'cabinet', 'crockery', 'dining storage', 'hall', 'storage'],
-    },
+    entry('sideboard', 'Sideboard', [1.6, 0.4, 0.8], '#c9b79c', 'Storage & shelves',
+      ['buffet', 'credenza', 'console', 'cabinet', 'crockery', 'dining storage', 'hall', 'storage']),
     (p) => [p.rect(0.02, 0.02, 1.56, 0.36, 'light'), p.line([0.41, 0.3, 0.41, 0.38]), p.line([0.8, 0.3, 0.8, 0.38]), p.line([1.19, 0.3, 1.19, 0.38])],
     (m) => [
       ...m.grid([[-0.76, -0.72], [0.72, 0.76]], [0, 0.15], [[-0.17, -0.13], [0.13, 0.17]], 'wood'), // four legs
@@ -422,16 +295,8 @@ const SIDEBOARD = (() => {
 
 // a tall frame: lower doors, and above them glass shelves seen through the front (a thin bar down the middle)
 const DISPLAY_CABINET = fitting(
-  {
-    type: 'display-cabinet',
-    label: 'Display cabinet',
-    width: 0.8,
-    depth: 0.4,
-    height: 1.8,
-    color: '#5b4636',
-    category: 'Storage & shelves',
-    keywords: ['glass cabinet', 'showcase', 'china cabinet', 'crockery unit', 'curio', 'vitrine', 'trophy', 'cabinet'],
-  },
+  entry('display-cabinet', 'Display cabinet', [0.8, 0.4, 1.8], '#5b4636', 'Storage & shelves',
+    ['glass cabinet', 'showcase', 'china cabinet', 'crockery unit', 'curio', 'vitrine', 'trophy', 'cabinet']),
   (p) => [p.rect(0.02, 0.02, 0.76, 0.36, 'light'), p.line([0.4, 0.2, 0.4, 0.38]), p.rect(0.05, 0.3, 0.7, 0.06, 'light')],
   (m) => [
     m.box([-0.38, 0.38], [0, 0.1], [-0.18, 0.16], 'dark'), // the base
@@ -451,16 +316,8 @@ const DISPLAY_CABINET = fitting(
 const SHOE_CABINET = (() => {
   const flaps = [0, 1, 2].map((i) => [0.12 + i * 0.32, 0.12 + i * 0.32 + 0.3])
   return fitting(
-    {
-      type: 'shoe-cabinet',
-      label: 'Shoe cabinet',
-      width: 0.8,
-      depth: 0.3,
-      height: 1.1,
-      color: '#e4dccf',
-      category: 'Storage & shelves',
-      keywords: ['shoe rack', 'shoes', 'shoe storage', 'shoe stand', 'footwear', 'entrance', 'hallway', 'rack'],
-    },
+    entry('shoe-cabinet', 'Shoe cabinet', [0.8, 0.3, 1.1], '#e4dccf', 'Storage & shelves',
+      ['shoe rack', 'shoes', 'shoe storage', 'shoe stand', 'footwear', 'entrance', 'hallway', 'rack']),
     (p) => [p.rect(0.02, 0.02, 0.76, 0.26, 'light'), p.rect(0.04, 0.22, 0.72, 0.05, 'dark')],
     (m) => [
       m.box([-0.38, 0.38], [0, 0.1], [-0.13, 0.1], 'dark'), // the base
@@ -474,16 +331,8 @@ const SHOE_CABINET = (() => {
 
 // four metal posts and four wooden shelves, with a few things on them
 const OPEN_SHELVING = fitting(
-  {
-    type: 'open-shelving',
-    label: 'Open shelving',
-    width: 0.9,
-    depth: 0.4,
-    height: 1.8,
-    color: '#c19a6b',
-    category: 'Storage & shelves',
-    keywords: ['shelf', 'shelves', 'shelving unit', 'storage rack', 'metal shelf', 'utility', 'garage shelf', 'rack'],
-  },
+  entry('open-shelving', 'Open shelving', [0.9, 0.4, 1.8], '#c19a6b', 'Storage & shelves',
+    ['shelf', 'shelves', 'shelving unit', 'storage rack', 'metal shelf', 'utility', 'garage shelf', 'rack']),
   (p) => [
     p.rect(0.02, 0.02, 0.86, 0.36, 'light'),
     ...p.circles([0.035, 0.865], [0.035, 0.365], 0.015, 'dark'), // the four posts

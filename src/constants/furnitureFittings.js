@@ -11,7 +11,8 @@
 //   { s: 'box' | 'cyl' | 'cone' | 'sph', x, y, z, w, h, d, c, ry? }  (a cylinder or cone stands upright, a cylinder lies along z when `ax`
 //   is 'z', a sphere is stretched to fit its box; `ry` turns it, in degrees)
 //   `c` is 'body' (the piece's own colour), 'dim' (a shade darker), 'pale' (lighter), 'glow' (a lit surface) or a key of PART_COLORS.
-// The helpers below let each piece be written in metres, from its default size.
+// The helpers below let each piece be written in metres, from its default size (`entry` for its fields, `m.grid`, `m.doors` and `m.shelves`
+// and `p.rects` and `p.circles` for legs, door pairs, boards and corner posts that repeat).
 
 export const PART_COLORS = {
   white: '#f4f4f1',
@@ -90,25 +91,21 @@ function planner(w, d) {
   }
 }
 
+// the fields of a catalogue entry: `size` is [width, depth, height] in metres, `more` the optional ones (mount, elevation, round, blocks)
+export const entry = (type, label, [width, depth, height], color, category, keywords, more) =>
+  ({ type, label, width, depth, height, color, category, keywords, ...more })
+
 // one catalogue entry: its sizes, and the 2D drawing and 3D model written from them
-export function fitting(entry, plan, model) {
-  const { width, height, depth } = entry
-  return { ...entry, plan: plan(planner(width, depth)), model: model(modeler(width, height, depth)) }
+export function fitting(fields, plan, model) {
+  const { width, height, depth } = fields
+  return { ...fields, plan: plan(planner(width, depth)), model: model(modeler(width, height, depth)) }
 }
 
 // ---- pooja
 
 const POOJA_UNIT = fitting(
-  {
-    type: 'pooja-unit',
-    label: 'Pooja unit',
-    width: 0.9,
-    depth: 0.4,
-    height: 1.8,
-    color: '#b9772e',
-    category: 'Pooja & decor',
-    keywords: ['mandir', 'temple', 'puja', 'pooja', 'prayer', 'shrine', 'god', 'worship', 'pooja room', 'मंदिर', 'पूजा'],
-  },
+  entry('pooja-unit', 'Pooja unit', [0.9, 0.4, 1.8], '#b9772e', 'Pooja & decor',
+    ['mandir', 'temple', 'puja', 'pooja', 'prayer', 'shrine', 'god', 'worship', 'pooja room', 'मंदिर', 'पूजा']),
   (p) => [
     p.rect(0.06, 0.06, 0.78, 0.28, 'light'), // the roof, from above
     p.line([0.06, 0.06, 0.45, 0.2, 0.84, 0.06]),
@@ -135,18 +132,8 @@ const POOJA_UNIT = fitting(
 
 const CURTAIN_PLEATS = 10
 const CURTAIN = fitting(
-  {
-    type: 'curtain',
-    label: 'Curtain',
-    width: 2.0,
-    depth: 0.15,
-    height: 2.6,
-    color: '#c98f7a',
-    category: 'Pooja & decor',
-    keywords: ['curtains', 'drapes', 'drapery', 'parda', 'window', 'blinds', 'bedroom', 'living room', 'पर्दा'],
-    mount: 'wall',
-    elevation: 0.1,
-  },
+  entry('curtain', 'Curtain', [2.0, 0.15, 2.6], '#c98f7a', 'Pooja & decor',
+    ['curtains', 'drapes', 'drapery', 'parda', 'window', 'blinds', 'bedroom', 'living room', 'पर्दा'], { mount: 'wall', elevation: 0.1 }),
   (p) => [p.line(Array.from({ length: 17 }, (_, i) => [(2.0 * i) / 16, i % 2 ? 0.13 : 0.02]).flat())], // the folds, seen from above
   (m) => [
     ...Array.from({ length: CURTAIN_PLEATS }, (_, i) => {
@@ -160,18 +147,8 @@ const CURTAIN = fitting(
 // ---- lights, fans and AC
 
 const CEILING_LIGHT = fitting(
-  {
-    type: 'ceiling-light',
-    label: 'Ceiling light',
-    width: 0.4,
-    depth: 0.4,
-    height: 0.08,
-    color: '#f3efe6',
-    category: 'Lights, fans & AC',
-    keywords: ['light', 'lamp', 'led', 'downlight', 'panel light', 'bulb', 'lighting'],
-    mount: 'ceiling',
-    round: true,
-  },
+  entry('ceiling-light', 'Ceiling light', [0.4, 0.4, 0.08], '#f3efe6', 'Lights, fans & AC',
+    ['light', 'lamp', 'led', 'downlight', 'panel light', 'bulb', 'lighting'], { mount: 'ceiling', round: true }),
   (p) => [p.circle(0.2, 0.2, 0.14, 'light'), p.circle(0.2, 0.2, 0.05, 'dark')],
   (m) => [
     m.cyl([-0.2, 0.2], [0.05, 0.08], [-0.2, 0.2], 'white'),
@@ -180,18 +157,8 @@ const CEILING_LIGHT = fitting(
 )
 
 const PENDANT_LIGHT = fitting(
-  {
-    type: 'pendant-light',
-    label: 'Pendant light',
-    width: 0.4,
-    depth: 0.4,
-    height: 0.7,
-    color: '#e9c46a',
-    category: 'Lights, fans & AC',
-    keywords: ['hanging light', 'hanging lamp', 'chandelier', 'jhumar', 'light', 'lamp', 'lighting'],
-    mount: 'ceiling',
-    round: true,
-  },
+  entry('pendant-light', 'Pendant light', [0.4, 0.4, 0.7], '#e9c46a', 'Lights, fans & AC',
+    ['hanging light', 'hanging lamp', 'chandelier', 'jhumar', 'light', 'lamp', 'lighting'], { mount: 'ceiling', round: true }),
   (p) => [p.circle(0.2, 0.2, 0.18, 'light'), p.circle(0.2, 0.2, 0.1), p.circle(0.2, 0.2, 0.03, 'dark')],
   (m) => [
     m.cyl([-0.05, 0.05], [0.66, 0.7], [-0.05, 0.05], 'dark'), // where it meets the ceiling
@@ -214,18 +181,8 @@ const bladeAt = (degrees) => {
 }
 
 const CEILING_FAN = fitting(
-  {
-    type: 'ceiling-fan',
-    label: 'Ceiling fan',
-    width: 1.2,
-    depth: 1.2,
-    height: 0.5,
-    color: '#e8e2d6',
-    category: 'Lights, fans & AC',
-    keywords: ['fan', 'pankha', 'cooling', 'air', 'ventilation', 'पंखा'],
-    mount: 'ceiling',
-    round: true,
-  },
+  entry('ceiling-fan', 'Ceiling fan', [1.2, 1.2, 0.5], '#e8e2d6', 'Lights, fans & AC',
+    ['fan', 'pankha', 'cooling', 'air', 'ventilation', 'पंखा'], { mount: 'ceiling', round: true }),
   (p) => [
     ...FAN_BLADES.map((degrees) => {
       const { turn } = bladeAt(degrees)
@@ -248,18 +205,8 @@ const CEILING_FAN = fitting(
 )
 
 const SPLIT_AC = fitting(
-  {
-    type: 'split-ac',
-    label: 'Split AC',
-    width: 0.9,
-    depth: 0.25,
-    height: 0.3,
-    color: '#dbe8f0',
-    category: 'Lights, fans & AC',
-    keywords: ['ac', 'air conditioner', 'air conditioning', 'aircon', 'cooler', 'cooling', 'split'],
-    mount: 'wall',
-    elevation: 2.3,
-  },
+  entry('split-ac', 'Split AC', [0.9, 0.25, 0.3], '#dbe8f0', 'Lights, fans & AC',
+    ['ac', 'air conditioner', 'air conditioning', 'aircon', 'cooler', 'cooling', 'split'], { mount: 'wall', elevation: 2.3 }),
   (p) => [p.line([0.05, 0.18, 0.85, 0.18]), p.rect(0.7, 0.06, 0.1, 0.04, 'dark')],
   (m) => [
     m.box([-0.45, 0.45], [0.07, 0.3], [-0.125, 0.12]), // the unit
@@ -272,18 +219,8 @@ const SPLIT_AC = fitting(
 // ---- kitchen and utility
 
 const CHIMNEY = fitting(
-  {
-    type: 'chimney',
-    label: 'Chimney',
-    width: 0.9,
-    depth: 0.5,
-    height: 1.0,
-    color: '#9aa0a6',
-    category: 'Kitchen & utility',
-    keywords: ['hood', 'cooker hood', 'exhaust', 'extractor', 'kitchen hood', 'smoke', 'kitchen'],
-    mount: 'wall',
-    elevation: 2.0,
-  },
+  entry('chimney', 'Chimney', [0.9, 0.5, 1.0], '#9aa0a6', 'Kitchen & utility',
+    ['hood', 'cooker hood', 'exhaust', 'extractor', 'kitchen hood', 'smoke', 'kitchen'], { mount: 'wall', elevation: 2.0 }),
   (p) => [p.rect(0.3, 0.02, 0.3, 0.2, 'light'), p.line([0, 0, 0.9, 0.5]), p.line([0.9, 0, 0, 0.5])],
   (m) => [
     m.box([-0.45, 0.45], [0, 0.14], [-0.25, 0.245]), // the hood over the hob
@@ -294,16 +231,8 @@ const CHIMNEY = fitting(
 )
 
 const WASHING_MACHINE = fitting(
-  {
-    type: 'washing-machine',
-    label: 'Washing machine',
-    width: 0.6,
-    depth: 0.6,
-    height: 0.85,
-    color: '#e6e9ec',
-    category: 'Kitchen & utility',
-    keywords: ['washer', 'laundry', 'clothes', 'washing', 'dryer', 'utility', 'bathroom'],
-  },
+  entry('washing-machine', 'Washing machine', [0.6, 0.6, 0.85], '#e6e9ec', 'Kitchen & utility',
+    ['washer', 'laundry', 'clothes', 'washing', 'dryer', 'utility', 'bathroom']),
   (p) => [p.circle(0.3, 0.28, 0.2, 'light'), p.circle(0.3, 0.28, 0.12, 'dark'), p.rect(0.06, 0.5, 0.48, 0.05, 'dark')],
   (m) => [
     m.box([-0.3, 0.3], [0, 0.85], [-0.3, 0.28]),
@@ -315,16 +244,7 @@ const WASHING_MACHINE = fitting(
 )
 
 const FRIDGE = fitting(
-  {
-    type: 'fridge',
-    label: 'Fridge',
-    width: 0.7,
-    depth: 0.7,
-    height: 1.7,
-    color: '#cfd8dc',
-    category: 'Kitchen & utility',
-    keywords: ['refrigerator', 'freezer', 'cooling', 'double door', 'kitchen'],
-  },
+  entry('fridge', 'Fridge', [0.7, 0.7, 1.7], '#cfd8dc', 'Kitchen & utility', ['refrigerator', 'freezer', 'cooling', 'double door', 'kitchen']),
   (p) => [p.rect(0.05, 0.05, 0.6, 0.5, 'light'), p.line([0.18, 0.62, 0.52, 0.62])],
   (m) => [
     m.box([-0.35, 0.35], [0, 1.7], [-0.35, 0.31]),
@@ -335,16 +255,8 @@ const FRIDGE = fitting(
 )
 
 const KITCHEN_COUNTER = fitting(
-  {
-    type: 'kitchen-counter',
-    label: 'Kitchen counter',
-    width: 1.8,
-    depth: 0.6,
-    height: 0.9,
-    color: '#b8a89a',
-    category: 'Kitchen & utility',
-    keywords: ['platform', 'slab', 'hob', 'stove', 'gas', 'sink', 'cooktop', 'kitchen platform', 'cabinet'],
-  },
+  entry('kitchen-counter', 'Kitchen counter', [1.8, 0.6, 0.9], '#b8a89a', 'Kitchen & utility',
+    ['platform', 'slab', 'hob', 'stove', 'gas', 'sink', 'cooktop', 'kitchen platform', 'cabinet']),
   (p) => [
     p.rect(0.1, 0.1, 0.55, 0.4, 'light'), // the sink
     p.circle(0.375, 0.3, 0.04, 'dark'),
@@ -364,19 +276,8 @@ const KITCHEN_COUNTER = fitting(
 // ---- bathroom
 
 const GEYSER = fitting(
-  {
-    type: 'geyser',
-    label: 'Geyser',
-    width: 0.4,
-    depth: 0.4,
-    height: 0.55,
-    color: '#e9ecef',
-    category: 'Bathroom',
-    keywords: ['water heater', 'heater', 'hot water', 'boiler', 'bathroom', 'washroom', 'गीजर'],
-    mount: 'wall',
-    elevation: 1.85,
-    round: true,
-  },
+  entry('geyser', 'Geyser', [0.4, 0.4, 0.55], '#e9ecef', 'Bathroom',
+    ['water heater', 'heater', 'hot water', 'boiler', 'bathroom', 'washroom', 'गीजर'], { mount: 'wall', elevation: 1.85, round: true }),
   (p) => [p.circle(0.2, 0.2, 0.14, 'light'), p.circle(0.2, 0.2, 0.05, 'dark')],
   (m) => [
     m.cyl([-0.2, 0.2], [0.06, 0.52], [-0.2, 0.2]),
@@ -389,16 +290,8 @@ const GEYSER = fitting(
 )
 
 const TOILET = fitting(
-  {
-    type: 'toilet',
-    label: 'Toilet',
-    width: 0.4,
-    depth: 0.7,
-    height: 0.8,
-    color: '#f1f3f5',
-    category: 'Bathroom',
-    keywords: ['wc', 'commode', 'western toilet', 'toilet seat', 'latrine', 'water closet', 'bathroom', 'washroom'],
-  },
+  entry('toilet', 'Toilet', [0.4, 0.7, 0.8], '#f1f3f5', 'Bathroom',
+    ['wc', 'commode', 'western toilet', 'toilet seat', 'latrine', 'water closet', 'bathroom', 'washroom']),
   (p) => [p.rect(0.02, 0.02, 0.36, 0.15, 'light'), p.ellipse(0.2, 0.45, 0.16, 0.22, 'light'), p.ellipse(0.2, 0.47, 0.09, 0.14, 'dark')],
   (m) => [
     m.box([-0.19, 0.19], [0.35, 0.78], [-0.35, -0.2]), // the cistern
@@ -409,16 +302,8 @@ const TOILET = fitting(
 )
 
 const WASH_BASIN = fitting(
-  {
-    type: 'wash-basin',
-    label: 'Wash basin',
-    width: 0.55,
-    depth: 0.45,
-    height: 0.85,
-    color: '#f1f3f5',
-    category: 'Bathroom',
-    keywords: ['basin', 'washbasin', 'sink', 'hand wash', 'pedestal', 'bathroom', 'washroom'],
-  },
+  entry('wash-basin', 'Wash basin', [0.55, 0.45, 0.85], '#f1f3f5', 'Bathroom',
+    ['basin', 'washbasin', 'sink', 'hand wash', 'pedestal', 'bathroom', 'washroom']),
   (p) => [p.ellipse(0.275, 0.25, 0.2, 0.15, 'light'), p.circle(0.275, 0.07, 0.025, 'dark'), p.circle(0.275, 0.25, 0.02, 'dark')],
   (m) => [
     m.box([-0.07, 0.07], [0, 0.68], [-0.12, 0.05]), // the pedestal
@@ -431,16 +316,8 @@ const WASH_BASIN = fitting(
 // ---- living room
 
 const TV_UNIT = fitting(
-  {
-    type: 'tv-unit',
-    label: 'TV unit',
-    width: 1.6,
-    depth: 0.4,
-    height: 1.1,
-    color: '#8d6e63',
-    category: 'Living & dining',
-    keywords: ['television', 'tv', 'tv stand', 'tv cabinet', 'entertainment', 'media unit', 'living room', 'hall'],
-  },
+  entry('tv-unit', 'TV unit', [1.6, 0.4, 1.1], '#8d6e63', 'Living & dining',
+    ['television', 'tv', 'tv stand', 'tv cabinet', 'entertainment', 'media unit', 'living room', 'hall']),
   (p) => [p.rect(0.25, 0.06, 1.1, 0.06, 'dark'), p.line([0.53, 0.2, 0.53, 0.36]), p.line([1.07, 0.2, 1.07, 0.36])],
   (m) => [
     m.box([-0.8, 0.8], [0, 0.45], [-0.2, 0.19]), // the low cabinet

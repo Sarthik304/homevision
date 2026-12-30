@@ -4,23 +4,15 @@
 // Fronts (drawers, doors, the open side of a bath) face +z, towards the front; the kitchen island is the one exception, with its
 // worktop overhanging at +z (for stools) and its cupboard doors on the other side.
 
-import { fitting } from './furnitureFittings'
+import { entry, fitting } from './furnitureFittings'
 
 // ---- study and office
 
 const DESK_DRAWERS = [[0.5, 0.7], [0.27, 0.48], [0.04, 0.25]]
 
 const DESK = fitting(
-  {
-    type: 'desk',
-    label: 'Desk',
-    width: 1.4,
-    depth: 0.65,
-    height: 0.75,
-    color: '#c8a26b',
-    category: 'Study & office',
-    keywords: ['study table', 'writing desk', 'work desk', 'homework', 'study', 'office', 'laptop'],
-  },
+  entry('desk', 'Desk', [1.4, 0.65, 0.75], '#c8a26b', 'Study & office',
+    ['study table', 'writing desk', 'work desk', 'homework', 'study', 'office', 'laptop']),
   (p) => [
     p.rect(1.02, 0.04, 0.34, 0.57, 'light'), // the drawer unit on the right, from above
     p.rect(1.1, 0.57, 0.18, 0.03, 'dark'), // a drawer pull
@@ -37,16 +29,8 @@ const DESK = fitting(
 )
 
 const CORNER_DESK = fitting(
-  {
-    type: 'corner-desk',
-    label: 'Corner desk',
-    width: 1.6,
-    depth: 1.4,
-    height: 0.75,
-    color: '#dcd5c6',
-    category: 'Study & office',
-    keywords: ['computer desk', 'computer table', 'corner table', 'workstation', 'home office', 'study', 'office'],
-  },
+  entry('corner-desk', 'Corner desk', [1.6, 1.4, 0.75], '#dcd5c6', 'Study & office',
+    ['computer desk', 'computer table', 'corner table', 'workstation', 'home office', 'study', 'office']),
   (p) => [
     p.poly([0, 0, 1.6, 0, 1.6, 0.65, 0.65, 0.65, 0.65, 1.4, 0, 1.4], 'light'), // the L-shaped top: the front-right corner is open
     p.poly([0.05, 0.05, 1.55, 0.05, 1.55, 0.6, 0.6, 0.6, 0.6, 1.35, 0.05, 1.35]),
@@ -72,17 +56,8 @@ const chairArm = (m, degrees) => {
 }
 
 const OFFICE_CHAIR = fitting(
-  {
-    type: 'office-chair',
-    label: 'Office chair',
-    width: 0.6,
-    depth: 0.6,
-    height: 1.0,
-    color: '#3d4148',
-    category: 'Study & office',
-    keywords: ['swivel chair', 'revolving chair', 'computer chair', 'study chair', 'task chair', 'office', 'seat'],
-    round: true,
-  },
+  entry('office-chair', 'Office chair', [0.6, 0.6, 1.0], '#3d4148', 'Study & office',
+    ['swivel chair', 'revolving chair', 'computer chair', 'study chair', 'task chair', 'office', 'seat'], { round: true }),
   (p) => [
     p.rect(0.11, 0.14, 0.38, 0.4, 'light'), // the seat
     p.rect(0.1, 0.05, 0.4, 0.07, 'dark'), // the back, behind it
@@ -100,16 +75,8 @@ const OFFICE_CHAIR = fitting(
 )
 
 const DRAWER_UNIT = fitting(
-  {
-    type: 'drawer-unit',
-    label: 'Drawer unit',
-    width: 0.4,
-    depth: 0.5,
-    height: 0.6,
-    color: '#d8d2c4',
-    category: 'Study & office',
-    keywords: ['pedestal', 'drawers', 'chest of drawers', 'storage', 'trolley', 'small cabinet', 'office'],
-  },
+  entry('drawer-unit', 'Drawer unit', [0.4, 0.5, 0.6], '#d8d2c4', 'Study & office',
+    ['pedestal', 'drawers', 'chest of drawers', 'storage', 'trolley', 'small cabinet', 'office']),
   (p) => [p.rect(0.03, 0.03, 0.34, 0.44, 'light'), p.rect(0.12, 0.455, 0.16, 0.025, 'dark')],
   (m) => [
     m.box([-0.2, 0.2], [0.06, 0.57], [-0.25, 0.23], 'dim'),
@@ -128,16 +95,8 @@ const FILING_DRAWERS = [
 ]
 
 const FILING_CABINET = fitting(
-  {
-    type: 'filing-cabinet',
-    label: 'Filing cabinet',
-    width: 0.42,
-    depth: 0.6,
-    height: 1.3,
-    color: '#8f9aa3',
-    category: 'Study & office',
-    keywords: ['file cabinet', 'steel cabinet', 'metal cabinet', 'documents', 'file storage', 'drawers', 'office'],
-  },
+  entry('filing-cabinet', 'Filing cabinet', [0.42, 0.6, 1.3], '#8f9aa3', 'Study & office',
+    ['file cabinet', 'steel cabinet', 'metal cabinet', 'documents', 'file storage', 'drawers', 'office']),
   (p) => [p.rect(0.03, 0.03, 0.36, 0.52, 'light'), p.line([0.03, 0.54, 0.39, 0.54]), p.rect(0.12, 0.555, 0.18, 0.025, 'dark')],
   (m) => [
     m.box([-0.19, 0.19], [0, 0.04], [-0.27, 0.25], 'dark'), // the plinth
@@ -155,16 +114,8 @@ const FILING_CABINET = fitting(
 const CABINET_COLOR = '#e8e3d9'
 
 const KITCHEN_ISLAND = fitting(
-  {
-    type: 'kitchen-island',
-    label: 'Kitchen island',
-    width: 1.6,
-    depth: 0.9,
-    height: 0.9,
-    color: CABINET_COLOR,
-    category: 'Kitchen & utility',
-    keywords: ['island', 'breakfast bar', 'worktop', 'center island', 'kitchen', 'cabinet', 'storage', 'modular kitchen'],
-  },
+  entry('kitchen-island', 'Kitchen island', [1.6, 0.9, 0.9], CABINET_COLOR, 'Kitchen & utility',
+    ['island', 'breakfast bar', 'worktop', 'center island', 'kitchen', 'cabinet', 'storage', 'modular kitchen']),
   (p) => [
     p.rect(0.04, 0.04, 1.52, 0.82, 'light'), // the worktop
     p.line([0.04, 0.65, 1.56, 0.65]), // where the cupboards under it end: beyond that it overhangs, for stools
@@ -181,16 +132,8 @@ const KITCHEN_ISLAND = fitting(
 )
 
 const BASE_CABINET = fitting(
-  {
-    type: 'base-cabinet',
-    label: 'Base cabinet',
-    width: 0.6,
-    depth: 0.6,
-    height: 0.9,
-    color: CABINET_COLOR,
-    category: 'Kitchen & utility',
-    keywords: ['kitchen cabinet', 'floor cabinet', 'lower cabinet', 'cupboard', 'drawers', 'storage', 'modular kitchen', 'kitchen'],
-  },
+  entry('base-cabinet', 'Base cabinet', [0.6, 0.6, 0.9], CABINET_COLOR, 'Kitchen & utility',
+    ['kitchen cabinet', 'floor cabinet', 'lower cabinet', 'cupboard', 'drawers', 'storage', 'modular kitchen', 'kitchen']),
   (p) => [p.rect(0.03, 0.03, 0.54, 0.51, 'light'), p.line([0.03, 0.54, 0.57, 0.54]), p.line([0.3, 0.54, 0.3, 0.6])],
   (m) => [
     m.box([-0.28, 0.28], [0, 0.1], [-0.28, 0.24], 'dark'), // the plinth
@@ -201,18 +144,8 @@ const BASE_CABINET = fitting(
 )
 
 const WALL_CABINET = fitting(
-  {
-    type: 'wall-cabinet',
-    label: 'Wall cabinet',
-    width: 0.8,
-    depth: 0.35,
-    height: 0.7,
-    color: CABINET_COLOR,
-    category: 'Kitchen & utility',
-    keywords: ['kitchen cabinet', 'upper cabinet', 'overhead cabinet', 'hanging cabinet', 'cupboard', 'storage', 'kitchen'],
-    mount: 'wall',
-    elevation: 1.4,
-  },
+  entry('wall-cabinet', 'Wall cabinet', [0.8, 0.35, 0.7], CABINET_COLOR, 'Kitchen & utility',
+    ['kitchen cabinet', 'upper cabinet', 'overhead cabinet', 'hanging cabinet', 'cupboard', 'storage', 'kitchen'], { mount: 'wall', elevation: 1.4 }),
   (p) => [p.rect(0.03, 0.03, 0.74, 0.29, 'light'), p.line([0.4, 0.03, 0.4, 0.32])],
   (m) => [
     m.box([-0.4, 0.4], [0, 0.7], [-0.175, 0.15], 'dim'),
@@ -221,16 +154,8 @@ const WALL_CABINET = fitting(
 )
 
 const TALL_CABINET = fitting(
-  {
-    type: 'tall-cabinet',
-    label: 'Tall kitchen cabinet',
-    width: 0.6,
-    depth: 0.6,
-    height: 2.1,
-    color: CABINET_COLOR,
-    category: 'Kitchen & utility',
-    keywords: ['pantry', 'oven housing', 'tall unit', 'larder', 'cupboard', 'storage', 'kitchen', 'modular kitchen'],
-  },
+  entry('tall-cabinet', 'Tall kitchen cabinet', [0.6, 0.6, 2.1], CABINET_COLOR, 'Kitchen & utility',
+    ['pantry', 'oven housing', 'tall unit', 'larder', 'cupboard', 'storage', 'kitchen', 'modular kitchen']),
   (p) => [p.rect(0.03, 0.03, 0.54, 0.51, 'light'), p.line([0.03, 0.03, 0.57, 0.54]), p.line([0.57, 0.03, 0.03, 0.54]), p.line([0.03, 0.54, 0.57, 0.54])],
   (m) => [
     m.box([-0.28, 0.28], [0, 0.1], [-0.28, 0.24], 'dark'), // the plinth
@@ -241,16 +166,9 @@ const TALL_CABINET = fitting(
 )
 
 const SINK_UNIT = fitting(
-  {
-    type: 'sink-unit',
-    label: 'Sink unit',
-    width: 1.2,
-    depth: 0.6,
-    height: 1.0, // (the worktop is at 0.9 like the other kitchen units; the tap stands up to 1.0)
-    color: CABINET_COLOR,
-    category: 'Kitchen & utility',
-    keywords: ['kitchen sink', 'sink cabinet', 'utensil sink', 'kitchen', 'modular kitchen', 'cabinet'],
-  },
+  // (the height is 1.0: the worktop is at 0.9 like the other kitchen units, and the tap stands up to 1.0)
+  entry('sink-unit', 'Sink unit', [1.2, 0.6, 1.0], CABINET_COLOR, 'Kitchen & utility',
+    ['kitchen sink', 'sink cabinet', 'utensil sink', 'kitchen', 'modular kitchen', 'cabinet']),
   (p) => [
     p.rect(0.08, 0.08, 0.48, 0.42, 'light'), // the sink let into the worktop
     p.rect(0.12, 0.12, 0.4, 0.34, 'dark'), // its bowl
@@ -273,16 +191,8 @@ const SINK_UNIT = fitting(
 const COOKER_KNOBS = [-0.15, -0.05, 0.05, 0.15]
 
 const COOKER = fitting(
-  {
-    type: 'cooker',
-    label: 'Cooker',
-    width: 0.6,
-    depth: 0.6,
-    height: 0.9,
-    color: '#d5d9dd',
-    category: 'Kitchen & utility',
-    keywords: ['stove', 'gas stove', 'hob', 'oven', 'gas range', 'burner', 'kitchen', 'cooking'],
-  },
+  entry('cooker', 'Cooker', [0.6, 0.6, 0.9], '#d5d9dd', 'Kitchen & utility',
+    ['stove', 'gas stove', 'hob', 'oven', 'gas range', 'burner', 'kitchen', 'cooking']),
   (p) => [
     p.rect(0.03, 0.03, 0.54, 0.5, 'dark'), // the hob
     ...p.circles([0.15, 0.45], [0.18], 0.075, 'light'), // its four burners
@@ -302,16 +212,8 @@ const COOKER = fitting(
 )
 
 const DISHWASHER = fitting(
-  {
-    type: 'dishwasher',
-    label: 'Dishwasher',
-    width: 0.6,
-    depth: 0.6,
-    height: 0.85,
-    color: '#e3e6e8',
-    category: 'Kitchen & utility',
-    keywords: ['dish washer', 'dishes', 'plates', 'utensils', 'crockery', 'kitchen', 'appliance'],
-  },
+  entry('dishwasher', 'Dishwasher', [0.6, 0.6, 0.85], '#e3e6e8', 'Kitchen & utility',
+    ['dish washer', 'dishes', 'plates', 'utensils', 'crockery', 'kitchen', 'appliance']),
   (p) => [p.rect(0.03, 0.03, 0.54, 0.5, 'light'), p.circle(0.3, 0.28, 0.14), p.line([0.03, 0.54, 0.57, 0.54]), p.rect(0.15, 0.565, 0.3, 0.02, 'dark')],
   (m) => [
     m.box([-0.28, 0.28], [0, 0.05], [-0.28, 0.24], 'dark'), // the kick plate
@@ -328,16 +230,8 @@ const DISHWASHER = fitting(
 const RACK_SHELVES = [0.08, 0.63, 1.18, 1.73]
 
 const UTILITY_SHELVING = fitting(
-  {
-    type: 'utility-shelving',
-    label: 'Utility shelving',
-    width: 0.9,
-    depth: 0.4,
-    height: 1.8,
-    color: '#aeb4ba',
-    category: 'Kitchen & utility',
-    keywords: ['rack', 'storage rack', 'shelf', 'shelves', 'steel shelf', 'store room', 'laundry', 'storage'],
-  },
+  entry('utility-shelving', 'Utility shelving', [0.9, 0.4, 1.8], '#aeb4ba', 'Kitchen & utility',
+    ['rack', 'storage rack', 'shelf', 'shelves', 'steel shelf', 'store room', 'laundry', 'storage']),
   (p) => [
     p.rect(0.03, 0.03, 0.84, 0.34, 'light'), // the top shelf
     ...p.rects([0, 0.86], [0, 0.36], 0.04, 0.04, 'dark'), // an upright at each corner
@@ -353,16 +247,8 @@ const UTILITY_SHELVING = fitting(
 // ---- bathroom
 
 const BATHTUB = fitting(
-  {
-    type: 'bathtub',
-    label: 'Bathtub',
-    width: 1.7,
-    depth: 0.75,
-    height: 0.55,
-    color: '#f1f3f5',
-    category: 'Bathroom',
-    keywords: ['bath', 'tub', 'bath tub', 'bathing', 'soaking tub', 'washroom', 'bathroom'],
-  },
+  entry('bathtub', 'Bathtub', [1.7, 0.75, 0.55], '#f1f3f5', 'Bathroom',
+    ['bath', 'tub', 'bath tub', 'bathing', 'soaking tub', 'washroom', 'bathroom']),
   (p) => [
     p.rect(0.07, 0.07, 1.56, 0.61, 'light'), // the hollow of the tub
     p.circle(0.16, 0.375, 0.03, 'dark'), // the drain
@@ -380,16 +266,8 @@ const BATHTUB = fitting(
 )
 
 const SHOWER_ENCLOSURE = fitting(
-  {
-    type: 'shower-enclosure',
-    label: 'Shower enclosure',
-    width: 0.9,
-    depth: 0.9,
-    height: 2.0,
-    color: '#cfe3ee',
-    category: 'Bathroom',
-    keywords: ['shower', 'shower cubicle', 'shower cabin', 'shower stall', 'glass shower', 'washroom', 'bathing', 'bathroom'],
-  },
+  entry('shower-enclosure', 'Shower enclosure', [0.9, 0.9, 2.0], '#cfe3ee', 'Bathroom',
+    ['shower', 'shower cubicle', 'shower cabin', 'shower stall', 'glass shower', 'washroom', 'bathing', 'bathroom']),
   (p) => [
     p.rect(0.04, 0.04, 0.82, 0.82, 'light'), // the tray
     p.circle(0.45, 0.45, 0.04, 'dark'), // its drain
@@ -414,16 +292,8 @@ const SHOWER_ENCLOSURE = fitting(
 )
 
 const VANITY_UNIT = fitting(
-  {
-    type: 'vanity-unit',
-    label: 'Vanity unit',
-    width: 0.8,
-    depth: 0.46,
-    height: 0.85,
-    color: '#c9b79c',
-    category: 'Bathroom',
-    keywords: ['vanity', 'wash basin', 'basin cabinet', 'basin unit', 'sink', 'washroom', 'bathroom', 'cabinet'],
-  },
+  entry('vanity-unit', 'Vanity unit', [0.8, 0.46, 0.85], '#c9b79c', 'Bathroom',
+    ['vanity', 'wash basin', 'basin cabinet', 'basin unit', 'sink', 'washroom', 'bathroom', 'cabinet']),
   (p) => [
     p.rect(0.03, 0.03, 0.74, 0.4), // the top
     p.ellipse(0.4, 0.22, 0.17, 0.13, 'light'), // the basin let into it
@@ -442,18 +312,8 @@ const VANITY_UNIT = fitting(
 )
 
 const MIRROR_CABINET = fitting(
-  {
-    type: 'mirror-cabinet',
-    label: 'Mirror cabinet',
-    width: 0.6,
-    depth: 0.15,
-    height: 0.7,
-    color: '#eef0f2',
-    category: 'Bathroom',
-    keywords: ['mirror', 'medicine cabinet', 'mirrored cabinet', 'shaving mirror', 'washroom', 'bathroom', 'storage'],
-    mount: 'wall',
-    elevation: 1.3,
-  },
+  entry('mirror-cabinet', 'Mirror cabinet', [0.6, 0.15, 0.7], '#eef0f2', 'Bathroom',
+    ['mirror', 'medicine cabinet', 'mirrored cabinet', 'shaving mirror', 'washroom', 'bathroom', 'storage'], { mount: 'wall', elevation: 1.3 }),
   (p) => [p.rect(0.03, 0.02, 0.54, 0.1, 'light'), p.line([0.04, 0.135, 0.56, 0.135])],
   (m) => [
     m.box([-0.3, 0.3], [0, 0.7], [-0.075, 0.06]),
@@ -463,17 +323,8 @@ const MIRROR_CABINET = fitting(
 )
 
 const LAUNDRY_BASKET = fitting(
-  {
-    type: 'laundry-basket',
-    label: 'Laundry basket',
-    width: 0.4,
-    depth: 0.4,
-    height: 0.6,
-    color: '#c9a56a',
-    category: 'Bathroom',
-    keywords: ['laundry', 'hamper', 'clothes basket', 'dirty clothes', 'washing basket', 'linen', 'storage'],
-    round: true,
-  },
+  entry('laundry-basket', 'Laundry basket', [0.4, 0.4, 0.6], '#c9a56a', 'Bathroom',
+    ['laundry', 'hamper', 'clothes basket', 'dirty clothes', 'washing basket', 'linen', 'storage'], { round: true }),
   (p) => [p.circle(0.2, 0.2, 0.17, 'light'), p.circle(0.2, 0.2, 0.04, 'dark')],
   (m) => [
     m.cyl([-0.16, 0.16], [0, 0.2], [-0.16, 0.16]), // the basket, wider towards the top

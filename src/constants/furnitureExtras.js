@@ -8,7 +8,7 @@
 //     inside the room it is kept with (it may stand beyond the walls, on the ground whatever floor that room is on); see
 //     utils/furnitureOutside.js. `blocks: false` is for what you can walk through (a gate, the shade of a tree).
 
-import { fitting } from './furnitureFittings'
+import { entry, fitting } from './furnitureFittings'
 
 export const CUSTOM_TYPE = 'custom'
 export const CUSTOM_COLOR = '#b8c0cc'
@@ -59,19 +59,13 @@ const PEOPLE = [
 
 // ---- outside the house
 
-const OUTSIDE = { category: 'Outside', outside: true }
+// an entry for something outside the house (see the note at the top): its fields, with `outside: true`
+const outside = (type, label, size, color, keywords, more) =>
+  ({ category: 'Outside', outside: true, ...entry(type, label, size, color, 'Outside', keywords, more) })
 
 const CAR = fitting(
-  {
-    ...OUTSIDE,
-    type: 'car',
-    label: 'Car',
-    width: 4.4,
-    depth: 1.8,
-    height: 1.5,
-    color: '#6c8ead',
-    keywords: ['parking', 'park', 'vehicle', 'garage', 'porch', 'driveway', 'sedan', 'hatchback', 'suv', 'gaadi'],
-  },
+  outside('car', 'Car', [4.4, 1.8, 1.5], '#6c8ead',
+    ['parking', 'park', 'vehicle', 'garage', 'porch', 'driveway', 'sedan', 'hatchback', 'suv', 'gaadi']),
   // from above, the front to the right: the roof, the windscreen and rear window, and the headlights
   (p) => [
     p.rect(0.9, 0.12, 2.2, 1.56, 'light'),
@@ -92,16 +86,8 @@ const CAR = fitting(
 )
 
 const TWO_WHEELER = fitting(
-  {
-    ...OUTSIDE,
-    type: 'two-wheeler',
-    label: 'Two-wheeler',
-    width: 1.9,
-    depth: 0.7,
-    height: 1.1,
-    color: '#c44536',
-    keywords: ['bike', 'motorcycle', 'motorbike', 'scooter', 'scooty', 'cycle', 'bicycle', 'parking', 'vehicle'],
-  },
+  outside('two-wheeler', 'Two-wheeler', [1.9, 0.7, 1.1], '#c44536',
+    ['bike', 'motorcycle', 'motorbike', 'scooter', 'scooty', 'cycle', 'bicycle', 'parking', 'vehicle']),
   (p) => [...p.rects([0.05, 1.2], [0.3], 0.65, 0.1, 'dark'), p.ellipse(0.95, 0.35, 0.45, 0.13, 'light'), p.line([1.35, 0.04, 1.35, 0.66])],
   (m) => [
     ...m.grid([[-0.95, -0.3], [0.3, 0.95]], [0, 0.65], [[-0.05, 0.05]], 'tyre', m.cyl, 'z'), // the wheels
@@ -115,18 +101,8 @@ const TWO_WHEELER = fitting(
 )
 
 const TREE = fitting(
-  {
-    ...OUTSIDE,
-    type: 'tree',
-    label: 'Tree',
-    width: 3,
-    depth: 3,
-    height: 4.5,
-    color: '#5b8e4c',
-    keywords: ['plant', 'garden', 'neem', 'mango', 'coconut', 'greenery', 'shade', 'lawn', 'outdoor', 'ped'],
-    round: true,
-    blocks: false,
-  },
+  outside('tree', 'Tree', [3, 3, 4.5], '#5b8e4c',
+    ['plant', 'garden', 'neem', 'mango', 'coconut', 'greenery', 'shade', 'lawn', 'outdoor', 'ped'], { round: true, blocks: false }),
   (p) => [p.circle(1.5, 1.5, 1.2, 'light'), p.circle(1.5, 1.5, 0.22, 'dark')],
   (m) => [
     m.cyl([-0.14, 0.14], [0, 2.1], [-0.14, 0.14], 'wood'), // the trunk
@@ -137,18 +113,8 @@ const TREE = fitting(
 )
 
 const PINE_TREE = fitting(
-  {
-    ...OUTSIDE,
-    type: 'pine-tree',
-    label: 'Pine tree',
-    width: 2,
-    depth: 2,
-    height: 4.5,
-    color: '#3f7d4e',
-    keywords: ['conifer', 'christmas tree', 'ashoka', 'tall tree', 'tree', 'plant', 'garden', 'greenery', 'outdoor'],
-    round: true,
-    blocks: false,
-  },
+  outside('pine-tree', 'Pine tree', [2, 2, 4.5], '#3f7d4e',
+    ['conifer', 'christmas tree', 'ashoka', 'tall tree', 'tree', 'plant', 'garden', 'greenery', 'outdoor'], { round: true, blocks: false }),
   (p) => [p.circle(1, 1, 0.95, 'light'), p.circle(1, 1, 0.6), p.circle(1, 1, 0.22, 'dark')],
   (m) => [
     m.cyl([-0.12, 0.12], [0, 1.1], [-0.12, 0.12], 'wood'), // the trunk
@@ -159,17 +125,8 @@ const PINE_TREE = fitting(
 )
 
 const SHRUB = fitting(
-  {
-    ...OUTSIDE,
-    type: 'shrub',
-    label: 'Shrub',
-    width: 1,
-    depth: 1,
-    height: 0.9,
-    color: '#6a994e',
-    keywords: ['bush', 'hedge', 'plant', 'planter', 'pot', 'flower', 'garden', 'greenery', 'tulsi', 'outdoor'],
-    round: true,
-  },
+  outside('shrub', 'Shrub', [1, 1, 0.9], '#6a994e',
+    ['bush', 'hedge', 'plant', 'planter', 'pot', 'flower', 'garden', 'greenery', 'tulsi', 'outdoor'], { round: true }),
   (p) => [p.circle(0.5, 0.5, 0.4, 'light'), p.circle(0.5, 0.5, 0.14, 'dark')],
   (m) => [
     m.cyl([-0.3, 0.3], [0, 0.3], [-0.3, 0.3], 'brick'), // the pot
@@ -180,17 +137,8 @@ const SHRUB = fitting(
 // the gate: two pillars with a pair of gate leaves between them (bars, three rails)
 const GATE_BARS = Array.from({ length: 9 }, (_, i) => -1 + i * 0.25)
 const GATE = fitting(
-  {
-    ...OUTSIDE,
-    type: 'gate',
-    label: 'Gate',
-    width: 3,
-    depth: 0.3,
-    height: 1.8,
-    color: '#3d405b',
-    keywords: ['main gate', 'entrance', 'gateway', 'driveway', 'fence', 'grill', 'compound', 'darwaza', 'iron gate'],
-    blocks: false,
-  },
+  outside('gate', 'Gate', [3, 0.3, 1.8], '#3d405b',
+    ['main gate', 'entrance', 'gateway', 'driveway', 'fence', 'grill', 'compound', 'darwaza', 'iron gate'], { blocks: false }),
   (p) => [...p.rects([0, 2.7], [0], 0.3, 0.3, 'dark'), p.line([0.3, 0.15, 1.5, 0.15]), p.line([1.5, 0.15, 2.7, 0.15])],
   (m) => [
     ...m.grid([[-1.5, -1.2], [1.2, 1.5]], [0, 1.8], [[-0.15, 0.15]], 'brick'), // a pillar each side
@@ -203,16 +151,8 @@ const GATE = fitting(
 
 // a stretch of wall: made as long as it is needed by typing its width (or pulling a corner)
 const COMPOUND_WALL = fitting(
-  {
-    ...OUTSIDE,
-    type: 'compound-wall',
-    label: 'Compound wall',
-    width: 3,
-    depth: 0.2,
-    height: 1.5,
-    color: '#b8a99a',
-    keywords: ['boundary', 'boundary wall', 'fence', 'plot wall', 'parapet', 'gate wall', 'compound', 'outer wall', 'wall'],
-  },
+  outside('compound-wall', 'Compound wall', [3, 0.2, 1.5], '#b8a99a',
+    ['boundary', 'boundary wall', 'fence', 'plot wall', 'parapet', 'gate wall', 'compound', 'outer wall', 'wall']),
   (p) => [p.line([0.02, 0.1, 2.98, 0.1])],
   (m) => [
     m.box([-1.5, 1.5], [0, 1.4], [-0.1, 0.1]), // the wall
