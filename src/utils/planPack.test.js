@@ -207,13 +207,6 @@ describe('openChecklist', () => {
     expect(written(sheet)[0]).toContain('<title>Our flat — measuring checklist</title>')
     expect(sheet.addEventListener).toHaveBeenCalledWith('load', expect.any(Function))
   })
-
-  it('says when there is nothing to list, or the window is blocked', () => {
-    vi.spyOn(window, 'open').mockReturnValue(null)
-    expect(openChecklist()).toEqual({ ok: false, reason: 'blocked' })
-    useHouseStore.setState({ rooms: [] })
-    expect(openChecklist()).toEqual({ ok: false, reason: 'empty' })
-  })
 })
 
 describe('openQuantities', () => {
@@ -225,12 +218,14 @@ describe('openQuantities', () => {
     expect(written(sheet)[0]).toContain('class="bill"')
     expect(sheet.addEventListener).toHaveBeenCalledWith('load', expect.any(Function))
   })
+})
 
-  it('says when there is nothing to count, or the window is blocked', () => {
+describe.each([['openChecklist', openChecklist], ['openQuantities', openQuantities]])('%s with nothing to show', (_name, open) => {
+  it('says when the window is blocked, or there is nothing to list or count', () => {
     vi.spyOn(window, 'open').mockReturnValue(null)
-    expect(openQuantities()).toEqual({ ok: false, reason: 'blocked' })
+    expect(open()).toEqual({ ok: false, reason: 'blocked' })
     useHouseStore.setState({ rooms: [] })
-    expect(openQuantities()).toEqual({ ok: false, reason: 'empty' })
+    expect(open()).toEqual({ ok: false, reason: 'empty' })
   })
 })
 

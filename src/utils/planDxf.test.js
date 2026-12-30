@@ -6,7 +6,7 @@ import { buildTemplate } from '../constants/templates'
 import { readDxf, dxfProblems } from '../test/dxfCheck'
 import { roomArea } from './areas'
 import { DISCLAIMER } from '../constants/disclaimer'
-import { box as roomBox } from './aToPTestHelpers'
+import { box as roomBox, captureDownload } from './aToPTestHelpers'
 
 const room = (extra) => roomBox(1, 'Hall', 0, 0, 4, 3, extra)
 const make = (rooms, extra = {}) => planDxf({ rooms, unit: 'm', north: null, title: 'Plan', ...extra })
@@ -194,13 +194,9 @@ describe('the plot layer', () => {
   })
 
   it('goes into the downloaded file', () => {
-    const URL_ = globalThis.URL
-    let blob
-    vi.spyOn(URL_, 'createObjectURL').mockImplementation((b) => ((blob = b), 'blob:x'))
-    vi.spyOn(URL_, 'revokeObjectURL').mockImplementation(() => {})
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const saved = captureDownload()
     expect(downloadPlanDxf({ name: 'Plot test', rooms: [room()], unit: 'm', plot }).ok).toBe(true)
-    return blob.text().then((text) => expect(text).toMatch(/Plot 9\.1 x 6 m/))
+    return saved.blob.text().then((text) => expect(text).toMatch(/Plot 9\.1 x 6 m/))
   })
 })
 
@@ -519,41 +515,30 @@ describe('planDxfName', () => {
 })
 
 describe('downloadPlanDxf', () => {
-  const spy = () => {
-    let blob = null
-    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
-    URL.revokeObjectURL = vi.fn()
-    let fileName = null
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
-      fileName = this.download
-    })
-    return { blob: () => blob, name: () => fileName }
-  }
-
   it('hands the browser a .dxf file named after the plan, holding the DXF', async () => {
-    const saved = spy()
+    const saved = captureDownload()
     const result = downloadPlanDxf({ name: 'Beach house', rooms: INITIAL_ROOMS, level: 0, unit: 'ft', north: 40 })
     expect(result).toEqual({ ok: true, name: 'beach-house.dxf' })
-    expect(saved.name()).toBe('beach-house.dxf')
-    expect(saved.blob().type).toBe('application/dxf')
-    const text = await saved.blob().text()
+    expect(saved.name).toBe('beach-house.dxf')
+    expect(saved.blob.type).toBe('application/dxf')
+    const text = await saved.blob.text()
     expect(text.startsWith('0\r\nSECTION')).toBe(true)
     expect(dxfProblems(text)).toEqual([])
   })
 
   it('names the floor in the file when the house has more than one', () => {
-    spy()
+    captureDownload()
     expect(downloadPlanDxf({ name: 'Beach house', rooms: kitchenSink(), level: 1, unit: 'm' })).toEqual({ ok: true, name: 'beach-house-level-1.dxf' })
   })
 
   it('says there is nothing to save for a floor with no rooms, and saves nothing', () => {
-    const saved = spy()
+    const saved = captureDownload()
     expect(downloadPlanDxf({ name: 'x', rooms: [], level: 0, unit: 'm' })).toEqual({ ok: false, reason: 'empty' })
-    expect(saved.blob()).toBeNull()
+    expect(saved.blob).toBeNull()
   })
 
   it('says it failed, rather than throwing, when the browser cannot make the file', () => {
-    spy()
+    captureDownload()
     URL.createObjectURL = vi.fn(() => {
       throw new Error('no memory')
     })

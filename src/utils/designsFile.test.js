@@ -5,6 +5,7 @@ import { readPlanFile } from './planFile'
 import { toStoredPlan } from './storedPlan'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { buildTemplate } from '../constants/templates'
+import { captureDownload } from './aToPTestHelpers'
 
 const NOW = new Date(2026, 11, 26, 10, 0, 0) // 26 December 2026, as the machine's clock has it
 const row = (name, rooms, updated_at = '2026-12-01T09:30:00Z') => ({ id: name, name, rooms, updated_at })
@@ -77,19 +78,13 @@ describe('downloadDesignsFile', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('hands the browser one file, named with the date, and reports what is in it', async () => {
-    let saved = null
-    let blob = null
-    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:fake'))
-    URL.revokeObjectURL = vi.fn()
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
-      saved = this.download
-    })
+    const saved = captureDownload()
 
     const outcome = downloadDesignsFile({ email: 'a@b.com', designs: [row('A', INITIAL_ROOMS), row('B', 'junk')], unit: 'm' }, NOW)
 
-    expect(saved).toBe('homevision-designs-2026-12-26.json')
+    expect(saved.name).toBe('homevision-designs-2026-12-26.json')
     expect(outcome).toEqual({ fileName: 'homevision-designs-2026-12-26.json', count: 2, unreadable: 1 })
-    expect(blob.type).toBe('application/json')
-    expect(JSON.parse(await blob.text()).designs).toHaveLength(2)
+    expect(saved.blob.type).toBe('application/json')
+    expect(JSON.parse(await saved.blob.text()).designs).toHaveLength(2)
   })
 })

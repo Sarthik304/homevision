@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { downloadPlanFile, planFileName, planFileText, readPlanFile, PLAN_FILE_VERSION } from './planFile'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { buildTemplate } from '../constants/templates'
+import { captureDownload } from './aToPTestHelpers'
 
 const NOW = new Date('2026-12-26T10:00:00Z')
 
@@ -145,16 +146,12 @@ describe('downloadPlanFile', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('hands the browser a .homevision.json file holding the plan', async () => {
-    let blob = null
-    URL.createObjectURL = vi.fn((b) => ((blob = b), 'blob:test'))
-    URL.revokeObjectURL = vi.fn()
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
-      expect(this.download).toBe('plan-a.homevision.json')
-      expect(this.href).toContain('blob:test')
-    })
+    const saved = captureDownload()
     downloadPlanFile({ name: 'Plan A', rooms: INITIAL_ROOMS, unit: 'm' })
-    expect(click).toHaveBeenCalledTimes(1)
-    expect(blob.type).toBe('application/json')
-    expect(JSON.parse(await blob.text()).rooms).toHaveLength(INITIAL_ROOMS.length)
+    expect(saved.clicks).toBe(1)
+    expect(saved.name).toBe('plan-a.homevision.json')
+    expect(saved.href).toContain('blob:test')
+    expect(saved.blob.type).toBe('application/json')
+    expect(JSON.parse(await saved.blob.text()).rooms).toHaveLength(INITIAL_ROOMS.length)
   })
 })

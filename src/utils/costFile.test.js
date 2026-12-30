@@ -6,6 +6,7 @@ import { INDICATIVE, costColumns, costCsv, costFileName, downloadCostCsv } from 
 import { priceEstimate } from './costEstimate'
 import { emptyRates, rateToShown } from './costRates'
 import { roomQuantities } from './roomQuantities'
+import { captureDownload } from './aToPTestHelpers'
 
 const WALLS = { top: true, bottom: true, left: true, right: true }
 const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 5, height: 4, shape: 'rect', walls: { ...WALLS }, wallColors: {}, wallColor: '#f5f0eb', floorColor: '#c8a882', doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra })
@@ -122,17 +123,11 @@ describe('the file', () => {
   })
 
   it('is handed to the browser as a csv file with the name, and says so', () => {
-    let blob = null
-    let name = null
-    URL.createObjectURL = vi.fn((made) => ((blob = made), 'blob:x'))
-    URL.revokeObjectURL = vi.fn()
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
-      name = this.download
-    })
+    const saved = captureDownload()
     const result = downloadCostCsv({ name: 'Beach house', estimate: estimateOf(INITIAL_ROOMS, emptyRates()), settings: emptyRates() })
     expect(result).toEqual({ ok: true, name: 'beach-house-cost-estimate.csv' })
-    expect(name).toBe('beach-house-cost-estimate.csv')
-    expect(blob.type).toBe('text/csv;charset=utf-8')
+    expect(saved.name).toBe('beach-house-cost-estimate.csv')
+    expect(saved.blob.type).toBe('text/csv;charset=utf-8')
   })
 
   it('does not make a file for an empty plan, and says why when the browser fails', () => {
