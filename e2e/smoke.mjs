@@ -1650,6 +1650,36 @@ await step('walkthrough starts at the front door, names the room, has a map that
   if (!(atDoor && moved && hidden && shown)) throw new Error(JSON.stringify({ first, atDoor, moved, hidden, shown }))
   return `started "${first}", a tap on the map moved it, Map button hides and shows it; ${fullscreen}`
 })
+await step('walkthrough: double-clicking a wall opens its panel over the view (as in the 3D view), and one click only walks', async () => {
+  await page.getByRole('button', { name: /walk through/i }).click(); await page.waitForTimeout(3500)
+  const view = await page.locator('canvas').first().boundingBox()
+  const click = async (fx, fy, times) => {
+    const x = view.x + view.width * fx, y = view.y + view.height * fy
+    for (let i = 0; i < times; i++) { await page.mouse.click(x, y); if (i + 1 < times) await page.waitForTimeout(80) }
+    await page.waitForTimeout(800)
+  }
+  const shut = async () => { for (const b of await page.getByRole('button', { name: /^Close/ }).all()) await b.click().catch(() => {}); await page.waitForTimeout(250) }
+  const panelOpen = async () => (await page.getByText('Paint which side').count()) + (await page.getByText('Add furniture', { exact: true }).count()) + (await page.getByText(/ size$/).count()) > 0
+  // one click on the view is only a walk: no panel
+  await click(0.5, 0.5, 1)
+  const quiet = !(await panelOpen())
+  // the wall is somewhere ahead: a double-click there (tried over a few spots) opens the wall's panel, and the panel is in front of the view
+  let wallAt = null
+  for (const [fx, fy] of [[0.5, 0.4], [0.3, 0.4], [0.7, 0.4], [0.5, 0.25], [0.15, 0.35], [0.85, 0.35], [0.5, 0.55]]) {
+    await shut(); await click(fx, fy, 2)
+    if ((await page.getByText('Paint which side').count()) > 0) { wallAt = [fx, fy]; break }
+  }
+  let inFront = false
+  if (wallAt) {
+    const card = await page.locator('.pixel-shadow').filter({ hasText: 'Paint which side' }).first().boundingBox()
+    inFront = await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.pixel-shadow')), [card.x + card.width / 2, card.y + Math.min(card.height / 2, 60)])
+  }
+  await shut()
+  const shut2 = !(await page.getByText('Paint which side').count())
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 })
+  if (!(quiet && wallAt && inFront && shut2)) throw new Error(JSON.stringify({ quiet, wallAt, inFront, shut2 }))
+  return `one click opened nothing; a double-click at ${wallAt.join(', ')} opened the wall panel in front of the view and Close shut it`
+})
 
 // ---- lighting: dark mode, warm and cold light, all from one button
 const lightingMenu = () => page.getByRole('button', { name: /^Lighting/ })
