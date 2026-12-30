@@ -9,6 +9,7 @@ import { INITIAL_ROOMS } from '../../constants/initialLayout'
 import { getColors } from '../../theme'
 
 const color = getColors(false)
+const show = (props = {}) => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} {...props} />)
 
 beforeEach(() => {
   useHouseStore.setState({ rooms: INITIAL_ROOMS, plot: null, unit: 'ft' })
@@ -18,8 +19,6 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('StartOverModal', () => {
-  const show = (props = {}) => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} {...props} />)
-
   it('offers a blank plan and the sample home, and says saved designs are safe', () => {
     show()
     expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
@@ -65,8 +64,6 @@ describe('StartOverModal', () => {
 })
 
 describe('StartOverModal: what will be lost', () => {
-  const show = () => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} />)
-
   it('names the plan that goes, and says a signed-out plan is only in this browser', () => {
     show()
     expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser, so it will be gone\. A free account keeps it safe\./)).toBeInTheDocument()
@@ -105,8 +102,6 @@ describe('StartOverModal: what will be lost', () => {
 })
 
 describe('StartOverModal: a link to the plan first', () => {
-  const show = () => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} />)
-
   it('copies a link that carries the plan, and says how to bring the plan back', async () => {
     const writeText = vi.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -141,7 +136,6 @@ describe('StartOverModal: a plan of your own that no account has', () => {
   const mine = [{ id: 'm1', name: 'My study', x: 0, y: 0, width: 4, height: 3 }]
   beforeEach(() => useHouseStore.setState({ rooms: mine }))
   afterEach(() => useHouseStore.setState({ rooms: INITIAL_ROOMS }))
-  const show = (props = {}) => render(<StartOverModal onClose={() => {}} onSample={() => {}} onBlank={() => {}} color={color} {...props} />)
 
   it('signed out: offers a free account first, which hands over to the sign-up', () => {
     const onNeedAccount = vi.fn()

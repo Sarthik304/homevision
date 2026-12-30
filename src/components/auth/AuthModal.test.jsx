@@ -103,18 +103,20 @@ describe('forgot password', () => {
 })
 
 describe('coming in', () => {
-  const typeIn = (password = 'secret12') => {
+  // fills in and sends the form; gives back what the screen was told
+  const comeIn = (props = {}, password = 'secret12') => {
+    const onSignedIn = vi.fn()
+    const onClose = vi.fn()
+    render(<AuthModal onClose={onClose} color={color} onSignedIn={onSignedIn} {...props} />)
     typeEmail('me@example.com')
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
+    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    return { onSignedIn, onClose }
   }
 
   it('signing in tells the screen once, and closes', async () => {
     mockAuth.signInWithPassword.mockResolvedValue({ error: null })
-    const onSignedIn = vi.fn()
-    const onClose = vi.fn()
-    render(<AuthModal onClose={onClose} color={color} onSignedIn={onSignedIn} />)
-    typeIn()
-    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    const { onSignedIn, onClose } = comeIn()
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -125,32 +127,21 @@ describe('coming in', () => {
       await new Promise((resolve) => setTimeout(resolve, 20)) // (long enough for the screen to react to it)
       return { error: null }
     })
-    const onSignedIn = vi.fn()
-    const onClose = vi.fn()
-    render(<AuthModal onClose={onClose} color={color} onSignedIn={onSignedIn} />)
-    typeIn()
-    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    const { onSignedIn, onClose } = comeIn()
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('a wrong password says so and does not tell the screen anyone is in', async () => {
     mockAuth.signInWithPassword.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
-    const onSignedIn = vi.fn()
-    render(<AuthModal onClose={() => {}} color={color} onSignedIn={onSignedIn} />)
-    typeIn('wrong-one')
-    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    const { onSignedIn } = comeIn({}, 'wrong-one')
     expect(await screen.findByText('Invalid login credentials')).toBeInTheDocument()
     expect(onSignedIn).not.toHaveBeenCalled()
   })
 
   it('after sign-up that needs an email, says the plan stays safe meanwhile, and stays open', async () => {
     mockAuth.signUp.mockResolvedValue({ data: { session: null }, error: null })
-    const onSignedIn = vi.fn()
-    const onClose = vi.fn()
-    render(<AuthModal onClose={onClose} color={color} initialMode="sign-up" onSignedIn={onSignedIn} />)
-    typeIn()
-    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    const { onSignedIn, onClose } = comeIn({ initialMode: 'sign-up' })
     expect(await screen.findByText(/Your plan stays safe in this browser meanwhile, and when you are back you can save it to your account\./)).toBeInTheDocument()
     expect(onSignedIn).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
@@ -158,11 +149,7 @@ describe('coming in', () => {
 
   it('closes quietly, without a second question, when the email link is followed in another tab and the person arrives signed in', async () => {
     mockAuth.signUp.mockResolvedValue({ data: { session: null }, error: null })
-    const onSignedIn = vi.fn()
-    const onClose = vi.fn()
-    render(<AuthModal onClose={onClose} color={color} initialMode="sign-up" onSignedIn={onSignedIn} />)
-    typeIn()
-    fireEvent.submit(screen.getByLabelText('Email').closest('form'))
+    const { onSignedIn, onClose } = comeIn({ initialMode: 'sign-up' })
     await screen.findByText(/Your plan stays safe/)
 
     act(() => useAuthStore.setState({ user: { id: 'u1', email: 'me@example.com' } }))

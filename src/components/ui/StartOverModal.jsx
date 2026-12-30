@@ -36,6 +36,8 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   const choice = startChoiceStyle(color)
   const textButton = { minHeight: 44, width: '100%', marginTop: 6, background: 'transparent', border: 'none', color: color.muted, fontSize: 12, fontWeight: 600, cursor: 'pointer' }
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }
+  const keepButton = { minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
+  const solid = { ...keepButton, background: color.brand, color: color.onBrand }
 
   // what is about to be lost, in plain words
   const loss =
@@ -101,12 +103,12 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
       {rooms.length > 0 && (
         <div style={{ margin: '0 0 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {!user && onNeedAccount && atRisk && (
-            <button className="pixel-btn" onClick={onNeedAccount} style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, background: color.brand, color: color.onBrand, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+            <button className="pixel-btn" onClick={onNeedAccount} style={solid}>
               Save it to a free account first
             </button>
           )}
           {user && atRisk && saved !== 'done' && (
-            <button className="pixel-btn" onClick={saveFirst} disabled={saved === 'busy'} style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, background: color.brand, color: color.onBrand, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saved === 'busy' ? 0.7 : 1 }}>
+            <button className="pixel-btn" onClick={saveFirst} disabled={saved === 'busy'} style={{ ...solid, opacity: saved === 'busy' ? 0.7 : 1 }}>
               {saved === 'busy' ? 'Saving…' : 'Save it to my account first'}
             </button>
           )}
@@ -115,12 +117,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
               {saved === 'done' ? 'Saved to your account. You can open it again from My designs.' : 'Couldn’t save it just now. Your plan is still here. Try again, or copy a link to it instead.'}
             </div>
           )}
-          <button
-            className="pixel-btn"
-            onClick={keepALink}
-            disabled={kept === 'busy'}
-            style={{ minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, background: color.brandTint, color: color.brand, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-          >
+          <button className="pixel-btn" onClick={keepALink} disabled={kept === 'busy'} style={{ ...keepButton, background: color.brandTint, color: color.brand }}>
             Copy a link to this plan first
           </button>
           <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, marginTop: -2 }}>

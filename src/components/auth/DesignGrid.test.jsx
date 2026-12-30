@@ -65,30 +65,30 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const renderPanel = () => render(<DesignsPanel onClose={onClose} color={color} />)
+const renderPanel = (state) => {
+  if (state) useDesignsStore.setState(state)
+  return render(<DesignsPanel onClose={onClose} color={color} />)
+}
 const cards = () => within(screen.getByRole('list', { name: 'Your saved designs' })).getAllByRole('listitem')
 const names = () => cards().map((card) => card.getAttribute('aria-label'))
 const card = (name) => cards().find((item) => item.getAttribute('aria-label') === name)
 
 describe('the list while it loads, when it is empty, and when it fails', () => {
   it('says the designs are loading while there is nothing to show yet', () => {
-    useDesignsStore.setState({ designs: [], loadingDesigns: true })
-    renderPanel()
+    renderPanel({ designs: [], loadingDesigns: true })
     expect(screen.getByRole('status')).toHaveTextContent('Loading your designs…')
     expect(screen.queryByText('You have no saved designs yet.')).not.toBeInTheDocument()
   })
 
   it('keeps showing the cards while the list is read again', () => {
-    useDesignsStore.setState({ loadingDesigns: true })
-    renderPanel()
+    renderPanel({ loadingDesigns: true })
     expect(names()).toHaveLength(3)
     expect(screen.queryByText('Loading your designs…')).not.toBeInTheDocument()
   })
 
   it('says there are no saved designs, and offers to save the plan on screen under the name typed above', () => {
     const saveDesign = vi.fn()
-    useDesignsStore.setState({ designs: [], saveDesign })
-    renderPanel()
+    renderPanel({ designs: [], saveDesign })
     expect(screen.getByText('You have no saved designs yet.')).toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
 
@@ -99,16 +99,14 @@ describe('the list while it loads, when it is empty, and when it fails', () => {
 
   it('saves under "Untitled design" when the name is blank', () => {
     const saveDesign = vi.fn()
-    useDesignsStore.setState({ designs: [], saveDesign })
-    renderPanel()
+    renderPanel({ designs: [], saveDesign })
     fireEvent.change(screen.getByPlaceholderText('Design name'), { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save the plan on screen' }))
     expect(saveDesign).toHaveBeenCalledWith(USER.id, 'Untitled design')
   })
 
   it('greys the save button out while a save is going on', () => {
-    useDesignsStore.setState({ designs: [], savingDesign: true })
-    renderPanel()
+    renderPanel({ designs: [], savingDesign: true })
     const buttons = screen.getAllByRole('button', { name: 'Saving…' })
     expect(buttons.length).toBeGreaterThan(0)
     buttons.forEach((button) => expect(button).toBeDisabled())
@@ -116,8 +114,7 @@ describe('the list while it loads, when it is empty, and when it fails', () => {
 
   it('says the designs could not be loaded, with the reason once, and tries again when asked', () => {
     const fetchDesigns = vi.fn()
-    useDesignsStore.setState({ designs: [], designsLoadFailed: true, designsError: 'offline', fetchDesigns })
-    renderPanel()
+    renderPanel({ designs: [], designsLoadFailed: true, designsError: 'offline', fetchDesigns })
     expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t load your designs. offline')
     expect(screen.getAllByText(/offline/)).toHaveLength(1)
     expect(screen.queryByText('You have no saved designs yet.')).not.toBeInTheDocument()
@@ -129,15 +126,13 @@ describe('the list while it loads, when it is empty, and when it fails', () => {
   })
 
   it('shows a failed save above the list as before, even when no design is saved yet', () => {
-    useDesignsStore.setState({ designs: [], designsLoadFailed: false, designsError: 'storage is full' })
-    renderPanel()
+    renderPanel({ designs: [], designsLoadFailed: false, designsError: 'storage is full' })
     expect(screen.getByText('storage is full')).toBeInTheDocument()
     expect(screen.getByText('You have no saved designs yet.')).toBeInTheDocument()
   })
 
   it('shows an error from another action above the cards', () => {
-    useDesignsStore.setState({ designsError: 'storage is full' })
-    renderPanel()
+    renderPanel({ designsError: 'storage is full' })
     expect(screen.getByText('storage is full')).toBeInTheDocument()
     expect(names()).toHaveLength(3)
   })
@@ -145,8 +140,7 @@ describe('the list while it loads, when it is empty, and when it fails', () => {
 
 describe('what a card says', () => {
   it('has the name, a picture of the plan, the carpet and built-up area in metres, and the rooms', () => {
-    useDesignsStore.setState({ plans: { d1: ready(FIRST.updated_at) } })
-    renderPanel()
+    renderPanel({ plans: { d1: ready(FIRST.updated_at) } })
     const first = card('First floor')
     expect(within(first).getByText('First floor')).toBeInTheDocument()
     expect(within(first).getByRole('img', { name: 'Plan of First floor' })).toBeInTheDocument()
@@ -157,15 +151,13 @@ describe('what a card says', () => {
 
   it('gives the area in the unit the plan is shown in', () => {
     useHouseStore.setState({ unit: 'ft' })
-    useDesignsStore.setState({ plans: { d1: ready(FIRST.updated_at) } })
-    renderPanel()
+    renderPanel({ plans: { d1: ready(FIRST.updated_at) } })
     expect(within(card('First floor')).getByText('Carpet 882 sq ft')).toBeInTheDocument()
     expect(within(card('First floor')).getByText('Built-up 1,023 sq ft')).toBeInTheDocument()
   })
 
   it('counts floors when there are several', () => {
-    useDesignsStore.setState({ plans: { d1: ready(FIRST.updated_at, { roomCount: 8, floors: 2 }) } })
-    renderPanel()
+    renderPanel({ plans: { d1: ready(FIRST.updated_at, { roomCount: 8, floors: 2 }) } })
     expect(within(card('First floor')).getByText('8 rooms · 2 floors')).toBeInTheDocument()
   })
 
@@ -178,16 +170,14 @@ describe('what a card says', () => {
   })
 
   it('says so for a design that was saved with no rooms', () => {
-    useDesignsStore.setState({ plans: { d1: ready(FIRST.updated_at, { roomCount: 0, carpet: 0, builtUp: 0, thumb: [] }) } })
-    renderPanel()
+    renderPanel({ plans: { d1: ready(FIRST.updated_at, { roomCount: 0, carpet: 0, builtUp: 0, thumb: [] }) } })
     const first = card('First floor')
     expect(within(first).getByText('No rooms yet')).toBeInTheDocument()
     expect(within(first).getByText('Empty plot')).toBeInTheDocument()
   })
 
   it('says so for a design whose data cannot be read', () => {
-    useDesignsStore.setState({ plans: { d1: { updatedAt: FIRST.updated_at, status: 'damaged' } } })
-    renderPanel()
+    renderPanel({ plans: { d1: { updatedAt: FIRST.updated_at, status: 'damaged' } } })
     const first = card('First floor')
     expect(within(first).getByText('Its data couldn’t be read')).toBeInTheDocument()
     expect(within(first).getByText('This design’s picture can’t be drawn')).toBeInTheDocument()
@@ -208,16 +198,14 @@ describe('what a card says', () => {
   })
 
   it('marks the design that is open, and only that one', () => {
-    useDesignsStore.setState({ activeDesignId: 'd2', activeDesignName: 'Beach house' })
-    renderPanel()
+    renderPanel({ activeDesignId: 'd2', activeDesignName: 'Beach house' })
     expect(within(card('Beach house')).getByText('Open now')).toBeInTheDocument()
     expect(screen.getAllByText('Open now')).toHaveLength(1)
   })
 
   it('puts a long name on one line with its whole name to hover over, and in its labels', () => {
     const long = 'A very long name for a design '.repeat(5).trim()
-    useDesignsStore.setState({ designs: [{ ...FIRST, name: long }] })
-    renderPanel()
+    renderPanel({ designs: [{ ...FIRST, name: long }] })
     expect(screen.getByText(long)).toHaveAttribute('title', long)
     expect(screen.getByRole('button', { name: `Open ${long}` })).toBeInTheDocument()
   })
@@ -226,8 +214,7 @@ describe('what a card says', () => {
 describe('reading the pictures', () => {
   it('asks for the pictures of every card when the browser cannot tell what is on screen', () => {
     const loadPlans = vi.fn()
-    useDesignsStore.setState({ loadPlans })
-    renderPanel()
+    renderPanel({ loadPlans })
     const asked = new Set(loadPlans.mock.calls.flatMap(([ids]) => ids))
     expect(asked).toEqual(new Set(['d1', 'd2', 'd3']))
   })
@@ -247,8 +234,7 @@ describe('reading the pictures', () => {
     }
     vi.stubGlobal('IntersectionObserver', FakeObserver)
     const loadPlans = vi.fn()
-    useDesignsStore.setState({ loadPlans })
-    renderPanel()
+    renderPanel({ loadPlans })
     expect(loadPlans).not.toHaveBeenCalled()
 
     const beach = card('Beach house')
@@ -265,8 +251,7 @@ describe('reading the pictures', () => {
 
   it('offers to try a picture again when it did not load', () => {
     const loadPlans = vi.fn()
-    useDesignsStore.setState({ loadPlans, plans: { d1: { updatedAt: FIRST.updated_at, status: 'failed', error: 'offline' } } })
-    renderPanel()
+    renderPanel({ loadPlans, plans: { d1: { updatedAt: FIRST.updated_at, status: 'failed', error: 'offline' } } })
     expect(within(card('First floor')).getByText('Picture not loaded')).toBeInTheDocument()
     loadPlans.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Try loading the picture of First floor again' }))
@@ -337,8 +322,7 @@ describe('searching and sorting', () => {
 describe('opening a design', () => {
   it('opens it and closes the panel', async () => {
     const loadDesign = vi.fn().mockResolvedValue(true)
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     expect(loadDesign).toHaveBeenCalledWith('d2')
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
@@ -349,8 +333,7 @@ describe('opening a design', () => {
       useDesignsStore.setState({ designsError: 'It broke' })
       return false
     })
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open First floor' }))
 
     expect(await within(card('First floor')).findByRole('alert')).toHaveTextContent('Couldn’t open it. It broke')
@@ -360,8 +343,7 @@ describe('opening a design', () => {
 
   it('says "Opening…" while it opens', async () => {
     let finish
-    useDesignsStore.setState({ loadDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
-    renderPanel()
+    renderPanel({ loadDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
     fireEvent.click(screen.getByRole('button', { name: 'Open First floor' }))
     expect(await screen.findByRole('button', { name: 'Open First floor' })).toHaveTextContent('Opening…')
     expect(screen.getByRole('button', { name: 'Open First floor' })).toBeDisabled()
@@ -380,8 +362,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
   it('asks first, on the card, and opens nothing until the answer', () => {
     atRisk()
     const loadDesign = vi.fn().mockResolvedValue(true)
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
 
     const question = within(card('Beach house')).getByRole('group', { name: 'Replace your plan with Beach house?' })
@@ -395,8 +376,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
   it('Cancel (and Escape) leave the plan and the panel alone', () => {
     atRisk()
     const loadDesign = vi.fn()
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('group', { name: /Replace your plan/ })).not.toBeInTheDocument()
@@ -413,8 +393,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
     const order = []
     const saveCurrentDesign = vi.fn(async () => (order.push('saved'), true))
     const loadDesign = vi.fn(async () => (order.push('opened'), true))
-    useDesignsStore.setState({ saveCurrentDesign, loadDesign })
-    renderPanel()
+    renderPanel({ saveCurrentDesign, loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save it first, then open' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
@@ -426,8 +405,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
   it('opens nothing, and says why, when the plan could not be saved first', async () => {
     atRisk()
     const loadDesign = vi.fn()
-    useDesignsStore.setState({ saveCurrentDesign: vi.fn(async () => (useDesignsStore.setState({ saveError: 'offline' }), false)), loadDesign })
-    renderPanel()
+    renderPanel({ saveCurrentDesign: vi.fn(async () => (useDesignsStore.setState({ saveError: 'offline' }), false)), loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save it first, then open' }))
     expect(await within(card('Beach house')).findByRole('alert')).toHaveTextContent('Couldn’t save your plan, so nothing was opened and your plan is still on screen. offline')
@@ -439,8 +417,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
   it('"Open without saving" replaces the plan, because that is what was asked for', async () => {
     atRisk()
     const loadDesign = vi.fn().mockResolvedValue(true)
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     fireEvent.click(screen.getByRole('button', { name: 'Open without saving' }))
     expect(loadDesign).toHaveBeenCalledWith('d2')
@@ -450,8 +427,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
   it('does not ask when the plan on screen is exactly what is saved', () => {
     atRisk({ savedRooms: mine })
     const loadDesign = vi.fn().mockResolvedValue(true)
-    useDesignsStore.setState({ loadDesign })
-    renderPanel()
+    renderPanel({ loadDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
     expect(screen.queryByRole('group', { name: /Replace your plan/ })).not.toBeInTheDocument()
     expect(loadDesign).toHaveBeenCalledWith('d2')
@@ -474,8 +450,7 @@ describe('renaming a design', () => {
 
   it('saves the new name when the form is sent (Enter in the field does that), and says so', async () => {
     const renameDesign = vi.fn().mockResolvedValue({ ok: true })
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     const field = start()
     expect(field.form.querySelector('button[type="submit"]')).toHaveTextContent('Save name') // (so Enter sends it)
     fireEvent.change(field, { target: { value: '  Ground floor ' } })
@@ -489,8 +464,7 @@ describe('renaming a design', () => {
 
   it('the Save name button does the same', async () => {
     const renameDesign = vi.fn().mockResolvedValue({ ok: true })
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     fireEvent.change(start(), { target: { value: 'Ground floor' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
     expect(renameDesign).toHaveBeenCalledWith(USER.id, 'd1', 'Ground floor')
@@ -498,8 +472,7 @@ describe('renaming a design', () => {
 
   it('Escape puts the field away without saving, without closing the panel, and gives the focus back', () => {
     const renameDesign = vi.fn()
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     const field = start()
     fireEvent.change(field, { target: { value: 'Something else' } })
     fireEvent.keyDown(field, { key: 'Escape' })
@@ -521,8 +494,7 @@ describe('renaming a design', () => {
 
   it('asks for a name when it is empty, and asks the store for nothing', () => {
     const renameDesign = vi.fn()
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     const field = start()
     fireEvent.change(field, { target: { value: '   ' } })
     fireEvent.submit(field.form)
@@ -534,8 +506,7 @@ describe('renaming a design', () => {
 
   it('says why, and keeps the field with what was typed, when the rename fails', async () => {
     const renameDesign = vi.fn().mockResolvedValue({ ok: false, error: 'row-level security' })
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     const field = start()
     fireEvent.change(field, { target: { value: 'Ground floor' } })
     fireEvent.submit(field.form)
@@ -548,8 +519,7 @@ describe('renaming a design', () => {
 
   it('greys the field out while the name is being saved', async () => {
     let finish
-    useDesignsStore.setState({ renameDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
-    renderPanel()
+    renderPanel({ renameDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
     const field = start()
     fireEvent.submit(field.form)
     await waitFor(() => expect(screen.getByRole('textbox', { name: /New name for/ })).toBeDisabled())
@@ -562,8 +532,7 @@ describe('renaming a design', () => {
       useDesignsStore.setState({ designs: DESIGNS.map((d) => (d.id === id ? { ...d, name } : d)) })
       return { ok: true }
     })
-    useDesignsStore.setState({ renameDesign })
-    renderPanel()
+    renderPanel({ renameDesign })
     const field = start()
     fireEvent.change(field, { target: { value: 'Ground floor' } })
     fireEvent.submit(field.form)
@@ -578,8 +547,7 @@ describe('deleting a design', () => {
   it('asks first, on the card, naming the design, with the safe answer in focus', () => {
     const deleteDesign = vi.fn()
     const confirm = vi.spyOn(window, 'confirm')
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start()
 
     const ask = within(card('First floor')).getByRole('group', { name: 'Delete First floor?' })
@@ -592,8 +560,7 @@ describe('deleting a design', () => {
 
   it('"Keep it" puts the question away and deletes nothing', () => {
     const deleteDesign = vi.fn()
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start()
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
     expect(screen.queryByRole('group', { name: /Delete First floor/ })).not.toBeInTheDocument()
@@ -603,8 +570,7 @@ describe('deleting a design', () => {
 
   it('Escape does the same as "Keep it", without closing the panel', () => {
     const deleteDesign = vi.fn()
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start()
     fireEvent.keyDown(screen.getByRole('button', { name: 'Keep it' }), { key: 'Escape' })
     expect(screen.queryByRole('group', { name: /Delete First floor/ })).not.toBeInTheDocument()
@@ -614,8 +580,7 @@ describe('deleting a design', () => {
 
   it('"Delete it" deletes that design for this person and says so', async () => {
     const deleteDesign = vi.fn().mockResolvedValue(true)
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start('Beach house')
     fireEvent.click(screen.getByRole('button', { name: 'Delete it' }))
 
@@ -628,8 +593,7 @@ describe('deleting a design', () => {
       useDesignsStore.setState({ designs: DESIGNS.filter((d) => d.id !== id) })
       return true
     })
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start()
     fireEvent.click(screen.getByRole('button', { name: 'Delete it' }))
     await waitFor(() => expect(names()).toEqual(['Beach house', 'Attic']))
@@ -640,8 +604,7 @@ describe('deleting a design', () => {
       useDesignsStore.setState({ designsError: 'offline' })
       return false
     })
-    useDesignsStore.setState({ deleteDesign })
-    renderPanel()
+    renderPanel({ deleteDesign })
     start()
     fireEvent.click(screen.getByRole('button', { name: 'Delete it' }))
 
@@ -653,8 +616,7 @@ describe('deleting a design', () => {
 
   it('says "Deleting…" while it is deleted', async () => {
     let finish
-    useDesignsStore.setState({ deleteDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
-    renderPanel()
+    renderPanel({ deleteDesign: vi.fn(() => new Promise((resolve) => (finish = resolve))) })
     start()
     fireEvent.click(screen.getByRole('button', { name: 'Delete it' }))
     expect(await screen.findByRole('button', { name: 'Deleting…' })).toBeDisabled()
@@ -663,15 +625,13 @@ describe('deleting a design', () => {
   })
 
   it('warns that the plan on screen stays but is no longer saved, when it is the design that is open', () => {
-    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'First floor' })
-    renderPanel()
+    renderPanel({ activeDesignId: 'd1', activeDesignName: 'First floor' })
     start()
     expect(screen.getByRole('group', { name: 'Delete First floor?' })).toHaveTextContent('It is the plan you have open: it stays on the screen')
   })
 
   it('does not warn about that for a design that is not open', () => {
-    useDesignsStore.setState({ activeDesignId: 'd2', activeDesignName: 'Beach house' })
-    renderPanel()
+    renderPanel({ activeDesignId: 'd2', activeDesignName: 'Beach house' })
     start()
     expect(screen.getByRole('group', { name: 'Delete First floor?' })).not.toHaveTextContent('plan you have open')
   })
@@ -679,8 +639,7 @@ describe('deleting a design', () => {
   it('still has "Delete all", which asks in the browser as it always did', () => {
     const deleteAllDesigns = vi.fn()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    useDesignsStore.setState({ deleteAllDesigns })
-    renderPanel()
+    renderPanel({ deleteAllDesigns })
     fireEvent.click(screen.getByText('Delete all'))
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('3'))
     expect(deleteAllDesigns).toHaveBeenCalledWith(USER.id)
@@ -691,8 +650,7 @@ describe('deleting a design', () => {
 describe('copying a design from its card', () => {
   it('asks for a name, filled in, and makes the copy of that design', async () => {
     const copyDesign = vi.fn().mockResolvedValue('new-id')
-    useDesignsStore.setState({ copyDesign })
-    renderPanel()
+    renderPanel({ copyDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Copy Beach house' }))
     const field = screen.getByRole('textbox', { name: 'Name for the copy of Beach house' })
     expect(field).toHaveValue('Beach house copy')
@@ -709,8 +667,7 @@ describe('copying a design from its card', () => {
       useDesignsStore.setState({ designsError: 'storage is full' })
       return null
     })
-    useDesignsStore.setState({ copyDesign })
-    renderPanel()
+    renderPanel({ copyDesign })
     fireEvent.click(screen.getByRole('button', { name: 'Copy Beach house' }))
     fireEvent.click(screen.getByRole('button', { name: 'Make copy' }))
 

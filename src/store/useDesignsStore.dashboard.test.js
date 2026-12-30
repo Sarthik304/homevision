@@ -77,18 +77,14 @@ describe('renameDesign', () => {
     expect(second.name).toBe('Design d2') // (the others are left as they were)
   })
 
-  it('gives the open design its new name too, so its next Save does not put the old one back', async () => {
-    useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Design d1' })
+  it.each([
+    ['gives the open design its new name too, so its next Save does not put the old one back', 'd1', 'Plan B'],
+    ['leaves the open design alone when another is renamed', 'd2', 'Design d2'],
+  ])('%s', async (_name, openId, expectedName) => {
+    useDesignsStore.setState({ activeDesignId: openId, activeDesignName: `Design ${openId}` })
     mockFrom.mockReturnValueOnce(query({ data: { id: 'd1', name: 'Plan B', updated_at: '2026-02-02T00:00:00Z' }, error: null }))
     await useDesignsStore.getState().renameDesign(USER_ID, 'd1', 'Plan B')
-    expect(useDesignsStore.getState().activeDesignName).toBe('Plan B')
-  })
-
-  it('leaves the open design alone when another is renamed', async () => {
-    useDesignsStore.setState({ activeDesignId: 'd2', activeDesignName: 'Design d2' })
-    mockFrom.mockReturnValueOnce(query({ data: { id: 'd1', name: 'Plan B', updated_at: '2026-02-02T00:00:00Z' }, error: null }))
-    await useDesignsStore.getState().renameDesign(USER_ID, 'd1', 'Plan B')
-    expect(useDesignsStore.getState().activeDesignName).toBe('Design d2')
+    expect(useDesignsStore.getState().activeDesignName).toBe(expectedName)
   })
 
   it('keeps the time it had if the database does not send one back', async () => {

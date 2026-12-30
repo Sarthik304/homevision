@@ -167,7 +167,6 @@ export function FurniturePositionFields({ item, room, unit, color, fieldLabel, i
           { key: 'y', label: 'From top wall', aria: 'Distance from the top wall', value: item.y, min: range.minY, max: range.maxY },
         ]}
         unit={unit}
-        disabled={false}
         stacked // (the pop-up is narrow)
         onCommit={(key, meters) => onChange({ [key]: meters })}
         color={color}

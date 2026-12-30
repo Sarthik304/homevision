@@ -171,7 +171,6 @@ function ColumnCard({ room, column, number, selected, unit, color, fieldLabel, i
               { key: 'y', label: 'From top wall', aria: `${name}: distance from the top wall`, value: column.y, min: Math.min(half, room.height / 2), max: Math.max(room.height - half, room.height / 2) },
             ]}
             unit={unit}
-            disabled={false}
             onCommit={(key, meters) => onChange({ [key]: meters })}
             color={color}
             fieldLabel={fieldLabel}
@@ -236,7 +235,6 @@ function BeamCard({ room, beam, number, selected, unit, color, fieldLabel, input
               { key: 'y1', label: 'From top wall', aria: `${name}: start, distance from the top wall`, value: beam.y1, min: 0, max: room.height },
             ]}
             unit={unit}
-            disabled={false}
             onCommit={(key, meters) => onChange({ [key]: meters })}
             color={color}
             fieldLabel={fieldLabel}
@@ -249,7 +247,6 @@ function BeamCard({ room, beam, number, selected, unit, color, fieldLabel, input
               { key: 'y2', label: 'From top wall', aria: `${name}: end, distance from the top wall`, value: beam.y2, min: 0, max: room.height },
             ]}
             unit={unit}
-            disabled={false}
             onCommit={(key, meters) => onChange({ [key]: meters })}
             color={color}
             fieldLabel={fieldLabel}
@@ -278,44 +275,32 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
   const store = () => useHouseStore.getState()
   const roomNow = () => store().rooms.find((r) => r.id === room.id)
 
-  const add = () => {
-    const id = store().addColumn(room.id)
+  // columns and beams are added, copied and deleted the same way: the one made is picked, and a line under the list says what was done
+  const kinds = {
+    column: { label: 'Column', pick: select, picked: selectedColumnId, list: 'columns', add: 'addColumn', copy: 'duplicateColumn', remove: 'removeColumn', added: 'added and picked. Drag it on the plan, or type where it stands.' },
+    beam: { label: 'Beam', pick: selectBeam, picked: selectedBeamId, list: 'beams', add: 'addBeam', copy: 'duplicateBeam', remove: 'removeBeam', added: 'added across the room and picked. Type where it starts and ends, or pick another size.' },
+  }
+  const add = (kind) => {
+    const { label, pick, list, added } = kinds[kind]
+    const id = store()[kinds[kind].add](room.id)
     if (id) {
-      select(id)
-      setMessage(`Column ${(roomNow()?.columns ?? []).length} added and picked. Drag it on the plan, or type where it stands.`)
+      pick(id)
+      setMessage(`${label} ${(roomNow()?.[list] ?? []).length} ${added}`)
     }
   }
-  const copy = (column, number) => {
-    const id = store().duplicateColumn(room.id, column.id)
+  const copy = (kind, item, number) => {
+    const { label, pick } = kinds[kind]
+    const id = store()[kinds[kind].copy](room.id, item.id)
     if (id) {
-      select(id)
-      setMessage(`Column ${number} copied.`)
+      pick(id)
+      setMessage(`${label} ${number} copied.`)
     }
   }
-  const remove = (column, number) => {
-    store().removeColumn(room.id, column.id)
-    if (selectedColumnId === column.id) select(null)
-    setMessage(`Column ${number} deleted.`)
-  }
-
-  const addBeam = () => {
-    const id = store().addBeam(room.id)
-    if (id) {
-      selectBeam(id)
-      setMessage(`Beam ${(roomNow()?.beams ?? []).length} added across the room and picked. Type where it starts and ends, or pick another size.`)
-    }
-  }
-  const copyBeam = (beam, number) => {
-    const id = store().duplicateBeam(room.id, beam.id)
-    if (id) {
-      selectBeam(id)
-      setMessage(`Beam ${number} copied.`)
-    }
-  }
-  const removeBeam = (beam, number) => {
-    store().removeBeam(room.id, beam.id)
-    if (selectedBeamId === beam.id) selectBeam(null)
-    setMessage(`Beam ${number} deleted.`)
+  const remove = (kind, item, number) => {
+    const { label, pick, picked } = kinds[kind]
+    store()[kinds[kind].remove](room.id, item.id)
+    if (picked === item.id) pick(null)
+    setMessage(`${label} ${number} deleted.`)
   }
   const changeBeam = (beam, patch) => {
     if (store().updateBeam(room.id, beam.id, patch)) setMessage('')
@@ -328,7 +313,7 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
         A column is a post that holds up the floor above. It is drawn on the plan and built in 3D up to the ceiling. A beam is a bar under the ceiling between two points in the room: it is drawn dashed on the plan (it is above you) and built in 3D just under the ceiling. To note that a wall holds the building up, tick “{LOAD_BEARING_LABEL}” on the wall.
       </div>
 
-      <button type="button" className="pixel-btn" data-roomy disabled={full} onClick={add} style={{ ...secondaryButton, ...(full ? { opacity: 0.5, cursor: 'default' } : null) }}>
+      <button type="button" className="pixel-btn" data-roomy disabled={full} onClick={() => add('column')} style={{ ...secondaryButton, ...(full ? { opacity: 0.5, cursor: 'default' } : null) }}>
         + Add a column
       </button>
       {full && <div style={{ fontSize: 11, color: color.muted }}>This room has {MAX_COLUMNS} columns, the most one room can hold.</div>}
@@ -346,12 +331,12 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
           inputStyle={inputStyle}
           onSelect={() => select(selectedColumnId === column.id ? null : column.id)}
           onChange={(patch) => store().updateColumn(room.id, column.id, patch)}
-          onCopy={() => copy(column, index + 1)}
-          onDelete={() => remove(column, index + 1)}
+          onCopy={() => copy('column', column, index + 1)}
+          onDelete={() => remove('column', column, index + 1)}
         />
       ))}
 
-      <button type="button" className="pixel-btn" data-roomy disabled={beamsFull} onClick={addBeam} style={{ ...secondaryButton, ...(beamsFull ? { opacity: 0.5, cursor: 'default' } : null) }}>
+      <button type="button" className="pixel-btn" data-roomy disabled={beamsFull} onClick={() => add('beam')} style={{ ...secondaryButton, ...(beamsFull ? { opacity: 0.5, cursor: 'default' } : null) }}>
         + Add a beam
       </button>
       {beamsFull && <div style={{ fontSize: 11, color: color.muted }}>This room has {MAX_BEAMS} beams, the most one room can hold.</div>}
@@ -369,8 +354,8 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
           inputStyle={inputStyle}
           onSelect={() => selectBeam(selectedBeamId === beam.id ? null : beam.id)}
           onChange={(patch) => changeBeam(beam, patch)}
-          onCopy={() => copyBeam(beam, index + 1)}
-          onDelete={() => removeBeam(beam, index + 1)}
+          onCopy={() => copy('beam', beam, index + 1)}
+          onDelete={() => remove('beam', beam, index + 1)}
         />
       ))}
 

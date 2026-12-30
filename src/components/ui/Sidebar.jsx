@@ -395,44 +395,29 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
         </button>
       </div>
 
-      {wall.doors.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ ...fieldLabel, marginBottom: 0 }}>Doors</label>
-          {wall.doors.map((door) => (
-            <OpeningItemRow
-              key={door.id}
-              item={door}
-              minWidth={0.3}
-              showPosition
-              flippable
-              color={color}
-              unit={unit}
-              removeLabel="Remove door"
-              onUpdate={(id, updates) => actions.updateDoor(room.id, id, updates)}
-              onRemove={(id) => actions.removeDoor(room.id, id)}
-            />
-          ))}
-        </div>
-      )}
-
-      {wall.windows.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ ...fieldLabel, marginBottom: 0 }}>Windows</label>
-          {wall.windows.map((win) => (
-            <OpeningItemRow
-              key={win.id}
-              item={win}
-              minWidth={0.2}
-              minHeight={0.2}
-              showPosition
-              color={color}
-              unit={unit}
-              removeLabel="Remove window"
-              onUpdate={(id, updates) => actions.updateWindow(room.id, id, updates)}
-              onRemove={(id) => actions.removeWindow(room.id, id)}
-            />
-          ))}
-        </div>
+      {[
+        ['Doors', wall.doors, { minWidth: 0.3, flippable: true }, 'door', actions.updateDoor, actions.removeDoor],
+        ['Windows', wall.windows, { minWidth: 0.2, minHeight: 0.2 }, 'window', actions.updateWindow, actions.removeWindow],
+      ].map(
+        ([title, items, limits, noun, update, remove]) =>
+          items.length > 0 && (
+            <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ ...fieldLabel, marginBottom: 0 }}>{title}</label>
+              {items.map((item) => (
+                <OpeningItemRow
+                  key={item.id}
+                  item={item}
+                  {...limits}
+                  showPosition
+                  color={color}
+                  unit={unit}
+                  removeLabel={`Remove ${noun}`}
+                  onUpdate={(id, updates) => update(room.id, id, updates)}
+                  onRemove={(id) => remove(room.id, id)}
+                />
+              ))}
+            </div>
+          )
       )}
     </div>
   )

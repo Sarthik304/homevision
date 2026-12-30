@@ -5,15 +5,17 @@ import Modal from './Modal'
 import { getColors } from '../../theme'
 
 const color = getColors(false)
+const renderModal = (onClose) =>
+  render(
+    <Modal title="Test" onClose={onClose} color={color}>
+      <div>content</div>
+    </Modal>
+  )
 
 describe('Modal', () => {
   it('closes on Escape', () => {
     const onClose = vi.fn()
-    render(
-      <Modal title="Test" onClose={onClose} color={color}>
-        <div>content</div>
-      </Modal>
-    )
+    renderModal(onClose)
 
     fireEvent.keyDown(window, { key: 'Escape' })
 
@@ -22,11 +24,7 @@ describe('Modal', () => {
 
   it('closes on backdrop click but not on a click inside the card', () => {
     const onClose = vi.fn()
-    render(
-      <Modal title="Test" onClose={onClose} color={color}>
-        <div>content</div>
-      </Modal>
-    )
+    renderModal(onClose)
 
     fireEvent.click(screen.getByText('content'))
     expect(onClose).not.toHaveBeenCalled()
@@ -42,11 +40,7 @@ describe('Modal', () => {
     window.addEventListener('keydown', otherHandler)
 
     const onClose = vi.fn()
-    render(
-      <Modal title="Test" onClose={onClose} color={color}>
-        <div>content</div>
-      </Modal>
-    )
+    renderModal(onClose)
     fireEvent.keyDown(window, { key: 'Escape' })
 
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -57,11 +51,7 @@ describe('Modal', () => {
 
   it('removes its keydown listener on unmount', () => {
     const onClose = vi.fn()
-    const { unmount } = render(
-      <Modal title="Test" onClose={onClose} color={color}>
-        <div>content</div>
-      </Modal>
-    )
+    const { unmount } = renderModal(onClose)
 
     unmount()
     fireEvent.keyDown(window, { key: 'Escape' })

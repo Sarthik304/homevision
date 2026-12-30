@@ -19,6 +19,15 @@ function getRoom(id) {
   return useHouseStore.getState().rooms.find((r) => r.id === id)
 }
 
+// a setting of the plan is not an edit of the house: the rooms (and so undo) are left alone
+function notAnEdit(change) {
+  useHouseStore.getState().loadRooms([])
+  const before = useHouseStore.getState().rooms
+  change()
+  expect(useHouseStore.getState().rooms).toBe(before)
+  expect(useHouseStore.getState().canUndo).toBe(false)
+}
+
 describe('startBlank', () => {
   it('empties the plot, back on the ground floor, with nothing selected', () => {
     useHouseStore.setState({ activeLevel: 1, selectedRoomId: LIVING_ROOM_ID, selectedRoomIds: [LIVING_ROOM_ID] })
@@ -289,21 +298,14 @@ describe('resyncSharedDoors (via updateRoom)', () => {
 })
 
 describe('removeDoor', () => {
-  it('removes both halves of a shared door', () => {
+  it.each([
+    ['removes both halves of a shared door', LIVING_ROOM_ID],
+    ['also works called from the mirrored side, since it legitimately owns the same door id', BEDROOM_ID],
+  ])('%s', (_name, callerId) => {
     useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
     const doorId = getRoom(LIVING_ROOM_ID).doors[0].id
 
-    useHouseStore.getState().removeDoor(LIVING_ROOM_ID, doorId)
-
-    expect(getRoom(LIVING_ROOM_ID).doors).toHaveLength(0)
-    expect(getRoom(BEDROOM_ID).doors).toHaveLength(0)
-  })
-
-  it('also works called from the mirrored side, since it legitimately owns the same door id', () => {
-    useHouseStore.getState().addDoor(LIVING_ROOM_ID, 'right')
-    const doorId = getRoom(LIVING_ROOM_ID).doors[0].id
-
-    useHouseStore.getState().removeDoor(BEDROOM_ID, doorId)
+    useHouseStore.getState().removeDoor(callerId, doorId)
 
     expect(getRoom(LIVING_ROOM_ID).doors).toHaveLength(0)
     expect(getRoom(BEDROOM_ID).doors).toHaveLength(0)
@@ -1069,13 +1071,7 @@ describe('cutHeight (the dollhouse cutaway in 3D)', () => {
     expect(useHouseStore.getState().cutHeight).toBeNull()
   })
 
-  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
-    useHouseStore.getState().loadRooms([])
-    const before = useHouseStore.getState().rooms
-    useHouseStore.getState().setCutHeight(1)
-    expect(useHouseStore.getState().rooms).toBe(before)
-    expect(useHouseStore.getState().canUndo).toBe(false)
-  })
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => notAnEdit(() => useHouseStore.getState().setCutHeight(1)))
 })
 
 describe('plot (the land the house stands on)', () => {
@@ -1124,13 +1120,7 @@ describe('plot (the land the house stands on)', () => {
     expect(useHouseStore.getState().plot).toBeNull()
   })
 
-  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
-    useHouseStore.getState().loadRooms([])
-    const before = useHouseStore.getState().rooms
-    useHouseStore.getState().setPlot(PLOT)
-    expect(useHouseStore.getState().rooms).toBe(before)
-    expect(useHouseStore.getState().canUndo).toBe(false)
-  })
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => notAnEdit(() => useHouseStore.getState().setPlot(PLOT)))
 
   it('starting over with the sample home leaves no plot, as the sample home has always been', () => {
     useHouseStore.getState().setPlot(PLOT)
@@ -1208,11 +1198,5 @@ describe('brief (what the person wants, written for their architect)', () => {
     expect(useHouseStore.getState().brief).toBeNull()
   })
 
-  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => {
-    useHouseStore.getState().loadRooms([])
-    const before = useHouseStore.getState().rooms
-    useHouseStore.getState().setBrief({ adults: 1 })
-    expect(useHouseStore.getState().rooms).toBe(before)
-    expect(useHouseStore.getState().canUndo).toBe(false)
-  })
+  it('is not an edit of the house: it leaves the rooms (and so undo) alone', () => notAnEdit(() => useHouseStore.getState().setBrief({ adults: 1 })))
 })
