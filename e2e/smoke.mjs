@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { chromium, firefox, webkit } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 // A browser walk through the whole app, run against a built copy of it: `npm run build && npm run preview`, then `npm run e2e`.
 // It uses the Chrome installed on the machine (GitHub's Ubuntu runners have one); E2E_URL points it at another address.
@@ -10,7 +10,11 @@ const errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
 const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 400)) } }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+// E2E_BROWSER=webkit (the engine of Safari) or firefox runs the same walk in that browser instead (their own builds: `npx playwright-core install webkit firefox`); the phone part at the end needs Chrome's touch input, so it only runs in Chrome
+const ENGINE = process.env.E2E_BROWSER ?? 'chromium'
+const browser = ENGINE === 'chromium'
+  ? await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  : await { firefox, webkit }[ENGINE].launch({ headless: true })
 const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1350px, below that it folds into a menu)
 await context.route('**/env/*.hdr', (r) => r.abort())
 const page = await context.newPage()
@@ -1979,6 +1983,17 @@ await step('the How it works page, robots.txt and sitemap.xml open as themselves
   }
 })
 
+const finish = async () => {
+  const violations = await page.evaluate(() => window.__csp ?? []).catch(() => [])
+  console.log('CSP violations seen on the main page:', violations.length ? violations.join(' | ') : 'none')
+  await browser.close()
+  const failed = results.filter((r) => !r.ok)
+  console.log(`\n${results.length - failed.length}/${results.length} browser checks passed`)
+  console.log(errors.length ? `PAGE ERRORS (${errors.length}):\n` + [...new Set(errors)].join('\n') : 'no page errors or console errors during the whole run')
+  process.exit(failed.length || errors.length ? 1 : 0)
+}
+if (ENGINE !== 'chromium') await finish() // (no phone checks outside Chrome)
+
 // ---- phone
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 await phone.route('**/env/*.hdr', (r) => r.abort())
@@ -2130,11 +2145,4 @@ await step('phone: loads, opens the settings sheet, switches to 3D and into the 
   if (!(run && noGear)) throw new Error(JSON.stringify({ run, noGear }))
     return sheet && joystick
 })
-
-const violations = await page.evaluate(() => window.__csp ?? []).catch(() => [])
-console.log('CSP violations seen on the main page:', violations.length ? violations.join(' | ') : 'none')
-await browser.close()
-const failed = results.filter((r) => !r.ok)
-console.log(`\n${results.length - failed.length}/${results.length} browser checks passed`)
-console.log(errors.length ? `PAGE ERRORS (${errors.length}):\n` + [...new Set(errors)].join('\n') : 'no page errors or console errors during the whole run')
-process.exit(failed.length || errors.length ? 1 : 0)
+await finish()

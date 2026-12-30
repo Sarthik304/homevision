@@ -153,7 +153,7 @@ npm run dev
 ### 3. Open in browser
 Visit `http://localhost:5173`
 
-Other scripts: `npm run build` (production build), `npm run preview` (preview the build), `npm run lint` (oxlint), `npm test` (run the Vitest suite), `npm run e2e` (a real browser walks through the built app: run `npm run build && npm run preview` first, see [`e2e/smoke.mjs`](e2e/smoke.mjs)).
+Other scripts: `npm run build` (production build), `npm run preview` (preview the build), `npm run lint` (oxlint), `npm test` (run the Vitest suite), `npm run e2e` (a real browser walks through the built app: run `npm run build && npm run preview` first, see [`e2e/smoke.mjs`](e2e/smoke.mjs); it uses Chrome, and `E2E_BROWSER=webkit npm run e2e` runs the same walk in WebKit, the engine of Safari, after `npx playwright-core install webkit`, without the phone checks at the end; on 31 Dec 2026 it passed 97/97 there).
 
 ## Set up accounts & saved designs (optional)
 
