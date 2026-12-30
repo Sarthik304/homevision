@@ -45,11 +45,11 @@ export function ItemCard({ color, children }) {
 }
 
 // a small "W" / "H" / "Off floor" caption followed by its dimension field (named `name` to a screen reader, else by its caption)
-export function DimensionField({ caption, name = caption, valueMeters, min, width, grow = false, minHeight, onCommit, color, unit }) {
+export function DimensionField({ caption, name = caption, valueMeters, min, max, width, grow = false, minHeight, onCommit, color, unit }) {
   return (
     <>
       <span style={{ color: color.muted, fontSize: 11 }}>{caption}</span>
-      <DimensionInput label={name} valueMeters={valueMeters} unit={unit} min={min} onCommit={onCommit} style={dimensionInputStyle(color, width, grow, minHeight)} />
+      <DimensionInput label={name} valueMeters={valueMeters} unit={unit} min={min} max={max} onCommit={onCommit} style={dimensionInputStyle(color, width, grow, minHeight)} />
     </>
   )
 }

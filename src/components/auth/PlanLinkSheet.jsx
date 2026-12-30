@@ -103,7 +103,7 @@ export default function PlanLinkSheet({ onClose, onNeedAccount, color }) {
             <>
               <ShareActions link={made.url} name={shownName} color={color} />
               {nameField}
-              {made.withoutPictures && <p style={note}>The pictures on your walls are left out: they would make the link too long to send.</p>}
+              {made.withoutPictures && <p style={note}>The pictures and wallpapers on your walls are left out: they would make the link too long to send.</p>}
               {made.withoutBrief && <p style={note}>Your brief is left out: it would make the link too long to send. It is still in the file and in the plan pack below.</p>}
               <p style={note}>
                 The link holds the plan as it is now. Changes you make later aren't in it, so make a new link to send them. It can't be switched off once it's out, so send it only to people you trust.

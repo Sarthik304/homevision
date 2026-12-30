@@ -1611,6 +1611,76 @@ await step('a wall finish shows in the 3D view only: brick on every room changes
     await fresh.close()
   }
 })
+await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add photo asks how, Wallpaper covers the wall in 3D only, one undo takes it off and redo brings it back, and it is kept after a reload', async () => {
+  const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with one plain room: what the steps before did to the plan does not matter)
+  await fresh.route('**/env/*.hdr', (r) => r.abort())
+  await fresh.addInitScript(() => {
+    localStorage.setItem('homevision:welcome-dismissed', '1')
+    if (localStorage.getItem('homevision:autosave')) return // (the reload below keeps what the app saved)
+    localStorage.setItem('homevision:autosave', JSON.stringify({ version: 1, unit: 'm', darkMode: false, rooms: [{ id: 'paper-room', name: 'Paper room', x: 0, y: 0, width: 6, height: 4, wallColor: '#efe9dd', floorColor: '#c9b99a', walls: { top: true, bottom: true, left: true, right: true } }] }))
+  })
+  const p = await fresh.newPage()
+  p.setDefaultTimeout(90000)
+  try {
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const papers = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('homevision:autosave') ?? '{"rooms":[]}').rooms[0]?.wallPapers ?? {}).map(([face, paper]) => `${face}=${paper.mode}`).join())
+    const fills = () => p.evaluate(() => window.Konva.stages[0].find('Rect').map((n) => n.fill()).join())
+    const plan2d = await fills()
+    const inThree = async () => { await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(8000) }
+    await inThree()
+    const canvas = await p.locator('canvas').first().boundingBox()
+    const shot = async () => (await p.screenshot({ clip: canvas })).length
+    const before = await shot()
+    // double-click the wall that comes first, working out from the middle of the view (the double-click on the floor opens another panel, which a click on the empty corner closes)
+    const spots = []
+    for (let fy = 0.2; fy <= 0.8; fy += 0.1) for (let fx = 0.2; fx <= 0.85; fx += 0.1) spots.push([canvas.x + canvas.width * fx, canvas.y + canvas.height * fy])
+    spots.sort((a, b) => Math.hypot(a[0] - canvas.x - canvas.width / 2, a[1] - canvas.y - canvas.height / 2) - Math.hypot(b[0] - canvas.x - canvas.width / 2, b[1] - canvas.y - canvas.height / 2))
+    let opened = false
+    for (const [x, y] of spots) {
+      await p.mouse.dblclick(x, y); await p.waitForTimeout(700)
+      if ((await p.getByText('Paint which side').count()) > 0) { opened = true; break }
+      await p.mouse.click(canvas.x + 5, canvas.y + canvas.height - 5); await p.waitForTimeout(150)
+    }
+    if (!opened) throw new Error('no wall opened its panel')
+    if ((await p.getByRole('button', { name: '+ Choose photo' }).count()) !== 1) throw new Error('the wall panel has no Add photo')
+    // a small picture made on the spot: green, with a yellow disc and a white F
+    const photo = Buffer.from((await p.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 240; c.height = 160
+      const x = c.getContext('2d')
+      x.fillStyle = '#1f9d4a'; x.fillRect(0, 0, 240, 160); x.fillStyle = '#ffd60a'; x.beginPath(); x.arc(40, 38, 28, 0, Math.PI * 2); x.fill()
+      x.fillStyle = '#ffffff'; x.fillRect(100, 40, 14, 80); x.fillRect(100, 40, 50, 14); x.fillRect(100, 74, 36, 12)
+      return c.toDataURL('image/png')
+    })).split(',')[1], 'base64')
+    await p.locator('input[type=file][aria-label="Choose a photo"]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: photo })
+    await p.getByText('How should it go on the wall?').waitFor()
+    const ways = await p.getByRole('group', { name: 'How the photo goes on the wall' }).getByRole('button').allInnerTexts()
+    if (!(/Photo frame/.test(ways[0]) && /Wallpaper/.test(ways[1]) && /Pattern/.test(ways[2]))) throw new Error('the three ways are not offered: ' + JSON.stringify(ways))
+    await p.getByRole('button', { name: /Wallpaper.*Stretched/ }).click(); await p.waitForTimeout(2500)
+    const put = await papers()
+    await p.getByRole('button', { name: 'Close colour picker' }).click()
+    await p.mouse.click(canvas.x + 5, canvas.y + canvas.height - 5); await p.waitForTimeout(6000) // (the empty corner: nothing is picked, so no wall is outlined)
+    const covered = await shot()
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(6000)
+    const undone = await papers()
+    const bare = await shot()
+    await p.keyboard.press('Control+Shift+z'); await p.waitForTimeout(6000)
+    const redone = await papers()
+    await p.reload(); await p.waitForTimeout(2500)
+    const keptAfterReload = await papers()
+    await inThree()
+    const reloaded = await shot()
+    await p.getByRole('button', { name: '2D Plan' }).click(); await p.waitForTimeout(800)
+    const same2d = (await fills()) === plan2d
+    const showsIt = Math.abs(covered - before) > before * 0.03 && Math.abs(reloaded - covered) < covered * 0.03
+    const takenOff = Math.abs(bare - before) < before * 0.02
+    if (!(/^[a-z]+:(inside|outside)=fill$/.test(put) && undone === '' && redone === put && keptAfterReload === put && showsIt && takenOff && same2d)) {
+      throw new Error(JSON.stringify({ put, undone, redone, keptAfterReload, before, covered, bare, reloaded, same2d }))
+    }
+    return `${before} / ${covered} / ${bare} bytes`
+  } finally {
+    await fresh.close()
+  }
+})
 await step('the light menu shows which colour is on, and closes with Escape', async () => {
   await chooseLight(/^Cold/)
   await lightingMenu().click()

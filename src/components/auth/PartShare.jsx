@@ -100,7 +100,7 @@ export default function PartShare({ name, color }) {
               {link?.url && (
                 <>
                   <ShareActions link={link.url} name={title} color={color} label="Link for just this part" />
-                  {link.withoutPictures && <p style={note}>The pictures on the walls are left out: they would make the link too long to send.</p>}
+                  {link.withoutPictures && <p style={note}>The pictures and wallpapers on the walls are left out: they would make the link too long to send.</p>}
                 </>
               )}
               {link?.tooBig && <p style={{ ...note, color: color.danger }}>This part is too big to fit in a link. Download it as a file below and send that instead.</p>}

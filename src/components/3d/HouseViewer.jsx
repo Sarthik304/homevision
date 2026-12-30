@@ -36,12 +36,13 @@ import { aimCamera, roomBox } from '../../utils/cameraViews'
 import { effectiveSpread, floorShown, liftOf, shownCount, spreadHeight } from '../../utils/floorSpread'
 import { packView } from '../../utils/savedViews'
 import useDesignsStore from '../../store/useDesignsStore'
-import { resizeImageFile } from '../../utils/imageResize'
 import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
-import { DimensionField, ItemCard, OffsetSlider, OpeningItemRow, PresetPicker, RemoveItemButton } from '../ui/OpeningRows'
+import { OpeningItemRow, PresetPicker } from '../ui/OpeningRows'
+import WallPhotos from '../ui/WallPhotos'
+import { boundaryPaper, interiorPaper } from '../../utils/wallPapers'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
-import { flexRow, hintPillStyle, popupCardStyle, popupFieldLabel, popupInputStyle, smallSolidButtonStyle } from '../ui/uiStyles'
+import { hintPillStyle, popupCardStyle, popupFieldLabel, popupInputStyle, smallSolidButtonStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { lightingFor } from '../../utils/lighting'
@@ -61,8 +62,6 @@ import { noteOf } from '../../utils/paintColours'
 import { boundaryHeight, boundaryWallName, interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 
 const WALL_LABELS = { top: 'Top wall', bottom: 'Bottom wall', left: 'Left wall', right: 'Right wall' }
-const PICTURE_MAX_DIMENSION = 1024 // px, longest side of an uploaded wall picture
-const PICTURE_QUALITY = 0.82
 // Phones have far fewer pixels to spare than their screens suggest: they report a pixel ratio of 3,
 // which asks the GPU for nine times the pixels of a plain screen. Capping it, shrinking the shadow
 // map and only drawing frames when something changed keeps the view smooth and the phone cool.
@@ -95,54 +94,6 @@ function PipetteIcon() {
       <path d="M3 21v-3l9-9" />
       <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
     </svg>
-  )
-}
-
-// hidden file input behind a normal button, so "upload" looks and behaves like any other action
-function UploadPictureButton({ onFile, label, style }) {
-  const inputRef = useRef(null)
-
-  const handleChange = (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // so choosing the same file again still fires onChange
-    if (!file) return
-    // shrunk first: a raw phone photo is several MB, which bloats the saved design and the 3D texture
-    resizeImageFile(file, { maxDimension: PICTURE_MAX_DIMENSION, quality: PICTURE_QUALITY }).then(onFile, () => {})
-  }
-
-  return (
-    <>
-      <button type="button" className="pixel-btn" onClick={() => inputRef.current?.click()} style={style}>
-        {label}
-      </button>
-      <input ref={inputRef} type="file" accept="image/*" onChange={handleChange} style={{ display: 'none' }} />
-    </>
-  )
-}
-
-// one uploaded picture already hanging on the wall the popup is currently open for
-function PictureItemRow({ item, onUpdate, onRemove, color, unit }) {
-  const field = { color, unit, min: 0.1, width: 40 }
-  return (
-    <ItemCard color={color}>
-      <div style={flexRow}>
-        <img
-          src={item.src}
-          alt=""
-          style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: radius.sm, border: `1px solid ${color.border}`, flexShrink: 0 }}
-        />
-        <DimensionField {...field} caption="W" valueMeters={item.width} onCommit={(meters) => onUpdate(item.id, { width: meters })} />
-        <DimensionField {...field} caption="H" valueMeters={item.height} onCommit={(meters) => onUpdate(item.id, { height: meters })} />
-        <RemoveItemButton label="Remove picture" onClick={() => onRemove(item.id)} color={color} />
-      </div>
-
-      <div style={flexRow}>
-        <DimensionField {...field} caption="Off floor" min={0} width={48} valueMeters={item.bottom} onCommit={(meters) => onUpdate(item.id, { bottom: meters })} />
-        <span style={{ color: color.muted, fontSize: 10 }}>{unit}</span>
-      </div>
-
-      <OffsetSlider item={item} onUpdate={onUpdate} color={color} />
-    </ItemCard>
   )
 }
 
@@ -264,7 +215,7 @@ export default function HouseViewer() {
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, selectBoundaryWall, selectInteriorWall, updateWallColor, updateInteriorWall, setRoomWallThickness, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, addFurniture,
-    addPicture, updatePicture, removePicture, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
+    addPicture, updatePicture, removePicture, setWallPaper, updateWallPaper, removeWallPaper, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, setCutHeight,
   } = useHouseStore.getState()
   const color = getColors(darkMode)
   const walkLamp = lightingFor(lightTone, true).lamp // (the colour of the lamp that walks with you where it is dark: dark mode, or the Night view)
@@ -556,6 +507,14 @@ export default function HouseViewer() {
   // what the popup does to the wall it is open on — the store finds the wall (a room's boundary wall or an interior one) itself
   const onWall = colorPicker ? { roomId: colorPicker.roomId, wall: colorPicker.key } : null
   const handleUploadPicture = (src) => onWall && addPicture(onWall.roomId, onWall.wall, src)
+  // the wallpaper on each face of this wall (see utils/wallPapers.js), and what the popup does to it on the faces it is set to cover
+  const wallFaces = !activeRoom ? [] : (colorPicker.kind === 'boundary' ? BOUNDARY_FACES : interiorFaces(activeInteriorWall ?? {})).filter((f) => f.key !== 'both')
+  const activePapers = Object.fromEntries(
+    wallFaces.map((f) => [f.key, !activeRoom ? null : colorPicker.kind === 'boundary' ? boundaryPaper(activeRoom, colorPicker.key, f.key) : interiorPaper(activeInteriorWall, f.key)])
+  )
+  const handleSetPaper = (faces, paper) => (onWall ? setWallPaper(onWall.roomId, onWall.wall, faces, paper) : { ok: false, reason: 'none' })
+  const handleChangePaper = (faces, patch) => onWall && updateWallPaper(onWall.roomId, onWall.wall, faces, patch)
+  const handleRemovePaper = (faces) => onWall && removeWallPaper(onWall.roomId, onWall.wall, faces)
   const handleUpdatePicture = (pictureId, updates) => onWall && updatePicture(onWall.roomId, pictureId, updates)
   const handleRemovePicture = (pictureId) => onWall && removePicture(onWall.roomId, pictureId)
   const handleAddDoor = (preset) => onWall && addDoor(onWall.roomId, onWall.wall, preset)
@@ -862,29 +821,22 @@ export default function HouseViewer() {
 
           <div style={{ height: 1, background: color.border, margin: '10px 0' }} />
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: color.text }}>Pictures</span>
-            <UploadPictureButton
-              onFile={handleUploadPicture}
-              label="+ Upload"
-              style={smallSolidButtonStyle(color)}
-            />
-          </div>
-
-          {activeWallPictures.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {activeWallPictures.map((pic) => (
-                <PictureItemRow
-                  key={pic.id}
-                  item={pic}
-                  onUpdate={handleUpdatePicture}
-                  onRemove={handleRemovePicture}
-                  color={color}
-                  unit={unit}
-                />
-              ))}
-            </div>
-          )}
+          <WallPhotos
+            key={`${colorPicker.roomId}:${colorPicker.key}`}
+            color={color}
+            unit={unit}
+            kind={colorPicker.kind}
+            face={colorPicker.face}
+            faces={wallFaces}
+            papers={activePapers}
+            pictures={activeWallPictures}
+            onFrame={handleUploadPicture}
+            onPaper={handleSetPaper}
+            onChangePaper={handleChangePaper}
+            onRemovePaper={handleRemovePaper}
+            onUpdatePicture={handleUpdatePicture}
+            onRemovePicture={handleRemovePicture}
+          />
 
           <OpeningSection
             title="Doors"

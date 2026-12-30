@@ -27,6 +27,7 @@ import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
 import { beamDepth, beamLength, beamWidth, columnSize, isRoundColumn } from './structure'
 import { noteInRooms, noteText } from './paintColours'
 import { roomFinish } from '../constants/wallFinishes'
+import { boundaryPaper, interiorPaper } from './wallPapers'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
 const EPS = 1e-6
@@ -297,16 +298,24 @@ const outsideOf = (room, key) => hexOf(room.outsideColors?.[key]) || hexOf(room.
 // ---- the figures, floor by floor and room by room
 
 // -> { classes: Map(thickness in mm -> { thickness, footprint, deficit }) (`deficit`: how much less than full-height walls the lower ones add up to, in cubic metres), inside: Map(colour -> { area, rooms }), outside: Map(colour -> { area, rooms }),
-//      byRoom: Map(roomId -> { paintInside, paintOutside, wallArea, wallVolume }) the same figures room by room (they add up to the whole's) }
+//      byRoom: Map(roomId -> { paintInside, paintOutside, wallArea, wallVolume }) the same figures room by room (they add up to the whole's),
+//      papered: { faces, area } the wall faces that have a wallpaper, and how much wall that is: they are not painted, so they are in none of the paint figures }
 function wallFigures(rooms) {
   const plan = getWallPlan(rooms)
   const classes = new Map()
   const inside = new Map()
   const outside = new Map()
   const byRoom = new Map()
+  const papered = { faces: 0, area: 0 }
   const mine = (id) => entryFor(byRoom, id, { paintInside: 0, paintOutside: 0, wallArea: 0, wallVolume: 0 })
-  const grow = (map, colour, amount, room, field) => {
+  // a face with a wallpaper has no paint on it: it is counted as papered instead
+  const grow = (map, colour, amount, room, field, paper = null) => {
     if (amount <= EPS) return
+    if (paper) {
+      papered.faces += 1
+      papered.area += amount
+      return
+    }
     const entry = entryFor(map, colour, { area: 0, rooms: [] })
     entry.area += amount
     if (!entry.rooms.includes(room)) entry.rooms.push(room)
@@ -364,8 +373,8 @@ function wallFigures(rooms) {
       }
       const taken = (key, wantOutdoors) => openings.filter((o) => o.wall === key && (!wantOutdoors || o.outdoors)).reduce((sum, o) => sum + o.area, 0)
 
-      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room, 'paintInside'))
-      outer.forEach((length, key) => grow(outside, outsideOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room, 'paintOutside'))
+      faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room, 'paintInside', boundaryPaper(room, key, 'inside')))
+      outer.forEach((length, key) => grow(outside, outsideOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room, 'paintOutside', boundaryPaper(room, key, 'outside')))
 
       // the walls drawn inside the room: two faces each, and they are masonry too
       ;(room.interiorWalls ?? []).forEach((wall) => {
@@ -374,12 +383,12 @@ function wallFigures(rooms) {
         grown(partitionThickness(wall), length * partitionThickness(wall), height, [[room.id, 1]])
         const holes = [...(wall.doors ?? []).map((door) => doorArea(door, height)), ...(wall.windows ?? []).map((win) => windowArea(win, height))].reduce((sum, a) => sum + a, 0)
         const face = Math.max(0, length * height - holes)
-        grow(inside, hexOf(wall.frontColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside')
-        grow(inside, hexOf(wall.backColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside')
+        grow(inside, hexOf(wall.frontColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside', interiorPaper(wall, 'front'))
+        grow(inside, hexOf(wall.backColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside', interiorPaper(wall, 'back'))
       })
     })
   }
-  return { classes, inside, outside, byRoom }
+  return { classes, inside, outside, byRoom, papered }
 }
 
 // the brickwork and the paint room by room: Map(roomId -> { paintInside, paintOutside, wallArea, wallVolume }) in square and cubic metres.
@@ -437,6 +446,12 @@ function finishNote(list, side, rooms) {
   if (names.length === 0) return ''
   const where = names.map((name) => `${name} (${whereText(list.filter((room) => roomFinish(room, side)?.name === name), rooms)})`).join(', ')
   return ` \u00b7 Wall finish shown in 3D: ${where}. Not paint: the area is the same, but ask your supplier for the real material.`
+}
+
+// what the paint list says about the wall faces that have a wallpaper in 3D: they are left out, and no price or amount of wallpaper is worked out. '' when none has one.
+function paperNote({ faces, area }, unit) {
+  if (faces === 0) return ''
+  return ` ${faces === 1 ? 'One wall face has a wallpaper' : `${faces} wall faces have a wallpaper`} in 3D (about ${quantityText('area', inUnit('area', area, unit), unit)} ${unitText('area', unit)}), so ${faces === 1 ? 'it is' : 'they are'} not counted as paint. The plan does not know how much wallpaper to buy: ask your supplier.`
 }
 
 function paintRows(figures, unit, rooms, title, side) {
@@ -600,7 +615,7 @@ export const QUANTITY_NOTES = [
 export function planQuantities(rooms, unit = 'ft') {
   if (rooms.length === 0) return { unit, empty: true, sections: [], totals: null, notes: QUANTITY_NOTES }
   const areas = houseAreas(rooms)
-  const { classes, inside, outside } = wallFigures(rooms)
+  const { classes, inside, outside, papered } = wallFigures(rooms)
   const sum = (entries, pick) => [...entries].reduce((total, entry) => total + pick(entry), 0)
   const wallRowsList = wallRows(classes, unit)
   const walls = [...classes.values()]
@@ -629,7 +644,7 @@ export function planQuantities(rooms, unit = 'ft') {
       'There are no walls on the plan: every room is open.',
       wallRowsList
     ),
-    section('paint', 'The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.', 'There is no wall to paint yet.', [...insidePaint, ...outsidePaint]),
+    section('paint', `The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.${paperNote(papered, unit)}`, 'There is no wall to paint yet.', [...insidePaint, ...outsidePaint]),
     section(
       'doors',
       `How many of each. Every door is ${dim(STANDARD_DOOR_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high, because the plan has no door height of its own.`,

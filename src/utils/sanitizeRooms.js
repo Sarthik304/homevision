@@ -8,6 +8,7 @@ import { cleanWallHeight } from './wallHeight'
 import { cleanColourNames } from './paintColours'
 import { cleanWallFinish } from '../constants/wallFinishes'
 import { cleanBeams, cleanColumns, cleanLoadBearing } from './structure'
+import { EMBEDDED_IMAGE, cleanBoundaryPapers, cleanInteriorPapers, limitPapers } from './wallPapers'
 
 // Designs come back from the database (or a share link) as untrusted JSON. A hand-edited or old
 // row with a missing array or a NaN size would crash the editor or the 3D view, and a picture
@@ -19,8 +20,7 @@ const MIN_SIZE = 0.5 // meters
 const MAX_SIZE = 500
 export const MAX_COORD = 5000
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
-// only images embedded in the design itself — never an address the viewer's browser would go and fetch
-const EMBEDDED_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
+// (only images embedded in the design itself — never an address the viewer's browser would go and fetch: see EMBEDDED_IMAGE in wallPapers.js)
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 // a map of wall -> colour with only its colours kept (anything else is the room's colour again); null when none is left
@@ -78,9 +78,12 @@ function cleanPictures(list, { wallKeys }) {
 }
 
 function cleanInteriorWall(wall) {
-  const { height, color, frontColor, backColor, loadBearing, ...rest } = wall
+  const { height, color, frontColor, backColor, loadBearing, papers, ...rest } = wall
+  const wallpapers = cleanInteriorPapers(papers)
   return {
     ...rest,
+    // a wallpaper on each face, only real ones; the field is not there when the wall has none
+    ...(wallpapers ? { papers: wallpapers } : {}),
     // a wall marked load-bearing keeps the mark; anything but `true` is no mark, and nothing is written down
     ...(loadBearing === true ? { loadBearing: true } : {}),
     ...(typeof color === 'string' && HEX_COLOR.test(color) ? { color } : {}),
@@ -176,6 +179,8 @@ function cleanRoom(room) {
   ;['wallFinish', 'outerFinish'].forEach((key) => {
     if (cleanWallFinish(room[key]) === undefined) delete cleaned[key]
   })
+  // wallpapers: only on faces of walls this room has, only real photos embedded in the plan; the field is not there when there is none
+  keep(cleaned, 'wallPapers', cleanBoundaryPapers(room.wallPapers, wallKeys))
   // an outside colour is optional, so a bad one is dropped rather than replaced
   if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
   // (the colours of the outside faces, the same: kept to colours, and not written when there is none)
@@ -188,5 +193,6 @@ function cleanRoom(room) {
 // returns the rooms safe to load, or null when `rooms` isn't a list of rooms at all
 export function sanitizeRooms(rooms) {
   if (!Array.isArray(rooms)) return null
-  return objects(rooms).slice(0, MAX_ROOMS).map(cleanRoom)
+  // (a plan holds no more wallpapers than MAX_WALL_PAPERS, whatever file or link it came from: the rooms listed last lose theirs first)
+  return limitPapers(objects(rooms).slice(0, MAX_ROOMS).map(cleanRoom))
 }

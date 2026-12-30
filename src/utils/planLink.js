@@ -55,13 +55,16 @@ async function readAll(stream, limit) {
 
 const through = (bytes, transform, limit) => readAll(new Response(bytes).body.pipeThrough(transform), limit)
 
-// a plan's wall pictures are whole images: when they are what makes a link too long, the link goes without them
+// a plan's wall pictures and wallpapers are whole images: when they are what makes a link too long, the link goes without them
 function withoutPictures(rooms) {
-  return rooms.map((room) => ({
-    ...room,
-    pictures: [],
-    ...(room.interiorWalls ? { interiorWalls: room.interiorWalls.map((wall) => ({ ...wall, pictures: [] })) } : {}),
-  }))
+  return rooms.map((room) => {
+    const { wallPapers: _papers, ...rest } = room // eslint-disable-line no-unused-vars
+    return {
+      ...rest,
+      pictures: [],
+      ...(room.interiorWalls ? { interiorWalls: room.interiorWalls.map(({ papers: _wallpapers, ...wall }) => ({ ...wall, pictures: [] })) } : {}), // eslint-disable-line no-unused-vars
+    }
+  })
 }
 
 async function pack(name, rooms, north, cutHeight, plot, brief) {

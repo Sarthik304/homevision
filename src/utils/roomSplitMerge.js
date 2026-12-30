@@ -17,6 +17,7 @@ import { stairSize } from './stairs'
 import { MAX_BEAMS, MIN_BEAM_LENGTH, beamLength, columnSize, holdBeam, holdColumn } from './structure'
 import { roundDisplayLength } from './units'
 import { openingRange } from './wallPlan2d'
+import { BOUNDARY_PAPER_FACES, boundaryPaper, paperKey } from './wallPapers'
 
 const TOLERANCE = 0.05 // metres: edges this close are one line, and rooms this close touch (as in roomAdjacency.js)
 const MIN_SHARED = 0.05 // metres: a shorter shared stretch than this is a corner touching, not a wall
@@ -297,6 +298,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   const walls = {}
   const wallColors = {}
   const outsideColors = {}
+  const wallPapers = {}
   const wallHeights = {}
   const loadBearing = {}
   const mixedWalls = []
@@ -316,6 +318,11 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     if (colour) wallColors[e.key] = colour
     const outside = best?.room.outsideColors?.[best.key]
     if (outside) outsideColors[e.key] = outside
+    // (and its wallpaper, on either face, the same way)
+    BOUNDARY_PAPER_FACES.forEach((face) => {
+      const paper = boundaryPaper(best?.room, best?.key, face)
+      if (paper) wallPapers[paperKey(e.key, face)] = paper
+    })
     const lowered = best?.room.wallHeights?.[best.key] // (and its height, if it is a lower wall)
     if (lowered) wallHeights[e.key] = lowered
     // a wall stays marked load-bearing when any stretch of it was (a note is better kept than lost)
@@ -358,6 +365,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   }
   if (a.stairs !== undefined || b.stairs !== undefined) merged.stairs = pooled('stairs', ['x'], ['y'])
   setUnlessEmpty(merged, 'outsideColors', outsideColors)
+  setUnlessEmpty(merged, 'wallPapers', wallPapers)
   setUnlessEmpty(merged, 'wallHeights', wallHeights)
   setUnlessEmpty(merged, 'loadBearing', loadBearing)
   setUnlessEmpty(merged, 'columns', pooled('columns', ['x'], ['y']))
@@ -371,7 +379,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   }
 
   const next = rooms.filter((r) => r.id !== b.id).map((r) => (r.id === a.id ? merged : r))
-  return { ok: true, rooms: next, room: merged, firstName: a.name, secondName: b.name, removedItems: removed.size, mixedWalls: [...new Set(mixedWalls)], lostLoadBearing: loadBearingLostIn([a, b], edges), lostBeams: Math.max(0, allBeams.length - MAX_BEAMS) }
+  return { ok: true, rooms: next, room: merged, firstName: a.name, secondName: b.name, removedItems: removed.size, mixedWalls: [...new Set(mixedWalls)], lostLoadBearing: loadBearingLostIn([a, b], edges), lostPapers: [a, b].reduce((n, room) => n + Object.keys(room.wallPapers ?? {}).length, 0) - Object.keys(wallPapers).length, lostBeams: Math.max(0, allBeams.length - MAX_BEAMS) }
 }
 
 // The walls marked load-bearing that the two rooms lose by being joined: each one's name ('the top wall of "Kitchen"') for a wall of either room
@@ -402,6 +410,7 @@ export function joinMessage(result) {
   if (n === 1) parts.push('A doorway, window or picture on the wall between them was taken out.')
   else if (n > 1) parts.push(`${n} doorways, windows or pictures on the wall between them were taken out.`)
   if (result.lostLoadBearing?.length > 0) parts.push(`${result.lostLoadBearing.length === 1 ? 'A wall' : 'Walls'} marked load-bearing went with it (${result.lostLoadBearing.join(' and ')}): check with your architect.`)
+  if (result.lostPapers > 0) parts.push(`${result.lostPapers === 1 ? 'A wallpaper' : `${result.lostPapers} wallpapers`} on a wall that went was taken off.`)
   if (result.lostBeams > 0) parts.push(`A room holds no more than ${MAX_BEAMS} beams, so ${result.lostBeams === 1 ? 'one beam was' : `${result.lostBeams} beams were`} left out.`)
   const walls = result.mixedWalls
   if (walls.length > 0) parts.push(`Check the ${walls.join(' and ')} ${walls.length === 1 ? 'wall' : 'walls'}: the two rooms did not agree, so ${walls.length === 1 ? 'it is' : 'they are'} on.`)
@@ -519,6 +528,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
     walls[newWall] = true // (the new wall: each room builds its half)
     // the new wall has no colour, height or mark yet: what the old wall there had is the other room's
     const without = (map) => Object.fromEntries(Object.entries(map ?? {}).filter(([key]) => key !== newWall))
+    const withoutPapers = (map) => Object.fromEntries(Object.entries(map ?? {}).filter(([key]) => !key.startsWith(`${newWall}:`))) // (a wallpaper is on a face of a wall: 'top:inside')
     const half = {
       ...room,
       id: side === 0 ? room.id : newId(),
@@ -537,6 +547,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       ...(room.stairs !== undefined ? { stairs: [] } : {}),
     }
     setUnlessEmpty(half, 'outsideColors', without(room.outsideColors))
+    setUnlessEmpty(half, 'wallPapers', withoutPapers(room.wallPapers))
     setUnlessEmpty(half, 'wallHeights', without(room.wallHeights))
     setUnlessEmpty(half, 'loadBearing', without(room.loadBearing))
     return half

@@ -31,6 +31,7 @@ import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../con
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { cleanWallFinish } from '../constants/wallFinishes'
 import { paintBoundary } from '../utils/wallFaces'
+import { limitPapers, patchPaper, setPaper } from '../utils/wallPapers'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -113,6 +114,15 @@ function addStructure(set, get, roomId, key, max, make) {
   return item.id
 }
 
+// one change to the wallpapers; `change(rooms)` gives { ok, rooms, reason }. Returns { ok, reason }: nothing changes when it is not ok. Every change is a step of
+// its own in undo, except typing a pattern size (it goes on changing it with each key), which joins the quick changes before it like any edit
+const onlySize = (patch) => Object.keys(patch).length === 1 && 'size' in patch
+function applyPaper(set, get, change, ownStep = true) {
+  const { ok, rooms, reason } = change(get().rooms)
+  if (ok && rooms !== get().rooms) (ownStep ? inOwnStep : (apply) => apply())(() => set({ rooms }))
+  return ok ? { ok } : { ok, reason }
+}
+
 // takes one column or beam out of a room; the room has no such field at all once none is left
 const removeStructure = (rooms, roomId, key, id) =>
   mapRoom(rooms, roomId, (room) => {
@@ -182,10 +192,10 @@ function withoutLock(room) {
   return rest
 }
 
-// a room's outline on a new floor: same place, shape, walls and colours, but empty (and with none of the columns, beams or load-bearing notes
-// of the floor below: those are about that floor)
+// a room's outline on a new floor: same place, shape, walls and colours, but empty (and with none of the columns, beams, load-bearing notes or
+// wallpapers of the floor below: those are about that floor, and a wallpaper is a whole photo)
 function outlineCopy(source, level) {
-  const { columns: _columns, beams: _beams, loadBearing: _marked, ...rest } = withoutLock(source) // eslint-disable-line no-unused-vars
+  const { columns: _columns, beams: _beams, loadBearing: _marked, wallPapers: _papers, ...rest } = withoutLock(source) // eslint-disable-line no-unused-vars
   return {
     ...rest,
     id: nextId(),
@@ -512,7 +522,7 @@ const useHouseStore = create((set, get) => ({
       const source = state.rooms.find((room) => room.id === id)
       if (!source) return {}
       const copy = copyRoom(source)
-      return { rooms: [...state.rooms, copy], selectedRoomId: copy.id, selectedRoomIds: [copy.id], ...CLEAR_SUB_SELECTION }
+      return { rooms: limitPapers([...state.rooms, copy]), selectedRoomId: copy.id, selectedRoomIds: [copy.id], ...CLEAR_SUB_SELECTION }
     }),
 
   updateRoomColor: (id, type, color) =>
@@ -819,6 +829,13 @@ const useHouseStore = create((set, get) => ({
   addPicture: (roomId, wall, src) => set((state) => ({ rooms: addToWall(state.rooms, roomId, wall, 'pictures', createPicture(src)) })),
   updatePicture: (roomId, pictureId, updates) => set((state) => ({ rooms: changeOnWall(state.rooms, roomId, 'pictures', pictureId, updates) })),
   removePicture: (roomId, pictureId) => set((state) => ({ rooms: takeOffWall(state.rooms, roomId, 'pictures', pictureId) })),
+
+  // a wallpaper (a photo over a whole face of a wall: see utils/wallPapers.js). `wall` is a boundary wall's key or an interior wall's id, `faces` the sides it
+  // covers ('inside' / 'outside' for a room's own wall, 'front' / 'back' for one inside a room). Each is ONE step in undo. They return { ok, reason }: not
+  // ok when a plan would hold more wallpapers than it may (reason 'limit') or there is no such wall or face (reason 'none'); the plan is then left as it was
+  setWallPaper: (roomId, wall, faces, paper) => applyPaper(set, get, (rooms) => setPaper(rooms, roomId, wall, faces, paper)),
+  updateWallPaper: (roomId, wall, faces, patch) => applyPaper(set, get, (rooms) => patchPaper(rooms, roomId, wall, faces, patch), !onlySize(patch)),
+  removeWallPaper: (roomId, wall, faces) => applyPaper(set, get, (rooms) => setPaper(rooms, roomId, wall, faces, null)),
 
   addInteriorWall: (roomId) =>
     set((state) => ({

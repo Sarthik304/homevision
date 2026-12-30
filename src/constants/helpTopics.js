@@ -119,9 +119,9 @@ const LISTED = [
   },
   {
     id: 'colours',
-    title: 'How do I change the colour of walls and floors?',
-    answer: 'Pick a room and open Colours and floor in the side panel: wall colour, floor colour, the floor finish (plain, wood, tiles or carpet) and the outside wall colour. In 3D, double-click a wall to change the colour of just that wall: it goes on the side you clicked (Inside, Outside, or Both is a button away), and the other side stays as it was.',
-    words: ['paint', 'colour', 'color', 'tiles', 'wood', 'carpet', 'finish', 'wall colour', 'texture', 'material', 'outside'],
+    title: 'How do I change the colour of walls and floors, or put a photo on a wall?',
+    answer: 'Pick a room and open Colours and floor in the side panel: wall colour, floor colour, the floor finish (plain, wood, tiles or carpet) and the outside wall colour. In 3D, double-click a wall to change the colour of just that wall: it goes on the side you clicked (Inside, Outside, or Both is a button away), and the other side stays as it was. For a photo, double-click the wall in 3D, press + Choose photo under Add photo and pick the picture; it then asks how it should go on: as a Photo frame (it hangs in a frame you can move and resize), as a Wallpaper (stretched over the whole wall) or as a Pattern (repeated like tiles, as big as you set). A wallpaper or pattern goes on the side chosen under Paint which side, the paint colour stays under it, and Remove wallpaper takes it off.',
+    words: ['paint', 'colour', 'color', 'tiles', 'wood', 'carpet', 'finish', 'wall colour', 'texture', 'material', 'outside', 'photo', 'wallpaper', 'pattern', 'photo frame', 'frame', 'stretch', 'repeat', 'fill the wall', 'upload'],
   },
 
   'The 3D view',
