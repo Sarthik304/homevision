@@ -1760,6 +1760,7 @@ await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add ph
   await fresh.route('**/env/*.hdr', (r) => r.abort())
   await fresh.addInitScript(() => {
     localStorage.setItem('homevision:welcome-dismissed', '1')
+    localStorage.setItem('homevision:natural-look', '{"on":false}') // (this step tells a wall with a photo from one without by how big the picture is; the Natural look's slight noise makes every picture bigger and that difference small, so it is off here)
     if (localStorage.getItem('homevision:autosave')) return // (the reload below keeps what the app saved)
     localStorage.setItem('homevision:autosave', JSON.stringify({ version: 1, unit: 'm', darkMode: false, rooms: [{ id: 'paper-room', name: 'Paper room', x: 0, y: 0, width: 6, height: 4, wallColor: '#efe9dd', floorColor: '#c9b99a', walls: { top: true, bottom: true, left: true, right: true } }] }))
   })
