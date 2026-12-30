@@ -85,7 +85,6 @@ export function boxOf(item) {
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
 }
 
-export const overlapBy = (a, b) => Math.min(Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
 export const overlaps = (a, b, tol = OVERLAP) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tol
 
 // what a piece is, as far as where it can stand goes: how it is mounted and how high it reaches
@@ -144,11 +143,7 @@ export function roomSpace(room) {
   if (isL(room)) {
     const nw = Math.min(room.notchWidth ?? 0, width)
     const nh = Math.min(room.notchHeight ?? 0, height)
-    if (nw > 0 && nh > 0) {
-      const v = wallOn('notchV') ? (isPlannable(room) ? thickness / 2 : thickness) + GAP : OPEN_EDGE
-      const h = wallOn('notchH') ? (isPlannable(room) ? thickness / 2 : thickness) + GAP : OPEN_EDGE
-      blocks.push({ kind: 'notch', rect: { x0: width - nw - v, y0: 0, x1: width, y1: nh + h } })
-    }
+    if (nw > 0 && nh > 0) blocks.push({ kind: 'notch', rect: { x0: width - nw - face('notchV'), y0: 0, x1: width, y1: nh + face('notchH') } })
   }
   ;(room.stairs ?? []).forEach((stair) => {
     const { w, h } = stairSize(stair)

@@ -15,10 +15,9 @@ import { getLEdges } from '../constants/lshape'
 import { levelOf, roomsOnLevel } from '../constants/levels'
 import { isPlannable } from './plannable'
 import { indoorsOf, innerStretches } from './wallKinds'
-import { OUTER_WALL_THICKNESS, outerThickness, sharedThickness } from './wallThickness'
+import { outerThickness, sharedThickness } from './wallThickness'
 
 export { isPlannable }
-export const DEFAULT_WALL_THICKNESS = OUTER_WALL_THICKNESS // matches wallGeometry's WALL_THICKNESS
 const EPS = 1e-6
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
 
@@ -156,7 +155,7 @@ const isEarlier = (a, b) => {
 }
 
 // index of the first grid line at or after `value` (grid is sorted)
-function firstIndexAtLeast(grid, value) {
+export function firstIndexAtLeast(grid, value) {
   let lo = 0
   let hi = grid.length
   while (lo < hi) {
@@ -168,7 +167,7 @@ function firstIndexAtLeast(grid, value) {
 }
 
 // sorted, with values closer together than EPS counted as one
-function uniqueSorted(values) {
+export function uniqueSorted(values) {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted.filter((v, i) => i === 0 || v - sorted[i - 1] > EPS)
 }

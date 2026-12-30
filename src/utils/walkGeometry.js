@@ -34,6 +34,12 @@ function roomLocalToHouse(room, lx, lz) {
   return { x: room.x + room.width / 2 + rotated.x, z: room.y + room.height / 2 + rotated.z }
 }
 
+// the point `s` along a wall (laid out as described at wallSegments) in house coordinates
+function pointOnWall(room, position, rotationY, length, s) {
+  const a = rotY(s - length / 2, 0, rotationY)
+  return roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
+}
+
 // [start, end] stretches of a wall (0..length) left solid once its door gaps are cut out — windows
 // aren't listed here on purpose, they stay blocked since you can't walk through glass
 function solidRanges(length, doors) {
@@ -83,10 +89,8 @@ function wallSegments(room, position, rotationY, length, thickness, doors, built
     const pull = Math.min(pullBack, Math.max(0, (wallTo - wallFrom) / 2))
     const from = pullBack > 0 && atDoor(wallFrom) ? wallFrom + pull : wallFrom
     const to = pullBack > 0 && atDoor(wallTo) ? wallTo - pull : wallTo
-    const a = rotY(from - length / 2, 0, rotationY)
-    const b = rotY(to - length / 2, 0, rotationY)
-    const start = roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
-    const end = roomLocalToHouse(room, position[0] + b.x, position[2] + b.z)
+    const start = pointOnWall(room, position, rotationY, length, from)
+    const end = pointOnWall(room, position, rotationY, length, to)
     return { ax: start.x, az: start.z, bx: end.x, bz: end.z, r: thickness / 2 }
   })
 }
@@ -108,18 +112,15 @@ function leafSegment(room, position, rotationY, length, depth, side, door, hinge
 // A door shut: the leaf across its doorway, along the wall's middle line from one side of the opening to the other.
 function shutSegment(room, position, rotationY, length, door) {
   const [start, end] = openingRange(length, door)
-  const a = rotY(start - length / 2, 0, rotationY)
-  const b = rotY(end - length / 2, 0, rotationY)
-  const from = roomLocalToHouse(room, position[0] + a.x, position[2] + a.z)
-  const to = roomLocalToHouse(room, position[0] + b.x, position[2] + b.z)
+  const from = pointOnWall(room, position, rotationY, length, start)
+  const to = pointOnWall(room, position, rotationY, length, end)
   return { ax: from.x, az: from.z, bx: to.x, bz: to.z, r: DOOR_LEAF_THICKNESS / 2 }
 }
 
 // the middle of a doorway on its wall's middle line, in house coordinates, and how wide the opening is
 function doorwayMiddle(room, position, rotationY, length, door) {
   const [start, end] = openingRange(length, door)
-  const at = rotY((start + end) / 2 - length / 2, 0, rotationY)
-  const house = roomLocalToHouse(room, position[0] + at.x, position[2] + at.z)
+  const house = pointOnWall(room, position, rotationY, length, (start + end) / 2)
   return { x: house.x, z: house.z, width: end - start }
 }
 

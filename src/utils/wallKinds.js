@@ -5,23 +5,9 @@
 //   - an open area (no walls at all) counts as part of the house when rooms surround it (beside three quarters of its edge or more),
 //     like a passage, and as outdoors when they do not, like a deck or a garden.
 import { sameLevel } from '../constants/levels'
-import { SHARED_MIN, SHARED_TOLERANCE, roomWallEdges } from './sharedWalls'
+import { facedBy, roomWallEdges } from './sharedWalls'
 
 export const ENCLOSED = 0.75 // an open area is indoors once rooms are beside at least this much of its edge (a deck with a room on two sides is not)
-
-// the stretch of `line` (a wall from `a` to `b`, `inward` the unit vector into its room) that `edge` of another room lies flush against and
-// faces, as [s0, s1] along the line from `a`, or null
-function facedBy({ a, b, inward }, length, edge) {
-  if (edge.normal.x * inward.x + edge.normal.y * inward.y > -0.9995) return null // not facing it (about 1.8 degrees off at most)
-  const off = (p) => (p.x - a.x) * inward.x + (p.y - a.y) * inward.y
-  if (Math.abs(off(edge.a)) > SHARED_TOLERANCE || Math.abs(off(edge.b)) > SHARED_TOLERANCE) return null
-  const ux = (b.x - a.x) / length
-  const uy = (b.y - a.y) / length
-  const along = (p) => (p.x - a.x) * ux + (p.y - a.y) * uy
-  const s0 = Math.max(0, Math.min(along(edge.a), along(edge.b)))
-  const s1 = Math.min(length, Math.max(along(edge.a), along(edge.b)))
-  return s1 - s0 >= SHARED_MIN ? [s0, s1] : null
-}
 
 // the stretches, in order and never overlapping, joined where they touch
 function joined(stretches) {

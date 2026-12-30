@@ -83,22 +83,14 @@ export function snapMove(size, position, others, { step = null, threshold = ALIG
   const { width, height } = size // (a box with an x and a y of its own can be given as the size: they are not used)
   const flush = getSnappedPosition({ width, height }, others, position.x, position.y)
   const near = nearbyBoxes({ x: position.x, y: position.y, width, height }, others)
-  let { x, y, xSnapped, ySnapped } = flush
-
-  if (!xSnapped) {
-    const move = alignShift(x, x + width, spansAlong('x', near), threshold) ?? (step ? gridShift(x, x + width, step) : null)
-    if (move !== null) {
-      x = tidy(x + move)
-      xSnapped = true
-    }
+  // one axis: left as it clicked flush, else lined up with a room, else on the grid
+  const settle = (axis, from, size, snapped) => {
+    if (snapped) return [from, snapped]
+    const move = alignShift(from, from + size, spansAlong(axis, near), threshold) ?? (step ? gridShift(from, from + size, step) : null)
+    return move === null ? [from, snapped] : [tidy(from + move), true]
   }
-  if (!ySnapped) {
-    const move = alignShift(y, y + height, spansAlong('y', near), threshold) ?? (step ? gridShift(y, y + height, step) : null)
-    if (move !== null) {
-      y = tidy(y + move)
-      ySnapped = true
-    }
-  }
+  const [x, xSnapped] = settle('x', flush.x, width, flush.xSnapped)
+  const [y, ySnapped] = settle('y', flush.y, height, flush.ySnapped)
 
   const placed = { x, y, width, height }
   return { x, y, xSnapped, ySnapped, guides: findGuides(placed, nearbyBoxes(placed, others)) }

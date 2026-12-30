@@ -30,26 +30,27 @@ export function getRectWallDefs(width, height, thickness = WALL_THICKNESS) {
   ]
 }
 
+// where the wall along an edge of a room's outline stands: its length, its centre (pushed `inset` into the room) relative to the room's own
+// centre, and how it is turned
+function edgePlacement({ from, to }, inset, width, height) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const length = Math.hypot(dx, dy)
+  const midX = (from.x + to.x) / 2 + (-dy / length) * inset
+  const midY = (from.y + to.y) / 2 + (dx / length) * inset
+  return { length, position: [midX - width / 2, 0, midY - height / 2], rotation: [0, Math.atan2(-dy, dx), 0] }
+}
+
 // same wall-def shape as getRectWallDefs, derived from an L-shaped room's 6 edges
 export function getLWallDefs(width, height, notchWidth, notchHeight, thickness = WALL_THICKNESS) {
-  const inset = thickness / 2
-  return getLEdges(width, height, notchWidth, notchHeight).map(({ key, from, to }) => {
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const length = Math.hypot(dx, dy)
-    const nx = -dy / length
-    const ny = dx / length
-    const midX = (from.x + to.x) / 2 + nx * inset
-    const midY = (from.y + to.y) / 2 + ny * inset
-    const isVertical = Math.abs(dx) < EPS
+  return getLEdges(width, height, notchWidth, notchHeight).map((edge) => {
+    const isVertical = Math.abs(edge.to.x - edge.from.x) < EPS
     // notchV skips end-trim at the L's one reflex corner (notchH is already full-length there)
     return {
-      key,
-      length,
-      position: [midX - width / 2, 0, midY - height / 2],
-      rotation: [0, Math.atan2(-dy, dx), 0],
+      key: edge.key,
+      ...edgePlacement(edge, thickness / 2, width, height),
       trimStart: isVertical ? thickness : 0,
-      trimEnd: isVertical && key !== 'notchV' ? thickness : 0,
+      trimEnd: isVertical && edge.key !== 'notchV' ? thickness : 0,
     }
   })
 }
@@ -102,19 +103,13 @@ export function getQuadWallDefs(corners, width, height, thickness = WALL_THICKNE
   const swing = (a, b) => (a.length < EPS || b.length < EPS ? 0 : Math.atan2(a.dx * b.dy - a.dy * b.dx, a.dx * b.dx + a.dy * b.dy))
   return edges
     .map((edge, i) => {
-      const { dx, dy, length } = edge
+      const { length } = edge
       if (length < EPS) return null
       const before = edges[(i + edges.length - 1) % edges.length]
       const after = edges[(i + 1) % edges.length]
-      const nx = -dy / length
-      const ny = dx / length
-      const midX = (edge.from.x + edge.to.x) / 2 + nx * inset
-      const midY = (edge.from.y + edge.to.y) / 2 + ny * inset
       return {
         key: edge.key,
-        length,
-        position: [midX - width / 2, 0, midY - height / 2],
-        rotation: [0, Math.atan2(-dy, dx), 0],
+        ...edgePlacement(edge, inset, width, height),
         trimStart: 0,
         trimEnd: 0,
         turn: [swing(before, edge), swing(edge, after)],

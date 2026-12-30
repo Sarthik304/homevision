@@ -68,31 +68,35 @@ export function roomWallEdges(room) {
   })
 }
 
+// the stretch of `line` (a wall from `a` to `b`, `inward` the unit vector into its room) that `edge` of another room lies flush against and
+// faces, as [s0, s1] along the line from `a`, or null
+export function facedBy({ a, b, inward }, length, edge) {
+  if (edge.normal.x * inward.x + edge.normal.y * inward.y > -0.9995) return null // not facing it (about 1.8 degrees off at most)
+  const off = (p) => (p.x - a.x) * inward.x + (p.y - a.y) * inward.y
+  if (Math.abs(off(edge.a)) > SHARED_TOLERANCE || Math.abs(off(edge.b)) > SHARED_TOLERANCE) return null
+  const ux = (b.x - a.x) / length
+  const uy = (b.y - a.y) / length
+  const along = (p) => (p.x - a.x) * ux + (p.y - a.y) * uy
+  const s0 = Math.max(0, Math.min(along(edge.a), along(edge.b)))
+  const s1 = Math.min(length, Math.max(along(edge.a), along(edge.b)))
+  return s1 - s0 >= SHARED_MIN ? [s0, s1] : null
+}
+
 // Which stretches of a wall are shared with a neighbouring room. `line` is the wall's outer face where it
 // follows the room's outline, in house coordinates, running from `a` (s = 0) to `b`, with `inward` the unit
 // vector pointing into this room. Returns [{ s0, s1, planned, thickness }], in order along the wall and never
 // overlapping, where `planned` says the neighbour is a plain room (see the top of this file) and `thickness`
 // is how thick the neighbour's walls are.
 export function sharedStretches(room, rooms, line) {
-  const { a, b, inward } = line
-  const length = Math.hypot(b.x - a.x, b.y - a.y)
+  const length = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y)
   if (length < EPS) return []
-  const ux = (b.x - a.x) / length
-  const uy = (b.y - a.y) / length
   const found = []
   rooms.forEach((other) => {
     if (other.id === room.id || !sameLevel(other, room)) return
     roomWallEdges(other).forEach((edge) => {
       if (!edge.enabled) return // no wall on their side: this room's wall stands alone
-      if (edge.normal.x * inward.x + edge.normal.y * inward.y > -0.9995) return // not facing this wall (≈ 1.8° off at most)
-      const off = (edge.a.x - a.x) * inward.x + (edge.a.y - a.y) * inward.y
-      const offEnd = (edge.b.x - a.x) * inward.x + (edge.b.y - a.y) * inward.y
-      if (Math.abs(off) > SHARED_TOLERANCE || Math.abs(offEnd) > SHARED_TOLERANCE) return
-      const sa = (edge.a.x - a.x) * ux + (edge.a.y - a.y) * uy
-      const sb = (edge.b.x - a.x) * ux + (edge.b.y - a.y) * uy
-      const s0 = Math.max(0, Math.min(sa, sb))
-      const s1 = Math.min(length, Math.max(sa, sb))
-      if (s1 - s0 >= SHARED_MIN) found.push({ s0, s1, planned: isPlannable(other), thickness: isPlannable(other) ? sharedThickness(other) : outerThickness(other) })
+      const stretch = facedBy(line, length, edge)
+      if (stretch) found.push({ s0: stretch[0], s1: stretch[1], planned: isPlannable(other), thickness: isPlannable(other) ? sharedThickness(other) : outerThickness(other) })
     })
   })
   // in order, with no overlaps (two neighbours can't both be beside the same stretch, but rounding can make them touch)

@@ -19,7 +19,7 @@ import { partnerFor } from './sharedOpenings'
 import { roomWallEdges, sharedStretches } from './sharedWalls'
 import { STAIR_STEPS, stairSize, stairTurn } from './stairs'
 import { toDisplayLength } from './units'
-import { getWallPlan } from './wallPlan'
+import { firstIndexAtLeast, getWallPlan, uniqueSorted } from './wallPlan'
 import { indoorsOf, innerStretches } from './wallKinds'
 import { isPlannable } from './plannable'
 import { wallMasonryRects } from './wallPlan2d'
@@ -81,23 +81,6 @@ const hexOf = (value) => (typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(
 
 // ---- the walls
 
-const sortedUnique = (values) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted.filter((v, i) => i === 0 || v - sorted[i - 1] > EPS)
-}
-
-// index of the first line of `grid` at or after `value`
-function firstAtLeast(grid, value) {
-  let lo = 0
-  let hi = grid.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (grid[mid] < value - EPS) lo = mid + 1
-    else hi = mid
-  }
-  return lo
-}
-
 // how thick the wall a layer belongs to is: the wall's own thickness, or (where it is thicker in some stretches than others) that of the
 // stretch the layer is in
 function thicknessAt(def, middle) {
@@ -152,6 +135,12 @@ function wallKeyOf(lines, horizontal, at, middle) {
 
 const add = (map, key, amount) => map.set(key, (map.get(key) ?? 0) + amount)
 
+// the entry of `map` under `key`, put there (as `fresh`) first when there is none
+const entryFor = (map, key, fresh) => {
+  if (!map.has(key)) map.set(key, fresh)
+  return map.get(key)
+}
+
 const insidePolygon = (points, x, y) =>
   points.reduce((isIn, p, i) => {
     const q = points[(i + 1) % points.length]
@@ -185,15 +174,15 @@ function plannedWalls(planned, plan, indoors, others) {
   if (rects.length === 0) return { rects, inside, outside, owners }
 
   const feet = planned.map(footprint)
-  const xs = sortedUnique([...rects.flatMap((r) => [r.x0, r.x1]), ...feet.flat().flatMap((f) => [f.x, f.x + f.w])])
-  const ys = sortedUnique([...rects.flatMap((r) => [r.y0, r.y1]), ...feet.flat().flatMap((f) => [f.y, f.y + f.h])])
+  const xs = uniqueSorted([...rects.flatMap((r) => [r.x0, r.x1]), ...feet.flat().flatMap((f) => [f.x, f.x + f.w])])
+  const ys = uniqueSorted([...rects.flatMap((r) => [r.y0, r.y1]), ...feet.flat().flatMap((f) => [f.y, f.y + f.h])])
   const nx = xs.length - 1
   const ny = ys.length - 1
   const wallAt = new Int32Array(nx * ny).fill(-1) // the box of masonry a cell is in
   const floorAt = new Int32Array(nx * ny).fill(-1) // the room whose floor a cell is in
   const paint = (cells, x0, x1, y0, y1, value, keepFirst) => {
-    for (let i = firstAtLeast(xs, x0); i < nx && xs[i + 1] <= x1 + EPS; i += 1) {
-      for (let j = firstAtLeast(ys, y0); j < ny && ys[j + 1] <= y1 + EPS; j += 1) {
+    for (let i = firstIndexAtLeast(xs, x0); i < nx && xs[i + 1] <= x1 + EPS; i += 1) {
+      for (let j = firstIndexAtLeast(ys, y0); j < ny && ys[j + 1] <= y1 + EPS; j += 1) {
         if (!keepFirst || cells[j * nx + i] < 0) cells[j * nx + i] = value
       }
     }
@@ -203,10 +192,7 @@ function plannedWalls(planned, plan, indoors, others) {
 
   const lines = planned.map(outlineLines)
   const roofed = planned.map((room) => indoors(room))
-  const note = (map, roomId, key, length) => {
-    if (!map.has(roomId)) map.set(roomId, new Map())
-    add(map.get(roomId), key, length)
-  }
+  const note = (map, roomId, key, length) => add(entryFor(map, roomId, new Map()), key, length)
   const wallBeside = (i, j) => (i >= 0 && j >= 0 && i < nx && j < ny ? wallAt[j * nx + i] : -1)
   // is there only the outdoors beside this side of a wall cell? (`ni`, `nj` the cell there, if there is one)
   const openBeside = (i, j, ni, nj, side) => {
@@ -317,14 +303,10 @@ function wallFigures(rooms) {
   const inside = new Map()
   const outside = new Map()
   const byRoom = new Map()
-  const mine = (id) => {
-    if (!byRoom.has(id)) byRoom.set(id, { paintInside: 0, paintOutside: 0, wallArea: 0, wallVolume: 0 })
-    return byRoom.get(id)
-  }
+  const mine = (id) => entryFor(byRoom, id, { paintInside: 0, paintOutside: 0, wallArea: 0, wallVolume: 0 })
   const grow = (map, colour, amount, room, field) => {
     if (amount <= EPS) return
-    if (!map.has(colour)) map.set(colour, { area: 0, rooms: [] })
-    const entry = map.get(colour)
+    const entry = entryFor(map, colour, { area: 0, rooms: [] })
     entry.area += amount
     if (!entry.rooms.includes(room)) entry.rooms.push(room)
     mine(room.id)[field] += amount
@@ -332,8 +314,7 @@ function wallFigures(rooms) {
   // `owners` is [[roomId, share]] (the shares make 1): whose masonry this is, in the room-by-room count
   const grown = (thickness, footprintArea, height, owners) => {
     const mm = Math.round(thickness * 1000)
-    if (!classes.has(mm)) classes.set(mm, { thickness: mm / 1000, footprint: 0, deficit: 0 })
-    const entry = classes.get(mm)
+    const entry = entryFor(classes, mm, { thickness: mm / 1000, footprint: 0, deficit: 0 })
     entry.footprint += footprintArea
     entry.deficit += footprintArea * (WALL_HEIGHT - height) // (a wall set lower is counted at its own height)
     owners.forEach(([id, share]) => {
@@ -418,8 +399,7 @@ function floorRows(rooms, unit, areas) {
     const material = FLOOR_MATERIALS.find((m) => m.key === (room.floorMaterial ?? 'plain')) ?? FLOOR_MATERIALS[0]
     const colour = hexOf(room.floorColor)
     const key = `${material.key}|${colour}`
-    if (!groups.has(key)) groups.set(key, { material, colour, rooms: [], area: 0 })
-    const group = groups.get(key)
+    const group = entryFor(groups, key, { material, colour, rooms: [], area: 0 })
     group.rooms.push(room)
     group.area += carpetOf.get(room.id) ?? 0
   })
@@ -476,8 +456,7 @@ function openingRows(rooms, kind, unit) {
       const sill = kind === 'window' ? (item.sill ?? DEFAULT_SILL) : null
       const name = presetLabel(kind === 'door' ? DOOR_PRESETS : WINDOW_PRESETS, item) ?? (kind === 'door' ? 'Door' : 'Window')
       const key = [name, cm(item.width), cm(height), sill === null ? '' : cm(sill)].join('|')
-      if (!groups.has(key)) groups.set(key, { name, width: item.width, height, sill, doorless: kind === 'door' && isDoorless(item), rooms: [] })
-      groups.get(key).rooms.push(room)
+      entryFor(groups, key, { name, width: item.width, height, sill, doorless: kind === 'door' && isDoorless(item), rooms: [] }).rooms.push(room)
     })
   })
   return [...groups.values()]
@@ -500,8 +479,7 @@ function stairRows(rooms, unit) {
       const turn = stairTurn(stair)
       const { w, h } = stairSize(stair)
       const key = [turn ?? 'straight', cm(stair.width), cm(stair.length), cm(w), cm(h)].join('|')
-      if (!groups.has(key)) groups.set(key, { stair, turn, w, h, rooms: [] })
-      groups.get(key).rooms.push(room)
+      entryFor(groups, key, { stair, turn, w, h, rooms: [] }).rooms.push(room)
     })
   )
   return [...groups.values()].map((g) =>
@@ -520,8 +498,7 @@ function columnRows(rooms, unit) {
     (room.columns ?? []).forEach((column) => {
       const size = columnSize(column)
       const key = `${isRoundColumn(column) ? 'round' : 'square'}|${cm(size)}`
-      if (!groups.has(key)) groups.set(key, { round: isRoundColumn(column), size, rooms: [] })
-      groups.get(key).rooms.push(room)
+      entryFor(groups, key, { round: isRoundColumn(column), size, rooms: [] }).rooms.push(room)
     })
   )
   return [...groups.values()].map((g) =>
@@ -541,8 +518,7 @@ function beamRows(rooms, unit) {
       const width = beamWidth(beam)
       const depth = beamDepth(beam)
       const key = `${cm(width)}|${cm(depth)}`
-      if (!groups.has(key)) groups.set(key, { width, depth, length: 0, rooms: [] })
-      const group = groups.get(key)
+      const group = entryFor(groups, key, { width, depth, length: 0, rooms: [] })
       group.length += beamLength(beam)
       group.rooms.push(room)
     })
@@ -570,16 +546,14 @@ function furnitureRows(rooms, unit) {
       const category = kind?.category ?? OTHER_GROUP
       const colour = hexOf(piece.color) || hexOf(kind?.color)
       const key = [category, item, cm(piece.width), cm(piece.depth), cm(piece.height), colour].join('|')
-      if (!groups.has(key)) groups.set(key, { category, item, piece, colour, rooms: [] })
-      groups.get(key).rooms.push(room)
+      entryFor(groups, key, { category, item, piece, colour, rooms: [] }).rooms.push(room)
     })
   )
   const pictures = new Map()
   const hung = (list, room) =>
     list.forEach((picture) => {
       const key = `${cm(picture.width)}|${cm(picture.height)}`
-      if (!pictures.has(key)) pictures.set(key, { picture, rooms: [] })
-      pictures.get(key).rooms.push(room)
+      entryFor(pictures, key, { picture, rooms: [] }).rooms.push(room)
     })
   rooms.forEach((room) => {
     hung(room.pictures ?? [], room)
@@ -638,64 +612,43 @@ export function planQuantities(rooms, unit = 'ft') {
   const insidePaint = paintRows(inside, unit, rooms, 'Inside walls', 'inside')
   const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls', 'outside')
 
+  const section = (key, note, empty, rows) => ({ key, title: SECTION_TITLES[key], note, empty, rows })
   const sections = [
-    {
-      key: 'floors',
-      title: SECTION_TITLES.floors,
-      note: `The floor to cover in each room, inside the walls${several ? ', every floor of the house' : ''}. It adds up to the carpet area on the Area card: ${quantityText('area', inUnit('area', areas.carpet, unit), unit)} ${unitText('area', unit)}.`,
-      empty: '',
-      rows: floorRows(rooms, unit, areas),
-    },
-    {
-      key: 'walls',
-      title: SECTION_TITLES.walls,
-      note: `The brick or block walls the plan draws, outside and between rooms, and the walls drawn inside rooms, ${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high${anyLowered ? ' (a wall you set lower is counted at its own height)' : ''}. Each wall between two rooms is counted once. Doors and windows are not taken out here.`,
-      empty: 'There are no walls on the plan: every room is open.',
-      rows: wallRowsList,
-    },
-    {
-      key: 'paint',
-      title: SECTION_TITLES.paint,
-      note: 'The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.',
-      empty: 'There is no wall to paint yet.',
-      rows: [...insidePaint, ...outsidePaint],
-    },
-    {
-      key: 'doors',
-      title: SECTION_TITLES.doors,
-      note: `How many of each. Every door is ${dim(STANDARD_DOOR_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high, because the plan has no door height of its own.`,
-      empty: 'There are no doors on the plan yet. Select a room and add one from its Doors list.',
-      rows: doors,
-    },
-    {
-      key: 'windows',
-      title: SECTION_TITLES.windows,
-      note: 'How many of each, with how high the bottom of each is above the floor.',
-      empty: 'There are no windows on the plan yet. Select a room and add one from its Windows list.',
-      rows: windows,
-    },
-    {
-      key: 'stairs',
-      title: SECTION_TITLES.stairs,
-      note: 'Each staircase that climbs to the floor above.',
-      empty: 'There are no stairs on the plan.',
-      rows: stairs,
-    },
+    section(
+      'floors',
+      `The floor to cover in each room, inside the walls${several ? ', every floor of the house' : ''}. It adds up to the carpet area on the Area card: ${quantityText('area', inUnit('area', areas.carpet, unit), unit)} ${unitText('area', unit)}.`,
+      '',
+      floorRows(rooms, unit, areas)
+    ),
+    section(
+      'walls',
+      `The brick or block walls the plan draws, outside and between rooms, and the walls drawn inside rooms, ${dim(WALL_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high${anyLowered ? ' (a wall you set lower is counted at its own height)' : ''}. Each wall between two rooms is counted once. Doors and windows are not taken out here.`,
+      'There are no walls on the plan: every room is open.',
+      wallRowsList
+    ),
+    section('paint', 'The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.', 'There is no wall to paint yet.', [...insidePaint, ...outsidePaint]),
+    section(
+      'doors',
+      `How many of each. Every door is ${dim(STANDARD_DOOR_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high, because the plan has no door height of its own.`,
+      'There are no doors on the plan yet. Select a room and add one from its Doors list.',
+      doors
+    ),
+    section('windows', 'How many of each, with how high the bottom of each is above the floor.', 'There are no windows on the plan yet. Select a room and add one from its Windows list.', windows),
+    section('stairs', 'Each staircase that climbs to the floor above.', 'There are no stairs on the plan.', stairs),
     // columns have a section only when the plan has some, so a plan without any is listed exactly as before
     ...(columns.length > 0
-      ? [{ key: 'columns', title: SECTION_TITLES.columns, note: 'Each column marked on the plan, floor to ceiling. What it is made of, and what it carries, is for your architect or structural engineer to say.', empty: '', rows: columns }]
+      ? [section('columns', 'Each column marked on the plan, floor to ceiling. What it is made of, and what it carries, is for your architect or structural engineer to say.', '', columns)]
       : []),
     // and so have beams
     ...(beams.length > 0
-      ? [{ key: 'beams', title: SECTION_TITLES.beams, note: 'Each beam marked on the plan, hung under the ceiling, counted by its size (width × deep) with the length of each size added up. What it is made of, and what it carries, is for your architect or structural engineer to say.', empty: '', rows: beams }]
+      ? [section('beams', 'Each beam marked on the plan, hung under the ceiling, counted by its size (width × deep) with the length of each size added up. What it is made of, and what it carries, is for your architect or structural engineer to say.', '', beams)]
       : []),
-    {
-      key: 'furniture',
-      title: SECTION_TITLES.furniture,
-      note: 'Every piece you have placed, by kind and size (width × depth × height), with the rooms it is in.',
-      empty: 'No furniture is placed yet. Select a room and add pieces from its Furniture list: they will be listed here.',
-      rows: furniture,
-    },
+    section(
+      'furniture',
+      'Every piece you have placed, by kind and size (width × depth × height), with the rooms it is in.',
+      'No furniture is placed yet. Select a room and add pieces from its Furniture list: they will be listed here.',
+      furniture
+    ),
   ]
 
   const footprint = sum(classes.values(), (c) => c.footprint)

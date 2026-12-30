@@ -4,7 +4,7 @@
 // Framework-free, for testing.
 import { sameLevel } from '../constants/levels'
 import { getRoomWallLayout } from './wallGeometry'
-import { SHARED_MIN, SHARED_TOLERANCE, roomPointToHouse, roomVectorToHouse, roomWallEdges } from './sharedWalls'
+import { facedBy, roomPointToHouse, roomVectorToHouse, roomWallEdges } from './sharedWalls'
 
 // where a wall's door offsets are measured from and the way they run, in house coordinates: { start, u, length }.
 // A door's `offset` is how far along the wall it is, as a fraction of its length.
@@ -37,19 +37,14 @@ export function findFlushWalls(rooms, room, key) {
   const mineAxis = doorAxis(room, rooms, key)
   if (!mineAxis) return []
   const length = Math.hypot(mine.b.x - mine.a.x, mine.b.y - mine.a.y)
-  const ux = (mine.b.x - mine.a.x) / length
-  const uy = (mine.b.y - mine.a.y) / length
+  const line = { a: mine.a, b: mine.b, inward: mine.normal }
   const found = []
   rooms.forEach((other) => {
     if (other.id === room.id || !sameLevel(other, room)) return
     roomWallEdges(other).forEach((edge) => {
       if (!edge.enabled) return
-      if (edge.normal.x * mine.normal.x + edge.normal.y * mine.normal.y > -0.9995) return
-      const side = (p) => (p.x - mine.a.x) * mine.normal.x + (p.y - mine.a.y) * mine.normal.y
-      if (Math.abs(side(edge.a)) > SHARED_TOLERANCE || Math.abs(side(edge.b)) > SHARED_TOLERANCE) return
-      const along = (p) => (p.x - mine.a.x) * ux + (p.y - mine.a.y) * uy
-      const overlap = Math.min(length, Math.max(along(edge.a), along(edge.b))) - Math.max(0, Math.min(along(edge.a), along(edge.b)))
-      if (overlap < SHARED_MIN) return
+      const stretch = facedBy(line, length, edge)
+      if (!stretch) return
       const theirAxis = doorAxis(other, rooms, edge.key)
       if (!theirAxis) return
       // the stretch, along the way this wall's door offsets run
@@ -58,7 +53,7 @@ export function findFlushWalls(rooms, room, key) {
       found.push({
         room: other,
         wallKey: edge.key,
-        overlap,
+        overlap: stretch[1] - stretch[0],
         lo: Math.max(0, Math.min(...ends)),
         hi: Math.min(1, Math.max(...ends)),
         length: mineAxis.length,

@@ -34,11 +34,16 @@ const ITEM_NAMES = { doors: 'doorway', windows: 'window', pictures: 'picture' }
 const WALL_WORDS = { top: 'top', bottom: 'bottom', left: 'left', right: 'right', notchV: 'inside corner', notchH: 'inside corner' }
 
 const round = (value, places = 6) => Math.round(value * 10 ** places) / 10 ** places
-const quoted = (room) => `"${room.name}"`
-const sizeText = (width, height, unit) => `${roundDisplayLength(width, unit, 1)} × ${roundDisplayLength(height, unit, 1)} ${unit}`
+const quoted = (name) => `"${name}"`
+export const sizeText = (width, height, unit) => `${roundDisplayLength(width, unit, 1)} × ${roundDisplayLength(height, unit, 1)} ${unit}`
 const lengthText = (metres, unit) => `${roundDisplayLength(metres, unit, 1)} ${unit}`
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const wallsOf = (room) => room.walls ?? ALL_WALLS
+// `room[key] = value`, or the key taken off when `value` (a list or a map) is empty: a room with none of something stores nothing
+const setUnlessEmpty = (room, key, value) => {
+  if (Object.keys(value).length > 0) room[key] = value
+  else delete room[key]
+}
 
 // ---- a room's outline
 
@@ -186,22 +191,17 @@ function relation(a, b) {
   return { overlap, shared, touchAtCorner, gap, shape }
 }
 
-const CANNOT_DRAW = {
-  quad: (room) => `${quoted(room)} is a four-sided room with free corners. Only rectangles and L-shaped rooms can be joined.`,
-  turned: (room) => `${quoted(room)} is turned at an angle. Turn it back to 0 degrees first: only rooms that sit square on the plan can be joined.`,
-}
-
 // can `a` and `b` be made one room? -> { ok: true, plan: { x, y, width, height, shape, notchWidth?, notchHeight? } } or { ok: false, code, reason }
 export function checkJoin(a, b, { unit = 'm' } = {}) {
   const no = (code, reason) => ({ ok: false, code, reason })
   if (!a || !b || a.id === b.id) return no('same', 'Pick a different room to join it with.')
   const locked = [a, b].find((room) => room.locked)
-  if (locked) return no('locked', `${quoted(locked)} is locked. Unlock it first, then join the rooms.`)
+  if (locked) return no('locked', `${quoted(locked.name)} is locked. Unlock it first, then join the rooms.`)
   if (levelOf(a) !== levelOf(b)) return no('floors', 'These two rooms are on different floors, so they cannot be joined.')
   const odd = [a, b].find((room) => room.shape === 'quad' || !(isPlainRect(room) || room.shape === 'L'))
-  if (odd) return no('shape', CANNOT_DRAW.quad(odd))
+  if (odd) return no('shape', `${quoted(odd.name)} is a four-sided room with free corners. Only rectangles and L-shaped rooms can be joined.`)
   const turned = [a, b].find((room) => room.rotation)
-  if (turned) return no('turned', CANNOT_DRAW.turned(turned))
+  if (turned) return no('turned', `${quoted(turned.name)} is turned at an angle. Turn it back to 0 degrees first: only rooms that sit square on the plan can be joined.`)
 
   const { overlap, shared, touchAtCorner, gap, shape } = relation(a, b)
   if (overlap) return no('overlap', 'These two rooms overlap each other. Drag one clear (or use Tidy up rooms) so that they just touch, then join them.')
@@ -242,6 +242,9 @@ export function joinedName(a, b) {
   if (!first || has(second, first)) return second
   return `${first} and ${second}`.slice(0, MAX_NAME_LENGTH)
 }
+
+// the joined room's own box, from the plan checkJoin worked out (to the micrometre, so rooms a hair out still make one clean rectangle)
+const joinedBox = (plan) => ({ x: plan.x, y: plan.y, width: round(plan.width), height: round(plan.height), shape: plan.shape, ...(plan.shape === 'L' ? { notchWidth: round(plan.notchWidth), notchHeight: round(plan.notchHeight) } : {}) })
 
 // every item of `key` ('doors', 'windows', 'pictures') in `room`, carried to the walls of the joined room: [{ item, wall }] for
 // those that stay (their `wall` and `offset` made over for the new wall) and ids of those that go (they were on the wall between)
@@ -287,9 +290,8 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   const b = rooms.find((r) => r.id === otherId)
   const check = checkJoin(a, b, { unit })
   if (!check.ok) return check
-  const { plan } = check
-  const isL = plan.shape === 'L'
-  const joined = { x: plan.x, y: plan.y, width: round(plan.width), height: round(plan.height), shape: plan.shape, ...(isL ? { notchWidth: round(plan.notchWidth), notchHeight: round(plan.notchHeight) } : {}) }
+  const joined = joinedBox(check.plan)
+  const isL = joined.shape === 'L'
   const edges = edgesOf(joined)
   const sourceEdges = [a, b].flatMap((room) => edgesOf(room).map((s) => ({ room, s })))
 
@@ -331,17 +333,16 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   // a wall that holds a door or window is a wall
   OPENING_LISTS.forEach((key) => carried[key].forEach((item) => { walls[item.wall] = true }))
 
-  const moved = (room) => ({ dx: room.x - joined.x, dy: room.y - joined.y })
-  const shiftedFurniture = (room) => (room.furniture ?? []).map((f) => ({ ...f, x: round(f.x + moved(room).dx), y: round(f.y + moved(room).dy) }))
-  const shiftedInterior = (room) =>
-    (room.interiorWalls ?? []).map((w) => {
-      const { dx, dy } = moved(room)
-      return { ...w, x1: round(w.x1 + dx), y1: round(w.y1 + dy), x2: round(w.x2 + dx), y2: round(w.y2 + dy) }
-    })
-  const shiftedStairs = (room) => (room.stairs ?? []).map((s) => ({ ...s, x: round(s.x + moved(room).dx), y: round(s.y + moved(room).dy) }))
-
-  const shiftedColumns = (room) => (room.columns ?? []).map((c) => ({ ...c, x: round(c.x + moved(room).dx), y: round(c.y + moved(room).dy) }))
-  const shiftedBeams = (room) => (room.beams ?? []).map((beam) => ({ ...beam, x1: round(beam.x1 + moved(room).dx), y1: round(beam.y1 + moved(room).dy), x2: round(beam.x2 + moved(room).dx), y2: round(beam.y2 + moved(room).dy) }))
+  // both rooms' items of `key` (with ids of their own), their `xs` and `ys` coordinates moved to where each room stands in the joined one
+  const pooled = (key, xs, ys) =>
+    withDistinctIds(
+      [a, b].flatMap((room) =>
+        (room[key] ?? []).map((item) => ({
+          ...item,
+          ...Object.fromEntries([...xs.map((f) => [f, round(item[f] + (room.x - joined.x))]), ...ys.map((f) => [f, round(item[f] + (room.y - joined.y))])]),
+        }))
+      )
+    )
   const merged = {
     ...a,
     ...joined,
@@ -351,21 +352,16 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     doors: withDistinctIds(carried.doors),
     windows: withDistinctIds(carried.windows),
     pictures: withDistinctIds(carried.pictures),
-    interiorWalls: withDistinctIds([...shiftedInterior(a), ...shiftedInterior(b)]),
-    furniture: withDistinctIds([...shiftedFurniture(a), ...shiftedFurniture(b)]),
+    interiorWalls: pooled('interiorWalls', ['x1', 'x2'], ['y1', 'y2']),
+    furniture: pooled('furniture', ['x'], ['y']),
   }
-  if (a.stairs !== undefined || b.stairs !== undefined) merged.stairs = withDistinctIds([...shiftedStairs(a), ...shiftedStairs(b)])
-  if (Object.keys(wallHeights).length > 0) merged.wallHeights = wallHeights
-  else delete merged.wallHeights
-  if (Object.keys(loadBearing).length > 0) merged.loadBearing = loadBearing
-  else delete merged.loadBearing
-  const columns = withDistinctIds([...shiftedColumns(a), ...shiftedColumns(b)])
-  if (columns.length > 0) merged.columns = columns
-  else delete merged.columns
+  if (a.stairs !== undefined || b.stairs !== undefined) merged.stairs = pooled('stairs', ['x'], ['y'])
+  setUnlessEmpty(merged, 'wallHeights', wallHeights)
+  setUnlessEmpty(merged, 'loadBearing', loadBearing)
+  setUnlessEmpty(merged, 'columns', pooled('columns', ['x'], ['y']))
   // beams go with their rooms too (a joined room holds no more than a room can: the ones over are left out, and the person is told)
-  const allBeams = withDistinctIds([...shiftedBeams(a), ...shiftedBeams(b)])
-  if (allBeams.length > 0) merged.beams = allBeams.slice(0, MAX_BEAMS)
-  else delete merged.beams
+  const allBeams = pooled('beams', ['x1', 'x2'], ['y1', 'y2'])
+  setUnlessEmpty(merged, 'beams', allBeams.slice(0, MAX_BEAMS))
   if (!isL) {
     delete merged.notchWidth
     delete merged.notchHeight
@@ -384,7 +380,7 @@ function loadBearingLostIn(pair, joinedEdges) {
     edgesOf(room).forEach((s) => {
       if (room.loadBearing?.[s.key] !== true || wallsOf(room)[s.key] === false) return
       const covered = joinedEdges.filter((e) => sameLine(s, e)).reduce((total, e) => total + Math.max(0, stretch(s, e)[1] - stretch(s, e)[0]), 0)
-      if (covered < s.hi - s.lo - TOLERANCE) lost.push(`the ${WALL_WORDS[s.key] ?? s.key} wall of ${quoted(room)}`)
+      if (covered < s.hi - s.lo - TOLERANCE) lost.push(`the ${WALL_WORDS[s.key] ?? s.key} wall of ${quoted(room.name)}`)
     })
   )
   return lost
@@ -394,14 +390,12 @@ function loadBearingLostIn(pair, joinedEdges) {
 export function loadBearingLostInJoin(a, b, options) {
   const check = checkJoin(a, b, options)
   if (!check.ok) return []
-  const { plan } = check
-  const joined = { x: plan.x, y: plan.y, width: round(plan.width), height: round(plan.height), shape: plan.shape, ...(plan.shape === 'L' ? { notchWidth: round(plan.notchWidth), notchHeight: round(plan.notchHeight) } : {}) }
-  return loadBearingLostIn([a, b], edgesOf(joined))
+  return loadBearingLostIn([a, b], edgesOf(joinedBox(check.plan)))
 }
 
 // what to tell the person after a join (a short sentence or two)
 export function joinMessage(result) {
-  const parts = [`Joined ${quotedName(result.firstName)} and ${quotedName(result.secondName)} into one room.`]
+  const parts = [`Joined ${quoted(result.firstName)} and ${quoted(result.secondName)} into one room.`]
   const n = result.removedItems
   if (n === 1) parts.push('A doorway, window or picture on the wall between them was taken out.')
   else if (n > 1) parts.push(`${n} doorways, windows or pictures on the wall between them were taken out.`)
@@ -411,8 +405,6 @@ export function joinMessage(result) {
   if (walls.length > 0) parts.push(`Check the ${walls.join(' and ')} ${walls.length === 1 ? 'wall' : 'walls'}: the two rooms did not agree, so ${walls.length === 1 ? 'it is' : 'they are'} on.`)
   return parts.join(' ')
 }
-
-const quotedName = (name) => `"${name}"`
 
 // ---- splitting
 
@@ -520,14 +512,11 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
   const origin = [0, cut]
 
   const make = (side) => {
+    const newWall = side === 0 ? firstCut : secondCut
     const walls = Object.fromEntries(RECT_WALL_KEYS.map((key) => [key, Boolean(wallsOf(room)[key])]))
-    walls[side === 0 ? firstCut : secondCut] = true // (the new wall: each room builds its half)
-    const colours = { ...(room.wallColors ?? {}) }
-    delete colours[side === 0 ? firstCut : secondCut] // (that colour is the other room's wall)
-    const heights = { ...(room.wallHeights ?? {}) }
-    delete heights[side === 0 ? firstCut : secondCut] // (and that height)
-    const marked = { ...(room.loadBearing ?? {}) }
-    delete marked[side === 0 ? firstCut : secondCut] // (and that mark: the new wall is not load-bearing until it is marked)
+    walls[newWall] = true // (the new wall: each room builds its half)
+    // the new wall has no colour, height or mark yet: what the old wall there had is the other room's
+    const without = (map) => Object.fromEntries(Object.entries(map ?? {}).filter(([key]) => key !== newWall))
     const half = {
       ...room,
       id: side === 0 ? room.id : newId(),
@@ -535,7 +524,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       [along]: room[along] + origin[side],
       [extent]: sizes[side],
       walls,
-      wallColors: colours,
+      wallColors: without(room.wallColors),
       doors: [],
       windows: [],
       pictures: [],
@@ -545,10 +534,8 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       beams: [], // (and each beam, cut in two when it crosses the new wall)
       ...(room.stairs !== undefined ? { stairs: [] } : {}),
     }
-    if (Object.keys(heights).length > 0) half.wallHeights = heights
-    else delete half.wallHeights
-    if (Object.keys(marked).length > 0) half.loadBearing = marked
-    else delete half.loadBearing
+    setUnlessEmpty(half, 'wallHeights', without(room.wallHeights))
+    setUnlessEmpty(half, 'loadBearing', without(room.loadBearing))
     return half
   }
   const halves = [make(0), make(1)]
@@ -599,9 +586,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
     const { side } = sideOf([column[along] - reachOf, column[along] + reachOf], cut)
     halves[side].columns.push(holdColumn(halves[side], { ...column, [along]: round(column[along] - origin[side]) }))
   })
-  halves.forEach((half) => {
-    if (half.columns.length === 0) delete half.columns
-  })
+  halves.forEach((half) => setUnlessEmpty(half, 'columns', half.columns))
 
   // beams: one that lies on a side of the new wall goes to that room; one that crosses it is cut in two at the wall, a piece in each room (a piece
   // too short to be a beam is left out). `from` and `to` are the beam's two ends along the wall's own direction, `fromOther` and `toOther` across it.
@@ -623,9 +608,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       if (beamLength(placed) >= MIN_BEAM_LENGTH - 1e-9) halves[half].beams.push(placed)
     })
   })
-  halves.forEach((half) => {
-    if (half.beams.length === 0) delete half.beams
-  })
+  halves.forEach((half) => setUnlessEmpty(half, 'beams', half.beams))
 
   const next = rooms.flatMap((r) => (r.id === room.id ? halves : [r]))
   return { ok: true, rooms: next, first: halves[0], second: halves[1], movedPieces }
@@ -633,9 +616,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
 
 // what to tell the person after a split
 export function splitMessage(result) {
-  const parts = [`Split ${quotedName(result.first.name)} into ${quotedName(result.first.name)} and ${quotedName(result.second.name)}.`]
+  const parts = [`Split ${quoted(result.first.name)} into ${quoted(result.first.name)} and ${quoted(result.second.name)}.`]
   if (result.movedPieces > 0) parts.push(`${plural(result.movedPieces, 'piece of furniture was', 'pieces of furniture were')} on the new wall, so ${result.movedPieces === 1 ? 'it was' : 'they were'} moved into the bigger side.`)
   return parts.join(' ')
 }
-
-export { sizeText }

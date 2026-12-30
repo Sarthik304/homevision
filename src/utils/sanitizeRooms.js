@@ -30,6 +30,11 @@ const numberIn = (value, min, max, fallback) => (isNumber(value) ? Math.min(max,
 const colorOr = (value, fallback) => (typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback)
 const idOr = (value) => (typeof value === 'string' || isNumber(value) ? value : nextId())
 const wallOr = (value, keys) => (keys.includes(value) ? value : 'top')
+// `target[key] = value`, or the field is not there at all when `value` is empty
+const keep = (target, key, value) => {
+  if (value) target[key] = value
+  else delete target[key]
+}
 
 // shared by doors, windows, pictures and furniture-like items that sit along a wall
 function cleanOpening(item, { height = false } = {}) {
@@ -141,29 +146,18 @@ function cleanRoom(room) {
   // a level is a whole number from 0 up; anything else is dropped (the room is then on the ground floor)
   if (!(Number.isInteger(room.level) && room.level >= 0 && room.level < MAX_LEVELS)) delete cleaned.level
   // the names and codes written for the room's colours: only about real colours, and only text of a sensible length
-  if (room.colourNames !== undefined) {
-    const names = cleanColourNames(room.colourNames)
-    if (names) cleaned.colourNames = names
-    else delete cleaned.colourNames
-  }
+  if (room.colourNames !== undefined) keep(cleaned, 'colourNames', cleanColourNames(room.colourNames))
   // wall heights: only for the walls this room has, and only the ones set lower than the usual; the rest is the full height
   if (room.wallHeights !== undefined) {
     const lowered = isObject(room.wallHeights) ? wallKeys.filter((key) => cleanWallHeight(room.wallHeights[key]) !== null) : []
-    if (lowered.length > 0) cleaned.wallHeights = Object.fromEntries(lowered.map((key) => [key, cleanWallHeight(room.wallHeights[key])]))
-    else delete cleaned.wallHeights
+    keep(cleaned, 'wallHeights', lowered.length > 0 && Object.fromEntries(lowered.map((key) => [key, cleanWallHeight(room.wallHeights[key])])))
   }
   // columns: only real ones, inside the room, no more than a sensible number; the field is not there when the room has none
-  const columns = cleanColumns(room.columns, cleaned)
-  if (columns) cleaned.columns = columns
-  else delete cleaned.columns
+  keep(cleaned, 'columns', cleanColumns(room.columns, cleaned))
   // beams: only real ones (both ends numbers, inside the room, long enough, a sane width and depth), none twice, no more than a sensible number
-  const beams = cleanBeams(room.beams, cleaned)
-  if (beams) cleaned.beams = beams
-  else delete cleaned.beams
+  keep(cleaned, 'beams', cleanBeams(room.beams, cleaned))
   // walls marked load-bearing: only this room's own walls (by key), and only `true`
-  const marked = cleanLoadBearing(room.loadBearing, wallKeys)
-  if (marked) cleaned.loadBearing = marked
-  else delete cleaned.loadBearing
+  keep(cleaned, 'loadBearing', cleanLoadBearing(room.loadBearing, wallKeys))
   // wall thicknesses (outside, and shared with a neighbour) are numbers a wall can be built to; anything else is dropped, and the usual one used
   ;['wallThickness', 'innerWallThickness'].forEach((key) => {
     if (room[key] === undefined) return
