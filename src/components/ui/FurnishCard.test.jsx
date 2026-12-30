@@ -4,19 +4,17 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import FurnishCard from './FurnishCard'
 import useHouseStore from '../../store/useHouseStore'
 import useToastStore from '../../store/useToastStore'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 import { getColors } from '../../theme'
 
 const color = getColors(false)
-const initialState = useHouseStore.getState()
 const room = (id = 2) => useHouseStore.getState().rooms.find((r) => r.id === id)
 const show = (id = 2) => render(<FurnishCard room={room(id)} color={color} />)
 const dialog = () => screen.getByRole('dialog')
 
 beforeEach(() => {
   localStorage.clear()
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  useHouseStore.getState().loadRooms(useHouseStore.getState().rooms)
+  resetTwoRoomHouse()
   useToastStore.getState().clear()
 })
 afterEach(cleanup)

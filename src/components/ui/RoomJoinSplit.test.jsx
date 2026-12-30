@@ -4,15 +4,13 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import useToastStore from '../../store/useToastStore'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const toast = () => useToastStore.getState().toast?.message
 
 beforeEach(() => {
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
   useToastStore.getState().clear()
 })
 

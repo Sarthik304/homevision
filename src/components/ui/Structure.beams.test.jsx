@@ -5,18 +5,16 @@ import { RoomStructure } from './Structure'
 import useHouseStore from '../../store/useHouseStore'
 import useColumnStore from '../../store/useColumnStore'
 import { getColors } from '../../theme'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 import { MAX_BEAMS } from '../../utils/structure'
 import { textInputStyle } from './uiStyles'
 
 const color = getColors(false)
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const getRoom = (id) => store().rooms.find((r) => r.id === id)
 
 beforeEach(() => {
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
   useColumnStore.setState({ selectedColumnId: null, selectedBeamId: null })
 })
 afterEach(cleanup)
@@ -26,6 +24,12 @@ describe('beams in the Structure part of the room editor', () => {
   const show = (unit = 'm') => render(<RoomStructure room={getRoom(1)} {...props(unit)} />)
   // (the component reads the room it is given, so it is drawn again with the room as the store has it now)
   const refresh = (view, unit = 'm') => view.rerender(<RoomStructure room={getRoom(1)} {...props(unit)} />)
+  const withOne = (unit = 'm') => {
+    const view = show(unit)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
+    refresh(view, unit)
+    return view
+  }
   const type = (name, value) => {
     const field = screen.getByRole('textbox', { name })
     fireEvent.focus(field)
@@ -41,9 +45,7 @@ describe('beams in the Structure part of the room editor', () => {
   })
 
   it('adds a beam across the room, picks it, and says so', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    withOne()
     expect(getRoom(1).beams).toHaveLength(1)
     expect(useColumnStore.getState().selectedBeamId).toBe(getRoom(1).beams[0].id)
     expect(screen.getByRole('button', { name: /Beam 1, 23 × 30 cm, 12\.0m long, picked/ })).toHaveAttribute('aria-pressed', 'true')
@@ -52,9 +54,7 @@ describe('beams in the Structure part of the room editor', () => {
   })
 
   it('offers the usual sections in the plan unit, the one chosen pressed, and changes the section from a button', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    const view = withOne()
     const sizes = within(screen.getByRole('group', { name: 'Beam 1: usual sizes' }))
     expect(sizes.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['23 × 30 cm', 'true'], ['23 × 45 cm', 'false'], ['30 × 60 cm', 'false']])
     fireEvent.click(sizes.getByRole('button', { name: '23 × 45 cm' }))
@@ -64,25 +64,19 @@ describe('beams in the Structure part of the room editor', () => {
   })
 
   it('writes the sections in inches for a plan shown in feet', () => {
-    const view = show('ft')
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view, 'ft')
+    withOne('ft')
     expect(within(screen.getByRole('group', { name: 'Beam 1: usual sizes' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['9 × 12 in', '9 × 18 in', '12 × 24 in'])
   })
 
   it('sets an exact width and depth', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    withOne()
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Beam 1: exact width in m' }), { target: { value: '0.3' } })
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Beam 1: exact depth in m' }), { target: { value: '0.5' } })
     expect(getRoom(1).beams[0]).toMatchObject({ width: 0.3, depth: 0.5 })
   })
 
   it('types where it starts and where it ends, from the left and top walls, in the plan unit, kept inside the room', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    withOne()
     type('Beam 1: start, distance from the left wall', '2.5')
     expect(getRoom(1).beams[0].x1).toBe(2.5)
     type('Beam 1: start, distance from the top wall', '3')
@@ -92,17 +86,13 @@ describe('beams in the Structure part of the room editor', () => {
   })
 
   it('types the place in feet for a plan shown in feet', () => {
-    const view = show('ft')
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view, 'ft')
+    withOne('ft')
     type('Beam 1: start, distance from the left wall', '10')
     expect(getRoom(1).beams[0].x1).toBeCloseTo(3.048, 6)
   })
 
   it('says why, and leaves the beam as it was, when an end is put where it would leave the beam too short', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    const view = withOne()
     const before = getRoom(1).beams[0]
     type('Beam 1: end, distance from the left wall', '0.1')
     refresh(view)
@@ -111,9 +101,7 @@ describe('beams in the Structure part of the room editor', () => {
   })
 
   it('copies a beam and deletes one, saying what it did, and lets go of the pick', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a beam' }))
-    refresh(view)
+    const view = withOne()
     fireEvent.click(screen.getByRole('button', { name: 'Copy Beam 1' }))
     refresh(view)
     expect(getRoom(1).beams).toHaveLength(2)

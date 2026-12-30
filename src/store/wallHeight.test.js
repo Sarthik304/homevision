@@ -1,23 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import useHouseStore from './useHouseStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { describe, expect, it } from 'vitest'
+import { setUpTwoRoomHouse } from '../test/houseHarness'
 import { WALL_HEIGHT } from '../constants/levels'
 import { boundaryHeight, interiorHeight } from '../utils/wallHeight'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { fromStoredPlan, toStoredPlan } from '../utils/storedPlan'
 
-const initialState = useHouseStore.getState()
-const store = () => useHouseStore.getState()
-const getRoom = (id) => store().rooms.find((r) => r.id === id)
-
-beforeEach(() => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime())
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms) // opening a design starts with an empty history
-})
-
-afterEach(() => vi.useRealTimers())
+const { store, getRoom } = setUpTwoRoomHouse()
 
 describe('setWallHeight', () => {
   it('lowers one wall of a room and leaves the rest', () => {

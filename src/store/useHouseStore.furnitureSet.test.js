@@ -1,27 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import useHouseStore from './useHouseStore'
+import { describe, expect, it } from 'vitest'
 import useToastStore from './useToastStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { setUpTwoRoomHouse } from '../test/houseHarness'
 import { autoFurnish } from '../utils/autoFurnish'
 import { addedText, setPieces } from '../utils/furnitureSet'
 
-const initialState = useHouseStore.getState()
-const store = () => useHouseStore.getState()
-const getRoom = (id) => store().rooms.find((r) => r.id === id)
-
-let now
-const later = (ms = 1000) => vi.setSystemTime((now += ms))
-
-beforeEach(() => {
-  vi.useFakeTimers()
-  now = new Date('2026-01-01T00:00:00Z').getTime()
-  vi.setSystemTime(now)
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms) // opening a design starts with an empty history
-  useToastStore.getState().clear()
-})
-
-afterEach(() => vi.useRealTimers())
+const { store, getRoom, later } = setUpTwoRoomHouse(() => useToastStore.getState().clear())
 
 const bedroomSet = () => autoFurnish(getRoom(2)).pieces
 

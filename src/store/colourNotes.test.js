@@ -1,19 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import useHouseStore from './useHouseStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { describe, expect, it } from 'vitest'
+import { setUpTwoRoomHouse } from '../test/houseHarness'
 
-const initialState = useHouseStore.getState()
-const store = () => useHouseStore.getState()
-const getRoom = (id) => store().rooms.find((r) => r.id === id)
-
-beforeEach(() => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime())
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms) // opening a design starts with an empty history
-})
-
-afterEach(() => vi.useRealTimers())
+const { store, getRoom } = setUpTwoRoomHouse()
 
 describe('names and codes for colours', () => {
   it('writes a name and code next to a colour of the room, without touching the colour', () => {

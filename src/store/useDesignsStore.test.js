@@ -1,29 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useHouseStore from './useHouseStore'
-
-// postgrest-js's query builder is chainable AND awaitable at any point in the chain — this fake
-// mimics that by returning itself from every builder method and resolving `result` on `then`.
-function chainable(result) {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    order: () => chain,
-    insert: () => chain,
-    update: () => chain,
-    delete: () => chain,
-    single: () => chain,
-    then: (resolve) => Promise.resolve(result).then(resolve),
-  }
-  return chain
-}
-
-// the same, remembering what it was asked to select and to write
-function recording(result, log) {
-  const chain = chainable(result)
-  chain.select = (columns) => (log.selects.push(columns), chain)
-  chain.update = (values) => (log.updates.push(values), chain)
-  return chain
-}
+import { query } from '../test/fakeQuery'
 
 const mockFrom = vi.fn()
 const mockRpc = vi.fn()
@@ -63,7 +40,7 @@ beforeEach(() => {
 describe('fetchDesigns', () => {
   it('populates designs on success', async () => {
     const rows = [{ id: 'd1', name: 'First', updated_at: '2026-01-01' }]
-    mockFrom.mockReturnValue(chainable({ data: rows, error: null }))
+    mockFrom.mockReturnValue(query({ data: rows, error: null }))
 
     await useDesignsStore.getState().fetchDesigns(USER_ID)
 
@@ -74,7 +51,7 @@ describe('fetchDesigns', () => {
   it('asks for the link controls too, and keeps them', async () => {
     const rows = [{ id: 'd1', name: 'First', updated_at: '2026-01-01', is_public: true, share_expires_at: null, share_open_count: 3, share_last_opened_at: '2026-01-02' }]
     const log = { selects: [], updates: [] }
-    mockFrom.mockReturnValue(recording({ data: rows, error: null }, log))
+    mockFrom.mockReturnValue(query({ data: rows, error: null }, log))
     await useDesignsStore.getState().fetchDesigns(USER_ID)
     expect(log.selects[0]).toContain('share_expires_at')
     expect(useDesignsStore.getState().designs[0].share_open_count).toBe(3)
@@ -84,8 +61,8 @@ describe('fetchDesigns', () => {
     const log = { selects: [], updates: [] }
     const rows = [{ id: 'd1', name: 'First', updated_at: '2026-01-01', is_public: true }]
     mockFrom
-      .mockReturnValueOnce(recording({ data: null, error: { code: '42703', message: 'column designs.share_expires_at does not exist' } }, log))
-      .mockReturnValueOnce(recording({ data: rows, error: null }, log))
+      .mockReturnValueOnce(query({ data: null, error: { code: '42703', message: 'column designs.share_expires_at does not exist' } }, log))
+      .mockReturnValueOnce(query({ data: rows, error: null }, log))
     await useDesignsStore.getState().fetchDesigns(USER_ID)
     expect(log.selects).toHaveLength(2)
     expect(log.selects[1]).not.toContain('share_expires_at')
@@ -94,7 +71,7 @@ describe('fetchDesigns', () => {
   })
 
   it('clears designs and records the error on failure', async () => {
-    mockFrom.mockReturnValue(chainable({ data: null, error: { message: 'network down' } }))
+    mockFrom.mockReturnValue(query({ data: null, error: { message: 'network down' } }))
 
     await useDesignsStore.getState().fetchDesigns(USER_ID)
 
@@ -106,8 +83,8 @@ describe('fetchDesigns', () => {
 describe('saveDesign', () => {
   it('inserts a new design when none is active, then adopts its id', async () => {
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Mine' }, error: null })) // insert
-      .mockReturnValueOnce(chainable({ data: [], error: null })) // the fetchDesigns refresh after
+      .mockReturnValueOnce(query({ data: { id: 'new-id', name: 'Mine' }, error: null })) // insert
+      .mockReturnValueOnce(query({ data: [], error: null })) // the fetchDesigns refresh after
 
     const ok = await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
 
@@ -119,8 +96,8 @@ describe('saveDesign', () => {
   it('updates the active design instead of inserting a new one', async () => {
     useDesignsStore.setState({ activeDesignId: 'existing-id' })
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'existing-id', name: 'Renamed' }, error: null })) // update
-      .mockReturnValueOnce(chainable({ data: [], error: null })) // refresh
+      .mockReturnValueOnce(query({ data: { id: 'existing-id', name: 'Renamed' }, error: null })) // update
+      .mockReturnValueOnce(query({ data: [], error: null })) // refresh
 
     await useDesignsStore.getState().saveDesign(USER_ID, 'Renamed')
 
@@ -133,9 +110,9 @@ describe('saveAsCopy', () => {
   it('inserts a new design even while one is open, and the editor moves to the copy', async () => {
     useDesignsStore.setState({ activeDesignId: 'original', activeDesignName: 'Plan A' })
     const log = { selects: [], updates: [], inserts: [] }
-    const insertChain = recording({ data: { id: 'copy-id', name: 'Plan A copy' }, error: null }, log)
+    const insertChain = query({ data: { id: 'copy-id', name: 'Plan A copy' }, error: null }, log)
     insertChain.insert = (values) => (log.inserts.push(values), insertChain)
-    mockFrom.mockReturnValueOnce(insertChain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    mockFrom.mockReturnValueOnce(insertChain).mockReturnValueOnce(query({ data: [], error: null }))
 
     const ok = await useDesignsStore.getState().saveAsCopy(USER_ID, 'Plan A copy')
 
@@ -149,7 +126,7 @@ describe('saveAsCopy', () => {
 
   it('leaves the open design open when the copy could not be saved', async () => {
     useDesignsStore.setState({ activeDesignId: 'original', activeDesignName: 'Plan A' })
-    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'storage is full' } }))
+    mockFrom.mockReturnValueOnce(query({ data: null, error: { message: 'storage is full' } }))
     const ok = await useDesignsStore.getState().saveAsCopy(USER_ID, 'Plan A copy')
     expect(ok).toBe(false)
     expect(useDesignsStore.getState().activeDesignId).toBe('original')
@@ -163,10 +140,10 @@ describe('copyDesign', () => {
   it('writes the saved design\'s rooms under the new name, refreshes the list and leaves the editor alone', async () => {
     useDesignsStore.setState({ activeDesignId: 'open-one', activeDesignName: 'Open one' })
     const log = { selects: [], updates: [], inserts: [] }
-    const read = recording({ data: { rooms: sourceRooms }, error: null }, log)
-    const write = recording({ data: { id: 'copy-id', name: 'Plan B copy' }, error: null }, log)
+    const read = query({ data: { rooms: sourceRooms }, error: null }, log)
+    const write = query({ data: { id: 'copy-id', name: 'Plan B copy' }, error: null }, log)
     write.insert = (values) => (log.inserts.push(values), write)
-    mockFrom.mockReturnValueOnce(read).mockReturnValueOnce(write).mockReturnValueOnce(chainable({ data: [], error: null }))
+    mockFrom.mockReturnValueOnce(read).mockReturnValueOnce(write).mockReturnValueOnce(query({ data: [], error: null }))
 
     const id = await useDesignsStore.getState().copyDesign(USER_ID, 'plan-b', 'Plan B copy')
 
@@ -177,13 +154,13 @@ describe('copyDesign', () => {
   })
 
   it('reports why, and returns null, when the design cannot be read', async () => {
-    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'not found' } }))
+    mockFrom.mockReturnValueOnce(query({ data: null, error: { message: 'not found' } }))
     expect(await useDesignsStore.getState().copyDesign(USER_ID, 'gone', 'X copy')).toBeNull()
     expect(useDesignsStore.getState().designsError).toBe('not found')
   })
 
   it('reports why, and returns null, when the copy cannot be written', async () => {
-    mockFrom.mockReturnValueOnce(chainable({ data: { rooms: sourceRooms }, error: null })).mockReturnValueOnce(chainable({ data: null, error: { message: 'storage is full' } }))
+    mockFrom.mockReturnValueOnce(query({ data: { rooms: sourceRooms }, error: null })).mockReturnValueOnce(query({ data: null, error: { message: 'storage is full' } }))
     expect(await useDesignsStore.getState().copyDesign(USER_ID, 'plan-b', 'X copy')).toBeNull()
     expect(useDesignsStore.getState().designsError).toBe('storage is full')
   })
@@ -192,8 +169,8 @@ describe('copyDesign', () => {
 describe('what the header\'s Save button shows', () => {
   it('remembers when, and what, was saved, so a later edit can be told from it', async () => {
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Mine' }, error: null }))
-      .mockReturnValueOnce(chainable({ data: [], error: null }))
+      .mockReturnValueOnce(query({ data: { id: 'new-id', name: 'Mine' }, error: null }))
+      .mockReturnValueOnce(query({ data: [], error: null }))
     const before = Date.now()
 
     await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
@@ -206,7 +183,7 @@ describe('what the header\'s Save button shows', () => {
 
   it('keeps the reason a save failed, and the earlier save, until one goes through', async () => {
     useDesignsStore.setState({ savedAt: 123, savedRooms: [] })
-    mockFrom.mockReturnValueOnce(chainable({ data: null, error: { message: 'offline' } }))
+    mockFrom.mockReturnValueOnce(query({ data: null, error: { message: 'offline' } }))
 
     const ok = await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
 
@@ -214,25 +191,25 @@ describe('what the header\'s Save button shows', () => {
     expect(useDesignsStore.getState()).toMatchObject({ saveError: 'offline', savedAt: 123, savingDesign: false })
 
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Mine' }, error: null }))
-      .mockReturnValueOnce(chainable({ data: [], error: null }))
+      .mockReturnValueOnce(query({ data: { id: 'new-id', name: 'Mine' }, error: null }))
+      .mockReturnValueOnce(query({ data: [], error: null }))
     await useDesignsStore.getState().saveDesign(USER_ID, 'Mine')
     expect(useDesignsStore.getState().saveError).toBeNull()
   })
 
   it('saveCurrentDesign keeps the open design\'s name, and names a new one', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'new-id', name: 'Untitled design' }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'new-id', name: 'Untitled design' }, error: null }))
     await useDesignsStore.getState().saveCurrentDesign(USER_ID)
     expect(useDesignsStore.getState().activeDesignName).toBe('Untitled design')
 
     useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'My flat' })
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'My flat' }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'My flat' }, error: null }))
     await useDesignsStore.getState().saveCurrentDesign(USER_ID)
     expect(useDesignsStore.getState().activeDesignName).toBe('My flat')
   })
 
   it('a design just opened counts as saved, and starting a new one does not', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useDesignsStore.getState().savedRooms).toBe(useHouseStore.getState().rooms)
 
@@ -244,7 +221,7 @@ describe('what the header\'s Save button shows', () => {
 describe('loadDesign', () => {
   it('replaces the house rooms and marks the design active', async () => {
     const rooms = [validRoom(42, 'Loaded')]
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms }, error: null }))
 
     const ok = await useDesignsStore.getState().loadDesign('d1')
 
@@ -255,7 +232,7 @@ describe('loadDesign', () => {
 
   it('reports failure and leaves the house untouched on error', async () => {
     const before = useHouseStore.getState().rooms
-    mockFrom.mockReturnValue(chainable({ data: null, error: { message: 'not found' } }))
+    mockFrom.mockReturnValue(query({ data: null, error: { message: 'not found' } }))
 
     const ok = await useDesignsStore.getState().loadDesign('missing')
 
@@ -268,7 +245,7 @@ describe('loadDesign', () => {
 describe('loadDesign with damaged data', () => {
   it('refuses a design whose rooms are not a list and leaves the house untouched', async () => {
     const before = useHouseStore.getState().rooms
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Broken', rooms: { oops: true } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Broken', rooms: { oops: true } }, error: null }))
 
     const ok = await useDesignsStore.getState().loadDesign('d1')
 
@@ -278,7 +255,7 @@ describe('loadDesign with damaged data', () => {
   })
 
   it('repairs a room that is missing its lists instead of crashing later', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Old', rooms: [{ id: 1, name: 'Bare', x: 0, y: 0, width: 4, height: 4 }] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Old', rooms: [{ id: 1, name: 'Bare', x: 0, y: 0, width: 4, height: 4 }] }, error: null }))
 
     await useDesignsStore.getState().loadDesign('d1')
 
@@ -289,8 +266,8 @@ describe('loadDesign with damaged data', () => {
 describe('setDesignPublic', () => {
   it('flips the flag and refreshes the list on success', async () => {
     mockFrom
-      .mockReturnValueOnce(chainable({ error: null })) // update
-      .mockReturnValueOnce(chainable({ data: [{ id: 'd1', name: 'A', updated_at: '', is_public: true }], error: null })) // refresh
+      .mockReturnValueOnce(query({ error: null })) // update
+      .mockReturnValueOnce(query({ data: [{ id: 'd1', name: 'A', updated_at: '', is_public: true }], error: null })) // refresh
 
     const ok = await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
 
@@ -303,7 +280,7 @@ describe('setDesignPublic', () => {
 
   it('records the error on failure without touching the list', async () => {
     useDesignsStore.setState({ designs: [{ id: 'd1', name: 'A', updated_at: '', is_public: false }] })
-    mockFrom.mockReturnValue(chainable({ error: { message: 'nope' } }))
+    mockFrom.mockReturnValue(query({ error: { message: 'nope' } }))
 
     const ok = await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
 
@@ -319,7 +296,7 @@ describe('the link of a shared design', () => {
   it('turning sharing on starts a fresh link: an old end date is cleared', async () => {
     const log = { selects: [], updates: [] }
     useDesignsStore.setState({ designs: [sharedRow()] })
-    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    mockFrom.mockReturnValue(query({ data: [], error: null }, log))
     await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
     expect(log.updates[0]).toEqual({ is_public: true, share_expires_at: null })
   })
@@ -327,7 +304,7 @@ describe('the link of a shared design', () => {
   it('turning sharing on sends only the flag to a database without link controls (it would refuse the column)', async () => {
     const log = { selects: [], updates: [] }
     useDesignsStore.setState({ designs: [{ id: 'd1', name: 'A', updated_at: '', is_public: false }] })
-    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    mockFrom.mockReturnValue(query({ data: [], error: null }, log))
     await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', true)
     expect(log.updates[0]).toEqual({ is_public: true })
   })
@@ -335,14 +312,14 @@ describe('the link of a shared design', () => {
   it('turning sharing off sends only the flag', async () => {
     const log = { selects: [], updates: [] }
     useDesignsStore.setState({ designs: [sharedRow({ is_public: true })] })
-    mockFrom.mockReturnValue(recording({ data: [], error: null }, log))
+    mockFrom.mockReturnValue(query({ data: [], error: null }, log))
     await useDesignsStore.getState().setDesignPublic(USER_ID, 'd1', false)
     expect(log.updates[0]).toEqual({ is_public: false })
   })
 
   it('sets when the link stops working, and refreshes the list', async () => {
     const log = { selects: [], updates: [] }
-    mockFrom.mockReturnValue(recording({ data: [sharedRow({ is_public: true, share_expires_at: '2027-01-08T00:00:00Z' })], error: null }, log))
+    mockFrom.mockReturnValue(query({ data: [sharedRow({ is_public: true, share_expires_at: '2027-01-08T00:00:00Z' })], error: null }, log))
     const ok = await useDesignsStore.getState().setShareExpiry(USER_ID, 'd1', '2027-01-08T00:00:00Z')
     expect(ok).toBe(true)
     expect(log.updates[0]).toEqual({ share_expires_at: '2027-01-08T00:00:00Z' })
@@ -350,7 +327,7 @@ describe('the link of a shared design', () => {
   })
 
   it('says to run the latest setup when the database has no such column, instead of a raw error', async () => {
-    mockFrom.mockReturnValue(chainable({ error: { code: 'PGRST204', message: "Could not find the 'share_expires_at' column of 'designs' in the schema cache" } }))
+    mockFrom.mockReturnValue(query({ error: { code: 'PGRST204', message: "Could not find the 'share_expires_at' column of 'designs' in the schema cache" } }))
     const ok = await useDesignsStore.getState().setShareExpiry(USER_ID, 'd1', null)
     expect(ok).toBe(false)
     expect(useDesignsStore.getState().designsError).toMatch(/supabase\/schema\.sql/)
@@ -358,7 +335,7 @@ describe('the link of a shared design', () => {
   })
 
   it('tells someone with an expired link that it may have expired', async () => {
-    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
+    mockRpc.mockReturnValue(query({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
     await useDesignsStore.getState().loadPublicDesign('gone')
     expect(useDesignsStore.getState().sharedDesignError).toMatch(/expired/)
   })
@@ -367,7 +344,7 @@ describe('the link of a shared design', () => {
 describe('loadPublicDesign', () => {
   it('loads the shared rooms, marks sharedDesign, and does not claim ownership', async () => {
     const rooms = [validRoom(7, "Someone else's room")]
-    mockRpc.mockReturnValue(chainable({ data: { id: 'shared-1', name: "Jane's Apartment", rooms }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 'shared-1', name: "Jane's Apartment", rooms }, error: null }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('shared-1')
 
@@ -381,7 +358,7 @@ describe('loadPublicDesign', () => {
 
   it('surfaces a friendly error and leaves the house untouched when the design is missing/private', async () => {
     const before = useHouseStore.getState().rooms
-    mockRpc.mockReturnValue(chainable({ data: null, error: { message: 'no rows' } }))
+    mockRpc.mockReturnValue(query({ data: null, error: { message: 'no rows' } }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('missing')
 
@@ -394,8 +371,8 @@ describe('loadPublicDesign', () => {
 
 describe('loadPublicDesign on a database without get_public_design', () => {
   it('falls back to reading the design from the table', async () => {
-    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST202', message: 'function not found' } }))
-    mockFrom.mockReturnValue(chainable({ data: { id: 'shared-1', name: 'Old setup', rooms: [validRoom(3, 'Hall')] }, error: null }))
+    mockRpc.mockReturnValue(query({ data: null, error: { code: 'PGRST202', message: 'function not found' } }))
+    mockFrom.mockReturnValue(query({ data: { id: 'shared-1', name: 'Old setup', rooms: [validRoom(3, 'Hall')] }, error: null }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('shared-1')
 
@@ -404,7 +381,7 @@ describe('loadPublicDesign on a database without get_public_design', () => {
   })
 
   it('does not fall back when the function exists but the design is unavailable', async () => {
-    mockRpc.mockReturnValue(chainable({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
+    mockRpc.mockReturnValue(query({ data: null, error: { code: 'PGRST116', message: 'no rows' } }))
 
     const ok = await useDesignsStore.getState().loadPublicDesign('private-1')
 
@@ -413,7 +390,7 @@ describe('loadPublicDesign on a database without get_public_design', () => {
   })
 
   it('refuses a shared design whose data is damaged', async () => {
-    mockRpc.mockReturnValue(chainable({ data: { id: 's', name: 'Broken', rooms: 'nope' }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 's', name: 'Broken', rooms: 'nope' }, error: null }))
 
     expect(await useDesignsStore.getState().loadPublicDesign('s')).toBe(false)
     expect(useDesignsStore.getState().sharedDesign).toBeNull()
@@ -437,8 +414,8 @@ describe('openPlanFile', () => {
   it('a later Save keeps the file\'s name', async () => {
     useDesignsStore.getState().openPlanFile({ name: 'From a file', rooms: [validRoom(1, 'Hall')] })
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'From a file' }, error: null }))
-      .mockReturnValueOnce(chainable({ data: [], error: null }))
+      .mockReturnValueOnce(query({ data: { id: 'new-id', name: 'From a file' }, error: null }))
+      .mockReturnValueOnce(query({ data: [], error: null }))
     await useDesignsStore.getState().saveCurrentDesign(USER_ID)
     expect(useDesignsStore.getState().activeDesignName).toBe('From a file')
     expect(useDesignsStore.getState().activeDesignId).toBe('new-id')
@@ -482,8 +459,8 @@ describe('saveDesign clearing sharedDesign', () => {
   it('clears sharedDesign once a viewed shared design is saved as the user\'s own copy', async () => {
     useDesignsStore.setState({ sharedDesign: { id: 'shared-1', name: 'Original' } })
     mockFrom
-      .mockReturnValueOnce(chainable({ data: { id: 'new-id', name: 'Original' }, error: null })) // insert
-      .mockReturnValueOnce(chainable({ data: [], error: null })) // refresh
+      .mockReturnValueOnce(query({ data: { id: 'new-id', name: 'Original' }, error: null })) // insert
+      .mockReturnValueOnce(query({ data: [], error: null })) // refresh
 
     await useDesignsStore.getState().saveDesign(USER_ID, 'Original')
 
@@ -496,8 +473,8 @@ describe('deleteDesign', () => {
   it('clears activeDesignId when the deleted design was the active one', async () => {
     useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Active' })
     mockFrom
-      .mockReturnValueOnce(chainable({ error: null })) // delete
-      .mockReturnValueOnce(chainable({ data: [], error: null })) // refresh
+      .mockReturnValueOnce(query({ error: null })) // delete
+      .mockReturnValueOnce(query({ data: [], error: null })) // refresh
 
     await useDesignsStore.getState().deleteDesign(USER_ID, 'd1')
 
@@ -507,8 +484,8 @@ describe('deleteDesign', () => {
   it('leaves activeDesignId alone when a different design is deleted', async () => {
     useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'Active' })
     mockFrom
-      .mockReturnValueOnce(chainable({ error: null }))
-      .mockReturnValueOnce(chainable({ data: [], error: null }))
+      .mockReturnValueOnce(query({ error: null }))
+      .mockReturnValueOnce(query({ data: [], error: null }))
 
     await useDesignsStore.getState().deleteDesign(USER_ID, 'd2')
 
@@ -526,7 +503,7 @@ describe('deleteAllDesigns', () => {
       activeDesignId: 'd1',
       activeDesignName: 'A',
     })
-    mockFrom.mockReturnValue(chainable({ error: null }))
+    mockFrom.mockReturnValue(query({ error: null }))
 
     const ok = await useDesignsStore.getState().deleteAllDesigns(USER_ID)
 
@@ -538,7 +515,7 @@ describe('deleteAllDesigns', () => {
   })
 
   it('scopes the bulk delete to this user, not the whole table', async () => {
-    mockFrom.mockReturnValue(chainable({ error: null }))
+    mockFrom.mockReturnValue(query({ error: null }))
 
     await useDesignsStore.getState().deleteAllDesigns(USER_ID)
 
@@ -547,7 +524,7 @@ describe('deleteAllDesigns', () => {
 
   it('leaves the list untouched and records the error on failure', async () => {
     useDesignsStore.setState({ designs: [{ id: 'd1', name: 'A', updated_at: '' }] })
-    mockFrom.mockReturnValue(chainable({ error: { message: 'delete failed' } }))
+    mockFrom.mockReturnValue(query({ error: { message: 'delete failed' } }))
 
     const ok = await useDesignsStore.getState().deleteAllDesigns(USER_ID)
 
@@ -605,10 +582,10 @@ describe('north in a saved design', () => {
   // what a save wrote to the "rooms" column
   const written = () => {
     const log = { inserts: [], updates: [] }
-    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    const chain = query({ data: { id: 'd1', name: 'Mine' }, error: null })
     chain.insert = (values) => (log.inserts.push(values), chain)
     chain.update = (values) => (log.updates.push(values), chain)
-    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(query({ data: [], error: null }))
     return log
   }
 
@@ -634,7 +611,7 @@ describe('north in a saved design', () => {
 
   it('opens a design with the north it was saved with, and counts it as saved', async () => {
     const rooms = [validRoom(42, 'Loaded')]
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, north: 270 } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms, north: 270 } }, error: null }))
     expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
     expect(useHouseStore.getState().rooms.map((r) => r.name)).toEqual(['Loaded'])
     expect(useHouseStore.getState().north).toBe(270)
@@ -643,19 +620,19 @@ describe('north in a saved design', () => {
 
   it('opens an older design, saved as a plain list, with north not set', async () => {
     useHouseStore.getState().setNorth(90)
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().north).toBeNull()
   })
 
   it('shows north on a design opened from its share link', async () => {
-    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], north: 180 } }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], north: 180 } }, error: null }))
     expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
     expect(useHouseStore.getState().north).toBe(180)
   })
 
   it('refuses a design whose rooms and north are wrapped but the rooms are not a list', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: 'x', north: 10 } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: 'x', north: 10 } }, error: null }))
     expect(await useDesignsStore.getState().loadDesign('d1')).toBe(false)
   })
 
@@ -674,10 +651,10 @@ describe('the 3D cut height in a saved design', () => {
   // what a save wrote to the "rooms" column
   const written = () => {
     const log = { inserts: [], updates: [] }
-    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    const chain = query({ data: { id: 'd1', name: 'Mine' }, error: null })
     chain.insert = (values) => (log.inserts.push(values), chain)
     chain.update = (values) => (log.updates.push(values), chain)
-    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(query({ data: [], error: null }))
     return log
   }
 
@@ -704,7 +681,7 @@ describe('the 3D cut height in a saved design', () => {
 
   it('opens a design with the cut height it was saved with, and counts it as saved', async () => {
     const rooms = [validRoom(42, 'Loaded')]
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, cutHeight: 0.9 } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms, cutHeight: 0.9 } }, error: null }))
     expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
     expect(useHouseStore.getState().cutHeight).toBe(0.9)
     expect(useDesignsStore.getState().savedCutHeight).toBe(0.9)
@@ -713,25 +690,25 @@ describe('the 3D cut height in a saved design', () => {
 
   it('opens an older design, saved as a plain list, or one with north only, with full walls', async () => {
     useHouseStore.getState().setCutHeight(1)
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().cutHeight).toBeNull()
 
     useHouseStore.getState().setCutHeight(1)
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().cutHeight).toBeNull()
     expect(useDesignsStore.getState().savedCutHeight).toBeNull()
   })
 
   it('treats a cut height that makes no sense as full walls', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], cutHeight: 'low' } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], cutHeight: 'low' } }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().cutHeight).toBeNull()
   })
 
   it('shows the cut height on a design opened from its share link', async () => {
-    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], cutHeight: 1.5 } }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], cutHeight: 1.5 } }, error: null }))
     expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
     expect(useHouseStore.getState().cutHeight).toBe(1.5)
   })
@@ -754,24 +731,24 @@ describe('the 3D cut height in a saved design', () => {
 
   it('opens a design with the plot it was saved with, and one saved without a plot with no plot', async () => {
     const plot = { x: -1, y: -1, width: 9, height: 12 }
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], plot } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], plot } }, error: null }))
     expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
     expect(useHouseStore.getState().plot).toEqual(plot)
     expect(useDesignsStore.getState().savedPlot).toBe(useHouseStore.getState().plot)
 
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd2', name: 'Older', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd2', name: 'Older', rooms: [validRoom(42, 'Loaded')] }, error: null }))
     await useDesignsStore.getState().loadDesign('d2')
     expect(useHouseStore.getState().plot).toBeNull()
     expect(useDesignsStore.getState().savedPlot).toBeNull()
 
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd3', name: 'Odd', rooms: { rooms: [validRoom(42, 'Loaded')], plot: 'big' } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd3', name: 'Odd', rooms: { rooms: [validRoom(42, 'Loaded')], plot: 'big' } }, error: null }))
     await useDesignsStore.getState().loadDesign('d3')
     expect(useHouseStore.getState().plot).toBeNull()
   })
 
   it('shows the plot of a design opened from its share link, a plan file and a plan link', async () => {
     const plot = { x: 0, y: 0, width: 6.096, height: 9.144 }
-    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], plot } }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], plot } }, error: null }))
     expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
     expect(useHouseStore.getState().plot).toEqual(plot)
     useDesignsStore.getState().openPlanFile({ name: 'Old file', rooms: [validRoom(1, 'Hall')] })
@@ -800,10 +777,10 @@ describe('the brief for the architect in a saved design', () => {
   // what a save wrote to the "rooms" column
   const written = () => {
     const log = { inserts: [], updates: [] }
-    const chain = chainable({ data: { id: 'd1', name: 'Mine' }, error: null })
+    const chain = query({ data: { id: 'd1', name: 'Mine' }, error: null })
     chain.insert = (values) => (log.inserts.push(values), chain)
     chain.update = (values) => (log.updates.push(values), chain)
-    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(chainable({ data: [], error: null }))
+    mockFrom.mockReturnValueOnce(chain).mockReturnValueOnce(query({ data: [], error: null }))
     return log
   }
 
@@ -831,7 +808,7 @@ describe('the brief for the architect in a saved design', () => {
 
   it('opens a design with the brief it was saved with, and counts it as saved', async () => {
     const rooms = [validRoom(42, 'Loaded')]
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms, brief: BRIEF } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms, brief: BRIEF } }, error: null }))
     expect(await useDesignsStore.getState().loadDesign('d1')).toBe(true)
     expect(useHouseStore.getState().brief).toEqual(BRIEF)
     expect(useDesignsStore.getState().savedBrief).toBe(useHouseStore.getState().brief)
@@ -840,29 +817,29 @@ describe('the brief for the architect in a saved design', () => {
 
   it('opens an older design, saved as a plain list, or one without a brief, with no brief', async () => {
     useHouseStore.getState().setBrief(BRIEF)
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: [validRoom(42, 'Loaded')] }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().brief).toBeNull()
 
     useHouseStore.getState().setBrief(BRIEF)
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], north: 90 } }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().brief).toBeNull()
     expect(useDesignsStore.getState().savedBrief).toBeNull()
   })
 
   it('cleans a brief that is damaged or doctored, as plain text with nothing in it that could run', async () => {
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: { mustHave: '<img src=x onerror=alert(1)>\u0000\u202E', adults: 'lots', other: 'x' } } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: { mustHave: '<img src=x onerror=alert(1)>\u0000\u202E', adults: 'lots', other: 'x' } } }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().brief).toEqual({ mustHave: '<img src=x onerror=alert(1)>' }) // (kept as the words it is; it is escaped wherever it is shown)
 
-    mockFrom.mockReturnValue(chainable({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: 'a brief' } }, error: null }))
+    mockFrom.mockReturnValue(query({ data: { id: 'd1', name: 'Saved', rooms: { rooms: [validRoom(42, 'Loaded')], brief: 'a brief' } }, error: null }))
     await useDesignsStore.getState().loadDesign('d1')
     expect(useHouseStore.getState().brief).toBeNull()
   })
 
   it('shows the brief on a design opened from its share link', async () => {
-    mockRpc.mockReturnValue(chainable({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], brief: BRIEF } }, error: null }))
+    mockRpc.mockReturnValue(query({ data: { id: 's1', name: 'Theirs', rooms: { rooms: [validRoom(7, 'Room')], brief: BRIEF } }, error: null }))
     expect(await useDesignsStore.getState().loadPublicDesign('s1')).toBe(true)
     expect(useHouseStore.getState().brief).toEqual(BRIEF)
   })

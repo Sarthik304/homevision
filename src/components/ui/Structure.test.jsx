@@ -5,17 +5,15 @@ import { LoadBearingToggle, RoomLoadBearing, RoomStructure } from './Structure'
 import useHouseStore from '../../store/useHouseStore'
 import useColumnStore from '../../store/useColumnStore'
 import { getColors } from '../../theme'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 import { textInputStyle } from './uiStyles'
 
 const color = getColors(false)
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const getRoom = (id) => store().rooms.find((r) => r.id === id)
 
 beforeEach(() => {
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
   useColumnStore.setState({ selectedColumnId: null })
 })
 afterEach(cleanup)
@@ -110,6 +108,12 @@ describe('the Structure part of the room editor', () => {
   }
   // (the component reads the room it is given, so it is drawn again with the room as the store has it now)
   const refresh = (view, unit = 'm') => view.rerender(<RoomStructure room={getRoom(1)} unit={unit} color={color} fieldLabel={{}} inputStyle={textInputStyle(color)} secondaryButton={{}} />)
+  const withOne = (unit = 'm') => {
+    const view = show(1, unit)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
+    refresh(view, unit)
+    return view
+  }
 
   it('says what a column is, and has an Add a column button and no columns yet', () => {
     show()
@@ -120,9 +124,7 @@ describe('the Structure part of the room editor', () => {
   })
 
   it('adds a column at a free spot, picks it, and says so', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view)
+    withOne()
     expect(getRoom(1).columns).toHaveLength(1)
     expect(useColumnStore.getState().selectedColumnId).toBe(getRoom(1).columns[0].id)
     expect(screen.getByRole('button', { name: /Column 1, 30 cm square, picked/ })).toHaveAttribute('aria-pressed', 'true')
@@ -131,9 +133,7 @@ describe('the Structure part of the room editor', () => {
   })
 
   it('offers the usual sizes in the plan unit, the one chosen pressed, and changes the size from a button', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view)
+    const view = withOne()
     const sizes = within(screen.getByRole('group', { name: 'Column 1: usual sizes' }))
     expect(sizes.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['23 cm', 'false'], ['30 cm', 'true'], ['45 cm', 'false']])
     fireEvent.click(sizes.getByRole('button', { name: '45 cm' }))
@@ -143,16 +143,12 @@ describe('the Structure part of the room editor', () => {
   })
 
   it('writes the sizes in inches for a plan shown in feet', () => {
-    const view = show(1, 'ft')
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view, 'ft')
+    withOne('ft')
     expect(within(screen.getByRole('group', { name: 'Column 1: usual sizes' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['9 in', '12 in', '18 in'])
   })
 
   it('sets an exact size, and makes the column round', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view)
+    withOne()
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Column 1: exact size in m' }), { target: { value: '0.4' } })
     expect(getRoom(1).columns[0].size).toBe(0.4)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Column 1: round' }))
@@ -160,9 +156,7 @@ describe('the Structure part of the room editor', () => {
   })
 
   it('types where it stands, from the left and top walls, in the plan unit, kept inside the room', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view)
+    withOne()
     const left = screen.getByRole('textbox', { name: 'Column 1: distance from the left wall' })
     fireEvent.focus(left)
     fireEvent.change(left, { target: { value: '2.5' } })
@@ -176,9 +170,7 @@ describe('the Structure part of the room editor', () => {
   })
 
   it('copies a column and deletes one, saying what it did', () => {
-    const view = show()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a column' }))
-    refresh(view)
+    const view = withOne()
     fireEvent.click(screen.getByRole('button', { name: 'Copy Column 1' }))
     refresh(view)
     expect(getRoom(1).columns).toHaveLength(2)

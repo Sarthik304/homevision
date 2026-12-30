@@ -4,16 +4,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import useColumnStore from '../../store/useColumnStore'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const getRoom = (id) => store().rooms.find((r) => r.id === id)
 
 beforeEach(() => {
   localStorage.clear()
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
   store().selectRoom(1)
   useColumnStore.setState({ selectedColumnId: null })
 })

@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import useHouseStore from './useHouseStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../test/houseHarness'
 import { STAIR_REACH } from '../utils/stairs'
 
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const levelOfRoom = (room) => room.level ?? 0
 const onLevel = (n) => store().rooms.filter((r) => levelOfRoom(r) === n)
 
 beforeEach(() => {
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
 })
 
 describe('addLevel', () => {

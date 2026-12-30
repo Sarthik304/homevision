@@ -1,27 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import useHouseStore from './useHouseStore'
+import { describe, expect, it, vi } from 'vitest'
 import useColumnStore from './useColumnStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { setUpTwoRoomHouse } from '../test/houseHarness'
 import { MAX_BEAMS } from '../utils/structure'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { fromStoredPlan, toStoredPlan } from '../utils/storedPlan'
 import { getDeletionTarget } from '../utils/selectionDeletion'
 import { deleteTarget } from '../utils/deleteSelection'
 
-const initialState = useHouseStore.getState()
-const store = () => useHouseStore.getState()
-const getRoom = (id) => store().rooms.find((r) => r.id === id)
-
-beforeEach(() => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime())
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms) // opening a design starts with an empty history
-  useColumnStore.setState({ selectedColumnId: null, selectedBeamId: null })
-})
-
-afterEach(() => vi.useRealTimers())
+const { store, getRoom } = setUpTwoRoomHouse(() => useColumnStore.setState({ selectedColumnId: null, selectedBeamId: null }))
 
 describe('beams', () => {
   it('adds one across the room the long way and gives back its id', () => {

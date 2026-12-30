@@ -1,24 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import useHouseStore from './useHouseStore'
+import { describe, expect, it, vi } from 'vitest'
 import useColumnStore from './useColumnStore'
-import { twoRoomState } from '../test/fixtureRooms'
+import { setUpTwoRoomHouse } from '../test/houseHarness'
 import { MAX_COLUMNS, isBoundaryLoadBearing } from '../utils/structure'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 import { fromStoredPlan, toStoredPlan } from '../utils/storedPlan'
 
-const initialState = useHouseStore.getState()
-const store = () => useHouseStore.getState()
-const getRoom = (id) => store().rooms.find((r) => r.id === id)
-
-beforeEach(() => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-01-01T00:00:00Z').getTime())
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms) // opening a design starts with an empty history
-  useColumnStore.setState({ selectedColumnId: null })
-})
-
-afterEach(() => vi.useRealTimers())
+const { store, getRoom } = setUpTwoRoomHouse(() => useColumnStore.setState({ selectedColumnId: null }))
 
 describe('marking a wall as load-bearing', () => {
   it('marks one wall of a room, and a wall the two rooms share in both, in one undo step', () => {

@@ -6,16 +6,14 @@ import { FurnitureSizeForm } from './PopupParts'
 import useHouseStore from '../../store/useHouseStore'
 import useGridStore from '../../store/useGridStore'
 import { getColors } from '../../theme'
-import { twoRoomState } from '../../test/fixtureRooms'
+import { resetTwoRoomHouse } from '../../test/houseHarness'
 
 const color = getColors(false)
-const initialState = useHouseStore.getState()
 const store = () => useHouseStore.getState()
 const style = { width: '100%' }
 
 beforeEach(() => {
-  useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
-  store().loadRooms(store().rooms)
+  resetTwoRoomHouse()
   useGridStore.setState({ on: false })
 })
 
