@@ -120,8 +120,8 @@ const LISTED = [
   {
     id: 'stairs',
     title: 'How do I add stairs?',
-    answer: 'Pick a room and open Stairs in the side panel, then press + Add stairs. Choose a shape (straight, L-shaped, U-shaped or a spiral), which way it climbs and how wide it is, and drag it on the plan to where you want it. It stays with its room.',
-    words: ['staircase', 'steps', 'spiral', 'climb', 'upstairs', 'go up', 'landing'],
+    answer: 'Pick a room and open Stairs in the side panel, then press + Add stairs. Choose a shape (straight, L-shaped, U-shaped or a spiral), which way it climbs and how wide it is, and drag it on the plan to where you want it. It stays with its room. For a stair outside the house, pick a side of the room and press + Add stairs outside: it stands against that wall and climbs toward it, so the floor above needs a way in at the top of it: an entrance in that wall, or an open area (terrace) there. Each stair can also be made of wood, concrete, stone or steel, with thin bars, glass, a solid wall or no railing, and solid or open (see-through) steps: you see this in 3D.',
+    words: ['staircase', 'steps', 'spiral', 'climb', 'upstairs', 'go up', 'landing', 'outdoor stairs', 'external stairs', 'railing', 'handrail', 'glass', 'concrete', 'open stairs', 'terrace'],
   },
   {
     id: 'colours',

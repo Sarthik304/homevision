@@ -513,7 +513,7 @@ export default function Sidebar() {
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,
-    duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, updateStairs, removeStairs, tidyUp, toggleWall,
+    duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, addStairsOutside, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
     selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish, applyWallFinish,
@@ -1233,6 +1233,7 @@ export default function Sidebar() {
           <StairsSection
             room={selectedRoom}
             onAdd={() => addStairs(selectedRoom.id)}
+            onAddOutside={(side) => addStairsOutside(selectedRoom.id, side)}
             onUpdate={(stairId, updates) => updateStairs(selectedRoom.id, stairId, updates)}
             onRemove={(stairId) => removeStairs(selectedRoom.id, stairId)}
             hasFloorAbove={selectedRoom && (selectedRoom.level ?? 0) + 1 < levels}

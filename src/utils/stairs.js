@@ -1,4 +1,5 @@
-// Stairs: a flight in a room that climbs to the floor above: { id, x, y, width, length, direction, turn? }. `x`/`y` are the footprint's
+// Stairs: a flight in a room that climbs to the floor above: { id, x, y, width, length, direction, turn?, finish?, rail?, risers? } (the last three
+// are how it looks: see stairStyle.js). `x`/`y` are the footprint's
 // top-left corner in metres from the room's own top-left, `width` is across the flight, `length` along it, and `direction`
 // ('n' | 'e' | 's' | 'w') is the way it RISES. A straight stair's footprint is width x length for n/s and length x width for e/w.
 // With `turn` the stair has two flights and a landing, half the storey's risers in each:
@@ -15,6 +16,7 @@
 // house outside, or in the next room along. Its sizes have limits of their own. Framework-free, for testing.
 import { STOREY_HEIGHT, levelOf, sameLevel } from '../constants/levels'
 import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
+import { cleanStairStyle } from './stairStyle'
 
 export const STAIR_STEPS = 18 // risers per flight: about 18 cm each over a 3.2 m storey
 export const STAIR_RISER = STOREY_HEIGHT / STAIR_STEPS
@@ -195,7 +197,7 @@ export function clampStair(room, stair) {
   }
   if (turn) clamped.turn = turn
   else delete clamped.turn
-  return clamped
+  return cleanStairStyle(clamped) // (its finish, railing and steps: see stairStyle.js; each is only there when it is not the usual)
 }
 
 // the walls a dragged stair settles against, as boxes { x0, y0, x1, y1 } in its room's own frame: its own room's, and those of

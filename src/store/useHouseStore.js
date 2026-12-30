@@ -25,6 +25,7 @@ import { tidyRooms } from '../utils/tidyRooms'
 import { firstFloorWithRooms } from '../utils/planPart'
 import { joinMessage, joinRooms as joinRoomsIn, splitMessage, splitRoom as splitRoomIn } from '../utils/roomSplitMerge'
 import { clampStair, newStair } from '../utils/stairs'
+import { SIDE_WORDS, newOutsideStair } from '../utils/stairsOutside'
 import { findFreeSpot, newRoomSize } from '../utils/roomPlacement'
 import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
@@ -458,6 +459,17 @@ const useHouseStore = create((set, get) => ({
       if (!room) return {}
       return { rooms: editList(state.rooms, roomId, 'stairs', append(newStair(room, nextId()))) }
     }),
+
+  // a stair standing outside the room, flush against its wall on `side` ('top' | 'right' | 'bottom' | 'left' of the plan). One undo step. Returns
+  // { ok, message }: nothing is added (and the message says why, in plain words) when the wall has no free space or is not straight
+  addStairsOutside: (roomId, side) => {
+    const room = get().rooms.find((r) => r.id === roomId)
+    if (!room) return { ok: false, message: 'Pick a room first.' }
+    const stair = newOutsideStair(room, get().rooms, side, nextId())
+    if ('why' in stair) return { ok: false, message: stair.why }
+    set((state) => ({ rooms: editList(state.rooms, roomId, 'stairs', append(stair)) }))
+    return { ok: true, message: `Added stairs outside ${room.name || 'this room'}, along its ${SIDE_WORDS[side]}.` }
+  },
 
   updateStairs: (roomId, stairId, updates) =>
     set((state) => {

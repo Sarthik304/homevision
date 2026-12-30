@@ -879,6 +879,53 @@ await step('undo puts the stairs back inside', async () => {
   const living = house.rooms.find((r) => r.name === 'Living Room')
   return living.stairs[0].x + 1 <= living.width + 1e-9 // back within the living room
 })
+// ---- stairs outside, and how a stair looks (in a browser of its own, so the plan the other checks use is untouched)
+await step('stairs can be added outside the house on a side of a room, and their material, railing and steps can be changed', async () => {
+  const own = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await own.route('**/env/*.hdr', (r) => r.abort())
+  const p = await own.newPage()
+  try {
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const living = () => p.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null')?.rooms?.find((r) => r.name === 'Living Room'))
+    await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(600)
+    const before = (await living())?.stairs?.length ?? 0 // (nothing is kept in the browser until something is changed)
+    // try each side: one that has room gets a stair against the wall, one that has none says so in words and adds nothing
+    let added = null
+    const told = []
+    for (const side of ['right', 'left', 'top', 'bottom']) {
+      await p.getByLabel('Side of the room for stairs outside').selectOption(side)
+      await p.getByRole('button', { name: '+ Add stairs outside' }).click(); await p.waitForTimeout(900)
+      const now = (await living())?.stairs ?? []
+      const message = await p.getByRole('status').last().textContent()
+      if (now.length > before) { added = { side, stair: now[now.length - 1] }; break }
+      told.push(/no free space/i.test(message))
+    }
+    if (!added) return false
+    const { side, stair } = added
+    const room = await living()
+    const toward = { top: 's', right: 'w', bottom: 'n', left: 'e' }[side]
+    const reach = { right: stair.x - room.width, left: -(stair.x + 4.5), top: -(stair.y + 4.5), bottom: stair.y - room.height }[side] // (0 when it stands flush against the wall, 4.5 m long)
+    const flush = Math.abs(reach) < 1e-6 && stair.direction === toward && stair.finish === 'concrete' && told.every(Boolean)
+    // its look: three choices on the stair's card, each written to the plan, and the usual one not written at all
+    const last = (label) => p.getByLabel(label).last()
+    await last('Stair material').selectOption('steel'); await last('Stair railing').selectOption('glass'); await last('Stair steps').selectOption('open'); await p.waitForTimeout(1000)
+    const styled = (await living()).stairs.find((s) => s.id === stair.id)
+    const kept = styled.finish === 'steel' && styled.rail === 'glass' && styled.risers === 'open'
+    // 3D draws it (glass, open steps and all)
+    await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(3500)
+    const drawn = (await p.screenshot()).length > 20000
+    await p.getByRole('button', { name: '2D Plan' }).click(); await p.waitForTimeout(600)
+    await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+    await last('Stair material').selectOption('wood'); await last('Stair railing').selectOption('bar'); await last('Stair steps').selectOption('closed'); await p.waitForTimeout(1000)
+    const usual = (await living()).stairs.find((s) => s.id === stair.id)
+    const gone = !('finish' in usual) && !('rail' in usual) && !('risers' in usual)
+    if (!(flush && kept && drawn && gone)) throw new Error(`flush ${flush} (${side}, x ${stair.x}, y ${stair.y}, ${stair.direction}, ${stair.finish}), told ${told}, kept ${kept}, drawn ${drawn}, gone ${gone}`)
+    return `on the ${side} side, flush, concrete to start; steel/glass/open kept, and the usual look is not written`
+  } finally {
+    await own.close()
+  }
+})
 await step('select the living room again after the stairs were moved', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
 
 // ---- a door slid along a wall that borders a room and open space

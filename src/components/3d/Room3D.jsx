@@ -29,8 +29,9 @@ import { SLAB_THICKNESS, WALL_HEIGHT, levelElevation, levelOf } from '../../cons
 import { cutPictures, cutTrim, cutWindows, wallTopFor } from '../../utils/cutaway'
 import { boundaryHeight, interiorHeight, limitFor } from '../../utils/wallHeight'
 import { buildSolidSegments } from '../../utils/wallSolids'
-import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
-import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
+import { ceilingOutlines, stairwellOutlines } from '../../utils/stairs'
+import Stairs from './Stairs3D'
+import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
 import { backColour, frontColour, insideColour, outsideColour } from '../../utils/wallFaces'
 import { wallFinishOf } from '../../constants/wallFinishes'
@@ -483,58 +484,6 @@ function buildPolygonShape(points, width, height, flipY, holes = []) {
   // openings cut through it (outlines in metres from the room's top-left): where stairs come through
   holes.forEach((outline) => shape.holes.push(toShape(outline)))
   return shape
-}
-
-// A stair drawn in the room: solid blocks for the steps (and a flat one for a landing) rising to the floor above,
-// with a handrail along each open side. Built in the stair's own footprint, which sits at its place in the room.
-const RAIL_SIZE = 0.04
-function Stairs({ room, stair, color, railColor }) {
-  // each step is a block (a wedge, for a spiral stair) from the floor up to its top
-  const geometry = useMemo(
-    () =>
-      mergeGeometries(
-        stairSteps(stair).map(({ x0, y0, x1, y1, top, poly }) =>
-          poly ? prismAt(poly, top) : boxAt({ x: (x0 + x1) / 2, y: top / 2, z: (y0 + y1) / 2, w: x1 - x0, h: top, d: y1 - y0 })
-        )
-      ),
-    [stair]
-  )
-  const column = useMemo(() => stairColumn(stair), [stair])
-  useEffect(() => () => geometry?.dispose(), [geometry])
-  const rails = useMemo(
-    () =>
-      stairRails(stair).map((rail) => {
-        const dx = rail.bx - rail.ax
-        const dy = rail.by - rail.ay
-        const dz = rail.bz - rail.az
-        const run = Math.hypot(dx, dz)
-        return {
-          position: [(rail.ax + rail.bx) / 2, (rail.ay + rail.by) / 2, (rail.az + rail.bz) / 2],
-          rotation: [-Math.atan2(dy, run), Math.atan2(dx, dz), 0],
-          length: Math.hypot(run, dy),
-        }
-      }),
-    [stair]
-  )
-  return (
-    <group position={[stair.x - room.width / 2, 0, stair.y - room.height / 2]}>
-      <mesh geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial color={color} />
-      </mesh>
-      {column && (
-        <mesh position={[column.x, column.height / 2, column.y]} castShadow>
-          <cylinderGeometry args={[column.radius, column.radius, column.height, 20]} />
-          <meshStandardMaterial color={railColor} />
-        </mesh>
-      )}
-      {rails.map((rail, i) => (
-        <mesh key={i} position={rail.position} rotation={[rail.rotation[0], rail.rotation[1], 0, 'YXZ']} castShadow>
-          <boxGeometry args={[RAIL_SIZE, RAIL_SIZE, rail.length]} />
-          <meshStandardMaterial color={railColor} />
-        </mesh>
-      ))}
-    </group>
-  )
 }
 
 // loads an uploaded image (a data URL) as a texture; manual instead of drei's useTexture since
