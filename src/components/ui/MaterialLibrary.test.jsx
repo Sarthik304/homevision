@@ -47,6 +47,16 @@ describe('the floor materials', () => {
     expect(screen.getByText(/not a maker.s catalogue/)).toBeInTheDocument()
   })
 
+  it('list the outdoor floors too (concrete, flagstone, gravel, lawn), each with its name and its usual colour', () => {
+    const { onApply } = show([room(1, 'Patio')])
+    open()
+    const outdoor = within(screen.getByRole('group', { name: 'Outdoor floors' }))
+    expect(outdoor.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Poured concrete, concrete', 'Natural flagstone, flagstone paving', 'Grey gravel, gravel', 'Green lawn, lawn'])
+    fireEvent.click(outdoor.getByRole('button', { name: 'Green lawn, lawn' }))
+    expect(onApply).toHaveBeenCalledWith([1], FLOOR_FINISHES.find((f) => f.key === 'green-lawn')) // (it sets the pattern and a green to go with it)
+    expect(FLOOR_FINISHES.find((f) => f.key === 'green-lawn')).toMatchObject({ material: 'grass', colour: '#7ea653' })
+  })
+
   it('put a finish on this room, and say where, with how to change it afterwards', () => {
     const { onApply } = show([room(1, 'Hall'), room(2, 'Kitchen')])
     open()

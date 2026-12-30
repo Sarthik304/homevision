@@ -8,8 +8,12 @@ import { choiceButtonStyle } from './uiStyles'
 // a small picture of one finish: its pattern in the wall's colour, drawn the way the 3D wall is, or the colour alone for plain paint and where there is nothing to draw on
 function Preview({ finish, hex, width = 96, height = 44 }) {
   const canvas = useRef(null)
+  // (drawn a moment after the gallery opens, one picture at a time: the worn finishes are drawn pixel by pixel, which takes a little while the first time)
   useEffect(() => {
-    if (canvas.current) drawWallPreview(canvas.current, finish?.key ?? 'plain', hex)
+    const later = setTimeout(() => {
+      if (canvas.current) drawWallPreview(canvas.current, finish?.key ?? 'plain', hex)
+    }, 0)
+    return () => clearTimeout(later)
   }, [finish, hex])
   return <canvas ref={canvas} width={width} height={height} aria-hidden="true" style={{ width: '100%', height, objectFit: 'cover', display: 'block', borderRadius: radius.sm, background: hex }} />
 }
@@ -19,7 +23,7 @@ const SIDES = [
   { key: 'outside', label: 'Outside', slot: 'exteriorColor', where: 'the outside of the walls' },
 ]
 
-// The wall finishes (brick, stone cladding, wood panelling, small tiles, plaster texture): a pattern for the walls of this room, or every room of
+// The wall finishes (brick, stone cladding, wood panelling, small tiles, plaster texture, lap siding, weathered plaster, roughcast, bare concrete): a pattern for the walls of this room, or every room of
 // this floor or of the house, for the side that looks into the room or the side that looks out. They show in the 3D view only (the 2D plan keeps
 // the wall colour), and the wall's colour tints the pattern, so the colours above still change how a finish looks. They are drawn patterns, not
 // photographs. Plain paint is the usual wall and takes the finish away.
@@ -75,7 +79,7 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onColou
       {open && (
         <div id={`${id}-gallery`} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-            Brick, stone, wood, tiles or plaster on the walls, in the 3D view only: the 2D plan keeps showing the wall colour. These are drawn patterns, not photographs. The wall colour tints them, so change the colour to change how a finish looks.
+            Brick, stone, wood, tiles, plaster, siding, roughcast or concrete on the walls, in the 3D view only: the 2D plan keeps showing the wall colour. These are drawn patterns, not photographs. The wall colour tints them, so change the colour to change how a finish looks.
           </div>
           <div>
             <div id={`${id}-side`} style={{ fontSize: 12, color: color.muted, marginBottom: 4 }}>

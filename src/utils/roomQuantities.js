@@ -10,7 +10,7 @@
 // Framework-free, for testing.
 import { levelCount, levelName, levelOf } from '../constants/levels'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetNamed } from '../constants/openings'
-import { FLOOR_MATERIALS } from '../constants/floors'
+import { FLOOR_MATERIALS, floorItemName } from '../constants/floors'
 import { FURNITURE_CATEGORIES, FURNITURE_PRESETS, furnitureKind } from '../constants/furniture'
 import { houseAreas } from './areas'
 import { ownedDoors, ownedWindows } from './doorLeaf'
@@ -48,7 +48,7 @@ export function categoryOf(key) {
   if (key.startsWith('floor:')) {
     const index = FLOOR_MATERIALS.findIndex((m) => m.key === key.slice(6))
     const material = FLOOR_MATERIALS[Math.max(0, index)]
-    return { key, group: 'floors', label: `${material.label} floor`, measure: 'area', rank: Math.max(0, index) }
+    return { key, group: 'floors', label: floorItemName(material), measure: 'area', rank: Math.max(0, index) }
   }
   if (key === 'paintIn') return { key, group: 'walls', label: 'Inside paint', measure: 'area', rank: 0 }
   if (key === 'paintOut') return { key, group: 'walls', label: 'Outside paint', measure: 'area', rank: 1 }

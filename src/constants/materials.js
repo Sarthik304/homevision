@@ -4,7 +4,7 @@
 //
 // A floor finish is applied to a room as its floor pattern (`floorMaterial`, see constants/floors.js) and floor colour (`floorColor`), and its
 // name is written next to that colour (see utils/paintColours.js), so a plan made with one still works as it always did and shows the name.
-export const FLOOR_GROUPS = ['Wood', 'Tiles', 'Stone', 'Carpet']
+export const FLOOR_GROUPS = ['Wood', 'Tiles', 'Stone', 'Carpet', 'Outdoor']
 
 export const FLOOR_FINISHES = [
   { key: 'light-oak', name: 'Light oak', group: 'Wood', material: 'wood', colour: '#d9bd8f' },
@@ -25,6 +25,10 @@ export const FLOOR_FINISHES = [
   { key: 'kota-stone', name: 'Kota stone', group: 'Stone', material: 'kota', colour: '#7f8f7c' },
   { key: 'beige-carpet', name: 'Beige carpet', group: 'Carpet', material: 'carpet', colour: '#d3c6b0' },
   { key: 'grey-carpet', name: 'Grey carpet', group: 'Carpet', material: 'carpet', colour: '#9b9ea3' },
+  { key: 'poured-concrete', name: 'Poured concrete', group: 'Outdoor', material: 'concrete', colour: '#bdbcb7' },
+  { key: 'natural-flagstone', name: 'Natural flagstone', group: 'Outdoor', material: 'flagstone', colour: '#b5ab9b' },
+  { key: 'grey-gravel', name: 'Grey gravel', group: 'Outdoor', material: 'gravel', colour: '#aeaba4' },
+  { key: 'green-lawn', name: 'Green lawn', group: 'Outdoor', material: 'grass', colour: '#7ea653' },
 ]
 
 // the finish that a room's floor is right now, when it is exactly one of the named ones (same pattern, same colour); else undefined

@@ -9,7 +9,7 @@
 // plan's unit and are exactly what the drawing needs; nothing is added for waste (the notes say so). Framework-free, for testing.
 import { STOREY_HEIGHT, WALL_HEIGHT, levelCount, levelName, levelOf, roomsOnLevel } from '../constants/levels'
 import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS, isDoorless, presetLabel } from '../constants/openings'
-import { FLOOR_MATERIALS } from '../constants/floors'
+import { FLOOR_MATERIALS, floorItemName } from '../constants/floors'
 import { FURNITURE_CATEGORIES, furnitureKind } from '../constants/furniture'
 import { getLEdges } from '../constants/lshape'
 import { AREA_UNIT, houseAreas } from './areas'
@@ -419,7 +419,7 @@ function floorRows(rooms, unit, areas) {
     .sort((a, b) => b.area - a.area)
     .map((g) => {
       const named = noteText(noteInRooms(g.rooms, g.colour)) // (the name of the finish or colour, if one was written)
-      return row('area', g.area, unit, { item: `${g.material.label} floor`, colour: g.colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(g.rooms, rooms)}` })
+      return row('area', g.area, unit, { item: floorItemName(g.material), colour: g.colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(g.rooms, rooms)}` })
     })
 }
 

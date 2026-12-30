@@ -100,6 +100,17 @@ describe('the wall finish gallery', () => {
     expect(screen.queryByRole('combobox', { name: 'Put it on' })).toBeNull()
   })
 
+  it('lists the four worn finishes, and offers each its usual colour (a plain name and a colour)', () => {
+    const { onApply, onColour } = show([room(1, 'Hall')])
+    open()
+    ;[['Lap siding', 'Soft blue-grey', '#9fb2bf'], ['Weathered plaster', 'Old whitewash', '#e9e3d3'], ['Roughcast (stucco)', 'Warm cream', '#e7dcc3'], ['Bare concrete', 'Concrete grey', '#b9b9b5']].forEach(([name, colourName, hex]) => {
+      fireEvent.click(tiles().getByRole('button', { name: `${name}, inside` }))
+      expect(onApply).toHaveBeenLastCalledWith([1], 'inside', expect.any(String))
+      fireEvent.click(screen.getByRole('button', { name: `Use ${colourName.toLowerCase()} as the wall colour too` }))
+      expect(onColour).toHaveBeenLastCalledWith([1], 'wallColor', hex, { name: colourName })
+    })
+  })
+
   it('offers the finish\'s usual colour once, for the side it was put on, and only for a finish that has one', () => {
     const { onColour } = show([room(1, 'Hall'), room(2, 'Kitchen')])
     open()

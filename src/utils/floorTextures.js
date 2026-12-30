@@ -1,20 +1,30 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import { seeded } from './surfaceNoise'
+import { FLOOR_SURFACES, renderFloorSurface } from './floorSurfaces'
 
 // Floor patterns drawn once on a small canvas, in light greys: the room's floor colour multiplies them,
-// so one pattern serves every colour. Each covers exactly one metre square and tiles seamlessly, so a
-// room just repeats it as many times as it is metres wide and deep.
+// so one pattern serves every colour. The older ones each cover exactly one metre square and tile seamlessly, so a
+// room just repeats one as many times as it is metres wide and deep. The newer ones (concrete, flagstone, gravel and
+// lawn: utils/floorSurfaces.js) are drawn pixel by pixel, in a little colour, and cover 2 to 3 metres before they repeat
+// (floorTileMetres), so a joint grid of 1.5 m fits and no repeat shows.
 const SIZE = 512
 
 // a small deterministic random generator, so a floor looks the same every time it is drawn
-export function seeded(seed) {
-  let a = seed
-  return () => {
-    a |= 0
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+export { seeded }
+
+// how many metres across and down one picture of a kind covers
+export const floorTileMetres = (kind) => (Object.hasOwn(FLOOR_SURFACES, kind) ? FLOOR_SURFACES[kind].metres : 1)
+
+// the seed a kind is drawn from unless another is given: fixed, so every person sees the same floor
+export const defaultFloorSeed = (kind) => (Object.hasOwn(FLOOR_SURFACES, kind) ? FLOOR_SURFACES[kind].seed : kind.length * 9973 + kind.charCodeAt(0))
+
+// puts drawn pixels ({ width, height, data }) on a canvas context; false when the context cannot take them (no canvas to draw on)
+export function paintPixels(ctx, image) {
+  const target = ctx.createImageData?.(image.width, image.height)
+  if (!target) return false
+  target.data.set(image.data)
+  ctx.putImageData(target, 0, 0)
+  return true
 }
 
 export const grey = (level) => {
@@ -83,8 +93,13 @@ function drawStone(ctx, kind, random) {
   }
 }
 
-export function drawFloorPattern(ctx, kind) {
-  const random = seeded(kind.length * 9973 + kind.charCodeAt(0))
+// draws one floor kind on a canvas context; `seed` (optional) draws another version of the same kind, the way a different room could have its own
+export function drawFloorPattern(ctx, kind, seed) {
+  if (Object.hasOwn(FLOOR_SURFACES, kind)) {
+    paintPixels(ctx, renderFloorSurface(kind, seed))
+    return
+  }
+  const random = seeded(Number.isFinite(seed) ? seed : defaultFloorSeed(kind))
   if (kind === 'wood') {
     const rowHeight = SIZE / WOOD_ROWS
     ctx.fillStyle = grey(0.55)
@@ -132,32 +147,38 @@ export function drawFloorPattern(ctx, kind) {
   }
 }
 
+// ONE drawing for each kind and seed, shared by every room that has it (a texture only points at it). The few most recent are kept.
+const MOST_KEPT = 24
 const canvases = new Map()
-function patternCanvas(kind) {
-  if (!canvases.has(kind)) {
-    const canvas = document.createElement('canvas')
-    canvas.width = SIZE
-    canvas.height = SIZE
-    drawFloorPattern(canvas.getContext('2d'), kind)
-    canvases.set(kind, canvas)
-  }
-  return canvases.get(kind)
+function patternCanvas(kind, seed) {
+  const id = `${kind}:${Number.isFinite(seed) ? seed : defaultFloorSeed(kind)}`
+  if (canvases.has(id)) return canvases.get(id)
+  const canvas = document.createElement('canvas')
+  canvas.width = FLOOR_SURFACES[kind]?.width ?? SIZE
+  canvas.height = FLOOR_SURFACES[kind]?.height ?? SIZE
+  drawFloorPattern(canvas.getContext('2d'), kind, seed)
+  canvases.set(id, canvas)
+  if (canvases.size > MOST_KEPT) canvases.delete(canvases.keys().next().value)
+  return canvas
 }
 
-// a texture of `kind` repeating `repeatX` x `repeatY` times (null for a plain floor). Each room gets
-// its own texture object (they differ in repeat) over the one drawing; dispose it when done.
-export function createFloorTexture(kind, repeatX, repeatY) {
+// a texture of `kind` laid over a floor `metresAcross` x `metresDown` metres (null for a plain floor): it repeats once for every
+// floorTileMetres(kind) metres, 1 for the older kinds and 2 to 3 for the newer. The floor's texture coordinates are in metres, or run 0 to 1 over
+// the room (then the metres across the room are passed). `seed` (optional) draws another version of the kind. Each room gets its own texture
+// object (they differ in repeat) over the one drawing; dispose it when done.
+export function createFloorTexture(kind, metresAcross, metresDown, { seed } = {}) {
   if (!kind || kind === 'plain') return null
-  const texture = new CanvasTexture(patternCanvas(kind))
+  const texture = new CanvasTexture(patternCanvas(kind, seed))
   texture.wrapS = RepeatWrapping
   texture.wrapT = RepeatWrapping
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 8
-  texture.repeat.set(repeatX, repeatY)
+  const metres = floorTileMetres(kind)
+  texture.repeat.set(metresAcross / metres, metresDown / metres)
   return texture
 }
 
-// A small picture of a floor finish, for choosing one: the 1 m square of its pattern tinted by `hex` the way the room's floor is tinted
+// A small picture of a floor finish, for choosing one: its whole picture (1 m square for the older kinds, 2 to 3 m for the newer) tinted by `hex` the way the room's floor is tinted
 // (the colour multiplies the pattern). Drawn on `canvas`; false when the browser gives no canvas to draw on (the caller then shows the colour alone).
 export function drawFloorPreview(canvas, kind, hex) {
   const ctx = canvas.getContext?.('2d')
@@ -168,6 +189,7 @@ export function drawFloorPreview(canvas, kind, hex) {
   ctx.fillRect(0, 0, width, height)
   if (kind && kind !== 'plain') {
     ctx.globalCompositeOperation = 'multiply'
+    ctx.imageSmoothingQuality = 'high' // (a big picture shown small)
     ctx.drawImage(patternCanvas(kind), 0, 0, width, height)
     ctx.globalCompositeOperation = 'source-over'
   }

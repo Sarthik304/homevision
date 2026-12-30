@@ -9,13 +9,17 @@ import { choiceButtonStyle } from './uiStyles'
 // a small picture of one finish: its pattern in its colour, drawn the way the 3D floor is, or the colour alone where there is nothing to draw on
 function Preview({ finish, size = 44 }) {
   const canvas = useRef(null)
+  // (drawn a moment after the gallery opens, one picture at a time: the newer floors are drawn pixel by pixel, which takes a little while the first time)
   useEffect(() => {
-    if (canvas.current) drawFloorPreview(canvas.current, finish.material, finish.colour)
+    const later = setTimeout(() => {
+      if (canvas.current) drawFloorPreview(canvas.current, finish.material, finish.colour)
+    }, 0)
+    return () => clearTimeout(later)
   }, [finish])
   return <canvas ref={canvas} width={size} height={size} aria-hidden="true" style={{ width: '100%', height: size, display: 'block', borderRadius: radius.sm, background: finish.colour }} />
 }
 
-// The floor materials: named finishes (wood shades, tiles, stone, carpet) with a picture of each, put on this room's floor, or on every room of this
+// The floor materials: named finishes (wood shades, tiles, stone, carpet, and outdoor ones: concrete, flagstone, gravel, lawn) with a picture of each, put on this room's floor, or on every room of this
 // floor or of the house at once. A finish is a pattern and a colour (constants/materials.js); the room keeps them as its floor finish and floor colour,
 // with the finish's name written next to the colour, so the floor can still be changed with those afterwards.
 //   room       the room being edited

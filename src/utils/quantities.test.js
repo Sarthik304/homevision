@@ -516,6 +516,15 @@ describe('the name of a floor finish', () => {
     expect(line).toMatchObject({ item: 'Marble floor', colour: '#f4f2ef', detail: 'White marble \u00b7 Hall' })
     expect(rowsOf(planQuantities([room()], 'm'), 'floors')[0].detail).toBe('Hall') // (an old plan has no name: just the rooms, as ever)
   })
+
+  it('reads plainly for the outdoor floors, with the area and no price', () => {
+    const names = ['concrete', 'flagstone', 'gravel', 'grass'].map((floorMaterial) => rowsOf(planQuantities([room({ floorMaterial })], 'm'), 'floors')[0].item)
+    expect(names).toEqual(['Concrete floor', 'Flagstone paving', 'Gravel surface', 'Lawn'])
+    const lawn = planQuantities([room({ floorMaterial: 'grass' })], 'm')
+    expect(rowsOf(lawn, 'floors')[0]).toMatchObject({ measure: 'area', unit: 'm\u00b2' })
+    expect(rowsOf(lawn, 'floors')[0].qty).toBe(rowsOf(planQuantities([room()], 'm'), 'floors')[0].qty) // (the area is the same as for any floor)
+    expect(JSON.stringify(lawn)).not.toMatch(/price\s*[:=]\s*\d/i)
+  })
 })
 
 describe('wall finishes (brick, tiles...) shown in 3D', () => {
@@ -537,6 +546,15 @@ describe('wall finishes (brick, tiles...) shown in 3D', () => {
     expect(outside.detail).toContain('Wall finish shown in 3D: Tiles (small) (Hall)')
     expect(inside.qty).toBe(rowsOf(plain, 'paint').find((r) => r.item === 'Inside walls').qty)
     expect(JSON.stringify(bill)).not.toMatch(/price\s*[:=]\s*\d/i)
+  })
+
+  it('say so, and only that, for the four worn finishes (siding, weathered plaster, roughcast, concrete)', () => {
+    const plain = planQuantities([room()], 'm')
+    ;[['siding', 'Lap siding'], ['weathered', 'Weathered plaster'], ['roughcast', 'Roughcast (stucco)'], ['concrete', 'Bare concrete']].forEach(([key, name]) => {
+      const bill = planQuantities([room({ wallFinish: key })], 'm')
+      expect(bill.totals).toEqual(plain.totals)
+      expect(rowsOf(bill, 'paint').find((r) => r.item === 'Inside walls').detail).toContain(`Wall finish shown in 3D: ${name} (Hall). Not paint`)
+    })
   })
 
   it('name the rooms that have it, not the rest of the rooms that share the colour', () => {

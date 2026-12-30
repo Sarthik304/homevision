@@ -5,13 +5,17 @@ import { BRICKS_ACROSS, BRICK_COURSES, PANELS_ACROSS, STONE_COURSES, TILES_ACROS
 const finish = (key) => WALL_FINISHES.find((f) => f.key === key)
 
 describe('the wall finishes', () => {
-  it('are brick, stone cladding, wood panelling, small tiles and plaster texture, each with a short key and a plain name', () => {
+  it('are brick, stone cladding, wood panelling, small tiles, plaster texture, lap siding, weathered plaster, roughcast and bare concrete, each with a short key and a plain name', () => {
     expect(WALL_FINISHES.map((f) => [f.key, f.name])).toEqual([
       ['brick', 'Brick'],
       ['stone', 'Stone cladding'],
       ['wood', 'Wood panelling'],
       ['tiles', 'Tiles (small)'],
       ['plaster', 'Plaster texture'],
+      ['siding', 'Lap siding'],
+      ['weathered', 'Weathered plaster'],
+      ['roughcast', 'Roughcast (stucco)'],
+      ['concrete', 'Bare concrete'],
     ])
     expect(new Set(WALL_FINISH_KEYS).size).toBe(WALL_FINISHES.length)
     expect(WALL_FINISH_KEYS).not.toContain('plain') // (plain paint is not a finish: it is nothing written down)
@@ -23,8 +27,10 @@ describe('the wall finishes', () => {
       expect(f.tile).toHaveLength(2)
       f.tile.forEach((metres) => {
         expect(metres).toBeGreaterThan(0.1)
-        expect(metres).toBeLessThan(2)
+        expect(metres).toBeLessThan(5)
       })
+      // the four worn finishes cover 2 m or more before they repeat; the older ones are under a metre
+      expect(Math.max(...f.tile) >= 2).toBe(['siding', 'weathered', 'roughcast', 'concrete'].includes(f.key))
       expect(f.roughness).toBeGreaterThan(0)
       expect(f.roughness).toBeLessThanOrEqual(1)
       expect(Object.keys(f).sort()).toEqual(['key', 'name', 'pattern', 'roughness', 'tile', ...(f.suggest ? ['suggest'] : [])].sort())
@@ -47,7 +53,7 @@ describe('the wall finishes', () => {
   })
 
   it('offer a usual colour only where there is one, as a name and a colour', () => {
-    expect(WALL_FINISHES.filter((f) => f.suggest).map((f) => f.key)).toEqual(['brick', 'stone', 'wood'])
+    expect(WALL_FINISHES.filter((f) => f.suggest).map((f) => f.key)).toEqual(['brick', 'stone', 'wood', 'siding', 'weathered', 'roughcast', 'concrete'])
     WALL_FINISHES.filter((f) => f.suggest).forEach((f) => expect(f.suggest.hex).toMatch(/^#[0-9a-f]{6}$/))
   })
 
@@ -58,6 +64,7 @@ describe('the wall finishes', () => {
 
   it('are cleaned to a key we have, or nothing', () => {
     expect(cleanWallFinish('tiles')).toBe('tiles')
+    ;['siding', 'weathered', 'roughcast', 'concrete'].forEach((key) => expect(cleanWallFinish(key)).toBe(key))
     ;['plain', 'TILES', ' tiles', undefined, null, 4, {}, [], 'toString'].forEach((value) => expect(cleanWallFinish(value)).toBeUndefined())
   })
 

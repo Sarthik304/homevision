@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { TEMPLATES, buildTemplate } from '../constants/templates'
 import { WALL_HEIGHT } from '../constants/levels'
-import { FLOOR_MATERIALS } from '../constants/floors'
+import { FLOOR_MATERIALS, floorItemName } from '../constants/floors'
 import { houseAreas } from './areas'
 import { planQuantities } from './quantities'
 import { GROUPS, OTHER_FURNITURE, categoryOf, roomQuantities } from './roomQuantities'
@@ -62,6 +62,7 @@ describe('one room', () => {
     expect(roomLine(counts, 'Hall', 'door:other')).toBe(1)
     expect(roomLine(counts, 'Hall', 'window:sliding')).toBe(1)
     expect(categoryOf('door:other').label).toMatch(/Other door/)
+    expect(['concrete', 'flagstone', 'gravel', 'grass'].map((key) => categoryOf(`floor:${key}`).label)).toEqual(['Concrete floor', 'Flagstone paving', 'Gravel surface', 'Lawn'])
   })
 
   it('counts furniture by kind, a kind the catalogue does not know as "other", and the stairs', () => {
@@ -157,7 +158,7 @@ describe('the sample home and the ready-made homes', () => {
     counts.rooms.forEach((r) => r.lines.forEach((l) => expect(Number.isFinite(l.raw) && l.raw > 0).toBe(true)))
     // the floors: each room's carpet area, added up by finish, is the shopping list's floor lines by finish
     FLOOR_MATERIALS.forEach((m) => {
-      const listed = bill.sections.find((s) => s.key === 'floors').rows.filter((r) => r.item === `${m.label} floor`).reduce((sum, r) => sum + r.raw, 0)
+      const listed = bill.sections.find((s) => s.key === 'floors').rows.filter((r) => r.item === floorItemName(m)).reduce((sum, r) => sum + r.raw, 0)
       near(rawOf(counts, `floor:${m.key}`), listed)
     })
     // the doors and windows: each kind's count is the shopping list's

@@ -1,11 +1,14 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
-import { grey, seeded } from './floorTextures'
+import { grey, paintPixels, seeded } from './floorTextures'
+import { WALL_SURFACES, renderWallSurface } from './wallSurfaces'
 import { wallFinishOf } from '../constants/wallFinishes'
 
 // Wall finish patterns, drawn once on a small canvas in light greys, the way the floor patterns are (utils/floorTextures.js): the wall's colour
 // multiplies them, so one picture serves every colour. Each is one square of SIZE pixels that repeats seamlessly, and covers a real size on the
 // wall (`tile` in constants/wallFinishes.js: the counts below times the size of one brick, tile or board give it), which the 3D walls' texture
 // coordinates are worked out from (utils/wallUV.js). They are drawn patterns, not photographs.
+// The four worn finishes (lap siding, weathered plaster, roughcast, bare concrete: utils/wallSurfaces.js) are drawn pixel by pixel instead, on bigger
+// pictures of their own size (`wallPatternSize`), and cover 2 m or more before they repeat.
 const SIZE = 256
 
 export const BRICK_COURSES = 6 // courses up the picture: 7.5 cm each, so 45 cm
@@ -163,39 +166,54 @@ function drawPlaster(ctx, random) {
 const PATTERNS = { brick: drawBrick, stone: drawStone, panel: drawPanel, tiles: drawTiles, plaster: drawPlaster }
 
 // every pattern the walls can have, by the name a finish gives it
-export const WALL_PATTERNS = Object.keys(PATTERNS)
+export const WALL_PATTERNS = [...Object.keys(PATTERNS), ...Object.keys(WALL_SURFACES)]
 
-// draws one of the patterns on a SIZE x SIZE canvas context; false for a name that is not one
-export function drawWallPattern(ctx, pattern) {
-  const draw = PATTERNS[pattern]
+// the seed a pattern is drawn from unless another is given: fixed, so every person sees the same wall
+export const defaultWallSeed = (pattern) => (Object.hasOwn(WALL_SURFACES, pattern) ? WALL_SURFACES[pattern].seed : pattern.length * 7919 + pattern.charCodeAt(0))
+
+// draws one of the patterns on a canvas context (SIZE x SIZE, or `wallPatternSize(pattern)` for the worn finishes); false for a name that is not one.
+// `seed` (optional) draws another version of the same pattern, the way a different room could have its own.
+export function drawWallPattern(ctx, pattern, seed) {
+  if (Object.hasOwn(WALL_SURFACES, pattern)) {
+    paintPixels(ctx, renderWallSurface(pattern, seed))
+    return true
+  }
+  const draw = Object.hasOwn(PATTERNS, pattern) ? PATTERNS[pattern] : null
   if (!draw) return false
-  draw(ctx, seeded(pattern.length * 7919 + pattern.charCodeAt(0)))
+  draw(ctx, seeded(Number.isFinite(seed) ? seed : defaultWallSeed(pattern)))
   return true
 }
 
 export const WALL_PATTERN_SIZE = SIZE
 
+// the width and height in pixels of a pattern's picture
+export const wallPatternSize = (pattern) => (Object.hasOwn(WALL_SURFACES, pattern) ? [WALL_SURFACES[pattern].width, WALL_SURFACES[pattern].height] : [SIZE, SIZE])
+
+// ONE drawing for each pattern and seed, shared by every wall and picture that uses it. The few most recent are kept.
+const MOST_KEPT = 24
 const canvases = new Map()
-function patternCanvas(pattern) {
-  if (!canvases.has(pattern)) {
+function patternCanvas(pattern, seed) {
+  const id = `${pattern}:${Number.isFinite(seed) ? seed : defaultWallSeed(pattern)}`
+  if (!canvases.has(id)) {
     const canvas = document.createElement('canvas')
-    canvas.width = SIZE
-    canvas.height = SIZE
+    ;[canvas.width, canvas.height] = wallPatternSize(pattern)
     const ctx = canvas.getContext('2d')
-    if (!ctx || !drawWallPattern(ctx, pattern)) return null
-    canvases.set(pattern, canvas)
+    if (!ctx || !drawWallPattern(ctx, pattern, seed)) return null
+    canvases.set(id, canvas)
+    if (canvases.size > MOST_KEPT) canvases.delete(canvases.keys().next().value)
   }
-  return canvases.get(pattern)
+  return canvases.get(id)
 }
 
 // ONE texture for each finish, shared by every wall that has it (never one per wall or per room): it repeats once per picture, because the
 // walls' texture coordinates are already in pictures (see wallUV.js). `holders` counts the walls using it; when the last lets go the picture is
 // taken off the graphics card (the texture itself is kept, and goes back on if a wall wants it again).
-const shared = new Map() // finish key -> { texture, holders }
+const shared = new Map() // finish key (with `:seed` after it when another seed than the finish's own is asked for) -> { texture, holders }
+const sharedKey = (key, seed) => (Number.isFinite(seed) ? `${key}:${seed}` : key)
 
-function makeTexture(key) {
+function makeTexture(key, seed) {
   const finish = wallFinishOf(key)
-  const canvas = finish ? patternCanvas(finish.pattern) : null
+  const canvas = finish ? patternCanvas(finish.pattern, seed) : null
   if (!canvas) return null
   const texture = new CanvasTexture(canvas)
   texture.wrapS = RepeatWrapping
@@ -205,20 +223,22 @@ function makeTexture(key) {
   return texture
 }
 
-// the shared texture for a finish key (made on first use); null for plain paint, a key we do not have, or a browser with no canvas
-export function sharedWallTexture(key) {
+// the shared texture for a finish key (made on first use); null for plain paint, a key we do not have, or a browser with no canvas. `seed`
+// (optional) is another version of the same finish; each seed has its own shared texture.
+export function sharedWallTexture(key, seed) {
   if (!key || !wallFinishOf(key)) return null
-  if (!shared.has(key)) {
-    const texture = makeTexture(key)
+  const id = sharedKey(key, seed)
+  if (!shared.has(id)) {
+    const texture = makeTexture(key, seed)
     if (!texture) return null
-    shared.set(key, { texture, holders: 0 })
+    shared.set(id, { texture, holders: 0 })
   }
-  return shared.get(key).texture
+  return shared.get(id).texture
 }
 
 // a wall starts using a finish's texture; returns what it calls when it stops
-export function holdWallTexture(key) {
-  const entry = shared.get(key)
+export function holdWallTexture(key, seed) {
+  const entry = shared.get(sharedKey(key, seed))
   if (!entry) return () => {}
   entry.holders += 1
   let held = true
@@ -249,7 +269,10 @@ export function drawWallPreview(canvas, key, hex) {
   if (pattern) {
     const [across, up] = finish.tile.map((metres) => metres * PREVIEW_PIXELS_PER_METRE)
     ctx.globalCompositeOperation = 'multiply'
-    for (let x = 0; x < width; x += across) for (let y = 0; y < height; y += up) ctx.drawImage(pattern, x, y, across, up)
+    ctx.imageSmoothingQuality = 'high' // (a big picture shown small)
+    // a picture much taller than the patch (a wall's damp and dirt are at its foot) is shown from its bottom edge, which is the foot of the wall
+    const top = up > height * 2 ? height - up : 0
+    for (let x = 0; x < width; x += across) for (let y = top; y < height; y += up) ctx.drawImage(pattern, x, y, across, up)
     ctx.globalCompositeOperation = 'source-over'
   }
   return true

@@ -107,6 +107,11 @@ describe('sanitizeRooms', () => {
     expect('floorMaterial' in sanitizeRooms([bare()])[0]).toBe(false) // old designs stay as they were
   })
 
+  it('keeps the four outdoor floors (concrete, flagstone, gravel, lawn) and replaces a look-alike with plain', () => {
+    ;['concrete', 'flagstone', 'gravel', 'grass'].forEach((key) => expect(sanitizeRooms([bare({ floorMaterial: key })])[0].floorMaterial).toBe(key))
+    ;['Grass', 'lawn', 'concrete ', '__proto__'].forEach((key) => expect(sanitizeRooms([bare({ floorMaterial: key })])[0].floorMaterial).toBe('plain'))
+  })
+
   it('keeps a valid outside wall colour and drops an invalid one', () => {
     expect(sanitizeRooms([bare({ exteriorColor: '#336699' })])[0].exteriorColor).toBe('#336699')
     expect('exteriorColor' in sanitizeRooms([bare({ exteriorColor: 'red; background:url(x)' })])[0]).toBe(false)
@@ -227,8 +232,15 @@ describe('sanitizeRooms: wall finishes', () => {
     expect(room).toMatchObject({ wallFinish: 'brick', outerFinish: 'tiles' })
   })
 
+  it('keeps the four worn finishes (lap siding, weathered plaster, roughcast, bare concrete) on either side', () => {
+    ;['siding', 'weathered', 'roughcast', 'concrete'].forEach((key) => {
+      const [room] = sanitizeRooms([bare({ wallFinish: key, outerFinish: key })])
+      expect(room).toMatchObject({ wallFinish: key, outerFinish: key })
+    })
+  })
+
   it('leaves out a finish that is not one we have (a made-up name, plain, another kind of value), so the walls are plain paint', () => {
-    ;['marble-slab', 'plain', 'Brick', '', 5, null, true, {}, ['brick']].forEach((value) => {
+    ;['marble-slab', 'plain', 'Brick', '', 5, null, true, {}, ['brick'], 'grass', 'Siding'].forEach((value) => {
       const [room] = sanitizeRooms([bare({ wallFinish: value, outerFinish: value })])
       expect('wallFinish' in room).toBe(false)
       expect('outerFinish' in room).toBe(false)

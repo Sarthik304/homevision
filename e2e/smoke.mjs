@@ -1690,6 +1690,50 @@ await step('a wall finish shows in the 3D view only: brick on every room changes
     await fresh.close()
   }
 })
+await step('the worn wall finishes and the outdoor floors are offered, go on, show in 3D and are kept: lap siding, weathered plaster, roughcast and bare concrete walls, then a lawn floor; the 2D plan stays as it was', async () => {
+  const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
+  await fresh.route('**/env/*.hdr', (r) => r.abort())
+  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const p = await fresh.newPage()
+  p.setDefaultTimeout(90000)
+  try {
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const fills = () => p.evaluate(() => window.Konva.stages[0].find('Rect').map((n) => n.fill()).join())
+    const savedRooms = () => p.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? '{"rooms":[]}').rooms)
+    const inThree = async () => { await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(6000); const size = (await p.screenshot()).length; await p.getByRole('button', { name: '2D Plan' }).click(); await p.waitForTimeout(800); return size }
+    const plan2d = await fills()
+    const original = await inThree()
+    await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+    // the four worn wall finishes are in the picker, and each goes on every room's inside walls and is kept in the saved plan
+    await p.getByRole('button', { name: /^Wall finish/ }).click()
+    await p.getByRole('combobox', { name: 'Put it on' }).selectOption('house')
+    const offered = []
+    const kept = []
+    for (const [name, key] of [['Lap siding', 'siding'], ['Weathered plaster', 'weathered'], ['Roughcast (stucco)', 'roughcast'], ['Bare concrete', 'concrete']]) {
+      offered.push(await p.getByRole('button', { name: `${name}, inside` }).count())
+      await p.getByRole('button', { name: `${name}, inside` }).click(); await p.waitForTimeout(800)
+      const rooms = await savedRooms()
+      kept.push(rooms.length > 0 && rooms.every((r) => r.wallFinish === key))
+    }
+    await p.getByRole('button', { name: 'Done editing this room' }).click(); await p.waitForTimeout(500)
+    const plan2dWalls = await fills()
+    // the Floor finish list has the outdoor floors, and Lawn on this room is kept and does not touch the plan's colours
+    await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+    const options = await p.getByRole('combobox', { name: 'Floor finish' }).locator('option').allTextContents()
+    await p.getByRole('combobox', { name: 'Floor finish' }).selectOption({ label: 'Lawn' }); await p.waitForTimeout(800)
+    const lawns = (await savedRooms()).filter((r) => r.floorMaterial === 'grass').length
+    await p.getByRole('button', { name: 'Done editing this room' }).click(); await p.waitForTimeout(500)
+    const plan2dFloor = await fills()
+    const withFinishes = await inThree()
+    await p.reload(); await p.waitForTimeout(2500)
+    const afterReload = (await savedRooms()).filter((r) => r.wallFinish === 'concrete').length
+    const ok = offered.every((n) => n === 1) && kept.every(Boolean) && ['Concrete', 'Flagstone paving', 'Gravel', 'Lawn'].every((o) => options.includes(o)) && lawns === 1 && afterReload > 0 && plan2dWalls === plan2d && plan2dFloor === plan2d && Math.abs(withFinishes - original) > original * 0.03
+    if (!ok) throw new Error(JSON.stringify({ offered, kept, options, lawns, afterReload, same2d: [plan2dWalls === plan2d, plan2dFloor === plan2d], original, withFinishes }))
+    return `${original} / ${withFinishes} bytes`
+  } finally {
+    await fresh.close()
+  }
+})
 await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add photo asks how, Wallpaper covers the wall in 3D only, one undo takes it off and redo brings it back, and it is kept after a reload', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with one plain room: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())
