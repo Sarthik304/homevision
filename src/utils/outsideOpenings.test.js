@@ -4,26 +4,8 @@ import { TEMPLATES, buildTemplate } from '../constants/templates'
 import { getRoomWallLayout } from './wallGeometry'
 import { roomPointToHouse, roomWallEdges } from './sharedWalls'
 import { outsideOf } from './outsideOpenings'
+import { box } from './aToPTestHelpers'
 
-// a plain room in metres, with the walls all on
-const box = (id, name, x, y, width, height, extra = {}) => ({
-  id,
-  name,
-  shape: 'rect',
-  x,
-  y,
-  width,
-  height,
-  rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true },
-  wallColors: {},
-  doors: [],
-  windows: [],
-  pictures: [],
-  interiorWalls: [],
-  furniture: [],
-  ...extra,
-})
 const win = (id, wall, offset, extra = {}) => ({ id, wall, offset, width: 1, height: 1.2, ...extra })
 
 describe('outsideOf: which walls face outside', () => {

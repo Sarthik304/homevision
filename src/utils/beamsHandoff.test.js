@@ -7,11 +7,9 @@ import { allRows, planQuantities } from './quantities'
 import { planDxf } from './planDxf'
 import { buildWalkSegments } from './walkGeometry'
 import { dxfProblems, readDxf } from '../test/dxfCheck'
+import { box } from './aToPTestHelpers'
 
-const room = (extra = {}) => ({
-  id: 'r1', name: 'Hall', x: 0, y: 0, width: 6, height: 4, shape: 'rect', rotation: 0, walls: { top: true, bottom: true, left: true, right: true }, wallColor: '#ffffff', floorColor: '#d4c5a9',
-  wallColors: {}, doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
+const room = (extra = {}) => box('r1', 'Hall', 0, 0, 6, 4, { wallColor: '#ffffff', floorColor: '#d4c5a9', ...extra })
 const beams = () => [
   room({
     beams: [

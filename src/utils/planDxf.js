@@ -40,6 +40,7 @@ import { mergedOutlines } from './outlineUnion'
 import { UNIT_OPTIONS, formatLength } from './units'
 import { beamCorners, beamDepth, beamWidth, columnSize, isRoundColumn } from './structure'
 import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
+import { downloadBlob } from './downloadBlob'
 
 export const DXF_VERSION = 'AC1009' // release 12
 export const MM_PER_METRE = 1000
@@ -335,6 +336,16 @@ function floorGeometry(floor) {
     }
     geometry.outlines.push(outlineOf(room).map(toHouse))
 
+    // a door: its leaf, opened square to the wall into the room (or out of it, when it is set to open that way), and its swing. `length` is
+    // the wall's, `u` runs along it, `n` goes into the room and `at(along, across)` is a point of it
+    const addDoor = (door, length, hinge, u, n, at, across) => {
+      const width = Math.min(door.width, length)
+      const { edge, reach, shut } = leafOf(Math.max(0, door.offset * length - width / 2), width, length, hinge, u)
+      if (!(reach > 1e-6)) return
+      const swing = door.flip ? -1 : 1
+      geometry.doors.push({ hinge: toHouse(at(edge, across)), shut: turn(shut[0], shut[1]), open: turn(n[0] * swing, n[1] * swing), reach })
+    }
+
     // the room's own walls
     const thickness = isNumber(room.wallThickness) ? room.wallThickness : WALL_THICKNESS
     const centre = isPlannable(room) ? 0 : thickness / 2 // (a wall not planned with its neighbours is built just inside the outline)
@@ -346,6 +357,9 @@ function floorGeometry(floor) {
     edgesOf(room)
       .filter((edge) => enabled[edge.key])
       .forEach((edge) => {
+        // marked load-bearing, and set lower than the full height: a line along it (the second with its height)
+        if (room.loadBearing?.[edge.key] === true) geometry.marked.push([toHouse(edge.from), toHouse(edge.to)])
+        if (isLowered(boundaryHeight(room, edge.key))) geometry.low.push({ from: toHouse(edge.from), to: toHouse(edge.to), metres: boundaryHeight(room, edge.key) })
         const dx = edge.to.x - edge.from.x
         const dy = edge.to.y - edge.from.y
         const length = Math.hypot(dx, dy)
@@ -366,21 +380,15 @@ function floorGeometry(floor) {
             ;[-1, 0, 1].forEach((k) => geometry.windows.push([toHouse(at(from, centre + k * half)), toHouse(at(to, centre + k * half))]))
           })
 
-        // a door: its leaf, opened square to the wall into the room (or out of it, when it is set to open that way), and its swing
-        doors
-          .filter((door) => door.wall === edge.key && !isDoorless(door))
-          .forEach((door) => {
-            const width = Math.min(door.width, length)
-            const { edge: hingeAt, reach, shut } = leafOf(Math.max(0, door.offset * length - width / 2), width, length, door.hinge, u)
-            if (!(reach > 1e-6)) return
-            const swing = door.flip ? -1 : 1
-            geometry.doors.push({ hinge: toHouse(at(hingeAt, centre)), shut: turn(shut[0], shut[1]), open: turn(n[0] * swing, n[1] * swing), reach })
-          })
+        doors.filter((door) => door.wall === edge.key && !isDoorless(door)).forEach((door) => addDoor(door, length, door.hinge, u, n, at, centre))
       })
 
-    // interior walls: a strip of their thickness along the line from one end to the other, cut for doors and windows
+    // interior walls: a strip of their thickness along the line from one end to the other, cut for doors and windows (and marked, like the room's own)
     ;(room.interiorWalls ?? []).forEach((wall) => {
       if (![wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) return
+      const ends = [toHouse({ x: wall.x1, y: wall.y1 }), toHouse({ x: wall.x2, y: wall.y2 })]
+      if (wall.loadBearing === true) geometry.marked.push(ends)
+      if (isLowered(interiorHeight(wall))) geometry.low.push({ from: ends[0], to: ends[1], metres: interiorHeight(wall) })
       const dx = wall.x2 - wall.x1
       const dy = wall.y2 - wall.y1
       const length = Math.hypot(dx, dy)
@@ -398,15 +406,7 @@ function floorGeometry(floor) {
         const [from, to] = openingRange(length, win)
         ;[-1, 0, 1].forEach((k) => geometry.windows.push([toHouse(at(from, (k * t) / 2)), toHouse(at(to, (k * t) / 2))]))
       })
-      wallDoors
-        .filter((door) => !isDoorless(door))
-        .forEach((door) => {
-          const width = Math.min(door.width, length)
-          const { edge: hingeAt, reach, shut } = leafOf(Math.max(0, door.offset * length - width / 2), width, length, hinges[door.id], u)
-          if (!(reach > 1e-6)) return
-          const swing = door.flip ? -1 : 1
-          geometry.doors.push({ hinge: toHouse(at(hingeAt, 0)), shut: turn(shut[0], shut[1]), open: turn(n[0] * swing, n[1] * swing), reach })
-        })
+      wallDoors.filter((door) => !isDoorless(door)).forEach((door) => addDoor(door, length, hinges[door.id], u, n, at, 0))
     })
 
     // furniture: each piece's footprint, turned about its middle
@@ -432,26 +432,10 @@ function floorGeometry(floor) {
       else geometry.columns.push({ outline: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => toHouse({ x: column.x + sx * half, y: column.y + sy * half })) })
     })
 
-    // walls marked load-bearing: a line along each (the room's own walls that are there, and the ones drawn inside it)
-    edgesOf(room)
-      .filter((edge) => enabledWalls(room)[edge.key] && room.loadBearing?.[edge.key] === true)
-      .forEach((edge) => geometry.marked.push([toHouse(edge.from), toHouse(edge.to)]))
-    ;(room.interiorWalls ?? []).forEach((wall) => {
-      if (wall.loadBearing === true && [wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) geometry.marked.push([toHouse({ x: wall.x1, y: wall.y1 }), toHouse({ x: wall.x2, y: wall.y2 })])
-    })
-
     // beams: each as the band it covers seen from above, with its size to write on it
     ;(room.beams ?? []).forEach((beam) => {
       const [a, b] = [toHouse({ x: beam.x1, y: beam.y1 }), toHouse({ x: beam.x2, y: beam.y2 })]
       geometry.beams.push({ outline: beamCorners(beam).map(toHouse), middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], from: a, to: b, text: `Beam ${Math.round(beamWidth(beam) * 1000)} x ${Math.round(beamDepth(beam) * 1000)} mm` })
-    })
-
-    // walls set lower than the full height: a line along each, with its height
-    edgesOf(room)
-      .filter((edge) => enabledWalls(room)[edge.key] && isLowered(boundaryHeight(room, edge.key)))
-      .forEach((edge) => geometry.low.push({ from: toHouse(edge.from), to: toHouse(edge.to), metres: boundaryHeight(room, edge.key) }))
-    ;(room.interiorWalls ?? []).forEach((wall) => {
-      if (isLowered(interiorHeight(wall)) && [wall.x1, wall.y1, wall.x2, wall.y2].every(isNumber)) geometry.low.push({ from: toHouse({ x: wall.x1, y: wall.y1 }), to: toHouse({ x: wall.x2, y: wall.y2 }), metres: interiorHeight(wall) })
     })
 
     // stairs: outline, the step lines, the way up and (for a spiral) its column
@@ -652,16 +636,7 @@ export function downloadPlanDxf({ name, rooms, level = 0, unit, north = null, pl
     const made = planDxf({ rooms, level, unit, north, plot, title })
     if (!made) return { ok: false, reason: 'empty' }
     if (/NaN|Infinity/.test(made.dxf)) return { ok: false, reason: 'failed' }
-    const blob = new Blob([made.dxf], { type: 'application/dxf' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = planDxfName(title, made.floorName)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    return { ok: true, name: link.download }
+    return { ok: true, name: downloadBlob(new Blob([made.dxf], { type: 'application/dxf' }), planDxfName(title, made.floorName)) }
   } catch {
     return { ok: false, reason: 'failed' }
   }

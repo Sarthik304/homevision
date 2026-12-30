@@ -24,6 +24,12 @@ function overlapLength(aStart, aEnd, bStart, bEnd) {
   return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart))
 }
 
+// whether two rooms overlap along a side by enough of the shorter one to clearly be neighbours
+function sharesEdge(aStart, aLength, bStart, bLength) {
+  const span = Math.min(aLength, bLength)
+  return span > 0 && overlapLength(aStart, aStart + aLength, bStart, bStart + bLength) / span >= MIN_SHARED_EDGE_FRACTION
+}
+
 const OVERLAP_RESOLVE_ITERATIONS = 8
 
 // the model sometimes places a room (often a hallway) so it genuinely overlaps its neighbors —
@@ -46,17 +52,10 @@ function resolveOverlaps(rooms) {
         if (overlapX <= 0 || overlapY <= 0) continue
 
         foundOverlap = true
-        if (overlapX < overlapY) {
-          const push = overlapX / 2
-          const direction = a.x <= b.x ? 1 : -1
-          a.x -= push * direction
-          b.x += push * direction
-        } else {
-          const push = overlapY / 2
-          const direction = a.y <= b.y ? 1 : -1
-          a.y -= push * direction
-          b.y += push * direction
-        }
+        const [axis, overlap] = overlapX < overlapY ? ['x', overlapX] : ['y', overlapY]
+        const push = (overlap / 2) * (a[axis] <= b[axis] ? 1 : -1)
+        a[axis] -= push
+        b[axis] += push
       }
     }
 
@@ -86,39 +85,17 @@ function snapAdjacentRooms(rooms) {
       if (j === i) continue
       const other = working[j]
 
-      const vOverlap = overlapLength(room.y, room.y + room.height, other.y, other.y + other.height)
-      const vSpan = Math.min(room.height, other.height)
-      if (vSpan > 0 && vOverlap / vSpan >= MIN_SHARED_EDGE_FRACTION) {
-        const gapRight = other.x - (room.x + room.width)
-        if (gapRight > 0 && gapRight < bestGap) {
-          bestGap = gapRight
-          dx = gapRight
-          dy = 0
+      // when they share enough of a side, the gap from there to its neighbour: [gap, dx, dy] for right, left, below, above
+      const gaps = []
+      if (sharesEdge(room.y, room.height, other.y, other.height)) gaps.push([other.x - (room.x + room.width), 1, 0], [room.x - (other.x + other.width), -1, 0])
+      if (sharesEdge(room.x, room.width, other.x, other.width)) gaps.push([other.y - (room.y + room.height), 0, 1], [room.y - (other.y + other.height), 0, -1])
+      gaps.forEach(([gap, toX, toY]) => {
+        if (gap > 0 && gap < bestGap) {
+          bestGap = gap
+          dx = gap * toX
+          dy = gap * toY
         }
-        const gapLeft = room.x - (other.x + other.width)
-        if (gapLeft > 0 && gapLeft < bestGap) {
-          bestGap = gapLeft
-          dx = -gapLeft
-          dy = 0
-        }
-      }
-
-      const hOverlap = overlapLength(room.x, room.x + room.width, other.x, other.x + other.width)
-      const hSpan = Math.min(room.width, other.width)
-      if (hSpan > 0 && hOverlap / hSpan >= MIN_SHARED_EDGE_FRACTION) {
-        const gapBelow = other.y - (room.y + room.height)
-        if (gapBelow > 0 && gapBelow < bestGap) {
-          bestGap = gapBelow
-          dx = 0
-          dy = gapBelow
-        }
-        const gapAbove = room.y - (other.y + other.height)
-        if (gapAbove > 0 && gapAbove < bestGap) {
-          bestGap = gapAbove
-          dx = 0
-          dy = -gapAbove
-        }
-      }
+      })
     }
 
     room.x += dx

@@ -127,6 +127,14 @@ export function problemsWith(room, pieces) {
   return found
 }
 
+// furnishes the room with Auto-furnish, saying it worked and broke no rule
+function furnished(room) {
+  const result = autoFurnish(room)
+  expect(result.ok).toBe(true)
+  expect(problemsWith(room, result.pieces)).toEqual([])
+  return result
+}
+
 const unfurnished = (room) => ({ ...room, furniture: [] })
 const HOMES = [['the sample home', INITIAL_ROOMS], ...TEMPLATES.map((t) => [`the ${t.title} home`, buildTemplate(t.key)])]
 
@@ -269,25 +277,19 @@ describe('what a room needs before it is furnished', () => {
 
   it('keeps a piece off a door, a bed off nothing else, and a tall piece away from a window', () => {
     const room = bedroom({ width: 3, height: 3, doors: [door('top', 0.5, 1.2, { preset: 'open' })], windows: [win('left', 0.5, 1.5)], walls: { top: true, bottom: true, left: true, right: true } })
-    const result = autoFurnish(room)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(room, result.pieces)).toEqual([])
+    furnished(room)
   })
 
   it('puts a wall piece (a chimney) over the counter, but never over a window or door', () => {
     const kitchen = { id: 'k', name: 'Kitchen', x: 0, y: 0, width: 3, height: 2.6, walls: { top: true, bottom: true, left: true, right: true }, doors: [door('bottom', 0.2)], windows: [win('top', 0.5, 1.5)], furniture: [] }
-    const result = autoFurnish(kitchen)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(kitchen, result.pieces)).toEqual([])
+    const result = furnished(kitchen)
     const chimney = result.pieces.find((p) => p.type === 'chimney')
     if (chimney) expect(bottomOf('chimney', chimney.height)).toBeGreaterThan(1.5)
   })
 
   it('knows a doorway with no door in it (a wider walkway) and a French window (kept clear like a door)', () => {
     const room = bedroom({ width: 4, height: 4, doors: [door('left', 0.5, 1.2, { preset: 'open' })], windows: [win('right', 0.5, 1.5, { sill: 0, height: 2.1, preset: 'french' })] })
-    const result = autoFurnish(room)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(room, result.pieces)).toEqual([])
+    furnished(room)
   })
 
   it('keeps clear of stairs and of partition walls', () => {
@@ -304,9 +306,7 @@ describe('what a room needs before it is furnished', () => {
 
   it('furnishes a turned room like any other, the walls being counted as the plan counts them', () => {
     const turned = bedroom({ rotation: 30 })
-    const result = autoFurnish(turned)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(turned, result.pieces)).toEqual([])
+    furnished(turned)
   })
 
   it('does not count people for scale or things outside the house as furnishing, but fits round them', () => {
@@ -314,9 +314,7 @@ describe('what a room needs before it is furnished', () => {
     const car = { id: 'c', type: 'car', label: 'Car', x: 10, y: 10, width: 4.4, depth: 1.8, height: 1.5, color: '#6c8ead', rotation: 0 }
     const room = bedroom({ furniture: [person, car] })
     expect(furnishingOf(room)).toEqual([])
-    const result = autoFurnish(room)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(room, result.pieces)).toEqual([])
+    furnished(room)
   })
 
   it('uses nothing but catalogue pieces that stand in a room: no people, car, tree, gate or custom item', () => {
@@ -388,9 +386,7 @@ describe('L-shaped rooms', () => {
 
   it('furnishes an L-shaped room that is turned, too', () => {
     const room = lRoom({ rotation: 90, doors: [door('notchH', 0.5, 0.8), door('bottom', 0.3, 0.9)] })
-    const result = autoFurnish(room)
-    expect(result.ok).toBe(true)
-    expect(problemsWith(room, result.pieces)).toEqual([])
+    furnished(room)
   })
 })
 

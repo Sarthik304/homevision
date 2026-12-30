@@ -6,24 +6,9 @@ import { buildTemplate } from '../constants/templates'
 import { readDxf, dxfProblems } from '../test/dxfCheck'
 import { roomArea } from './areas'
 import { DISCLAIMER } from '../constants/disclaimer'
+import { box as roomBox } from './aToPTestHelpers'
 
-const room = (extra) => ({
-  id: 1,
-  name: 'Hall',
-  x: 0,
-  y: 0,
-  width: 4,
-  height: 3,
-  shape: 'rect',
-  walls: { top: true, bottom: true, left: true, right: true },
-  wallColors: {},
-  doors: [],
-  windows: [],
-  pictures: [],
-  interiorWalls: [],
-  furniture: [],
-  ...extra,
-})
+const room = (extra) => roomBox(1, 'Hall', 0, 0, 4, 3, extra)
 const make = (rooms, extra = {}) => planDxf({ rooms, unit: 'm', north: null, title: 'Plan', ...extra })
 const dxfOf = (rooms, extra) => readDxf(make(rooms, extra).dxf)
 
@@ -415,7 +400,6 @@ describe('stairs and furniture', () => {
     const file = dxfOf([room({ furniture: [piece('p', 'person-adult'), piece('c', 'car'), piece('s', 'sofa')] })])
     expect(onLayer(file, 'FURNITURE', 'POLYLINE')).toHaveLength(2)
   })
-
 })
 
 describe('writing', () => {

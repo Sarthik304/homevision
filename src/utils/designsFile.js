@@ -5,6 +5,7 @@
 
 import { fromStoredPlan } from './storedPlan'
 import { planFileData } from './planFile'
+import { downloadBlob } from './downloadBlob'
 
 export const DESIGNS_FILE_FORMAT = 'homevision-designs'
 export const DESIGNS_FILE_VERSION = 1
@@ -50,14 +51,6 @@ export function designsFileName(now = new Date()) {
 export function downloadDesignsFile(input, now = new Date()) {
   const data = designsFileData(input, now)
   const fileName = designsFileName(now)
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), fileName)
   return { fileName, count: data.count, unreadable: data.designs.filter((design) => design.problem).length }
 }

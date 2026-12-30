@@ -145,6 +145,13 @@ function overhead(space, layout, piece, around = null) {
   return spot ? { key: null, box: at(spot.x, spot.y), rotation: 0, spec, access: null, score: 0 } : null
 }
 
+// a fan or light for the ceiling goes in as near `around` as it can, or is noted as left out
+function hang(space, layout, name, around) {
+  const piece = partPiece(name)
+  const cand = overhead(space, layout, piece, around)
+  return cand ? put(layout, piece, cand) : skip(layout, piece, NO_ROOM)
+}
+
 // ---- layouts
 
 const put = (layout, piece, cand, tag = null) => ({
@@ -245,11 +252,7 @@ function bedroom({ space, parts }) {
           layout = put(layout, desk, placed, 'extra')
           layout = put(layout, chair, { key: null, box: spot, rotation: TURN[OPPOSITE[placed.key]], spec: specOf(chair.type, chair), score: 0 })
         })
-        if (parts.fan) {
-          const fan = partPiece('fan')
-          const cand = overhead(space, layout, fan)
-          layout = cand ? put(layout, fan, cand) : skip(layout, fan, NO_ROOM)
-        }
+        if (parts.fan) layout = hang(space, layout, 'fan')
         const sides2 = bedSides(space, layout, layout.placed.find((p) => p.tag === 'bed'))
         found.push({ ...layout, ok: sides2 >= 1, score: layout.score + 1.5 * sides2 })
       })
@@ -310,11 +313,7 @@ function living({ space, parts }) {
           else layout = skip(layout, chair, NO_ROOM)
         })
       }
-      if (parts.fan) {
-        const fan = partPiece('fan')
-        const cand = overhead(space, layout, fan)
-        layout = cand ? put(layout, fan, cand) : skip(layout, fan, NO_ROOM)
-      }
+      if (parts.fan) layout = hang(space, layout, 'fan')
       const viewScore = view >= 1.8 && view <= 4.5 ? 1 : view >= 1.2 ? 0 : -2
       found.push({ ...layout, ok: layout.placed.some((p) => p.tag === 'tv'), score: layout.score + viewScore })
     })
@@ -362,11 +361,7 @@ function dining({ space, parts }) {
       })
       if (top) {
         let layout = top.layout
-        if (parts.fan) {
-          const fan = partPiece('fan')
-          const cand = overhead(space, layout, fan, middleOf(layout.placed[0].box))
-          layout = cand ? put(layout, fan, cand) : skip(layout, fan, NO_ROOM)
-        }
+        if (parts.fan) layout = hang(space, layout, 'fan', middleOf(layout.placed[0].box))
         for (let i = 0; i < parts.chairs - n; i++) layout = skip(layout, chair, NO_ROOM)
         found.push({ ...layout, ok: doorsConnected(space, layout.placed) })
       }
@@ -439,11 +434,7 @@ function kitchen({ space, parts }) {
           const washer = partPiece('washing-machine')
           layout = placeOrSkip(layout, washer, against(space, layout, washer, { style: 'snug', access: 0.6 }))
         }
-        if (parts.light) {
-          const light = partPiece('light')
-          const cand2 = overhead(space, layout, light)
-          layout = cand2 ? put(layout, light, cand2) : skip(layout, light, NO_ROOM)
-        }
+        if (parts.light) layout = hang(space, layout, 'light')
         found.push({ ...layout, ok: doorsConnected(space, layout.placed) })
       })
     })
@@ -481,11 +472,7 @@ function bathroom({ space, parts }) {
         })
         layout = placeOrSkip(layout, geyser, cands, 'every wall has a door or window on it')
       }
-      if (parts.light) {
-        const light = partPiece('light')
-        const c = overhead(space, layout, light)
-        layout = c ? put(layout, light, c) : skip(layout, light, NO_ROOM)
-      }
+      if (parts.light) layout = hang(space, layout, 'light')
       found.push({ ...layout, ok: doorsConnected(space, layout.placed) })
     })
   })
@@ -509,11 +496,7 @@ function study({ space, parts }) {
       layout = put(layout, chair, { key: null, box: spot, rotation: TURN[OPPOSITE[key]], spec: chairSpec, score: 0 })
       const shelf = partPiece(parts.shelf)
       layout = placeOrSkip(layout, shelf, against(space, layout, shelf, { style: 'snug', access: 0.6, score: (c) => (c.key === key ? 0 : 0.4) }))
-      if (parts.fan) {
-        const fan = partPiece('fan')
-        const c = overhead(space, layout, fan)
-        layout = c ? put(layout, fan, c) : skip(layout, fan, NO_ROOM)
-      }
+      if (parts.fan) layout = hang(space, layout, 'fan')
       found.push({ ...layout, ok: doorsConnected(space, layout.placed) })
     })
   })

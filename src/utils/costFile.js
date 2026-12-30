@@ -4,6 +4,7 @@
 // spreadsheet can add them up), then the home's total and the words that say what the figures are. The sums are in costEstimate.js.
 import { csvCell } from './quantitiesFile'
 import { groupTitle } from './roomQuantities'
+import { downloadBlob } from './downloadBlob'
 
 export const INDICATIVE = 'Indicative only \u2014 not a quote.'
 
@@ -42,16 +43,7 @@ export function costFileName(name) {
 export function downloadCostCsv({ name, estimate, settings }) {
   if (estimate.empty) return { ok: false, reason: 'empty' }
   try {
-    const blob = new Blob([costCsv(estimate, settings)], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = costFileName(name)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    return { ok: true, name: link.download }
+    return { ok: true, name: downloadBlob(new Blob([costCsv(estimate, settings)], { type: 'text/csv;charset=utf-8' }), costFileName(name)) }
   } catch {
     return { ok: false, reason: 'failed' }
   }

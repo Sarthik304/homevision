@@ -2,25 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { TEMPLATES, buildTemplate } from '../constants/templates'
 import { LIGHT_SHARE, lightAndAir } from './daylight'
+import { box } from './aToPTestHelpers'
 
-const box = (id, name, x, y, width, height, extra = {}) => ({
-  id,
-  name,
-  shape: 'rect',
-  x,
-  y,
-  width,
-  height,
-  rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true },
-  wallColors: {},
-  doors: [],
-  windows: [],
-  pictures: [],
-  interiorWalls: [],
-  furniture: [],
-  ...extra,
-})
 const win = (id, wall, offset, width = 1.2, height = 1.2) => ({ id, wall, offset, width, height })
 const codes = (entry) => entry.hints.map((h) => h.code)
 const entryFor = (result, name) => result.rooms.find((r) => r.room.name === name)

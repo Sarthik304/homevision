@@ -30,13 +30,11 @@ import {
 } from './structure'
 import { sanitizeRooms } from './sanitizeRooms'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { box } from './aToPTestHelpers'
 
 const frame = { width: 6, height: 4 }
 const beam = (fields = {}) => ({ id: 'b1', x1: 0, y1: 2, x2: 6, y2: 2, width: 0.23, depth: 0.3, ...fields })
-const room = (fields = {}) => ({
-  id: 'r1', name: 'Hall', x: 0, y: 0, width: 6, height: 4, shape: 'rect', rotation: 0, walls: { top: true, bottom: true, left: true, right: true }, wallColor: '#ffffff', floorColor: '#d4c5a9',
-  wallColors: {}, doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...fields,
-})
+const room = (fields = {}) => box('r1', 'Hall', 0, 0, 6, 4, { wallColor: '#ffffff', floorColor: '#d4c5a9', ...fields })
 
 describe('beam sizes', () => {
   it('keeps a width and a depth to the centimetre between the smallest and the biggest, and has none for anything else', () => {

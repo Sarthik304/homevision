@@ -65,30 +65,10 @@ function whereText({ room, wall, interiorWall, other }, prefix) {
 export function openingSchedule(rooms) {
   const prefix = floorPrefix(rooms)
   const rows = []
-  openingsOf(rooms, 'doors').forEach((found) => {
-    rows.push({
-      kind: 'door',
-      id: found.item.id,
-      name: presetLabel(DOOR_PRESETS, found.item) ?? 'Door',
-      where: whereText(found, prefix),
-      width: found.item.width,
-      height: STANDARD_DOOR_HEIGHT,
-      sill: null,
-      level: levelOf(found.room),
-    })
-  })
-  openingsOf(rooms, 'windows').forEach((found) => {
-    rows.push({
-      kind: 'window',
-      id: found.item.id,
-      name: presetLabel(WINDOW_PRESETS, found.item) ?? 'Window',
-      where: whereText(found, prefix),
-      width: found.item.width,
-      height: found.item.height ?? DEFAULT_WINDOW_HEIGHT,
-      sill: found.item.sill ?? DEFAULT_SILL,
-      level: levelOf(found.room),
-    })
-  })
+  const add = (kind, presets, found, height, sill) =>
+    rows.push({ kind, id: found.item.id, name: presetLabel(presets, found.item) ?? (kind === 'door' ? 'Door' : 'Window'), where: whereText(found, prefix), width: found.item.width, height, sill, level: levelOf(found.room) })
+  openingsOf(rooms, 'doors').forEach((found) => add('door', DOOR_PRESETS, found, STANDARD_DOOR_HEIGHT, null))
+  openingsOf(rooms, 'windows').forEach((found) => add('window', WINDOW_PRESETS, found, found.item.height ?? DEFAULT_WINDOW_HEIGHT, found.item.sill ?? DEFAULT_SILL))
   return rows
 }
 

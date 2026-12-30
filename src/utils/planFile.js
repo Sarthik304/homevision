@@ -8,6 +8,7 @@ import { cleanNorth } from './planKey'
 import { cleanCutHeight } from './cutaway'
 import { cleanPlot } from './plot'
 import { cleanBrief } from './brief'
+import { downloadBlob } from './downloadBlob'
 
 export const PLAN_FILE_FORMAT = 'homevision-plan'
 export const PLAN_FILE_VERSION = 1
@@ -68,13 +69,5 @@ export function readPlanFile(text) {
 
 // hands the browser a file to save
 export function downloadPlanFile({ name, rooms, unit, north, cutHeight, plot, brief }) {
-  const blob = new Blob([planFileText({ name, rooms, unit, north, cutHeight, plot, brief })], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = planFileName(name)
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadBlob(new Blob([planFileText({ name, rooms, unit, north, cutHeight, plot, brief })], { type: 'application/json' }), planFileName(name))
 }
