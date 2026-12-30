@@ -72,7 +72,7 @@ import { levelCount, levelName, roomsOnLevel } from '../../constants/levels'
 import { placeStair, snapBoxes, stairColumn, stairOutline, stairParts, stairPath, stairTreadLines, stairsReachOutside } from '../../utils/stairs'
 import { doorSwingPoints, openingRange, slidOffset, wallMasonryPolygons, wallMasonryRects } from '../../utils/wallPlan2d'
 import { FurnitureSizeForm, PopupCard, PopupHeader } from '../ui/PopupParts'
-import { popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
+import { popupCardStyle, popupFieldLabel, popupInputStyle } from '../ui/uiStyles'
 import { DISCLAIMER } from '../../constants/disclaimer'
 import { addFootnote } from '../../utils/footnote'
 import { addPlanKey } from '../../utils/planKey'
@@ -107,6 +107,8 @@ const fitOptions = (size) => {
   // with the dimension lines showing, the plan keeps clear of them
   return useHouseStore.getState().dimensionLines ? { ...sized, margin: Math.max(sized.margin ?? 40, DIMENSION_REACH + 12) } : sized
 }
+// where the plan is on a picture made of it at `fit` (see renderPlanPicture)
+const viewOf = (fit) => ({ scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING })
 const ZOOM_STEP = 1.15
 const HANDLE_SIZE = 9 // px, edge resize handle size
 const EDGE_CURSORS = { top: 'ns-resize', bottom: 'ns-resize', left: 'ew-resize', right: 'ew-resize' }
@@ -121,7 +123,6 @@ const ROTATE_HANDLE_RADIUS = 6 // px
 const ROTATE_NEIGHBOR_PROXIMITY = 3 // meters, how close a room's bounding box must be to count as a rotation-snap neighbor
 
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
-const WALL_KEYS = ['top', 'bottom', 'left', 'right']
 const FURNITURE_CORNERS = ['tl', 'tr', 'bl', 'br']
 const FURNITURE_CORNER_CURSORS = { tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize' }
 const MOBILE_POPUP_WIDTH = 240 // wide enough for 16px inputs, which phones need to avoid zooming in on focus
@@ -180,11 +181,63 @@ const hoverCursor = (cursor) => ({
   },
 })
 
+// a click or tap on a shape is dealt with there and goes no further (not on to the room behind it)
+const tapHandlers = (onTap) => {
+  const handle = (e) => {
+    e.cancelBubble = true
+    onTap?.(e)
+  }
+  return { onClick: handle, onTap: handle }
+}
+
+const round1 = (value) => Math.round(value * 10) / 10 // to a tenth of a metre
+const roundAll = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, round1(value)]))
+
+// where a door, window or picture is along a wall `lengthPx` long: [start, end] in pixels
+const openingPx = (lengthPx, o) => openingRange(lengthPx, { offset: o.offset, width: o.width * SCALE })
+
 // where each door and window of a wall `lengthPx` long is along it, in pixels, for the hover highlight
 const openingSpans = (lengthPx, openings) =>
   openings.map((o) => {
-    const start = Math.max(0, o.offset * lengthPx - Math.min(o.width * SCALE, lengthPx) / 2)
-    return { id: o.id, start, end: Math.min(lengthPx, start + Math.min(o.width * SCALE, lengthPx)) }
+    const [start, end] = openingPx(lengthPx, o)
+    return { id: o.id, start, end }
+  })
+
+// the dragged handle's angle round (centerX, centerY), snapped to the nearest of `candidates` (degrees) when one is close, and the handle
+// put back on its ring at that angle (`heightPx`: how tall what it turns is). -> the angle
+const ROTATE_STEPS = Array.from({ length: 360 / ROTATE_SNAP_DEG }, (_, i) => i * ROTATE_SNAP_DEG)
+function turnHandle(e, centerX, centerY, heightPx, candidates = ROTATE_STEPS) {
+  const angleRad = Math.atan2(e.target.x() - centerX, -(e.target.y() - centerY))
+  let deg = (angleRad * 180) / Math.PI
+  if (deg < 0) deg += 360
+  let finalDeg = deg
+  let bestDiff = SNAP_ANGLE_THRESHOLD_DEG
+  candidates.forEach((candidate) => {
+    const diff = Math.min(Math.abs(deg - candidate), 360 - Math.abs(deg - candidate))
+    if (diff < bestDiff) {
+      bestDiff = diff
+      finalDeg = candidate
+    }
+  })
+  const { x, y } = rotateAround(centerX, centerY - heightPx / 2 - ROTATE_HANDLE_DIST, centerX, centerY, finalDeg)
+  e.target.x(x)
+  e.target.y(y)
+  return finalDeg
+}
+
+// whether this click is the second on `id` within DOUBLE_CLICK_MS; `ref` holds the last one, { id, time }
+function isSecondClick(ref, id) {
+  const now = performance.now()
+  const second = ref.current.id === id && now - ref.current.time < DOUBLE_CLICK_MS
+  ref.current = second ? { id: null, time: 0 } : { id, time: now }
+  return second
+}
+
+// waits for the next frame to be drawn, or `giveUp` milliseconds (a frame never comes in a hidden tab)
+const nextFrame = (giveUp) =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, giveUp)
+    requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(timer), resolve())))
   })
 
 // A stair drawn on the plan the way an architect does: the outline of each flight and landing, a line for every
@@ -242,6 +295,17 @@ function StairsDrawing({ room, stair, color, snapTo, onMove, onSelect }) {
         pointerWidth={7}
         listening={false}
       />
+    </Group>
+  )
+}
+
+// a door's leaf opened square to the wall (from its `hinge`, `reach` long, along `normal`) and the arc it sweeps from where it is `shut`
+function DoorSwing({ hinge, normal, reach, shut, color }) {
+  const [hx, hy] = hinge
+  return (
+    <Group listening={false}>
+      <Line points={[hx, hy, hx + normal[0] * reach, hy + normal[1] * reach]} stroke={color.muted} strokeWidth={1.2} />
+      <Line points={doorSwingPoints(hinge, shut, normal, reach)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
     </Group>
   )
 }
@@ -327,9 +391,6 @@ function OpeningHandles({ roomId, openings, from, u, lift = [0, 0], lengthPx, co
       const { updateDoor, updateWindow } = useHouseStore.getState()
       ;(kind === 'doors' ? updateDoor : updateWindow)(roomId, item.id, { offset })
     }
-    const keepSelection = (e) => {
-      e.cancelBubble = true // (a tap on the handle is not a click on the room behind it)
-    }
     return (
       <Group key={`${kind}-${item.id}`}>
         {(lift[0] !== 0 || lift[1] !== 0) && <Line points={[wallX, wallY, wallX + lift[0], wallY + lift[1]]} stroke={color.brand} strokeWidth={1.5} listening={false} />}
@@ -344,8 +405,7 @@ function OpeningHandles({ roomId, openings, from, u, lift = [0, 0], lengthPx, co
           hitStrokeWidth={touch ? 36 : 20}
           onDragMove={slide}
           onDragEnd={slide}
-          onClick={keepSelection}
-          onTap={keepSelection}
+          {...tapHandlers()} // (a tap on the handle is not a click on the room behind it)
           {...hoverCursor('grab')}
         />
       </Group>
@@ -456,21 +516,12 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, he
           planKind="wall"
           wallKey={edge.key}
           onMouseMove={(e) => overWall(e, { key: edge.key, from: edge.from, to: edge.to, openings: openingSpans(lengthPx, [...wallDoors, ...wallWindows]) }, { selected: wallHighlighted })}
-          onClick={(e) => {
-            e.cancelBubble = true
-            onSelectWall(edge.key, e.evt)
-          }}
-          onTap={(e) => {
-            e.cancelBubble = true
-            onSelectWall(edge.key, e.evt)
-          }}
+          {...tapHandlers((e) => onSelectWall(edge.key, e.evt))}
           {...hoverCursor('pointer')}
         />
 
         {wallWindows.map((win) => {
-          const w = Math.min(win.width * SCALE, lengthPx)
-          const start = Math.max(0, win.offset * lengthPx - w / 2)
-          const end = Math.min(lengthPx, start + w)
+          const [start, end] = openingPx(lengthPx, win)
           const [sx, sy] = toPoint(start)
           const [ex, ey] = toPoint(end)
           // drawn as an architect would: three thin lines across the gap (both faces and the glass between)
@@ -503,12 +554,7 @@ function EdgeWalls({ edges, walls, doors, windows, pictures, masonry, marked, he
             const hx = edgeX + nx * built.centre // (from the wall's centre line, which is inside the outline of a room not planned with its neighbours)
             const hy = edgeY + ny * built.centre
             const swing = d.flip ? -1 : 1 // a door set to open the other way swings out of the room
-            return (
-              <Group key={d.id} listening={false}>
-                <Line points={[hx, hy, hx + nx * swing * reach, hy + ny * swing * reach]} stroke={color.muted} strokeWidth={1.2} />
-                <Line points={doorSwingPoints([hx, hy], shut, [nx * swing, ny * swing], reach)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
-              </Group>
-            )
+            return <DoorSwing key={d.id} hinge={[hx, hy]} normal={[nx * swing, ny * swing]} reach={reach} shut={shut} color={color} />
           }
           return (
             <Line
@@ -573,11 +619,6 @@ function InteriorWalls({ room, hinges, selectedWallId, color, unit, onSelectWall
     const strokeW = Math.max(wall.thickness * SCALE, 3)
     const wallSelected = wall.id === selectedWallId
 
-    const handleSelect = (e) => {
-      e.cancelBubble = true
-      onSelectWall(wall.id, e.evt)
-    }
-
     return (
       <Group key={wall.id}>
         {solids.map(([s, e], i) => {
@@ -600,9 +641,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, unit, onSelectWall
         {cleanWallHeight(wall.height) !== null && <LowWallMark from={{ x: x1px, y: y1px }} u={[ux, uy]} n={[nx, ny]} width={strokeW} stretches={solids} metres={cleanWallHeight(wall.height)} unit={unit} color={color} />}
 
         {windows.map((win) => {
-          const w = Math.min(win.width * SCALE, lengthPx)
-          const start = Math.max(0, win.offset * lengthPx - w / 2)
-          const end = Math.min(lengthPx, start + w)
+          const [start, end] = openingPx(lengthPx, win)
           const [sx, sy] = toPoint(start)
           const [ex, ey] = toPoint(end)
           return (
@@ -624,12 +663,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, unit, onSelectWall
           const { edge, reach, shut } = planLeaf(Math.max(0, d.offset * lengthPx - w / 2), w, lengthPx, hinges[d.id], [ux, uy]) // (hung further in, or at the far end, when the near one is up against a wall)
           const [hx, hy] = toPoint(edge)
           const swing = d.flip ? -1 : 1
-          return (
-            <Group key={d.id} listening={false}>
-              <Line points={[hx, hy, hx + nx * swing * reach, hy + ny * swing * reach]} stroke={color.muted} strokeWidth={1.2} />
-              <Line points={doorSwingPoints([hx, hy], shut, [nx * swing, ny * swing], reach)} stroke={color.muted} strokeWidth={1} dash={[3, 3]} />
-            </Group>
-          )
+          return <DoorSwing key={d.id} hinge={[hx, hy]} normal={[nx * swing, ny * swing]} reach={reach} shut={shut} color={color} />
         })}
 
         {(wall.pictures ?? []).map((pic) => {
@@ -664,8 +698,7 @@ function InteriorWalls({ room, hinges, selectedWallId, color, unit, onSelectWall
           wallId={wall.id}
           onMouseMove={(e) => overWall(e, { key: wall.id, from: { x: x1px, y: y1px }, to: { x: x2px, y: y2px }, openings: openingSpans(lengthPx, [...doors, ...windows]) }, { selected: wallSelected })}
           draggable={!locked}
-          onClick={handleSelect}
-          onTap={handleSelect}
+          {...tapHandlers((e) => onSelectWall(wall.id, e.evt))}
           onDragStart={() => onBodyStart(room.id, wall.id)}
           onDragMove={(e) => onBodyMove(e, room.id, wall.id)}
           onDragEnd={(e) => onBodyEnd(e, room.id, wall.id)}
@@ -774,18 +807,11 @@ function RoomFurniture({
           planKind="furniture" // (what a right-click or the hover highlight is on: see HoverAid and utils/planMenu.js)
           furnitureId={item.id}
           onMouseOver={(e) => overFurniture(e, item.id, isSelected)}
-          onClick={(e) => {
-            e.cancelBubble = true
-            onSelect(room.id, item.id, e.evt)
-          }}
-          onTap={(e) => {
-            e.cancelBubble = true
-            onSelect(room.id, item.id, e.evt)
-          }}
+          {...tapHandlers((e) => onSelect(room.id, item.id, e.evt))}
           onDragMove={clampToRoom}
           onDragEnd={(e) => {
             const { x, y } = clampToRoom(e)
-            updateFurniture(room.id, item.id, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 })
+            updateFurniture(room.id, item.id, { x: round1(x), y: round1(y) })
           }}
           {...hoverCursor('move')}
         />
@@ -798,17 +824,11 @@ function RoomFurniture({
             const [rawX, rawY] = rawCorners[corner]
             const { x: hx, y: hy } = rotateAround(rawX, rawY, centerX, centerY, rotationDeg)
             return (
-              <Rect
+              <SquareHandle
                 key={corner}
-                x={hx - HANDLE_SIZE / 2}
-                y={hy - HANDLE_SIZE / 2}
-                width={HANDLE_SIZE}
-                height={HANDLE_SIZE}
-                fill={color.bg}
-                stroke={color.brand}
-                strokeWidth={1.5}
-                cornerRadius={2}
-                draggable
+                x={hx}
+                y={hy}
+                color={color}
                 hitStrokeWidth={6}
                 onDragMove={(e) => onResizeMove(e, room.id, item.id, corner)}
                 onDragEnd={(e) => onResizeEnd(e, room.id, item.id, corner)}
@@ -828,18 +848,12 @@ function RoomFurniture({
               strokeWidth={1}
               listening={false}
             />
-            <Circle
+            <RotateHandle
               x={rotateHandleRest.x}
               y={rotateHandleRest.y}
-              radius={ROTATE_HANDLE_RADIUS}
-              fill={color.bg}
-              stroke={color.brand}
-              strokeWidth={1.5}
-              draggable
-              hitStrokeWidth={16}
+              color={color}
               onDragMove={(e) => onRotateMove(e, room.id, item.id)}
               onDragEnd={(e) => onRotateEnd(e, room.id, item.id)}
-              {...hoverCursor('grab')}
             />
           </>
         )}
@@ -848,33 +862,33 @@ function RoomFurniture({
   })
 }
 
+// the look of the grab handles
+const handleLook = (color) => ({ fill: color.bg, stroke: color.brand, strokeWidth: 1.5 })
+
+// a small square grab handle centred on x, y (in stage pixels)
+function SquareHandle({ x, y, color, ...rest }) {
+  return <Rect x={x - HANDLE_SIZE / 2} y={y - HANDLE_SIZE / 2} width={HANDLE_SIZE} height={HANDLE_SIZE} cornerRadius={2} draggable {...handleLook(color)} {...rest} />
+}
+
+// a round grab handle at x, y that turns the room or piece it belongs to
+function RotateHandle({ x, y, color, ...rest }) {
+  return <Circle x={x} y={y} radius={ROTATE_HANDLE_RADIUS} draggable hitStrokeWidth={16} {...handleLook(color)} {...rest} {...hoverCursor('grab')} />
+}
+
 // dumb node; x/y is the handle's target midpoint in stage-pixel space
 // sits right on top of the same edge's click target once selected, so it also needs to hand plain
 // clicks (not drags) to onSelectWall or a click here would silently swallow the wall-length popup
 function ResizeHandle({ roomId, edge, x, y, cursor, color, onResizeStart, onResizeMove, onResizeEnd, onSelectWall }) {
   return (
-    <Rect
-      x={x - HANDLE_SIZE / 2}
-      y={y - HANDLE_SIZE / 2}
-      width={HANDLE_SIZE}
-      height={HANDLE_SIZE}
-      fill={color.bg}
-      stroke={color.brand}
-      strokeWidth={1.5}
-      cornerRadius={2}
-      draggable
+    <SquareHandle
+      x={x}
+      y={y}
+      color={color}
       hitStrokeWidth={16}
       onDragStart={() => onResizeStart(roomId, edge)}
       onDragMove={(e) => onResizeMove(e, roomId, edge)}
       onDragEnd={(e) => onResizeEnd(e, roomId, edge)}
-      onClick={(e) => {
-        e.cancelBubble = true
-        onSelectWall(edge, e.evt)
-      }}
-      onTap={(e) => {
-        e.cancelBubble = true
-        onSelectWall(edge, e.evt)
-      }}
+      {...tapHandlers((e) => onSelectWall(edge, e.evt))}
       {...hoverCursor(cursor)}
     />
   )
@@ -991,6 +1005,7 @@ export default function FloorPlanEditor() {
   const drawOrder = useMemo(() => [...rooms].sort((a, b) => Number(stairsReachOutside(a)) - Number(stairsReachOutside(b))), [rooms])
   const guideRooms = useMemo(() => (activeLevel > 0 ? roomsOnLevel(allRooms, activeLevel - 1) : []), [allRooms, activeLevel])
   const color = getColors(darkMode)
+  const ink = { text: color.text, muted: color.muted, background: color.workspace } // (what the saved and printed pictures are written with)
   const containerRef = useRef(null)
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 })
   const [stageScale, setStageScale] = useState(1)
@@ -1152,22 +1167,25 @@ export default function FloorPlanEditor() {
   // how a drag snaps: to the grid when it is on, and to the lines of other rooms that come within a few pixels (see utils/snapRooms.js)
   const snapOptions = (e) => ({ step: gridMetres, threshold: alignThreshold(e.target.getStage().scaleX()) })
 
+  // where a room being dragged to `e.target` settles: its box `selfAABB`, snapped to the grid and to the other rooms
+  function snapDraggedRoom(e, roomId, selfAABB) {
+    const rawX = (e.target.x() - PADDING) / SCALE - selfAABB.width / 2
+    const rawY = (e.target.y() - PADDING) / SCALE - selfAABB.height / 2
+    const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
+    return snapMove(selfAABB, { x: rawX, y: rawY }, others, snapOptions(e))
+  }
+
   // drags/snaps a room; works in AABB terms since rooms off the 90° grid skip axis-aligned snapping
   function handleDragMove(e, roomId) {
     if (e.target !== e.currentTarget) return // ignore bubbled drags from a nested interior wall
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return
     const selfAABB = getRoomAABB(room)
-    const centerX = (e.target.x() - PADDING) / SCALE
-    const centerY = (e.target.y() - PADDING) / SCALE
     if (!selfAABB) {
-      showDragged(room, centerX - room.width / 2, centerY - room.height / 2) // turned off the grid: no snapping
+      showDragged(room, (e.target.x() - PADDING) / SCALE - room.width / 2, (e.target.y() - PADDING) / SCALE - room.height / 2) // turned off the grid: no snapping
       return
     }
-    const rawX = centerX - selfAABB.width / 2
-    const rawY = centerY - selfAABB.height / 2
-    const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
-    const snapped = snapMove(selfAABB, { x: rawX, y: rawY }, others, snapOptions(e))
+    const snapped = snapDraggedRoom(e, roomId, selfAABB)
     e.target.x((snapped.x + selfAABB.width / 2) * SCALE + PADDING)
     e.target.y((snapped.y + selfAABB.height / 2) * SCALE + PADDING)
     showGuides(snapped.guides)
@@ -1188,15 +1206,10 @@ export default function FloorPlanEditor() {
     if (!selfAABB) {
       const rawX = (e.target.x() - PADDING) / SCALE - room.width / 2
       const rawY = (e.target.y() - PADDING) / SCALE - room.height / 2
-      updateRoom(roomId, { x: Math.round(rawX * 10) / 10, y: Math.round(rawY * 10) / 10 })
+      updateRoom(roomId, { x: round1(rawX), y: round1(rawY) })
       return
     }
-    const centerX = (e.target.x() - PADDING) / SCALE
-    const centerY = (e.target.y() - PADDING) / SCALE
-    const rawX = centerX - selfAABB.width / 2
-    const rawY = centerY - selfAABB.height / 2
-    const others = rooms.filter((r) => r.id !== roomId).map(getRoomAABB).filter(Boolean)
-    const snapped = snapMove(selfAABB, { x: rawX, y: rawY }, others, snapOptions(e))
+    const snapped = snapDraggedRoom(e, roomId, selfAABB)
     const aabbX = snapped.xSnapped ? snapped.x : Math.round(snapped.x)
     const aabbY = snapped.ySnapped ? snapped.y : Math.round(snapped.y)
     updateRoom(roomId, {
@@ -1266,7 +1279,7 @@ export default function FloorPlanEditor() {
     const { dx, dy, snapped } = groupDragDelta(e)
     showGuides(NO_GUIDES)
     // along an axis where the room grabbed clicked onto the grid or another room the group keeps its exact place; otherwise a tenth of a metre, as ever
-    const place = (value, clicked) => (clicked ? tidy(value) : Math.round(value * 10) / 10)
+    const place = (value, clicked) => (clicked ? tidy(value) : round1(value))
     moveRoomsTo(gd.origins.map((o) => ({ id: o.id, x: place(o.x + dx, snapped?.xSnapped), y: place(o.y + dy, snapped?.ySnapped) })))
     groupDragRef.current = null
   }
@@ -1379,46 +1392,30 @@ export default function FloorPlanEditor() {
   // selects furniture; two clicks on the same item within DOUBLE_CLICK_MS open the dimensions popup
   function handleFurnitureClick(roomId, furnitureId, nativeEvent) {
     selectFurniture(furnitureId)
+    if (isSecondClick(furnitureClickRef, furnitureId)) openDimensionPopup(roomId, furnitureId, nativeEvent)
+    else setDimensionPopup(null)
+  }
 
-    const now = performance.now()
-    const last = furnitureClickRef.current
-    if (last.id === furnitureId && now - last.time < DOUBLE_CLICK_MS) {
-      furnitureClickRef.current = { id: null, time: 0 }
-      openDimensionPopup(roomId, furnitureId, nativeEvent)
-    } else {
-      furnitureClickRef.current = { id: furnitureId, time: now }
-      setDimensionPopup(null)
-    }
+  // where a popup of `size` goes for a click at `nativeEvent` (null when the plan is not on screen)
+  function popupAt(nativeEvent, size) {
+    const rect = containerRef.current?.getBoundingClientRect()
+    if (!rect) return null
+    const { clientX, clientY } = eventClientXY(nativeEvent)
+    return placePopup({ x: clientX - rect.left, y: clientY - rect.top }, size, rect)
   }
 
   // opens a popup to type a furniture item's exact width/depth/height
   function openDimensionPopup(roomId, furnitureId, nativeEvent) {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const { clientX, clientY } = eventClientXY(nativeEvent)
-    const rawX = clientX - rect.left
-    const rawY = clientY - rect.top
-    setDimensionPopup({
-      roomId,
-      furnitureId,
-      ...placePopup({ x: rawX, y: rawY }, { width: dimensionPopupWidth, height: DIMENSION_POPUP_HEIGHT }, rect),
-    })
+    const spot = popupAt(nativeEvent, { width: dimensionPopupWidth, height: DIMENSION_POPUP_HEIGHT })
+    if (spot) setDimensionPopup({ roomId, furnitureId, ...spot })
   }
 
   // selects an interior wall; two clicks on the same wall within DOUBLE_CLICK_MS open a popup to
   // type its exact length, the same pattern handleFurnitureClick/openDimensionPopup use above
   function handleInteriorWallClick(roomId, wallId, nativeEvent) {
     selectInteriorWall(wallId)
-
-    const now = performance.now()
-    const last = wallClickRef.current
-    if (last.id === wallId && now - last.time < DOUBLE_CLICK_MS) {
-      wallClickRef.current = { id: null, time: 0 }
-      openWallLengthPopup(roomId, 'interior', wallId, nativeEvent)
-    } else {
-      wallClickRef.current = { id: wallId, time: now }
-      setWallLengthPopup(null)
-    }
+    if (isSecondClick(wallClickRef, wallId)) openWallLengthPopup(roomId, 'interior', wallId, nativeEvent)
+    else setWallLengthPopup(null)
   }
 
   // selects one of a room's own boundary/edge walls (rect/L/quad); same double-click-to-type-length
@@ -1426,33 +1423,15 @@ export default function FloorPlanEditor() {
   function handleBoundaryWallClick(roomId, wallKey, nativeEvent) {
     selectRoom(roomId)
     selectBoundaryWall(wallKey)
-
-    const clickId = `${roomId}:${wallKey}`
-    const now = performance.now()
-    const last = boundaryWallClickRef.current
-    if (last.id === clickId && now - last.time < DOUBLE_CLICK_MS) {
-      boundaryWallClickRef.current = { id: null, time: 0 }
-      openWallLengthPopup(roomId, 'boundary', wallKey, nativeEvent)
-    } else {
-      boundaryWallClickRef.current = { id: clickId, time: now }
-      setWallLengthPopup(null)
-    }
+    if (isSecondClick(boundaryWallClickRef, `${roomId}:${wallKey}`)) openWallLengthPopup(roomId, 'boundary', wallKey, nativeEvent)
+    else setWallLengthPopup(null)
   }
 
   // opens a popup to type a wall's exact length — kind 'interior' (wallKey = interior wall id) or
   // 'boundary' (wallKey = edge key like 'top'/'notchV'/etc.)
   function openWallLengthPopup(roomId, kind, wallKey, nativeEvent) {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const { clientX, clientY } = eventClientXY(nativeEvent)
-    const rawX = clientX - rect.left
-    const rawY = clientY - rect.top
-    setWallLengthPopup({
-      roomId,
-      kind,
-      wallKey,
-      ...placePopup({ x: rawX, y: rawY }, { width: wallLengthPopupWidth, height: WALL_LENGTH_POPUP_HEIGHT }, rect),
-    })
+    const spot = popupAt(nativeEvent, { width: wallLengthPopupWidth, height: WALL_LENGTH_POPUP_HEIGHT })
+    if (spot) setWallLengthPopup({ roomId, kind, wallKey, ...spot })
   }
 
   // sets a wall's exact length by moving its second endpoint out along the wall's current angle,
@@ -1465,8 +1444,8 @@ export default function FloorPlanEditor() {
     const angle = Math.hypot(dx, dy) > 0 ? Math.atan2(dy, dx) : 0
     const length = Math.max(MIN_INTERIOR_WALL_LENGTH, newLengthMeters)
     updateInteriorWall(roomId, wall.id, {
-      x2: Math.round((wall.x1 + length * Math.cos(angle)) * 10) / 10,
-      y2: Math.round((wall.y1 + length * Math.sin(angle)) * 10) / 10,
+      x2: round1(wall.x1 + length * Math.cos(angle)),
+      y2: round1(wall.y1 + length * Math.sin(angle)),
     })
   }
 
@@ -1481,7 +1460,7 @@ export default function FloorPlanEditor() {
       updateQuadCorner(roomId, cornerKey, point)
     } else {
       const patch = resizeRectOrLWall(room, wallKey, newLengthMeters)
-      updateRoom(roomId, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, Math.round(v * 10) / 10])))
+      updateRoom(roomId, roundAll(patch))
     }
   }
 
@@ -1576,7 +1555,7 @@ export default function FloorPlanEditor() {
     const resized = resizeRoomForEdge(e, roomId, edge)
     if (!resized) return
     const exact = resized.clicked || gridMetres !== null
-    updateRoom(roomId, Object.fromEntries(Object.entries(resized.rect).map(([key, value]) => [key, exact ? tidy(value) : Math.round(value * 10) / 10])))
+    updateRoom(roomId, Object.fromEntries(Object.entries(resized.rect).map(([key, value]) => [key, exact ? tidy(value) : round1(value)])))
     // pulling out a wall marked load-bearing asks first, and puts the room back as it was when the answer is no
     const start = resizeStartRef.current
     resizeStartRef.current = null
@@ -1629,12 +1608,7 @@ export default function FloorPlanEditor() {
   function handleFurnitureResizeEnd(e, roomId, furnitureId, corner) {
     const rect = resizeFurnitureForCorner(e, roomId, furnitureId, corner)
     if (!rect) return
-    updateFurniture(roomId, furnitureId, {
-      x: Math.round(rect.x * 10) / 10,
-      y: Math.round(rect.y * 10) / 10,
-      width: Math.round(rect.width * 10) / 10,
-      depth: Math.round(rect.depth * 10) / 10,
-    })
+    updateFurniture(roomId, furnitureId, roundAll({ x: rect.x, y: rect.y, width: rect.width, depth: rect.depth }))
   }
 
   // angle of the furniture's rotate handle around its own center, snapped to the nearest 45° —
@@ -1644,27 +1618,7 @@ export default function FloorPlanEditor() {
     const item = room?.furniture?.find((f) => f.id === furnitureId)
     if (!room || !item) return null
 
-    const centerX = (item.x + item.width / 2) * SCALE
-    const centerY = (item.y + item.depth / 2) * SCALE
-    const angleRad = Math.atan2(e.target.x() - centerX, -(e.target.y() - centerY))
-    let deg = (angleRad * 180) / Math.PI
-    if (deg < 0) deg += 360
-
-    let finalDeg = deg
-    let bestDiff = SNAP_ANGLE_THRESHOLD_DEG
-    for (let a = 0; a < 360; a += ROTATE_SNAP_DEG) {
-      const diff = Math.min(Math.abs(deg - a), 360 - Math.abs(deg - a))
-      if (diff < bestDiff) {
-        bestDiff = diff
-        finalDeg = a
-      }
-    }
-
-    const restY = centerY - (item.depth * SCALE) / 2 - ROTATE_HANDLE_DIST
-    const { x: hx, y: hy } = rotateAround(centerX, restY, centerX, centerY, finalDeg)
-    e.target.x(hx)
-    e.target.y(hy)
-    return finalDeg
+    return turnHandle(e, (item.x + item.width / 2) * SCALE, (item.y + item.depth / 2) * SCALE, item.depth * SCALE)
   }
 
   function handleFurnitureRotateMove(e, roomId, furnitureId) {
@@ -1674,7 +1628,7 @@ export default function FloorPlanEditor() {
 
   function handleFurnitureRotateEnd(e, roomId, furnitureId) {
     const deg = computeFurnitureRotation(e, roomId, furnitureId)
-    if (deg != null) updateFurniture(roomId, furnitureId, { rotation: Math.round(deg * 10) / 10 })
+    if (deg != null) updateFurniture(roomId, furnitureId, { rotation: round1(deg) })
   }
 
   // angle of the drag handle around the room's center, snapped to the nearest 45° or to whatever rotation aligns one of this room's walls with a nearby room's wall, any shape combination
@@ -1682,15 +1636,7 @@ export default function FloorPlanEditor() {
     const room = rooms.find((r) => r.id === roomId)
     if (!room) return null
 
-    const centerX = (room.x + room.width / 2) * SCALE + PADDING
-    const centerY = (room.y + room.height / 2) * SCALE + PADDING
-    const angleRad = Math.atan2(e.target.x() - centerX, -(e.target.y() - centerY))
-    let deg = (angleRad * 180) / Math.PI
-    if (deg < 0) deg += 360
-
-    const candidates = []
-    for (let a = 0; a < 360; a += ROTATE_SNAP_DEG) candidates.push(a)
-
+    const candidates = [...ROTATE_STEPS]
     const ownLocalAngles = getRoomWallAngles({ ...room, rotation: 0 })
     rooms.forEach((other) => {
       if (other.id === roomId) return
@@ -1703,22 +1649,7 @@ export default function FloorPlanEditor() {
       })
     })
 
-    let finalDeg = deg
-    let bestDiff = SNAP_ANGLE_THRESHOLD_DEG
-    candidates.forEach((candidate) => {
-      const diff = Math.min(Math.abs(deg - candidate), 360 - Math.abs(deg - candidate))
-      if (diff < bestDiff) {
-        bestDiff = diff
-        finalDeg = candidate
-      }
-    })
-
-    const restY = centerY - (room.height * SCALE) / 2 - ROTATE_HANDLE_DIST
-    const { x: hx, y: hy } = rotateAround(centerX, restY, centerX, centerY, finalDeg)
-    e.target.x(hx)
-    e.target.y(hy)
-
-    return finalDeg
+    return turnHandle(e, (room.x + room.width / 2) * SCALE + PADDING, (room.y + room.height / 2) * SCALE + PADDING, room.height * SCALE, candidates)
   }
 
   function handleRotateMove(e, roomId) {
@@ -1728,7 +1659,7 @@ export default function FloorPlanEditor() {
 
   function handleRotateEnd(e, roomId) {
     const deg = computeRoomRotation(e, roomId)
-    if (deg != null) updateRoom(roomId, { rotation: Math.round(deg * 10) / 10 })
+    if (deg != null) updateRoom(roomId, { rotation: round1(deg) })
   }
 
   // converts a world-pixel point to a quad corner's local-space point, snapped to whichever is closer: a nearby room's corner/side, or this room's own box corners/edge-midpoints/center
@@ -1791,12 +1722,7 @@ export default function FloorPlanEditor() {
 
     function handleEnd(nativeEvent) {
       const snapped = computeQuadCornerPoint(pointFromEvent(nativeEvent), roomId)
-      if (snapped) {
-        updateQuadCorner(roomId, cornerKey, {
-          x: Math.round(snapped.x * 10) / 10,
-          y: Math.round(snapped.y * 10) / 10,
-        })
-      }
+      if (snapped) updateQuadCorner(roomId, cornerKey, roundAll({ x: snapped.x, y: snapped.y }))
       stage.container().style.cursor = 'default'
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('mouseup', handleEnd)
@@ -1866,12 +1792,7 @@ export default function FloorPlanEditor() {
     e.target.x(0)
     e.target.y(0)
     if (!rect) return
-    updateInteriorWall(roomId, wallId, {
-      x1: Math.round(rect.x1 * 10) / 10,
-      y1: Math.round(rect.y1 * 10) / 10,
-      x2: Math.round(rect.x2 * 10) / 10,
-      y2: Math.round(rect.y2 * 10) / 10,
-    })
+    updateInteriorWall(roomId, wallId, roundAll({ x1: rect.x1, y1: rect.y1, x2: rect.x2, y2: rect.y2 }))
     keepMarkedWallPut(roomId, wallId, start)
   }
 
@@ -1905,10 +1826,7 @@ export default function FloorPlanEditor() {
   function handleInteriorWallEndpointEnd(e, roomId, wallId, endpoint) {
     const updates = moveInteriorWallEndpoint(e, roomId, wallId, endpoint)
     if (!updates) return
-    const rounded = Object.fromEntries(
-      Object.entries(updates).map(([key, value]) => [key, Math.round(value * 10) / 10])
-    )
-    updateInteriorWall(roomId, wallId, rounded)
+    updateInteriorWall(roomId, wallId, roundAll(updates))
     const start = wallEndpointStartRef.current
     wallEndpointStartRef.current = null
     if (start?.roomId === roomId && start.wallId === wallId) keepMarkedWallPut(roomId, wallId, start)
@@ -2027,16 +1945,9 @@ export default function FloorPlanEditor() {
       setStagePos(done.pos)
     }
 
-    el.addEventListener('touchstart', onTouchStart, { capture: true })
-    el.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
-    el.addEventListener('touchend', onTouchEnd, { capture: true })
-    el.addEventListener('touchcancel', onTouchEnd, { capture: true })
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart, { capture: true })
-      el.removeEventListener('touchmove', onTouchMove, { capture: true })
-      el.removeEventListener('touchend', onTouchEnd, { capture: true })
-      el.removeEventListener('touchcancel', onTouchEnd, { capture: true })
-    }
+    const handlers = { touchstart: onTouchStart, touchmove: onTouchMove, touchend: onTouchEnd, touchcancel: onTouchEnd }
+    Object.entries(handlers).forEach(([type, handler]) => el.addEventListener(type, handler, { capture: true, ...(type === 'touchmove' && { passive: false }) }))
+    return () => Object.entries(handlers).forEach(([type, handler]) => el.removeEventListener(type, handler, { capture: true }))
   }, [])
 
   // a whole new layout (opened from your designs, or started over) may sit anywhere: frame it
@@ -2083,6 +1994,9 @@ export default function FloorPlanEditor() {
     resetView()
   }, [layoutVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the room names, the measurements and the plot's size as drawn on the screen
+  const writtenNodes = () => [labelsRef.current, dimensionsRef.current, plotLabelRef.current].filter(Boolean)
+
   // The whole plan drawn onto a picture, framed to fit with `margin` pixels around it whatever the current
   // pan and zoom (which are put back afterwards), at twice the screen's detail, on the page colour. `size` is how big the picture is
   // before that doubling: the screen's own size, unless the stage is briefly made another (the plan pack's pictures are all alike,
@@ -2095,20 +2009,13 @@ export default function FloorPlanEditor() {
     if (resized) stage.size(size)
     stage.scale({ x: fit.scale, y: fit.scale })
     stage.position({ x: fit.x, y: fit.y })
-    const badges = stage.find('.lock-badge') // (an editing aid, not part of the picture)
-    badges.forEach((badge) => badge.visible(false))
-    const aids = stage.find(`.${SNAP_AID}`) // (so are the grid and the alignment guides)
-    aids.forEach((aid) => aid.visible(false))
-    labelsRef.current?.visible(false) // sized for the screen's zoom, not the picture's: the picture's labels are painted on after
-    dimensionsRef.current?.visible(false)
-    plotLabelRef.current?.visible(false)
+    // left out of the picture: the lock badges, the grid and the alignment guides (editing aids), and the labels, which are sized for the
+    // screen's zoom, not the picture's (the picture's labels are painted on after)
+    const hidden = [...stage.find('.lock-badge'), ...stage.find(`.${SNAP_AID}`), ...writtenNodes()]
+    hidden.forEach((node) => node.visible(false))
     stage.draw()
     const plan = stage.toCanvas({ pixelRatio: PICTURE_RATIO })
-    labelsRef.current?.visible(true)
-    dimensionsRef.current?.visible(true)
-    plotLabelRef.current?.visible(true)
-    badges.forEach((badge) => badge.visible(true))
-    aids.forEach((aid) => aid.visible(true))
+    hidden.forEach((node) => node.visible(true))
     if (resized) stage.size({ width: before.width, height: before.height })
     stage.scale({ x: before.scale, y: before.scale })
     stage.position({ x: before.x, y: before.y })
@@ -2126,12 +2033,18 @@ export default function FloorPlanEditor() {
 
   // the picture with a strip under it carrying the scale bar (and north, when it is set)
   function withPlanKey(picture, fit) {
-    return addPlanKey(picture, { pxPerMetre: fit.scale * SCALE * PICTURE_RATIO, unit, north }, { text: color.text, muted: color.muted, background: color.workspace })
+    return addPlanKey(picture, { pxPerMetre: fit.scale * SCALE * PICTURE_RATIO, unit, north }, ink)
+  }
+
+  // each room's name, size and area and the overall dimensions, written on a picture made by renderPlanPicture
+  function paintNotes(ctx, fit, withLabels = true, withDimensions = true) {
+    const { labels, dimensions } = planAnnotations(rooms, viewOf(fit), unit)
+    paintAnnotations(ctx, { labels: withLabels ? labels : [], dimensions: withDimensions ? dimensions : [] }, ink, PICTURE_RATIO)
   }
 
   // the plot's size, written under its bottom edge on a picture made by renderPlanPicture
   function paintPlot(ctx, fit) {
-    const label = plotLabelOnPicture(plot, { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }, unit)
+    const label = plotLabelOnPicture(plot, viewOf(fit), unit)
     paintPlotLabel(ctx, label, { background: color.workspace, line: (darkMode ? PLOT_COLORS.dark : PLOT_COLORS.light).line }, PICTURE_RATIO)
   }
 
@@ -2140,11 +2053,7 @@ export default function FloorPlanEditor() {
   function savePlanImage() {
     if (!stageRef.current || rooms.length === 0) return
     const { picture, ctx, fit } = renderPlanPicture(48)
-    if (roomLabels || dimensionLines) {
-      const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
-      const { labels, dimensions } = planAnnotations(rooms, view, unit)
-      paintAnnotations(ctx, { labels: roomLabels ? labels : [], dimensions: dimensionLines ? dimensions : [] }, { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
-    }
+    if (roomLabels || dimensionLines) paintNotes(ctx, fit, roomLabels, dimensionLines)
     paintPlot(ctx, fit)
     const link = document.createElement('a')
     link.href = addFootnote(withPlanKey(picture, fit), DISCLAIMER, { background: color.workspace, color: color.muted }).toDataURL('image/png')
@@ -2159,12 +2068,9 @@ export default function FloorPlanEditor() {
     if (!stage || rooms.length === 0) return { ok: false, reason: 'empty' }
     const { selectedRoomId: room, selectedRoomIds: group, selectedInteriorWallId: wall, selectedBoundaryWallKey: side, selectedFurnitureId: furniture } = useHouseStore.getState()
     useHouseStore.setState({ selectedRoomId: null, selectedRoomIds: [], selectedInteriorWallId: null, selectedBoundaryWallKey: null, selectedFurnitureId: null })
-    await new Promise((resolve) => {
-      const giveUp = setTimeout(resolve, 150) // (a frame never comes in a hidden tab)
-      requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(giveUp), resolve())))
-    })
+    await nextFrame(150)
     try {
-      const writtenOnTheDrawing = [labelsRef.current, dimensionsRef.current, plotLabelRef.current].filter(Boolean) // (their text is set properly for a drawing, not sized for the screen)
+      const writtenOnTheDrawing = writtenNodes() // (their text is set properly for a drawing, not sized for the screen)
       writtenOnTheDrawing.forEach((node) => node.visible(false))
       let shapes
       try {
@@ -2174,7 +2080,7 @@ export default function FloorPlanEditor() {
       }
       const name = useDesignsStore.getState().activeDesignName ?? 'My floor plan'
       const title = `${name}${levelCount(allRooms) > 1 ? ` — ${levelName(activeLevel)}` : ''}`
-      const { svg } = planSvg({ rooms, shapes, unit, north, plot, darkMode, title, colors: { text: color.text, muted: color.muted, background: color.workspace } })
+      const { svg } = planSvg({ rooms, shapes, unit, north, plot, darkMode, title, colors: ink })
       const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
       const link = document.createElement('a')
       link.href = url
@@ -2196,8 +2102,7 @@ export default function FloorPlanEditor() {
   // the scale bar and north, as the printed sheet has them
   function paintFloorPicture() {
     const { picture, ctx, fit } = renderPlanPicture(70, PACK_PICTURE_SIZE)
-    const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
-    paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    paintNotes(ctx, fit)
     return withPlanKey(picture, fit).toDataURL('image/png')
   }
   const floorPictureRef = useRef(null)
@@ -2209,10 +2114,7 @@ export default function FloorPlanEditor() {
         const { activeLevel: shown, setActiveLevel } = useHouseStore.getState()
         if (shown !== level) {
           setActiveLevel(level)
-          await new Promise((resolve) => {
-            const giveUp = setTimeout(resolve, 200) // (a frame never comes in a hidden tab)
-            requestAnimationFrame(() => requestAnimationFrame(() => (clearTimeout(giveUp), resolve())))
-          })
+          await nextFrame(200)
         }
         return stageRef.current && useHouseStore.getState().activeLevel === level ? floorPictureRef.current() : null
       }),
@@ -2245,8 +2147,7 @@ export default function FloorPlanEditor() {
       return
     }
     const { picture, ctx, fit } = renderPlanPicture(96)
-    const view = { scale: fit.scale, x: fit.x, y: fit.y, pixelRatio: PICTURE_RATIO, sceneScale: SCALE, padding: PADDING }
-    paintAnnotations(ctx, planAnnotations(rooms, view, unit), { text: color.text, muted: color.muted, background: color.workspace }, PICTURE_RATIO)
+    paintNotes(ctx, fit)
     paintPlot(ctx, fit)
     const qr = await sharedDesignQr()
     sheet.document.write(
@@ -2381,6 +2282,13 @@ export default function FloorPlanEditor() {
                 )
               : null
             const hasAnyWall = Object.values(room.walls ?? DEFAULT_WALLS).some(Boolean)
+            const polygon = isL
+              ? getLPolygon(pixelW, pixelH, pixelNW, pixelNH)
+              : isQuad
+                ? getQuadPolygon(pixelCorners)
+                : [{ x: 0, y: 0 }, { x: pixelW, y: 0 }, { x: pixelW, y: pixelH }, { x: 0, y: pixelH }]
+            const outline = polygon.flatMap((p) => [p.x, p.y])
+            const floor = { fill: room.floorColor, stroke: isSelected && !hasAnyWall ? color.brand : 'transparent', strokeWidth: 1.5, dash: hasAnyWall ? undefined : [5, 4] }
             // a locked room does not move, and nor does a group with a locked room in it (a drag there pans the plan, and says why)
             const lockedInGroup = isSelected && selectedRoomIds.length > 1 ? lockedSelected : null
             const pinnedMessage = room.locked ? `“${room.name}” is locked — unlock it to move it.` : lockedInGroup ? `“${lockedInGroup.name}” is locked, so the group can’t be moved — unlock it first.` : null
@@ -2408,28 +2316,7 @@ export default function FloorPlanEditor() {
                 onClick={(e) => (e.evt.shiftKey ? toggleRoomSelection(room.id) : selectRoom(room.id))}
                 onTap={() => selectRoom(room.id)}
               >
-                {isL || isQuad ? (
-                  <Line
-                    points={(isL
-                      ? getLPolygon(pixelW, pixelH, pixelNW, pixelNH)
-                      : getQuadPolygon(pixelCorners)
-                    ).flatMap((p) => [p.x, p.y])}
-                    closed
-                    fill={room.floorColor}
-                    stroke={isSelected && !hasAnyWall ? color.brand : 'transparent'}
-                    strokeWidth={1.5}
-                    dash={hasAnyWall ? undefined : [5, 4]}
-                  />
-                ) : (
-                  <Rect
-                    width={pixelW}
-                    height={pixelH}
-                    fill={room.floorColor}
-                    stroke={isSelected && !hasAnyWall ? color.brand : 'transparent'}
-                    strokeWidth={1.5}
-                    dash={hasAnyWall ? undefined : [5, 4]}
-                  />
-                )}
+                {isL || isQuad ? <Line points={outline} closed {...floor} /> : <Rect width={pixelW} height={pixelH} {...floor} />}
 
                 <RoomWalls
                   room={room}
@@ -2494,16 +2381,7 @@ export default function FloorPlanEditor() {
                 />
 
                 {flashRoomId === room.id && (
-                  <RoomFlash
-                    points={(isL
-                      ? getLPolygon(pixelW, pixelH, pixelNW, pixelNH)
-                      : isQuad
-                        ? getQuadPolygon(pixelCorners)
-                        : [{ x: 0, y: 0 }, { x: pixelW, y: 0 }, { x: pixelW, y: pixelH }, { x: 0, y: pixelH }]
-                    ).flatMap((p) => [p.x, p.y])}
-                    color={color.brand}
-                    onDone={() => setFlashRoomId(null)}
-                  />
+                  <RoomFlash points={outline} color={color.brand} onDone={() => setFlashRoomId(null)} />
                 )}
 
                 {isSelected && !room.locked && (
@@ -2562,38 +2440,17 @@ export default function FloorPlanEditor() {
                 rotation ? rotateAround(px, py, centerX, centerY, rotation) : { x: px, y: py }
 
               const resizeHandles = (() => {
-                if (room.shape === 'L') {
-                  const pixelNW = room.notchWidth * SCALE
-                  const pixelNH = room.notchHeight * SCALE
-                  return L_WALL_KEYS.map((edge) => {
-                    const [rawX, rawY] = lEdgeMidpoint(pixelX, pixelY, pixelW, pixelH, pixelNW, pixelNH, edge)
-                    const { x: hx, y: hy } = rotated(rawX, rawY)
-                    return (
-                      <ResizeHandle
-                        key={`${room.id}-${edge}`}
-                        roomId={room.id}
-                        edge={edge}
-                        x={hx}
-                        y={hy}
-                        cursor={L_EDGE_CURSORS[edge]}
-                        color={color}
-                        onResizeStart={startResize}
-                      onResizeMove={handleResizeMove}
-                        onResizeEnd={handleResizeEnd}
-                        onSelectWall={(wallKey, nativeEvent) => handleBoundaryWallClick(room.id, wallKey, nativeEvent)}
-                      />
-                    )
-                  })
-                }
-
-                const positions = {
-                  top: [pixelX + pixelW / 2, pixelY],
-                  bottom: [pixelX + pixelW / 2, pixelY + pixelH],
-                  left: [pixelX, pixelY + pixelH / 2],
-                  right: [pixelX + pixelW, pixelY + pixelH / 2],
-                }
-                const boxHandles = WALL_KEYS.map((edge) => {
-                  const [rawX, rawY] = positions[edge]
+                const isL = room.shape === 'L'
+                const [pixelNW, pixelNH] = isL ? [room.notchWidth * SCALE, room.notchHeight * SCALE] : [0, 0]
+                const midpoints = isL
+                  ? Object.fromEntries(L_WALL_KEYS.map((edge) => [edge, lEdgeMidpoint(pixelX, pixelY, pixelW, pixelH, pixelNW, pixelNH, edge)]))
+                  : {
+                      top: [pixelX + pixelW / 2, pixelY],
+                      bottom: [pixelX + pixelW / 2, pixelY + pixelH],
+                      left: [pixelX, pixelY + pixelH / 2],
+                      right: [pixelX + pixelW, pixelY + pixelH / 2],
+                    }
+                const boxHandles = Object.entries(midpoints).map(([edge, [rawX, rawY]]) => {
                   const { x: hx, y: hy } = rotated(rawX, rawY)
                   return (
                     <ResizeHandle
@@ -2602,7 +2459,7 @@ export default function FloorPlanEditor() {
                       edge={edge}
                       x={hx}
                       y={hy}
-                      cursor={EDGE_CURSORS[edge]}
+                      cursor={(isL ? L_EDGE_CURSORS : EDGE_CURSORS)[edge]}
                       color={color}
                       onResizeStart={startResize}
                       onResizeMove={handleResizeMove}
@@ -2641,19 +2498,7 @@ export default function FloorPlanEditor() {
               return (
                 <Group key={`${room.id}-handles`}>
                   {resizeHandles}
-                  <Circle
-                    x={rotateX}
-                    y={rotateY}
-                    radius={ROTATE_HANDLE_RADIUS}
-                    fill={color.bg}
-                    stroke={color.brand}
-                    strokeWidth={1.5}
-                    draggable
-                    hitStrokeWidth={16}
-                    onDragMove={(e) => handleRotateMove(e, room.id)}
-                    onDragEnd={(e) => handleRotateEnd(e, room.id)}
-                    {...hoverCursor('grab')}
-                  />
+                  <RotateHandle x={rotateX} y={rotateY} color={color} onDragMove={(e) => handleRotateMove(e, room.id)} onDragEnd={(e) => handleRotateEnd(e, room.id)} />
                 </Group>
               )
             })}
@@ -2729,17 +2574,14 @@ export default function FloorPlanEditor() {
       <div
         className="pixel-shadow"
         style={{
+          ...popupCardStyle(color),
           position: 'absolute',
           top: 12,
           right: 'calc(12px + var(--safe-right))',
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
-          background: color.bg,
           padding: 6,
-          borderRadius: radius.md,
-          border: `1.5px solid ${color.text}`,
-          '--pixel-shadow-color': color.text,
           // a phone held sideways has no height for six 44 px buttons in one column (the ⚙ button sits under them): two columns of three
           ...(landscapePhone ? { flexWrap: 'wrap', maxHeight: 3 * 44 + 2 * 6 + 2 * 6 + 2 * 1.5 } : null), // (three rows of buttons, with the padding and border)
         }}
@@ -2801,6 +2643,7 @@ export default function FloorPlanEditor() {
         <div
           className="pixel-shadow"
           style={{
+            ...popupCardStyle(color),
             position: 'absolute',
             top: touchScreen ? 76 : 62, // (under the north and scale card)
             left: 'calc(12px + var(--safe-left))',
@@ -2808,11 +2651,8 @@ export default function FloorPlanEditor() {
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            background: color.bg,
             padding: '8px 12px',
             borderRadius: radius.pill,
-            border: `1.5px solid ${color.text}`,
-            '--pixel-shadow-color': color.text,
             fontSize: 12,
             color: color.text,
           }}

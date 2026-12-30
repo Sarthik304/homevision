@@ -41,7 +41,7 @@ import { placePopup, scrollablePopupStyle } from '../../utils/popupPosition'
 import { PopupCard, PopupHeader } from '../ui/PopupParts'
 import { DimensionField, ItemCard, OffsetSlider, OpeningItemRow, PresetPicker, RemoveItemButton } from '../ui/OpeningRows'
 import { DOOR_PRESETS, WINDOW_PRESETS, presetLabel } from '../../constants/openings'
-import { flexRow, hintPillStyle, popupCardStyle, smallSolidButtonStyle } from '../ui/uiStyles'
+import { flexRow, hintPillStyle, popupCardStyle, popupFieldLabel, popupInputStyle, smallSolidButtonStyle } from '../ui/uiStyles'
 import useIsMobile from '../../hooks/useIsMobile'
 import useIsTouchScreen from '../../hooks/useIsTouchScreen'
 import { lightingFor } from '../../utils/lighting'
@@ -809,9 +809,7 @@ export default function HouseViewer() {
           <ColourPicker compact value={activeColor} onChange={handleColorChange} note={noteOf(activeRoom, activeColor)} onNote={(note, forHex) => setColourNote(activeRoom.id, forHex, note)} color={color} />
 
           <div style={{ marginTop: 10 }}>
-            <label style={{ fontSize: 11, color: color.muted, display: 'block', marginBottom: 4 }}>
-              Thickness ({unit})
-            </label>
+            <label style={popupFieldLabel(color)}>Thickness ({unit})</label>
             <DimensionInput
               valueMeters={activeThickness}
               unit={unit}
@@ -820,16 +818,7 @@ export default function HouseViewer() {
               step={0.005}
               decimals={3}
               onCommit={handleThicknessChange}
-              style={{
-                width: '100%',
-                padding: '6px 8px',
-                fontSize: 12,
-                border: `1px solid ${color.borderInput}`,
-                borderRadius: radius.sm,
-                background: color.surface,
-                color: color.text,
-                boxSizing: 'border-box',
-              }}
+              style={popupInputStyle(color)}
             />
             {colorPicker.kind === 'boundary' && (
               <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 4 }}>This sets all of this room's walls. The plan's other walls are in the sidebar.</div>

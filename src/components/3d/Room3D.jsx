@@ -137,7 +137,18 @@ function LegoBedMesh({ width, height, depth, color }) {
 
   // a grid of studs, `rows` of them between z `from` and `to`, on top of the course whose top is `course` courses up
   const studs = (rows, from, to, fill, course = 2) => (
-    <StudGrid cols={LEGO_BED_STUD_COLS} rows={rows} xStart={-width / 2} xEnd={width / 2} zStart={from} zEnd={to} y={courseH * course} radius={studRadius} height={studHeight} color={fill} />
+    <StudGrid
+      cols={LEGO_BED_STUD_COLS}
+      rows={rows}
+      xStart={-width / 2}
+      xEnd={width / 2}
+      zStart={from}
+      zEnd={to}
+      y={courseH * course}
+      radius={studRadius}
+      height={studHeight}
+      color={fill}
+    />
   )
   const headZ = (headZStart + headZEnd) / 2
 
@@ -188,10 +199,7 @@ const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
 // reposition, release to drop. A fresh click/tap is needed to start moving it again afterward —
 // there's no "carry" mode, this is a plain press-drag-release like the 2D editor's furniture.
 function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange, lamp = null }) {
-  const selectFurniture = useHouseStore((s) => s.selectFurniture)
-  const updateFurniture = useHouseStore((s) => s.updateFurniture)
-  const removeFurniture = useHouseStore((s) => s.removeFurniture)
-  const duplicateFurniture = useHouseStore((s) => s.duplicateFurniture)
+  const { selectFurniture, updateFurniture, removeFurniture, duplicateFurniture } = useHouseStore.getState() // (the store's actions never change)
   const unit = useHouseStore((s) => s.unit)
   const darkMode = useHouseStore((s) => s.darkMode)
   const showPeople = usePeopleStore((s) => s.showPeople)
@@ -409,6 +417,14 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
 
 // manual double-click detection (Safari/touch don't reliably fire native dblclick on canvas)
 const DOUBLE_CLICK_MS = 350
+
+// whether this click is the second within DOUBLE_CLICK_MS of the last (kept in `ref`, as a time; a second click starts over)
+function isSecondClick(ref) {
+  const now = performance.now()
+  const second = now - ref.current < DOUBLE_CLICK_MS
+  ref.current = second ? 0 : now
+  return second
+}
 
 function computeOpenings(length, doors, windows) {
   const openings = []
@@ -786,13 +802,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
     onClick(roomId)
     onSelectWall(wallKind, wallKey)
 
-    const now = performance.now()
-    if (now - lastClickRef.current < DOUBLE_CLICK_MS) {
-      lastClickRef.current = 0
-      onWallDoubleClick(roomId, wallKind, wallKey, e.nativeEvent)
-    } else {
-      lastClickRef.current = now
-    }
+    if (isSecondClick(lastClickRef)) onWallDoubleClick(roomId, wallKind, wallKey, e.nativeEvent)
   }
 
   return (
@@ -1006,9 +1016,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           if (pickMode) return
           onClick(room.id)
 
-          const now = performance.now()
-          if (now - lastFloorClickRef.current < DOUBLE_CLICK_MS) {
-            lastFloorClickRef.current = 0
+          if (isSecondClick(lastFloorClickRef)) {
             // undo the room group's own position/rotation to land back in item.x/item.y's
             // room-local, top-left-origin frame — same convention pointerToRoomLocal uses below
             const rotationRad = ((room.rotation ?? 0) * Math.PI) / 180
@@ -1019,8 +1027,6 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             const localX = dx * cos + dz * sin + width / 2
             const localY = -dx * sin + dz * cos + height / 2
             onFloorDoubleClick(room.id, localX, localY, e.nativeEvent)
-          } else {
-            lastFloorClickRef.current = now
           }
         }}
       >
