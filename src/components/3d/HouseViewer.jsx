@@ -721,7 +721,7 @@ export default function HouseViewer() {
               justifyContent: 'space-between',
               // stays at the top of the popup while its settings scroll (a short screen scrolls them), so the × and the pipette are always in reach
               position: 'sticky',
-              top: 0,
+              top: -10, // past the popup's own 10px padding, which a sticky box keeps clear of (0 left a strip where the scrolled settings showed above it)
               zIndex: 2,
               margin: '-10px -10px 8px',
               padding: '10px 10px 4px',
