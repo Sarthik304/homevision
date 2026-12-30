@@ -8,6 +8,8 @@ import { fitting } from './furnitureFittings'
 
 // ---- study and office
 
+const DESK_DRAWERS = [[0.5, 0.7], [0.27, 0.48], [0.04, 0.25]]
+
 const DESK = fitting(
   {
     type: 'desk',
@@ -29,12 +31,8 @@ const DESK = fitting(
     m.box([-0.68, -0.655], [0, 0.72], [-0.3, 0.3], 'dim'), // the side panel on the left
     m.box([-0.655, 0.3], [0.36, 0.7], [-0.29, -0.27], 'dim'), // the panel at the back of the knee space
     m.box([0.3, 0.68], [0, 0.72], [-0.3, 0.28], 'dim'), // the drawer unit on the right
-    m.box([0.31, 0.67], [0.5, 0.7], [0.28, 0.295]), // its three drawer fronts, and a handle on each
-    m.box([0.31, 0.67], [0.27, 0.48], [0.28, 0.295]),
-    m.box([0.31, 0.67], [0.04, 0.25], [0.28, 0.295]),
-    m.box([0.44, 0.54], [0.58, 0.6], [0.295, 0.305], 'metal'),
-    m.box([0.44, 0.54], [0.36, 0.38], [0.295, 0.305], 'metal'),
-    m.box([0.44, 0.54], [0.13, 0.15], [0.295, 0.305], 'metal'),
+    ...DESK_DRAWERS.map((y) => m.box([0.31, 0.67], y, [0.28, 0.295])), // its three drawer fronts, and a handle on each
+    ...DESK_DRAWERS.map(([, top]) => m.box([0.44, 0.54], [top - 0.12, top - 0.1], [0.295, 0.305], 'metal')),
   ]
 )
 
@@ -88,8 +86,7 @@ const OFFICE_CHAIR = fitting(
   (p) => [
     p.rect(0.11, 0.14, 0.38, 0.4, 'light'), // the seat
     p.rect(0.1, 0.05, 0.4, 0.07, 'dark'), // the back, behind it
-    p.rect(0.04, 0.2, 0.05, 0.26, 'dark'), // an arm each side
-    p.rect(0.51, 0.2, 0.05, 0.26, 'dark'),
+    ...p.rects([0.04, 0.51], [0.2], 0.05, 0.26, 'dark'), // an arm each side
   ],
   (m) => [
     ...CHAIR_ARMS.map((degrees) => chairArm(m, degrees)), // the five-star base
@@ -97,10 +94,8 @@ const OFFICE_CHAIR = fitting(
     m.box([-0.22, 0.22], [0.44, 0.5], [-0.2, 0.22]), // the seat
     m.box([-0.2, 0.2], [0.54, 1.0], [-0.26, -0.21]), // the back
     m.box([-0.025, 0.025], [0.5, 0.6], [-0.22, -0.19], 'dark'), // what the back stands on
-    m.box([-0.255, -0.225], [0.5, 0.62], [0, 0.04], 'dark'), // the arms: a post and a pad each side
-    m.box([0.225, 0.255], [0.5, 0.62], [0, 0.04], 'dark'),
-    m.box([-0.265, -0.205], [0.62, 0.65], [-0.1, 0.14], 'dark'),
-    m.box([0.205, 0.265], [0.62, 0.65], [-0.1, 0.14], 'dark'),
+    ...m.grid([[-0.255, -0.225], [0.225, 0.255]], [0.5, 0.62], [[0, 0.04]], 'dark'), // the arms: a post and a pad each side
+    ...m.grid([[-0.265, -0.205], [0.205, 0.265]], [0.62, 0.65], [[-0.1, 0.14]], 'dark'),
   ]
 )
 
@@ -119,16 +114,9 @@ const DRAWER_UNIT = fitting(
   (m) => [
     m.box([-0.2, 0.2], [0.06, 0.57], [-0.25, 0.23], 'dim'),
     m.box([-0.2, 0.2], [0.57, 0.6], [-0.25, 0.25]), // the top
-    m.box([-0.185, 0.185], [0.39, 0.56], [0.23, 0.245]), // three drawer fronts, and a handle on each
-    m.box([-0.185, 0.185], [0.23, 0.38], [0.23, 0.245]),
-    m.box([-0.185, 0.185], [0.07, 0.22], [0.23, 0.245]),
-    m.box([-0.05, 0.05], [0.5, 0.515], [0.245, 0.25], 'metal'),
-    m.box([-0.05, 0.05], [0.34, 0.355], [0.245, 0.25], 'metal'),
-    m.box([-0.05, 0.05], [0.18, 0.195], [0.245, 0.25], 'metal'),
-    m.cyl([-0.18, -0.12], [0, 0.06], [-0.21, -0.18], 'dark', 'z'), // a small wheel at each corner
-    m.cyl([0.12, 0.18], [0, 0.06], [-0.21, -0.18], 'dark', 'z'),
-    m.cyl([-0.18, -0.12], [0, 0.06], [0.16, 0.19], 'dark', 'z'),
-    m.cyl([0.12, 0.18], [0, 0.06], [0.16, 0.19], 'dark', 'z'),
+    ...[[0.39, 0.56], [0.23, 0.38], [0.07, 0.22]].map((y) => m.box([-0.185, 0.185], y, [0.23, 0.245])), // three drawer fronts, and a handle on each
+    ...[[0.5, 0.515], [0.34, 0.355], [0.18, 0.195]].map((y) => m.box([-0.05, 0.05], y, [0.245, 0.25], 'metal')),
+    ...m.grid([[-0.18, -0.12], [0.12, 0.18]], [0, 0.06], [[-0.21, -0.18], [0.16, 0.19]], 'dark', m.cyl, 'z'), // a small wheel at each corner
   ]
 )
 
@@ -180,23 +168,15 @@ const KITCHEN_ISLAND = fitting(
   (p) => [
     p.rect(0.04, 0.04, 1.52, 0.82, 'light'), // the worktop
     p.line([0.04, 0.65, 1.56, 0.65]), // where the cupboards under it end: beyond that it overhangs, for stools
-    p.rect(0.02, 0.84, 0.04, 0.04, 'dark'), // a leg at each end of the overhang
-    p.rect(1.54, 0.84, 0.04, 0.04, 'dark'),
+    ...p.rects([0.02, 1.54], [0.84], 0.04, 0.04, 'dark'), // a leg at each end of the overhang
   ],
   (m) => [
     m.box([-0.8, 0.8], [0.86, 0.9], [-0.45, 0.45], 'wood'), // the worktop, overhanging at the front (+z)
     m.box([-0.78, 0.78], [0.08, 0.86], [-0.4, 0.2], 'dim'), // the cupboards, which open on the back side
     m.box([-0.76, 0.76], [0, 0.08], [-0.36, 0.16], 'dark'), // the plinth
-    m.box([-0.775, -0.395], [0.1, 0.85], [-0.415, -0.4]), // four doors
-    m.box([-0.385, -0.005], [0.1, 0.85], [-0.415, -0.4]),
-    m.box([0.005, 0.385], [0.1, 0.85], [-0.415, -0.4]),
-    m.box([0.395, 0.775], [0.1, 0.85], [-0.415, -0.4]),
-    m.box([-0.42, -0.405], [0.6, 0.8], [-0.43, -0.415], 'metal'), // and a handle on each
-    m.box([-0.025, -0.01], [0.6, 0.8], [-0.43, -0.415], 'metal'),
-    m.box([0.01, 0.025], [0.6, 0.8], [-0.43, -0.415], 'metal'),
-    m.box([0.405, 0.42], [0.6, 0.8], [-0.43, -0.415], 'metal'),
-    m.box([-0.78, -0.74], [0, 0.86], [0.4, 0.44], 'metal'), // a leg under each end of the overhang
-    m.box([0.74, 0.78], [0, 0.86], [0.4, 0.44], 'metal'),
+    ...m.grid([[-0.775, -0.395], [-0.385, -0.005], [0.005, 0.385], [0.395, 0.775]], [0.1, 0.85], [[-0.415, -0.4]]), // four doors
+    ...m.grid([[-0.42, -0.405], [-0.025, -0.01], [0.01, 0.025], [0.405, 0.42]], [0.6, 0.8], [[-0.43, -0.415]], 'metal'), // and a handle on each
+    ...m.grid([[-0.78, -0.74], [0.74, 0.78]], [0, 0.86], [[0.4, 0.44]], 'metal'), // a leg under each end of the overhang
   ]
 )
 
@@ -216,10 +196,7 @@ const BASE_CABINET = fitting(
     m.box([-0.28, 0.28], [0, 0.1], [-0.28, 0.24], 'dark'), // the plinth
     m.box([-0.3, 0.3], [0.1, 0.86], [-0.3, 0.27], 'dim'),
     m.box([-0.3, 0.3], [0.86, 0.9], [-0.3, 0.3], 'stone'), // the worktop
-    m.box([-0.295, -0.005], [0.11, 0.85], [0.27, 0.285]), // two doors
-    m.box([0.005, 0.295], [0.11, 0.85], [0.27, 0.285]),
-    m.box([-0.04, -0.025], [0.65, 0.8], [0.285, 0.295], 'metal'), // and their handles
-    m.box([0.025, 0.04], [0.65, 0.8], [0.285, 0.295], 'metal'),
+    ...m.doors(0.295, [0.27, 0.285], [0.285, 0.295], [[0.11, 0.85], [0.65, 0.8]]), // two doors and their handles
   ]
 )
 
@@ -239,10 +216,7 @@ const WALL_CABINET = fitting(
   (p) => [p.rect(0.03, 0.03, 0.74, 0.29, 'light'), p.line([0.4, 0.03, 0.4, 0.32])],
   (m) => [
     m.box([-0.4, 0.4], [0, 0.7], [-0.175, 0.15], 'dim'),
-    m.box([-0.395, -0.005], [0.01, 0.69], [0.15, 0.165]), // two doors
-    m.box([0.005, 0.395], [0.01, 0.69], [0.15, 0.165]),
-    m.box([-0.04, -0.025], [0.05, 0.25], [0.165, 0.175], 'metal'), // and a handle at the lower edge of each
-    m.box([0.025, 0.04], [0.05, 0.25], [0.165, 0.175], 'metal'),
+    ...m.doors(0.395, [0.15, 0.165], [0.165, 0.175], [[0.01, 0.69], [0.05, 0.25]]), // two doors, and a handle at the lower edge of each
   ]
 )
 
@@ -261,14 +235,8 @@ const TALL_CABINET = fitting(
   (m) => [
     m.box([-0.28, 0.28], [0, 0.1], [-0.28, 0.24], 'dark'), // the plinth
     m.box([-0.3, 0.3], [0.1, 2.1], [-0.3, 0.27], 'dim'),
-    m.box([-0.295, -0.005], [0.11, 1.0], [0.27, 0.285]), // lower doors, a gap line, then upper doors
-    m.box([0.005, 0.295], [0.11, 1.0], [0.27, 0.285]),
-    m.box([-0.295, -0.005], [1.02, 2.09], [0.27, 0.285]),
-    m.box([0.005, 0.295], [1.02, 2.09], [0.27, 0.285]),
-    m.box([-0.04, -0.025], [0.7, 0.95], [0.285, 0.295], 'metal'), // and a handle on each, near the gap
-    m.box([0.025, 0.04], [0.7, 0.95], [0.285, 0.295], 'metal'),
-    m.box([-0.04, -0.025], [1.07, 1.32], [0.285, 0.295], 'metal'),
-    m.box([0.025, 0.04], [1.07, 1.32], [0.285, 0.295], 'metal'),
+    // lower doors, a gap line, then upper doors, and a handle on each near the gap
+    ...m.doors(0.295, [0.27, 0.285], [0.285, 0.295], [[0.11, 1.0], [0.7, 0.95]], [[1.02, 2.09], [1.07, 1.32]]),
   ]
 )
 
@@ -297,10 +265,7 @@ const SINK_UNIT = fitting(
     m.box([-0.48, -0.08], [0.912, 0.914], [-0.18, 0.16], 'dark'),
     m.cyl([-0.3, -0.26], [0.9, 0.98], [-0.28, -0.24], 'metal'), // the tap, and its spout over the bowl
     m.box([-0.29, -0.27], [0.96, 0.98], [-0.28, -0.12], 'metal'),
-    m.box([-0.595, -0.005], [0.11, 0.85], [0.27, 0.285]), // two doors under it
-    m.box([0.005, 0.595], [0.11, 0.85], [0.27, 0.285]),
-    m.box([-0.04, -0.025], [0.65, 0.8], [0.285, 0.295], 'metal'),
-    m.box([0.025, 0.04], [0.65, 0.8], [0.285, 0.295], 'metal'),
+    ...m.doors(0.595, [0.27, 0.285], [0.285, 0.295], [[0.11, 0.85], [0.65, 0.8]]), // two doors under it, with their handles
   ]
 )
 
@@ -320,19 +285,15 @@ const COOKER = fitting(
   },
   (p) => [
     p.rect(0.03, 0.03, 0.54, 0.5, 'dark'), // the hob
-    p.circle(0.15, 0.18, 0.075, 'light'), // its four burners
-    p.circle(0.45, 0.18, 0.075, 'light'),
-    p.circle(0.15, 0.38, 0.065, 'light'),
-    p.circle(0.45, 0.38, 0.065, 'light'),
+    ...p.circles([0.15, 0.45], [0.18], 0.075, 'light'), // its four burners
+    ...p.circles([0.15, 0.45], [0.38], 0.065, 'light'),
     p.line([0.03, 0.54, 0.57, 0.54]), // the oven door and the knobs, in front
   ],
   (m) => [
     m.box([-0.3, 0.3], [0, 0.85], [-0.3, 0.25]),
     m.box([-0.3, 0.3], [0.85, 0.88], [-0.3, 0.28], 'dark'), // the hob, with a burner at each corner
-    m.cyl([-0.225, -0.075], [0.88, 0.9], [-0.195, -0.045], 'metal'),
-    m.cyl([0.075, 0.225], [0.88, 0.9], [-0.195, -0.045], 'metal'),
-    m.cyl([-0.215, -0.085], [0.88, 0.9], [0.015, 0.145], 'metal'),
-    m.cyl([0.085, 0.215], [0.88, 0.9], [0.015, 0.145], 'metal'),
+    ...m.grid([[-0.225, -0.075], [0.075, 0.225]], [0.88, 0.9], [[-0.195, -0.045]], 'metal', m.cyl),
+    ...m.grid([[-0.215, -0.085], [0.085, 0.215]], [0.88, 0.9], [[0.015, 0.145]], 'metal', m.cyl),
     m.box([-0.28, 0.28], [0.06, 0.68], [0.25, 0.275]), // the oven door, its window and its handle
     m.box([-0.2, 0.2], [0.12, 0.5], [0.275, 0.283], 'dark'),
     m.box([-0.22, 0.22], [0.6, 0.62], [0.275, 0.3], 'metal'),
@@ -359,9 +320,7 @@ const DISHWASHER = fitting(
     m.box([-0.2, 0.2], [0.66, 0.68], [0.285, 0.3], 'metal'),
     m.box([-0.295, 0.295], [0.74, 0.84], [0.26, 0.285], 'dark'), // the control strip, with a display and three buttons
     m.box([-0.2, -0.05], [0.78, 0.8], [0.285, 0.29], 'blue'),
-    m.box([0.05, 0.1], [0.77, 0.81], [0.285, 0.29], 'metal'),
-    m.box([0.13, 0.18], [0.77, 0.81], [0.285, 0.29], 'metal'),
-    m.box([0.21, 0.26], [0.77, 0.81], [0.285, 0.29], 'metal'),
+    ...m.grid([[0.05, 0.1], [0.13, 0.18], [0.21, 0.26]], [0.77, 0.81], [[0.285, 0.29]], 'metal'),
   ]
 )
 
@@ -381,17 +340,11 @@ const UTILITY_SHELVING = fitting(
   },
   (p) => [
     p.rect(0.03, 0.03, 0.84, 0.34, 'light'), // the top shelf
-    p.rect(0, 0, 0.04, 0.04, 'dark'), // an upright at each corner
-    p.rect(0.86, 0, 0.04, 0.04, 'dark'),
-    p.rect(0, 0.36, 0.04, 0.04, 'dark'),
-    p.rect(0.86, 0.36, 0.04, 0.04, 'dark'),
+    ...p.rects([0, 0.86], [0, 0.36], 0.04, 0.04, 'dark'), // an upright at each corner
   ],
   (m) => [
-    m.box([-0.45, -0.41], [0, 1.8], [-0.2, -0.16], 'metal'), // four uprights
-    m.box([0.41, 0.45], [0, 1.8], [-0.2, -0.16], 'metal'),
-    m.box([-0.45, -0.41], [0, 1.8], [0.16, 0.2], 'metal'),
-    m.box([0.41, 0.45], [0, 1.8], [0.16, 0.2], 'metal'),
-    ...RACK_SHELVES.map((bottom) => m.box([-0.45, 0.45], [bottom, bottom + 0.025], [-0.2, 0.2], 'metal')), // four shelves
+    ...m.grid([[-0.45, -0.41], [0.41, 0.45]], [0, 1.8], [[-0.2, -0.16], [0.16, 0.2]], 'metal'), // four uprights
+    ...m.shelves([-0.45, 0.45], RACK_SHELVES, 0.025, [-0.2, 0.2], 'metal'), // four shelves
     m.box([-0.38, -0.03], [0.655, 0.86], [-0.15, 0.15], 'blue'), // a crate and a box to show it is for storing things
     m.box([0.05, 0.36], [1.205, 1.42], [-0.14, 0.14], 'cream'),
   ]
@@ -417,14 +370,11 @@ const BATHTUB = fitting(
   ],
   (m) => [
     m.box([-0.78, 0.78], [0, 0.15], [-0.3, 0.3], 'dim'), // the floor of the tub, low down
-    m.box([-0.85, 0.85], [0, 0.5], [-0.375, -0.3]), // four walls round it
-    m.box([-0.85, 0.85], [0, 0.5], [0.3, 0.375]),
-    m.box([-0.85, -0.78], [0, 0.5], [-0.3, 0.3]),
-    m.box([0.78, 0.85], [0, 0.5], [-0.3, 0.3]),
+    ...m.grid([[-0.85, 0.85]], [0, 0.5], [[-0.375, -0.3], [0.3, 0.375]]), // four walls round it
+    ...m.grid([[-0.85, -0.78], [0.78, 0.85]], [0, 0.5], [[-0.3, 0.3]]),
     m.cyl([-0.83, -0.79], [0.5, 0.55], [-0.02, 0.02], 'metal'), // the tap on the rim at the left (-x) end, its spout over the tub
     m.box([-0.81, -0.66], [0.53, 0.55], [-0.015, 0.015], 'metal'),
-    m.cyl([-0.83, -0.79], [0.5, 0.53], [0.07, 0.11], 'metal'), // and a knob each side
-    m.cyl([-0.83, -0.79], [0.5, 0.53], [-0.11, -0.07], 'metal'),
+    ...m.grid([[-0.83, -0.79]], [0.5, 0.53], [[0.07, 0.11], [-0.11, -0.07]], 'metal', m.cyl), // and a knob each side
     m.cyl([-0.72, -0.66], [0.15, 0.158], [-0.03, 0.03], 'metal'), // the drain
   ]
 )
@@ -487,10 +437,7 @@ const VANITY_UNIT = fitting(
     m.box([-0.15, 0.15], [0.815, 0.818], [-0.12, 0.1], 'glass'),
     m.cyl([-0.02, 0.02], [0.8, 0.85], [-0.21, -0.17], 'metal'), // the tap
     m.box([-0.01, 0.01], [0.83, 0.85], [-0.2, -0.07], 'metal'),
-    m.box([-0.395, -0.005], [0.07, 0.75], [0.19, 0.205]), // two doors
-    m.box([0.005, 0.395], [0.07, 0.75], [0.19, 0.205]),
-    m.box([-0.04, -0.025], [0.5, 0.68], [0.205, 0.215], 'metal'),
-    m.box([0.025, 0.04], [0.5, 0.68], [0.205, 0.215], 'metal'),
+    ...m.doors(0.395, [0.19, 0.205], [0.205, 0.215], [[0.07, 0.75], [0.5, 0.68]]), // two doors and their handles
   ]
 )
 
@@ -534,8 +481,7 @@ const LAUNDRY_BASKET = fitting(
     m.cyl([-0.2, 0.2], [0.4, 0.54], [-0.2, 0.2]),
     m.cyl([-0.2, 0.2], [0.54, 0.58], [-0.2, 0.2], 'pale'), // the lid and its knob
     m.cyl([-0.04, 0.04], [0.58, 0.6], [-0.04, 0.04], 'dark'),
-    m.box([-0.07, 0.07], [0.44, 0.48], [0.19, 0.205], 'dark'), // a hand hole at the front and one at the back
-    m.box([-0.07, 0.07], [0.44, 0.48], [-0.205, -0.19], 'dark'),
+    ...m.grid([[-0.07, 0.07]], [0.44, 0.48], [[0.19, 0.205], [-0.205, -0.19]], 'dark'), // a hand hole at the front and one at the back
   ]
 )
 

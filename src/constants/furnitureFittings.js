@@ -47,11 +47,23 @@ function modeler(w, h, d) {
     c,
     ...extra,
   })
+  const box = (x, y, z, c = 'body', ry = 0) => part('box', x, y, z, c, ry ? { ry } : {})
+  const cyl = (x, y, z, c = 'body', ax = 'y') => part('cyl', x, y, z, c, ax === 'y' ? {} : { ax })
   return {
-    box: (x, y, z, c = 'body', ry = 0) => part('box', x, y, z, c, ry ? { ry } : {}),
-    cyl: (x, y, z, c = 'body', ax = 'y') => part('cyl', x, y, z, c, ax === 'y' ? {} : { ax }),
+    box,
+    cyl,
     cone: (x, y, z, c = 'body') => part('cone', x, y, z, c, {}),
     sph: (x, y, z, c = 'body') => part('sph', x, y, z, c, {}),
+    // one box (or `make`, e.g. m.cyl, with its extra arguments) at each of the `xs` and `zs` ranges, a row of z at a time (a table's four legs, a pair of sides)
+    grid: (xs, y, zs, c, make = box, ...rest) => zs.flatMap((z) => xs.map((x) => make(x, y, z, c, ...rest))),
+    // a stack of boards: the one `x` and `z` range, a board `thick` thick starting at each of the `bottoms`
+    shelves: (x, bottoms, thick, z, c) => bottoms.map((bottom) => box(x, [bottom, bottom + thick], z, c)),
+    // a pair of doors meeting at the middle (a 1 cm gap), each with a handle beside the gap. `edge` is how far out they reach and each
+    // row is [the doors' height range, the handles']: all the doors come first in the list, then all the handles
+    doors: (edge, z, handleZ, ...rows) => [
+      ...rows.flatMap(([y]) => [box([-edge, -0.005], y, z), box([0.005, edge], y, z)]),
+      ...rows.flatMap(([, y]) => [box([-0.04, -0.025], y, handleZ, 'metal'), box([0.025, 0.04], y, handleZ, 'metal')]),
+    ],
   }
 }
 
@@ -61,9 +73,15 @@ function planner(w, d) {
   const fy = (y) => fraction(y / d)
   const flat = (pts) => pts.map((n, i) => (i % 2 === 0 ? fx(n) : fy(n)))
   const withFill = (shape, fill) => (fill ? { ...shape, fill } : shape)
+  const rect = (x, y, rw, rh, fill) => withFill({ k: 'rect', x: fx(x), y: fy(y), w: fx(rw), h: fy(rh) }, fill)
+  const circle = (x, y, r, fill) => withFill({ k: 'circle', x: fx(x), y: fy(y), r: fraction(r / Math.min(w, d)) }, fill)
+  // one shape at each of the `xs` and `ys`, a row of y at a time: the four posts or legs at a piece's corners
+  const grid = (make) => (xs, ys, ...rest) => ys.flatMap((y) => xs.map((x) => make(x, y, ...rest)))
   return {
-    rect: (x, y, rw, rh, fill) => withFill({ k: 'rect', x: fx(x), y: fy(y), w: fx(rw), h: fy(rh) }, fill),
-    circle: (x, y, r, fill) => withFill({ k: 'circle', x: fx(x), y: fy(y), r: fraction(r / Math.min(w, d)) }, fill),
+    rect,
+    circle,
+    rects: grid(rect),
+    circles: grid(circle),
     line: (pts) => ({ k: 'line', pts: flat(pts) }),
     poly: (pts, fill) => withFill({ k: 'line', pts: flat(pts), closed: true }, fill),
     // an oval, as a many-sided shape (so it stretches with the piece)
@@ -102,16 +120,14 @@ const POOJA_UNIT = fitting(
     m.box([-0.008, 0.008], [0.04, 0.66], [0.19, 0.2], 'dark'), // where its two doors meet
     m.box([-0.45, 0.45], [0.7, 0.74], [-0.2, 0.2], 'wood'), // the shelf the idols stand on
     m.box([-0.38, 0.38], [0.74, 1.4], [-0.2, -0.16], 'gold'), // the back of the niche
-    m.box([-0.45, -0.36], [0.74, 1.4], [-0.2, 0.2]), // a post each side
-    m.box([0.36, 0.45], [0.74, 1.4], [-0.2, 0.2]),
+    ...m.grid([[-0.45, -0.36], [0.36, 0.45]], [0.74, 1.4], [[-0.2, 0.2]]), // a post each side
     m.box([-0.45, 0.45], [1.4, 1.48], [-0.2, 0.2]), // the beam over the niche
     m.box([-0.45, 0.45], [1.48, 1.56], [-0.2, 0.2], 'wood'), // the stepped roof
     m.box([-0.33, 0.33], [1.56, 1.64], [-0.15, 0.15]),
     m.box([-0.2, 0.2], [1.64, 1.72], [-0.1, 0.1], 'wood'),
     m.cyl([-0.05, 0.05], [1.72, 1.8], [-0.05, 0.05], 'gold'), // the top ornament
     m.cyl([-0.07, 0.07], [0.74, 1.05], [-0.1, 0.04], 'cream'), // an idol
-    m.cyl([-0.3, -0.22], [0.74, 0.8], [0, 0.08], 'gold'), // a lamp each side
-    m.cyl([0.22, 0.3], [0.74, 0.8], [0, 0.08], 'gold'),
+    ...m.grid([[-0.3, -0.22], [0.22, 0.3]], [0.74, 0.8], [[0, 0.08]], 'gold', m.cyl), // a lamp each side
   ]
 )
 
@@ -333,8 +349,7 @@ const KITCHEN_COUNTER = fitting(
     p.rect(0.1, 0.1, 0.55, 0.4, 'light'), // the sink
     p.circle(0.375, 0.3, 0.04, 'dark'),
     p.rect(1.0, 0.08, 0.65, 0.44, 'dark'), // the hob
-    p.circle(1.2, 0.3, 0.1, 'light'),
-    p.circle(1.45, 0.3, 0.1, 'light'),
+    ...p.circles([1.2, 1.45], [0.3], 0.1, 'light'),
   ],
   (m) => [
     m.box([-0.9, 0.9], [0, 0.82], [-0.3, 0.3]),
@@ -342,8 +357,7 @@ const KITCHEN_COUNTER = fitting(
     m.box([-0.8, -0.25], [0.86, 0.875], [-0.2, 0.2], 'metal'), // the sink
     m.cyl([-0.53, -0.47], [0.875, 0.9], [-0.18, -0.12], 'metal'), // its tap
     m.box([0.1, 0.75], [0.86, 0.88], [-0.2, 0.2], 'dark'), // the hob
-    m.cyl([0.2, 0.38], [0.88, 0.9], [-0.09, 0.09], 'metal'),
-    m.cyl([0.46, 0.64], [0.88, 0.9], [-0.09, 0.09], 'metal'),
+    ...m.grid([[0.2, 0.38], [0.46, 0.64]], [0.88, 0.9], [[-0.09, 0.09]], 'metal', m.cyl),
   ]
 )
 
@@ -430,8 +444,7 @@ const TV_UNIT = fitting(
   (p) => [p.rect(0.25, 0.06, 1.1, 0.06, 'dark'), p.line([0.53, 0.2, 0.53, 0.36]), p.line([1.07, 0.2, 1.07, 0.36])],
   (m) => [
     m.box([-0.8, 0.8], [0, 0.45], [-0.2, 0.19]), // the low cabinet
-    m.box([-0.275, -0.265], [0.03, 0.42], [0.19, 0.2], 'dark'), // the gaps between its drawers
-    m.box([0.265, 0.275], [0.03, 0.42], [0.19, 0.2], 'dark'),
+    ...m.grid([[-0.275, -0.265], [0.265, 0.275]], [0.03, 0.42], [[0.19, 0.2]], 'dark'), // the gaps between its drawers
     m.box([-0.1, 0.1], [0.45, 0.58], [-0.13, -0.06], 'dark'), // the TV and its stand
     m.box([-0.55, 0.55], [0.58, 1.08], [-0.12, -0.07], 'dark'),
   ]

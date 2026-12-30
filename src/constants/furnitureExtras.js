@@ -42,11 +42,9 @@ function person({ type, label, width, depth, height, color, keywords, head }) {
     { type, label, width, depth, height, color, category: 'People for scale', keywords, round: true, figure: true, blocks: false },
     (p) => [p.circle(width / 2, depth / 2, headRadius, 'dark')],
     (m) => [
-      m.cyl([-0.32 * width, -0.08 * width], [0, legTop], [-0.2 * depth, 0.2 * depth], 'dark'), // the legs
-      m.cyl([0.08 * width, 0.32 * width], [0, legTop], [-0.2 * depth, 0.2 * depth], 'dark'),
+      ...m.grid([[-0.32 * width, -0.08 * width], [0.08 * width, 0.32 * width]], [0, legTop], [[-0.2 * depth, 0.2 * depth]], 'dark', m.cyl), // the legs
       m.box([-0.4 * width, 0.4 * width], [legTop, bodyTop], [-0.36 * depth, 0.36 * depth]), // the body
-      m.box([-0.5 * width, -0.4 * width], [0.5 * height, bodyTop - 0.02], [-0.17 * depth, 0.17 * depth]), // an arm each side
-      m.box([0.4 * width, 0.5 * width], [0.5 * height, bodyTop - 0.02], [-0.17 * depth, 0.17 * depth]),
+      ...m.grid([[-0.5 * width, -0.4 * width], [0.4 * width, 0.5 * width]], [0.5 * height, bodyTop - 0.02], [[-0.17 * depth, 0.17 * depth]]), // an arm each side
       m.cyl([-0.04 * width, 0.04 * width], [bodyTop, height - headHeight + 0.01], [-0.04 * width, 0.04 * width], 'skin'), // the neck
       m.sph([-headHalf, headHalf], [height - headHeight, height], [-headDepth, headDepth], 'skin'),
     ]
@@ -86,14 +84,10 @@ const CAR = fitting(
     m.box([-2.2, 2.2], [0.25, 0.85], [-0.9, 0.9]), // the body
     m.box([-1.2, 1.0], [0.85, 1.4], [-0.8, 0.8], 'glass'), // the windows
     m.box([-1.0, 0.7], [1.4, 1.5], [-0.8, 0.8], 'dim'), // the roof
-    m.cyl([1.05, 1.65], [0, 0.6], [-0.9, -0.7], 'tyre', 'z'), // the wheels
-    m.cyl([1.05, 1.65], [0, 0.6], [0.7, 0.9], 'tyre', 'z'),
-    m.cyl([-1.65, -1.05], [0, 0.6], [-0.9, -0.7], 'tyre', 'z'),
-    m.cyl([-1.65, -1.05], [0, 0.6], [0.7, 0.9], 'tyre', 'z'),
-    m.box([2.18, 2.21], [0.55, 0.72], [-0.8, -0.5], 'glow'), // the headlights
-    m.box([2.18, 2.21], [0.55, 0.72], [0.5, 0.8], 'glow'),
-    m.box([-2.21, -2.18], [0.55, 0.72], [-0.8, -0.5], 'red'), // the tail lights
-    m.box([-2.21, -2.18], [0.55, 0.72], [0.5, 0.8], 'red'),
+    ...m.grid([[1.05, 1.65]], [0, 0.6], [[-0.9, -0.7], [0.7, 0.9]], 'tyre', m.cyl, 'z'), // the wheels
+    ...m.grid([[-1.65, -1.05]], [0, 0.6], [[-0.9, -0.7], [0.7, 0.9]], 'tyre', m.cyl, 'z'),
+    ...m.grid([[2.18, 2.21]], [0.55, 0.72], [[-0.8, -0.5], [0.5, 0.8]], 'glow'), // the headlights
+    ...m.grid([[-2.21, -2.18]], [0.55, 0.72], [[-0.8, -0.5], [0.5, 0.8]], 'red'), // the tail lights
   ]
 )
 
@@ -108,10 +102,9 @@ const TWO_WHEELER = fitting(
     color: '#c44536',
     keywords: ['bike', 'motorcycle', 'motorbike', 'scooter', 'scooty', 'cycle', 'bicycle', 'parking', 'vehicle'],
   },
-  (p) => [p.rect(0.05, 0.3, 0.65, 0.1, 'dark'), p.rect(1.2, 0.3, 0.65, 0.1, 'dark'), p.ellipse(0.95, 0.35, 0.45, 0.13, 'light'), p.line([1.35, 0.04, 1.35, 0.66])],
+  (p) => [...p.rects([0.05, 1.2], [0.3], 0.65, 0.1, 'dark'), p.ellipse(0.95, 0.35, 0.45, 0.13, 'light'), p.line([1.35, 0.04, 1.35, 0.66])],
   (m) => [
-    m.cyl([-0.95, -0.3], [0, 0.65], [-0.05, 0.05], 'tyre', 'z'), // the wheels
-    m.cyl([0.3, 0.95], [0, 0.65], [-0.05, 0.05], 'tyre', 'z'),
+    ...m.grid([[-0.95, -0.3], [0.3, 0.95]], [0, 0.65], [[-0.05, 0.05]], 'tyre', m.cyl, 'z'), // the wheels
     m.box([-0.5, 0.3], [0.3, 0.65], [-0.15, 0.15]), // the body
     m.box([-0.7, -0.1], [0.65, 0.78], [-0.13, 0.13], 'dark'), // the seat
     m.box([0.5, 0.58], [0.3, 1.0], [-0.05, 0.05], 'metal'), // the fork up to the handlebar
@@ -198,10 +191,9 @@ const GATE = fitting(
     keywords: ['main gate', 'entrance', 'gateway', 'driveway', 'fence', 'grill', 'compound', 'darwaza', 'iron gate'],
     blocks: false,
   },
-  (p) => [p.rect(0, 0, 0.3, 0.3, 'dark'), p.rect(2.7, 0, 0.3, 0.3, 'dark'), p.line([0.3, 0.15, 1.5, 0.15]), p.line([1.5, 0.15, 2.7, 0.15])],
+  (p) => [...p.rects([0, 2.7], [0], 0.3, 0.3, 'dark'), p.line([0.3, 0.15, 1.5, 0.15]), p.line([1.5, 0.15, 2.7, 0.15])],
   (m) => [
-    m.box([-1.5, -1.2], [0, 1.8], [-0.15, 0.15], 'brick'), // a pillar each side
-    m.box([1.2, 1.5], [0, 1.8], [-0.15, 0.15], 'brick'),
+    ...m.grid([[-1.5, -1.2], [1.2, 1.5]], [0, 1.8], [[-0.15, 0.15]], 'brick'), // a pillar each side
     m.box([-1.2, 1.2], [0.2, 0.28], [-0.03, 0.03]), // the rails
     m.box([-1.2, 1.2], [0.8, 0.86], [-0.03, 0.03]),
     m.box([-1.2, 1.2], [1.4, 1.48], [-0.03, 0.03]),
