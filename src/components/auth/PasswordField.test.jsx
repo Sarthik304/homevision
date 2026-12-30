@@ -18,6 +18,13 @@ describe('PasswordField', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
   })
 
+  it('puts what it is given at the end of the label line (the sign-in puts Forgot password? there, always in view)', () => {
+    render(<Field labelAside={<button type="button">Forgot password?</button>} />)
+    const label = screen.getByText('Password', { selector: 'label' })
+    expect(label.parentElement).toContainElement(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+
   it('has a button to show it that says whether it is on (aria-pressed), and hides it again', () => {
     render(<Field />)
     const input = screen.getByLabelText('Password')

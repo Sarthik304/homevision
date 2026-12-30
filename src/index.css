@@ -191,3 +191,24 @@ button {
     box-shadow: 0 8px 0 var(--dialog-bg, #fff), 0 -6px 0 var(--dialog-bg, #fff); /* (covers what scrolls under it) */
   }
 }
+
+/* the sign-in's email and password: one above the other, and side by side on a short wide screen (a phone held sideways), so the button
+   that stays in sight below them does not cover either */
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-height: 500px) and (min-width: 520px) {
+  .auth-fields {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .auth-fields > * {
+    flex: 1;
+    min-width: 0;
+  }
+  .auth-fields > :last-child {
+    flex: 1.4; /* (the password's line also holds "Forgot password?") */
+  }
+}

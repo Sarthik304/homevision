@@ -109,38 +109,41 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div>
-          <label htmlFor="auth-email" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>Email</label>
-          <input
-            id="auth-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={inputStyle}
+        <div className="auth-fields">
+          <div>
+            <label htmlFor="auth-email" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>Email</label>
+            <input
+              id="auth-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <PasswordField
+            label="Password"
+            value={password}
+            onChange={setPassword}
+            color={color}
+            autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+            minLength={mode === 'sign-in' ? undefined : MIN_PASSWORD_LENGTH}
+            hint={mode === 'sign-up' ? PASSWORD_HINT : undefined}
+            labelAside={
+              mode === 'sign-in' && (
+                <button
+                  type="button"
+                  className="pixel-btn"
+                  onClick={() => switchMode('forgot')}
+                  style={{ background: 'transparent', border: 'none', padding: '2px 0', whiteSpace: 'nowrap', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
+                >
+                  Forgot password?
+                </button>
+              )
+            }
           />
         </div>
-        <PasswordField
-          label="Password"
-          value={password}
-          onChange={setPassword}
-          color={color}
-          autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-          minLength={mode === 'sign-in' ? undefined : MIN_PASSWORD_LENGTH}
-          hint={mode === 'sign-up' ? PASSWORD_HINT : undefined}
-        />
-        {mode === 'sign-in' && (
-          <button
-            type="button"
-            className="pixel-btn"
-            onClick={() => switchMode('forgot')}
-            style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', padding: '2px 0', color: color.brand, cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
-          >
-            Forgot password?
-          </button>
-        )}
-
         {authError && <div style={{ fontSize: 12, color: color.danger }}>{authError}</div>}
         {notice && <div style={{ fontSize: 12, color: color.brand }}>{notice}</div>}
 

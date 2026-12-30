@@ -14,15 +14,18 @@ function Eye({ crossed }) {
 }
 
 // A password box with a button that shows what was typed (and hides it again), so a typing slip on a small keyboard can be
-// seen. Each box has its own button. Inside a dialog (data-roomy) the button is 44 px on a touch screen, like the other controls.
-export default function PasswordField({ label, value, onChange, color, autoComplete, hint, required = true, minLength, autoFocus = false }) {
+// seen. Each box has its own button; `labelAside` sits at the end of the label's line (the sign-in's "Forgot password?", which is then always in view). Inside a dialog (data-roomy) the button is 44 px on a touch screen, like the other controls.
+export default function PasswordField({ label, value, onChange, color, autoComplete, hint, required = true, minLength, autoFocus = false, labelAside = null }) {
   const [shown, setShown] = useState(false)
   const id = useId()
   return (
     <div>
-      <label htmlFor={id} style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>
-        {label}
-      </label>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+        <label htmlFor={id} style={{ fontSize: 12, color: color.muted }}>
+          {label}
+        </label>
+        {labelAside}
+      </div>
       <div style={{ position: 'relative' }}>
         <input
           id={id}
