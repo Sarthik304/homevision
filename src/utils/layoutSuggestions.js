@@ -31,11 +31,9 @@ const NEEDS = {
   pooja: { types: ['pooja-unit'], what: 'a pooja unit', one: 'pooja unit' },
 }
 
-// how small a room of each use is before it is worth saying so: [floor area in square metres, shortest side in metres]
 const NOUN = { bedroom: 'A bedroom', living: 'A living room', dining: 'A dining room', kitchen: 'A kitchen', bathroom: 'A bathroom', study: 'A study', pooja: 'A pooja room' }
 // how small a room of each use is before it is worth saying so: [floor area in square metres, shortest side in metres]
 const SMALL = { bedroom: [7, 2.4], living: [9, 2.4], dining: [5, 2], kitchen: [4, 1.5], bathroom: [1.4, 0.9], study: [4, 1.5] }
-
 
 // how it is turned on the plan if it is square to the walls (0, 90, 180 or 270), else null
 function quarter(item) {

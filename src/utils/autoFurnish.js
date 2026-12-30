@@ -1,16 +1,14 @@
 // Putting furniture in a room for the person: given a room and a set (constants/furnitureSets.js), work out where each piece goes.
 //
 // What it promises, for every piece it puts in (checked by utils/autoFurnish.test.js on every ready-made home and the sample home):
-//   - it stands inside the room's walls (inside an L's two arms, never in its notch), and is the way up its own kind stands: a wall piece
-//     (chimney, geyser) hangs on a wall, a ceiling piece hangs from the ceiling, the rest stand on the floor with their backs to a wall
-//   - nothing stands where a door needs room (the same patch utils/clearance.js warns about), nor a piece taller than a window's sill in
-//     front of the window, and a wall piece is never over a door or a window
+//   - it stands inside the room's walls (inside an L's two arms, never in its notch), the way up its own kind stands: a wall piece (chimney,
+//     geyser) hangs on a wall, a ceiling piece from the ceiling, the rest on the floor with their backs to a wall
+//   - nothing stands where a door needs room (the patch utils/clearance.js warns about), nor a piece taller than a window's sill in front of the
+//     window, and a wall piece is never over a door or a window
 //   - it overlaps nothing already in the room, nor anything else it puts in (a fan over a bed is fine: they are at different heights)
-//   - what is already in the room is never moved, and stairs and partition walls are kept clear of
-//   - people can still walk between the room's doors
-// It is deterministic: the same room and the same choices give the same answer, with no randomness. If a piece does not fit it is left
-// out (and said so), rather than squeezed in. A room whose shape is not understood (a four-sided one) gets nothing, and says why.
-// Nothing here touches the store: the pieces come back as plain objects, ready for `addFurnitureSet` to put in.
+//   - what is already in the room is never moved, stairs and partition walls are kept clear of, and people can still walk between the doors
+// It is deterministic (no randomness). If a piece does not fit it is left out (and said so), rather than squeezed in. A room whose shape is not
+// understood (a four-sided one) gets nothing, and says why. Nothing here touches the store: the pieces come back as plain objects.
 
 import { FURNITURE_SETS, defaultSetFor, partPiece, setNamed, styledColor } from '../constants/furnitureSets'
 import { doorsConnected, freeAhead, overlaps, problemWith, roomSpace, specOf } from './roomSpace'

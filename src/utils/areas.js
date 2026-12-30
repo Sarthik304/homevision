@@ -4,9 +4,9 @@
 //   carpet area    — the floor you can walk on: inside the walls, so without the masonry (boundary walls and the
 //                    partition walls drawn inside a room)
 //   built-up area  — carpet plus all the masonry, out to the outer face of the outside walls
-// The walls are the ones the plan draws (see wallPlan.js), as thick as the plan says (wallThickness.js): thicker walls take
-// more of the floor, so they lower the carpet area and raise the built-up one. These agree with the picture. Doors and windows are
-// not taken out of the walls; open areas (no walls) count in all three. This file is the sums; AreaSummary.jsx shows them.
+// The walls are the ones the plan draws (see wallPlan.js), as thick as the plan says (wallThickness.js): thicker walls lower the carpet area
+// and raise the built-up one. Doors and windows are not taken out of the walls; open areas (no walls) count in all three. This file is the
+// sums; AreaSummary.jsx shows them.
 import { getQuadPolygon, quadCornersOf } from '../constants/quad'
 import { levelCount, roomsOnLevel } from '../constants/levels'
 import { getWallPlan, isPlannable } from './wallPlan'
@@ -17,17 +17,13 @@ import { toDisplayLength } from './units'
 
 export const AREA_UNIT = { m: 'm²', yd: 'yd²', ft: 'sq ft', in: 'sq in' }
 
-// floor area in square metres: a rectangle, an L (the rectangle less its notch), or a quad (shoelace)
+// the area of a polygon of { x, y } points (shoelace)
+export const polygonArea = (points) => Math.abs(points.reduce((sum, p, i) => sum + (p.x * points[(i + 1) % points.length].y - points[(i + 1) % points.length].x * p.y), 0)) / 2
+
+// floor area in square metres: a rectangle, an L (the rectangle less its notch), or a quad
 export function roomArea(room) {
   if (room.shape === 'L') return Math.max(0, room.width * room.height - (room.notchWidth ?? 0) * (room.notchHeight ?? 0))
-  if (room.shape === 'quad') {
-    const points = getQuadPolygon(quadCornersOf(room))
-    const twice = points.reduce((sum, p, i) => {
-      const q = points[(i + 1) % points.length]
-      return sum + (p.x * q.y - q.x * p.y)
-    }, 0)
-    return Math.abs(twice) / 2
-  }
+  if (room.shape === 'quad') return polygonArea(getQuadPolygon(quadCornersOf(room)))
   return room.width * room.height
 }
 

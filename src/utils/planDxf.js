@@ -1,22 +1,19 @@
-// The plan as a DXF drawing for CAD tools (AutoCAD, BricsCAD, LibreCAD, QCAD, Autodesk Viewer…): the floor's walls, doors,
-// windows, stairs, furniture, room names and sizes, the overall dimensions and the plot's boundary when there is one, each kind on its own
-// layer, at true scale.
-// It is made from the plan's data (the rooms), not from what is drawn on the screen, so it needs no 2D canvas and can be made
-// from the 3D view too. Walls come from the same plan as the 3D view and the 2D drawing (wallPlan.js: shared walls built once,
-// clean corners), cut for their doors and windows, so the three always agree.
+// The plan as a DXF drawing for CAD tools (AutoCAD, BricsCAD, LibreCAD, QCAD, Autodesk Viewer…): the floor's walls, doors, windows, stairs,
+// furniture, room names and sizes, the overall dimensions and the plot's boundary when there is one, each kind on its own layer, at true scale.
+// It is made from the plan's data (the rooms), not from what is drawn on the screen, so it needs no 2D canvas and can be made from the 3D view
+// too. Walls come from the same plan as the 3D view and the 2D drawing (wallPlan.js: shared walls built once, clean corners), cut for their
+// doors and windows, so the three always agree.
 //
-// The file is DXF release 12 (AC1009), plain text: the oldest and simplest version, which every mainstream CAD program reads. It
-// needs no handles, no object tables and nothing binary, so there is little to get wrong in a file written by hand. What it
-// cannot hold is newer things (light polylines, multi-line text, real dimension objects): walls and outlines are
-// polylines, a label is a line of text per line, and a dimension is lines and text.
+// The file is DXF release 12 (AC1009), plain text: the oldest and simplest version, which every mainstream CAD program reads, with no handles,
+// object tables or binary parts to get wrong in a file written by hand. What it cannot hold (light polylines, multi-line text, real dimension
+// objects) is done with polylines, one line of text per line, and a dimension made of lines and text.
 //
-// Units: one unit in the file is one MILLIMETRE (the geometry is kept in metres; a 4 m room is 4000 long in CAD). It is written
-// in the header ($INSUNITS = 4, a variable release 12 never had, so it is outside the old spec: a program that knows it
-// uses it, one that does not ignores it) and also written out as a note on the drawing, so nothing depends on the header being
-// read. The y axis is turned over to CAD's (up), so the plan is not mirrored, and (0, 0) is the lower left corner of the house.
+// Units: one unit in the file is one MILLIMETRE (the geometry is kept in metres: a 4 m room is 4000 long). $INSUNITS = 4 is in the header
+// (newer than release 12, so a program that does not know it ignores it) and the units are also written as a note on the drawing. The y axis
+// is turned over to CAD's (up), so the plan is not mirrored, and (0, 0) is the lower left corner of the house.
 //
-// Text is plain ASCII: the few signs the app writes (×, ², °) are spelled out, and anything else is written as \U+XXXX,
-// which CAD programs read back as the letter.
+// Text is plain ASCII: the few signs the app writes (×, ², °) are spelled out, and anything else is written as \U+XXXX, which CAD programs
+// read back as the letter.
 import { getLEdges, DEFAULT_L_WALLS } from '../constants/lshape'
 import { getQuadEdges, getQuadPolygon, quadCornersOf } from '../constants/quad'
 import { levelCount, levelName, roomsOnLevel } from '../constants/levels'

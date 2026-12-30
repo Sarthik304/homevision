@@ -1,12 +1,11 @@
-// The outline of what a set of polygons cover together, as closed loops. A plan's walls are many boxes that touch (the
-// two halves of a shared wall, the pieces either side of a door, a wall and the interior wall that ends in it): drawn one
-// by one, every box would leave its own edges inside the masonry. Joined, what is left is the wall's real outline, with
-// a loop round each room's inner face and one round the house, and a gap wherever a door or window opens.
+// The outline of what a set of polygons cover together, as closed loops. A plan's walls are many boxes that touch (the two halves of a shared
+// wall, the pieces either side of a door, a wall and the interior wall that ends in it): drawn one by one, every box would leave its own edges
+// inside the masonry. Joined, what is left is the wall's real outline: a loop round each room's inner face, one round the house, and a gap
+// wherever a door or window opens.
 //
-// How: the points are put on a fine grid (so "the same point" is exact), every edge is cut where another edge crosses it or
-// another corner lies on it, and each little piece is then kept only if it is on the edge of what is covered: not inside
-// another polygon, and not between two polygons that meet along it. The pieces are chained into loops and straight runs
-// are made one segment. Framework-free, for testing.
+// How: the points are put on a fine grid (so "the same point" is exact), every edge is cut where another edge crosses it or another corner lies
+// on it, and each little piece is kept only if it is on the edge of what is covered (not inside another polygon, nor between two polygons that
+// meet along it). The pieces are chained into loops and straight runs are made one segment. Framework-free, for testing.
 
 const GRID = 1e-5 // metres: every point is moved to the nearest of these (a hundredth of a millimetre)
 

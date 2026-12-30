@@ -1,8 +1,8 @@
 // The cost estimate: what the plan is made of, room by room (roomQuantities.js), times the person's OWN rates (costRates.js). There are no
-// built-in prices and nothing here knows what anything costs: with no rates typed it only counts, and says so. For each kind of thing the
-// person types a low and a high rate (one rate alone is both); the estimate is the counted amount times each, added up:
-//   - a line is a room's amount of one kind of thing times its rate, worked out from the exact amount and rounded to a whole unit of money,
-//     so that the lines add up exactly to the room's figure, and the rooms to the home's;
+// built-in prices: with no rates typed it only counts, and says so. For each kind of thing the person types a low and a high rate (one rate
+// alone is both); the estimate is the counted amount times each, added up:
+//   - a line is a room's amount of one kind of thing times its rate, rounded to a whole unit of money, so the lines add up exactly to the
+//     room's figure, and the rooms to the home's;
 //   - a kind of furniture with no rate of its own takes the "all other furniture" rate, if one is typed;
 //   - anything counted that has no rate is left OUT of the figure, and said so (the figure covers only what is priced);
 //   - a low rate above the high one is swapped, so the range always runs from low to high.
@@ -54,24 +54,20 @@ export function priceEstimate(counts, settings, unit = 'ft') {
   const symbol = settings.symbol
   if (counts.empty) return { unit: shownUnit, symbol, empty: true, any: false, low: null, high: null, rooms: [], categories: [], left: [] }
   const rates = settings.rates
+  // an amount as shown, and the rate that applies to it
+  const shownWith = ({ key, measure, raw }) => {
+    const rate = rateOf(key, rates)
+    const qty = inUnit(measure, raw, shownUnit)
+    const qtyText = quantityText(measure, qty, shownUnit)
+    const unitLabel = measure === 'area' ? unitText('area', shownUnit) : qty === 1 ? 'pc' : 'pcs'
+    const rateLow = rate ? rateToShown(measure, rate.low, unit) : null
+    const rateHigh = rate ? rateToShown(measure, rate.high, unit) : null
+    return { rate, qtyText, shown: { qty, unitLabel, shown: `${qtyText} ${unitLabel}`, rateLow, rateHigh, via: rate && !rate.own ? 'other' : '' } }
+  }
   const rooms = counts.rooms.map((room) => {
     const lines = room.lines.map((line) => {
-      const rate = rateOf(line.key, rates)
-      const qty = inUnit(line.measure, line.raw, shownUnit)
-      const qtyText = quantityText(line.measure, qty, shownUnit)
-      const unitLabel = line.measure === 'area' ? unitText('area', shownUnit) : qty === 1 ? 'pc' : 'pcs'
-      return {
-        ...line,
-        qty,
-        qtyText,
-        unitLabel,
-        shown: `${qtyText} ${unitLabel}`,
-        rateLow: rate ? rateToShown(line.measure, rate.low, unit) : null,
-        rateHigh: rate ? rateToShown(line.measure, rate.high, unit) : null,
-        via: rate && !rate.own ? 'other' : '',
-        low: rate ? Math.round(line.raw * rate.low) : null,
-        high: rate ? Math.round(line.raw * rate.high) : null,
-      }
+      const { rate, qtyText, shown } = shownWith(line)
+      return { ...line, ...shown, qtyText, low: rate ? Math.round(line.raw * rate.low) : null, high: rate ? Math.round(line.raw * rate.high) : null }
     })
     const priced = lines.filter((l) => l.low !== null)
     return {
@@ -86,22 +82,8 @@ export function priceEstimate(counts, settings, unit = 'ft') {
   })
   const categories = counts.categories.map((category) => {
     const lines = rooms.flatMap((room) => room.lines).filter((l) => l.key === category.key)
-    const rate = rateOf(category.key, rates)
-    const qty = inUnit(category.measure, category.raw, shownUnit)
-    const qtyText = quantityText(category.measure, qty, shownUnit)
-    const unitLabel = category.measure === 'area' ? unitText('area', shownUnit) : qty === 1 ? 'pc' : 'pcs'
-    return {
-      ...category,
-      qty,
-      shown: `${qtyText} ${unitLabel}`,
-      unitLabel,
-      priced: rate !== null,
-      via: rate && !rate.own ? 'other' : '',
-      rateLow: rate ? rateToShown(category.measure, rate.low, unit) : null,
-      rateHigh: rate ? rateToShown(category.measure, rate.high, unit) : null,
-      low: rate ? lines.reduce((sum, l) => sum + l.low, 0) : null,
-      high: rate ? lines.reduce((sum, l) => sum + l.high, 0) : null,
-    }
+    const { rate, shown } = shownWith(category)
+    return { ...category, ...shown, priced: rate !== null, low: rate ? lines.reduce((sum, l) => sum + l.low, 0) : null, high: rate ? lines.reduce((sum, l) => sum + l.high, 0) : null }
   })
   const any = categories.some((c) => c.priced)
   return {

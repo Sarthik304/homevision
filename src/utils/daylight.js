@@ -1,7 +1,6 @@
-// Hints about light and air: for each room, which way its outside windows face, and a plain word where the room may be short of
-// daylight or fresh air. They are rules of thumb and nothing more: hints to think about, never a verdict and never a building rule,
-// and nothing is blocked or changed because of them. Worked out from the plan each time (nothing here is saved with it, printed
-// or exported). Framework-free, for testing; LightAirCard.jsx shows it.
+// Hints about light and air: for each room, which way its outside windows face, and a plain word where the room may be short of daylight or
+// fresh air. They are rules of thumb, never a verdict or a building rule, and nothing is blocked or changed because of them. Worked out from
+// the plan each time (nothing here is saved, printed or exported). Framework-free, for testing; LightAirCard.jsx shows it.
 //
 // The rules of thumb:
 //   - a room people live in wants daylight: windows on outside walls of about a tenth of the floor area, or more (LIGHT_SHARE)

@@ -1,11 +1,10 @@
-// The 2D plan as one SVG drawing: a vector file that stays sharp at any size, for a document or a design tool. The shapes of
-// the plan itself come from the screen (see konvaSvg.js); this adds what makes it a drawing: each room's name and size, the
-// overall dimensions, a scale bar, the north arrow (when it is set), the title and the small print, and writes down the units
-// and the scale.
+// The 2D plan as one SVG drawing: a vector file that stays sharp at any size, for a document or a design tool. The shapes of the plan itself
+// come from the screen (see konvaSvg.js); this adds what makes it a drawing: each room's name and size, the overall dimensions, a scale bar,
+// the north arrow (when it is set), the title and the small print, and writes down the units and the scale.
 //
-// Units: one unit in the file is one centimetre of the real plan, and the file is given a size in millimetres that makes it
-// 1:N on paper (the smallest round N from 1:50 up at which it fits an A4 sheet laid on its side). So a measurement taken off the
-// drawing, times N, is the real one — and the scale bar says the same in the unit the plan is shown in.
+// Units: one unit in the file is one centimetre of the real plan, and the file is given a size in millimetres that makes it 1:N on paper (the
+// smallest round N from 1:50 up at which it fits an A4 sheet laid on its side). So a measurement taken off the drawing, times N, is the real
+// one — and the scale bar says the same in the unit the plan is shown in.
 import { houseExtent } from './dimensionLines'
 import { withOutsideExtent } from './furnitureOutside'
 import { PLOT_COLORS, plotArea, plotLabelText, withPlotExtent } from './plot'

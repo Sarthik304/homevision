@@ -34,12 +34,8 @@ export function scaleBar(pxPerMetre, unit, maxPx) {
   if (!(pxPerMetre > 0) || !(maxPx > 0)) return null
   const room = toDisplayLength(maxPx / pxPerMetre, unit) // how much of the unit fits
   const power = Math.floor(Math.log10(room))
-  let value = null
-  ;[5, 2, 1].forEach((step) => {
-    const candidate = Number((step * 10 ** power).toPrecision(6))
-    if (value === null && candidate <= room) value = candidate
-  })
-  if (value === null) return null
+  const value = [5, 2, 1].map((step) => Number((step * 10 ** power).toPrecision(6))).find((candidate) => candidate <= room)
+  if (value === undefined) return null
   return { label: `${value} ${unit}`, px: fromDisplayLength(value, unit) * pxPerMetre }
 }
 

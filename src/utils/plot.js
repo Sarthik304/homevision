@@ -1,13 +1,11 @@
-// The plot: the piece of land the house stands on, as a rectangle. It belongs to the design (like north), in metres, written on
-// the same plan as the rooms: `x` and `y` are its top-left corner, `width` runs left to right and `height` top to bottom (it
-// is the plot's depth). `null` means no plot was set, which is what every plan made before plots existed has: such a plan
-// looks and measures exactly as it did.
-//
-// This file is the thinking (cleaning, the open space left over, which rooms stick out, the writing); PlotBoundary.jsx draws the
-// line on the 2D plan, Plot3D.jsx the ground in 3D, and PlotCard.jsx / AreaSummary.jsx show the figures.
+// The plot: the piece of land the house stands on, as a rectangle. It belongs to the design (like north), in metres, written on the same plan
+// as the rooms: `x` and `y` are its top-left corner, `width` runs left to right and `height` top to bottom (the plot's depth). `null` means no
+// plot was set, which is what every plan made before plots existed has: such a plan looks and measures exactly as it did.
+// This file is the thinking (cleaning, the open space left over, which rooms stick out, the writing); PlotBoundary.jsx draws the line on the 2D
+// plan, Plot3D.jsx the ground in 3D, and PlotCard.jsx / AreaSummary.jsx show the figures.
 import { levelCount, levelName, levelOf } from '../constants/levels'
 import { METERS_PER_FOOT, roundDisplayLength } from './units'
-import { areaText, houseAreas } from './areas'
+import { areaText, houseAreas, polygonArea } from './areas'
 import { houseExtent, localEdges, roomExtent } from './dimensionLines'
 import { roomPointToHouse } from './sharedWalls'
 
@@ -133,8 +131,6 @@ function clipToBox(points, box) {
     return out
   }, points)
 }
-
-const polygonArea = (points) => Math.abs(points.reduce((sum, p, i) => sum + (p.x * points[(i + 1) % points.length].y - points[(i + 1) % points.length].x * p.y), 0)) / 2
 
 // the room's outline in house metres
 const outline = (room) => localEdges(room).map((edge) => roomPointToHouse(room, edge.from.x, edge.from.y))

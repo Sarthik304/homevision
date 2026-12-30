@@ -1,9 +1,9 @@
-// The rates for the cost estimate: what the person types as the price of each kind of thing (from a quote, or their contractor), and
-// the few choices that go with them (the currency symbol, a name for the set of rates, a note for the printed page).
-// There are NO prices in HomeVision: they differ from place to place, so the rates start empty and are only ever the person's own.
-// Like the camera angles saved in Views, this is a choice of the browser: it is kept in this browser's localStorage and NEVER put in the
-// plan, the plan link, the plan file or a saved design, so it is the same signed in or out. Storage can be blocked or full: then the
-// rates still work until the page is closed, and `writeRates` says they were not kept.
+// The rates for the cost estimate: what the person types as the price of each kind of thing (from a quote, or their contractor), and the few
+// choices that go with them (the currency symbol, a name for the set of rates, a note for the printed page). There are NO prices in HomeVision:
+// they differ from place to place, so the rates start empty and are only ever the person's own.
+// Like the camera angles saved in Views, this is a choice of the browser: kept in its localStorage and NEVER put in the plan, the plan link, the
+// plan file or a saved design, so it is the same signed in or out. If storage is blocked or full the rates still work until the page is
+// closed, and `writeRates` says they were not kept.
 //
 // A rate is stored per SQUARE METRE (areas) or per piece (counts), whatever unit the plan is shown in, and only converted for showing and
 // typing, so changing the unit never changes the money. Framework-free, for testing.

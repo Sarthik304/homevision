@@ -91,21 +91,18 @@ describe('over a room', () => {
 
   it('lights up the floor, a Rect or a drawn outline', () => {
     const rect = placed({ w: 100, h: 60, className: 'Rect' })
-    rect.className = 'Rect'
     overRoom(mouse({ currentTarget: group(rect), target: placed() }), 1, false)
     expect(aid.points()).toHaveLength(8)
     expect(aid.points().slice(0, 2)).toEqual([40, 40])
 
     outOfRoom()
-    const outline = placed({ points: [0, 0, 80, 0, 80, 40, 40, 40, 40, 80, 0, 80] })
-    outline.className = 'Line'
+    const outline = placed({ points: [0, 0, 80, 0, 80, 40, 40, 40, 40, 80, 0, 80], className: 'Line' })
     overRoom(mouse({ currentTarget: group(outline), target: placed() }), 2, false)
     expect(aid.points()).toHaveLength(12)
   })
 
   it('leaves a selected room alone, and a shape that has its own highlight', () => {
-    const rect = placed({ w: 100, h: 60 })
-    rect.className = 'Rect'
+    const rect = placed({ w: 100, h: 60, className: 'Rect' })
     overRoom(mouse({ currentTarget: group(rect), target: placed() }), 1, true)
     expect(aid.visible()).toBe(false)
     overRoom(mouse({ currentTarget: group(rect), target: placed({ planKind: 'furniture' }) }), 1, false)
@@ -113,8 +110,7 @@ describe('over a room', () => {
   })
 
   it('does nothing for a finger, a pen, or on a screen that cannot hover', () => {
-    const rect = placed({ w: 100, h: 60 })
-    rect.className = 'Rect'
+    const rect = placed({ w: 100, h: 60, className: 'Rect' })
     const e = (pointerType) => ({ evt: { pointerType }, currentTarget: group(rect), target: placed() })
     overRoom(e('touch'), 1, false)
     overRoom(e('pen'), 1, false)
