@@ -4,6 +4,7 @@ import useLightStore from '../../store/useLightStore'
 import { FIRST_MINUTE, LAST_MINUTE, MINUTE_STEP, NOON, SUN_PRESETS, partOfDay, sunWords, timeLabel } from '../../utils/sunModel'
 import { levelName } from '../../constants/levels'
 import Popover from './PopoverControl'
+import NaturalLookSwitch from './NaturalLookSwitch'
 import { panelButton as button, usePopover } from './usePopover'
 
 const chip = (color, active) => button(color, { color: active ? color.brand : color.text, borderColor: active ? color.brand : color.border, background: active ? color.brandTint : color.bg })
@@ -20,6 +21,7 @@ const TALLEST = 480
 //        the plan's north when that is set and says plainly when it is not. A simple guide, not a sun-path calculation (utils/sunModel.js).
 //   Shadows: on or off (off takes work off a slow phone).
 //   Night view: dims the sun and sky so the rooms that have their light on glow, and a switch for each room's light.
+//   Natural look: slight variation, dirt and wear on the surfaces (see components/3d/NaturalLookSwitch.jsx), on to begin with.
 // Only ever a way of looking: nothing here is saved with the plan (store/useLightStore.js keeps it in this browser). `rooms` are the plan's
 // rooms, `north` is degrees clockwise from the top of the plan or null, `roofOn` whether a roof is over the house.
 export default function LightControl({ rooms, north, darkMode, roofOn, color }) {
@@ -91,6 +93,9 @@ export default function LightControl({ rooms, north, darkMode, roofOn, color }) 
           <input type="checkbox" checked={night} onChange={(event) => setNight(event.target.checked)} style={{ accentColor: color.brand, width: 16, height: 16, margin: 0 }} />
           Night view
         </label>
+      </div>
+      <div style={{ marginTop: 4 }}>
+        <NaturalLookSwitch color={color} onKept={kept} />
       </div>
       <p data-sun-line style={{ ...note(color), color: color.text }}>
         {sunLine}

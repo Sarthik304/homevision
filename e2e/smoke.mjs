@@ -1840,6 +1840,43 @@ await step('the chosen light colour is remembered after a reload', async () => {
   await chooseLight(/^Neutral/); await page.waitForTimeout(1500)
   return saved === 'cold'
 })
+await step('3D: the Natural look switch is on to begin with, makes the 3D picture plainer when it is turned off, is remembered after a reload, and never touches the plan', async () => {
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(5000)
+  const sunPanel = async () => { await page.getByRole('button', { name: /Sun & lights/ }).click(); return page.getByRole('switch', { name: 'Natural look' }) }
+  const closePanel = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(300) }
+  const picture = async () => { await page.waitForTimeout(2500); return page.screenshot() }
+  const stored = () => page.evaluate(() => localStorage.getItem('homevision:natural-look'))
+  await page.waitForTimeout(1600)
+  const planBefore = await page.evaluate(() => localStorage.getItem('homevision:autosave'))
+  let box = await sunPanel()
+  const onByDefault = (await box.isChecked()) && (await stored()) === null
+  const told = (await page.getByText(/Adds slight variation, dirt and wear so surfaces look less flat/).count()) === 1
+  await closePanel()
+  const on = await picture(); const onAgain = await picture() // (a still picture is the same twice: so a difference below is the switch's)
+  box = await sunPanel(); await box.click()
+  const turnedOff = !(await box.isChecked()); await closePanel()
+  const off = await picture()
+  await page.waitForTimeout(1600)
+  const planAfter = await page.evaluate(() => localStorage.getItem('homevision:autosave'))
+  const keptOff = (await stored()) === '{"on":false}'
+  await page.reload(); await page.waitForTimeout(2500)
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(5000)
+  box = await sunPanel()
+  const offAfterReload = !(await box.isChecked())
+  await closePanel()
+  const offReloaded = await picture() // (the choice was kept, so the picture after the reload is the plain one too)
+  box = await sunPanel(); await box.click() // (back on, as it was found)
+  const backOn = await box.isChecked(); await closePanel()
+  const onBack = await picture()
+  const keptOn = (await stored()) === '{"on":true}'
+  const stillPicture = Buffer.compare(on, onAgain) === 0
+  const offLooksPlainer = Buffer.compare(on, off) !== 0
+  const keptByThePicture = Buffer.compare(offReloaded, onBack) !== 0
+  if (!(onByDefault && told && turnedOff && keptOff && offAfterReload && backOn && keptOn && planBefore === planAfter && stillPicture && offLooksPlainer && keptByThePicture)) {
+    throw new Error(JSON.stringify({ onByDefault, told, turnedOff, keptOff, offAfterReload, backOn, keptOn, planKept: planBefore === planAfter, stillPicture, offLooksPlainer, keptByThePicture }))
+  }
+  return `${on.length} bytes on / ${off.length} bytes off`
+})
 
 // ---- persistence
 await step('the design is autosaved and comes back after a reload', async () => {

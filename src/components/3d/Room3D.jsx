@@ -36,6 +36,9 @@ import { createFloorTexture } from '../../utils/floorTextures'
 import { backColour, frontColour, insideColour, outsideColour } from '../../utils/wallFaces'
 import { wallFinishOf } from '../../constants/wallFinishes'
 import useWallTexture from './useWallTexture'
+import NaturalMaterial from './NaturalMaterial'
+import { useFloorLay, useNaturalLook } from './useNaturalLook'
+import { doorTint, floorSpec, furnitureLook, roomTint, tintHex, wallSpec } from '../../utils/naturalLook'
 import usePaperTexture from './usePaperTexture'
 import { paperUVs, splitFace } from '../../utils/wallPaperGeometry'
 import { boundaryPaper, interiorPaper } from '../../utils/wallPapers'
@@ -72,11 +75,11 @@ const SOFA_ARM_WIDTH_RATIO = 0.14
 const SOFA_ARM_HEIGHT_RATIO = 0.8
 
 // a box of one colour that casts and catches shadows, `position` its middle
-function Block({ position, size, color }) {
+function Block({ position, size, color, roughness }) {
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color={color} />
+      <meshStandardMaterial color={color} {...(roughness === undefined ? {} : { roughness })} />
     </mesh>
   )
 }
@@ -210,6 +213,10 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
   const darkMode = useHouseStore((s) => s.darkMode)
   const showPeople = usePeopleStore((s) => s.showPeople)
   const color = getColors(darkMode)
+  // the Natural look: this piece a hair lighter or darker, and shinier, than the next of its kind (never its size or place); null when it is off
+  const natural = useNaturalLook()
+  const look = useMemo(() => (natural ? furnitureLook(item.id) : null), [natural, item.id])
+  const shownColor = useMemo(() => (look && typeof item.color === 'string' ? tintHex(item.color, look.lum, look.hue) : item.color), [look, item.color])
   const groupRef = useRef(null)
   const dragRef = useRef(null)
   const lastPointerDownRef = useRef(0)
@@ -355,13 +362,13 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
       onPointerCancel={endDrag}
     >
       {Array.isArray(parts) ? (
-        <FurnitureParts parts={parts} width={item.width} height={item.height} depth={item.depth} color={item.color} castShadow={!mounted} lamp={LIGHT_FITTINGS.includes(item.type) ? lamp : null} />
+        <FurnitureParts parts={parts} width={item.width} height={item.height} depth={item.depth} color={shownColor} castShadow={!mounted} lamp={LIGHT_FITTINGS.includes(item.type) ? lamp : null} look={look} seed={item.id} type={item.type} />
       ) : isSofa ? (
-        <SofaMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
+        <SofaMesh width={item.width} height={item.height} depth={item.depth} color={shownColor} />
       ) : isLegoBed ? (
-        <LegoBedMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
+        <LegoBedMesh width={item.width} height={item.height} depth={item.depth} color={shownColor} />
       ) : (
-        <Block position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} />
+        <Block position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={shownColor} roughness={look?.roughness} />
       )}
       {kind?.custom && <BoxLabel text={item.label} width={item.width} depth={item.depth} height={item.height} />}
       {isSelected && (
@@ -639,7 +646,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, selected = false, highlightColor, color, exteriorColor, finish = null, outerFinish = null, paper = null, outerPaper = null, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, ground = true, selected = false, highlightColor, color, exteriorColor, finish = null, outerFinish = null, paper = null, outerPaper = null, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
   // view's cut lowers it further only where the cut is lower than the wall
@@ -688,6 +695,22 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   // (a window two rooms share is cut through both halves of the wall, but has one pane of glass: the owner's)
   // (a lowered wall has only the part of a window that is still below its top)
   const windowOpenings = cutWindows(openings.filter((o) => o.type === 'window' && (!glassIds || glassIds.has(o.id))), cut)
+  // the Natural look (see utils/naturalLook.js): a spec for each face of the wall, null when it is off. A wall inside a room has two room-facing
+  // faces; a room's own wall has its outside as the second one, with the rain splash at its foot and drip streaks under its windows. Each room's
+  // paint is a shade lighter or darker than the next room's, and each door a shade from the next.
+  const natural = useNaturalLook()
+  const faceSpec = (i, finish) =>
+    natural
+      ? wallSpec({
+          seed: `${roomId}:${wallKey}:${i}`,
+          finish: Boolean(finish),
+          side: wallKind === 'interior' ? 0 : insideSign,
+          ground,
+          windows: windowOpenings.map((o) => ({ start: o.start, end: o.end, sill: o.bottom })),
+          length,
+        })
+      : null
+  const faceTint = (hex, i) => (natural ? tintHex(hex, roomTint(roomId, i === 1 && wallKind !== 'interior' ? 'out' : 'in')) : hex)
   // how far the room-facing surface is from the centre line (pictures hang on it)
   const pictureDepth = layers.length === 0 ? 0 : insideSign > 0 ? Math.max(...layers.map((l) => l.d1)) : -Math.min(...layers.map((l) => l.d0))
   // the surfaces of the wall that face a room on one side, each with how far it is from the centre line: the layers
@@ -812,7 +835,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
         ([geometry, fill, kind, texture], i) =>
           geometry && (
             <mesh key={`mass-${i}`} geometry={geometry} castShadow receiveShadow onClick={handleClick}>
-              {kind && texture ? <meshStandardMaterial key={kind.key} color={fill} map={texture} roughness={kind.roughness} /> : <meshStandardMaterial color={fill} />}
+              {kind && texture ? <NaturalMaterial key={kind.key} spec={faceSpec(i, kind)} color={faceTint(fill, i)} map={texture} roughness={kind.roughness} /> : <NaturalMaterial spec={faceSpec(i, null)} color={faceTint(fill, i)} />}
             </mesh>
           )
       )}
@@ -863,7 +886,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
             height={Math.min(DOOR_LEAF_HEIGHT, wallTop)}
             insideSign={leafSide}
             hingeEnd={hinge.end}
-            color={doorColor}
+            color={natural ? tintHex(doorColor, doorTint(door.id)) : doorColor}
             onClick={handleClick}
           />
         )
@@ -953,6 +976,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
 
   // flat plane UVs run 0-1 over the room, shape (L / quad / with an opening) UVs run in metres
   const floorTexture = useFloorTexture(floorMaterial, floorUsesShape ? 1 : width, floorUsesShape ? 1 : height)
+  useFloorLay(floorTexture, room.id) // (the Natural look: each room's boards or tiles are laid from a place of their own)
+  const natural = useNaturalLook()
 
   const outline = polygonPoints ?? [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }]
   const outlineKey = JSON.stringify(outline)
@@ -983,6 +1008,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
     doorColor: palette.door,
     hinges,
     roomId: room.id,
+    ground: levelOf(room) === 0, // (the rain splashes only the walls that stand on the ground)
     finish: room.wallFinish,
     onClick,
     onSelectWall,
@@ -1028,7 +1054,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
         }}
       >
         {floorUsesShape ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}
-        <meshStandardMaterial key={floorMaterial} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} emissive={lit ? lamp : '#000000'} emissiveIntensity={lit ? FLOOR_GLOW : 0} />
+        <NaturalMaterial key={floorMaterial} spec={natural && floorMaterial === 'plain' ? floorSpec(room.id) : null} color={floorColor} map={floorTexture} roughness={floorRoughness(floorMaterial)} emissive={lit ? lamp : '#000000'} emissiveIntensity={lit ? FLOOR_GLOW : 0} />
       </mesh>
 
       {/* the ceiling goes with the roof: it is left out when the roof is off, and in the dollhouse cut */}
