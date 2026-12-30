@@ -86,6 +86,12 @@ const LISTED = [
     words: ['merge', 'combine', 'divide', 'cut', 'wall between', 'knock down', 'one room', 'two rooms'],
   },
   {
+    id: 'copy-flip',
+    title: 'How do I copy a room or a flat, or flip it like a mirror?',
+    answer: 'Open Copy and flip in the side panel and choose what to work on: the rooms you picked, this floor or the whole plan. Flip left-right or Flip top-bottom mirrors them about their middle (the whole plan takes its plot and north arrow with it). Make copies puts 1 to 20 copies beside them, each the same way round or a mirror image of the one before, the way flats sit along a corridor, or copies them onto another floor. One undo takes each back. Right-click a room for the quick versions. An L-shaped room cannot be flipped yet.',
+    words: ['duplicate', 'clone', 'repeat', 'mirror', 'reverse', 'opposite', 'apartment', 'flat', 'building', 'block', 'floor plan', 'side by side', 'row', 'copies', 'paste', 'symmetric', 'handed', 'flip'],
+  },
+  {
     id: 'plot',
     title: 'How do I mark my plot of land?',
     answer: 'The Plot card in the side panel: press Add a plot, then set its width and depth. It is drawn as a dashed green line with its size on the plan, and as a patch of ground in 3D. You can move it and put the house in the middle of it, or remove it.',

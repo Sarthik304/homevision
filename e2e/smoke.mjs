@@ -539,6 +539,37 @@ await step('two rooms can be joined into one, and a room split in two, each undo
     ? 'joined and split, each undone in one click' : `${start.length}/${joined.length}/${told}/${unjoined.length}/${split.length}/${unsplit.length}/${nothingSelected}`
 })
 
+await step('Copy and flip: a room can be flipped, and copied three times as mirror images side by side (a row of flats), each undone in one click', async () => {
+  const rows = () => page.locator('.room-row').count()
+  const roomNames = () => page.locator('.room-row').allInnerTexts().then((list) => list.map((t) => t.trim()))
+  const undo = async () => { await page.getByRole('button', { name: /Undo/ }).first().click(); await page.waitForTimeout(450) }
+  const start = await rows()
+  await page.getByRole('button', { name: '+ Add room', exact: true }).click(); await page.waitForTimeout(700) // (a plain room, picked, on the floor being edited: whatever the plan has in it)
+  const name = await page.locator('input[aria-label="Room name"]').inputValue()
+  const card = page.getByRole('button', { name: 'Copy and flip', exact: true })
+  if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click()
+  await page.getByRole('button', { name: 'Selected rooms', exact: true }).click()
+  await page.getByRole('button', { name: 'Flip left-right' }).click(); await page.waitForTimeout(300)
+  const flipped = (await page.getByRole('status').filter({ hasText: `Flipped "${name}" left to right. One undo takes it back.` }).count()) === 1
+  await undo() // (the flip: the room is still there)
+  const kept = (await rows()) === start + 1
+  await page.getByRole('spinbutton', { name: 'Number of copies' }).fill('3')
+  await page.getByLabel('Mirror each copy').check()
+  const previewed = (await page.getByText('3 copies, each a mirror image of the one before, side by side to the right, touching.').count()) === 1
+  await page.getByRole('button', { name: 'Make copies' }).click(); await page.waitForTimeout(900)
+  const told = (await page.getByRole('status').filter({ hasText: /^Made 3 copies, each a mirror image of the one before/ }).count()) === 1
+  const listed = await roomNames()
+  const made = listed.length === start + 4 && [2, 3, 4].every((n) => listed.some((t) => t.startsWith(`${name} (${n})`)))
+  const picked = (await page.getByText(/^3 rooms selected/).count()) > 0
+  await undo() // (all three copies in one click)
+  const copiesGone = (await rows()) === start + 1 && (await roomNames()).every((t) => !t.startsWith(`${name} (`))
+  await undo() // (the room added at the start)
+  const same = (await rows()) === start
+  const nothingSelected = (await page.getByText(/^EDIT:/i).count()) === 0
+  await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }); await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one: the plan, the framing and the fold of the card as they were)
+  return flipped && kept && previewed && told && made && picked && copiesGone && same && nothingSelected ? 'flipped, three mirrored copies made and picked, each undone in one click' : `${flipped}/${kept}/${previewed}/${told}/${made}/${picked}/${copiesGone}/${same}/${nothingSelected} ${start}`
+})
+
 // ---- zoom buttons dim at the end of the range
 await step('the zoom buttons switch off at 300% and at 25%, and come back on', async () => {
   const zoomIn = page.getByRole('button', { name: 'Zoom in' })

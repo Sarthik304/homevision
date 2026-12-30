@@ -7,9 +7,9 @@ const first = (query) => searchHelp(HELP_TOPICS, query)[0]?.id
 const ids = (query) => searchHelp(HELP_TOPICS, query).map((t) => t.id)
 
 describe('the topics', () => {
-  it('are 25 to 30, each with a title, an answer, a known group and a name of its own', () => {
+  it('are 25 to 35, each with a title, an answer, a known group and a name of its own', () => {
     expect(HELP_TOPICS.length).toBeGreaterThanOrEqual(25)
-    expect(HELP_TOPICS.length).toBeLessThanOrEqual(30)
+    expect(HELP_TOPICS.length).toBeLessThanOrEqual(35)
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length)
     HELP_TOPICS.forEach((topic) => {
       expect(topic.title.trim().length).toBeGreaterThan(8)
@@ -77,6 +77,7 @@ describe('searchHelp', () => {
     expect(first('iphone home screen')).toBe('offline-install')
     expect(first('dollhouse')).toBe('cutaway')
     expect(first('merge rooms')).toBe('join-split')
+    expect(first('mirror image')).toBe('copy-flip')
   })
 
   it('finds a topic whichever form of the word is typed', () => {
@@ -110,6 +111,9 @@ describe('searchHelp', () => {
       'open a link someone sent': 'open-sent',
       'dark mode': 'lighting',
       'add a plot': 'plot',
+      'flip my plan': 'copy-flip',
+      'duplicate a flat': 'copy-flip',
+      'make a block of apartments': 'copy-flip',
       'floor area': 'area',
     }
     Object.entries(asked).forEach(([query, id]) => expect(first(query), query).toBe(id))

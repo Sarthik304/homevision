@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sanitizeRooms } from './sanitizeRooms'
 import { canFlip, flipRoomContent, tidy, turnedTo } from './flipRoom'
+import { interiorFaceColour, sideNames } from './wallFaces'
 import { PICTURE_SRC, deepFreeze, mirrorProblems, openingFacts, reflection, richQuad, richRect, stairGallery, stairRoom, turned } from './copyFlipFixture'
 
 const AXES = ['x', 'y']
@@ -276,6 +277,100 @@ describe('flipRoomContent: the walls and everything kept by wall', () => {
 
   it('moves the wall settings to where the walls are on the plan', () => {
     AXES.forEach((axis) => expect(mirrorProblems([room], [flipRoomContent(room, axis)], reflection(axis, middleOf(room, axis)))).toEqual([]))
+  })
+})
+
+describe('flipRoomContent: the paint on each face of a wall', () => {
+  const faced = plain({
+    wallColors: { top: '#111111', left: '#222222' },
+    outsideColors: { top: '#aa0000', left: '#00aa00', bottom: '#0000aa' },
+  })
+
+  it('moves the paint on the outside of a wall with the wall, as the paint on its inside: left and right trade places left to right', () => {
+    expect(flipRoomContent(faced, 'x').outsideColors).toEqual({ top: '#aa0000', right: '#00aa00', bottom: '#0000aa' })
+    expect(flipRoomContent(faced, 'x').wallColors).toEqual({ top: '#111111', right: '#222222' })
+  })
+
+  it('and top and bottom trade places top to bottom', () => {
+    expect(flipRoomContent(faced, 'y').outsideColors).toEqual({ bottom: '#aa0000', left: '#00aa00', top: '#0000aa' })
+    expect(flipRoomContent(faced, 'y').wallColors).toEqual({ bottom: '#111111', left: '#222222' })
+  })
+
+  it('does the same for a four-sided room, and leaves a room with no outside paint with none (not even an empty list)', () => {
+    const quad = richQuad({ level: undefined })
+    expect(flipRoomContent(quad, 'x').outsideColors).toEqual({ top: '#aa1100', left: '#0044aa', bottom: '#119933' })
+    expect(flipRoomContent(plain(), 'x')).not.toHaveProperty('outsideColors')
+  })
+
+  it('keeps the outside paint of the whole room (the outside wall colour) as it is', () => {
+    expect(flipRoomContent({ ...faced, exteriorColor: '#abcdef' }, 'x').exteriorColor).toBe('#abcdef')
+  })
+
+  // a wall drawn from (3, 0.5) down to (3, 3): its front is the side on its left, and its back the side on its right
+  const upright = { id: 'w', x1: 3, y1: 0.5, x2: 3, y2: 3, thickness: 0.1, frontColor: '#ff0000', backColor: '#0000ff', doors: [], windows: [], pictures: [] }
+
+  it('trades the front and the back of a wall inside the room, so each side keeps its paint in the world', () => {
+    const before = plain({ interiorWalls: [upright] })
+    const flippedRoom = flipRoomContent(before, 'x')
+    const flipped = flippedRoom.interiorWalls[0]
+    expect([flipped.frontColor, flipped.backColor]).toEqual(['#0000ff', '#ff0000'])
+    // as a person sees it: the wall is drawn downwards, so its front is its left side and its back its right. The red side faced left before ...
+    expect(sideNames(upright)).toEqual(['Left', 'Right'])
+    expect(interiorFaceColour(before, upright, 'front')).toBe('#ff0000')
+    // ... and the mirror makes it face right: it is the back of the flipped wall, which is drawn downwards still
+    expect(sideNames(flipped)).toEqual(['Left', 'Right'])
+    expect(interiorFaceColour(flippedRoom, flipped, 'back')).toBe('#ff0000')
+    expect(interiorFaceColour(flippedRoom, flipped, 'front')).toBe('#0000ff')
+  })
+
+  it('puts the paint on the side that faces the mirrored way, whichever way the wall runs or the room is flipped', () => {
+    const walls = [
+      { id: 'across', x1: 1, y1: 2, x2: 6, y2: 2, frontColor: '#ff0000', backColor: '#0000ff' },
+      { id: 'up', x1: 3, y1: 4, x2: 3, y2: 1, frontColor: '#ff0000', backColor: '#0000ff' },
+      { id: 'slant', x1: 1, y1: 1, x2: 5, y2: 4, frontColor: '#ff0000', backColor: '#0000ff' },
+      { id: 'backwards', x1: 8, y1: 5, x2: 2, y2: 3, frontColor: '#ff0000', backColor: '#0000ff' },
+    ].map((wall) => ({ ...wall, thickness: 0.1, doors: [], windows: [], pictures: [] }))
+    const room = plain({ interiorWalls: walls })
+    AXES.forEach((axis) => expect(mirrorProblems([room], [flipRoomContent(room, axis)], reflection(axis, middleOf(room, axis))), axis).toEqual([]))
+    // (and the check can tell: leaving the two paints where they were is a wrong flip)
+    const unswapped = { ...room, interiorWalls: flipRoomContent(room, 'x').interiorWalls.map((wall, i) => ({ ...wall, frontColor: walls[i].frontColor, backColor: walls[i].backColor })) }
+    expect(mirrorProblems([room], [unswapped], reflection('x', middleOf(room, 'x'))).length).toBeGreaterThan(0)
+  })
+
+  it('swaps a wall that has only a front paint into one with only a back paint, and the other way round', () => {
+    const onlyFront = flipRoomContent(plain({ interiorWalls: [{ ...upright, backColor: undefined }].map(({ backColor, ...rest }) => rest) }), 'y').interiorWalls[0] // eslint-disable-line no-unused-vars
+    expect(onlyFront).not.toHaveProperty('frontColor')
+    expect(onlyFront.backColor).toBe('#ff0000')
+    const { frontColor, ...rest } = upright // eslint-disable-line no-unused-vars
+    const onlyBack = flipRoomContent(plain({ interiorWalls: [rest] }), 'x').interiorWalls[0]
+    expect(onlyBack).not.toHaveProperty('backColor')
+    expect(onlyBack.frontColor).toBe('#0000ff')
+  })
+
+  it('leaves the one colour of an older wall as it is: it stands for both sides', () => {
+    const old = { id: 'w', x1: 3, y1: 0.5, x2: 3, y2: 3, thickness: 0.1, color: '#aabbcc', doors: [], windows: [], pictures: [] }
+    AXES.forEach((axis) => {
+      const flipped = flipRoomContent(plain({ interiorWalls: [old] }), axis).interiorWalls[0]
+      expect(flipped.color).toBe('#aabbcc')
+      expect(flipped).not.toHaveProperty('frontColor')
+      expect(flipped).not.toHaveProperty('backColor')
+    })
+  })
+
+  it('gives back the same wall, field for field and in the same order, when flipped twice', () => {
+    AXES.forEach((axis) => {
+      const room = plain({ interiorWalls: [upright, { ...upright, id: 'v', frontColor: '#00ff00', backColor: undefined }].map((w) => Object.fromEntries(Object.entries(w).filter(([, v]) => v !== undefined))) })
+      const twice = flipRoomContent(flipRoomContent(room, axis), axis)
+      expect(JSON.stringify(twice)).toBe(JSON.stringify(room))
+    })
+  })
+
+  it('is valid for sanitizeRooms, which keeps every paint', () => {
+    const room = richRect({ level: undefined })
+    AXES.forEach((axis) => {
+      const flipped = flipRoomContent(room, axis)
+      expect(sanitizeRooms([flipped])).toEqual([flipped])
+    })
   })
 })
 

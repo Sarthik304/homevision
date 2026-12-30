@@ -83,6 +83,7 @@ const rawRich = () => ({
   floorMaterial: 'wood',
   walls: { ...ALL_WALLS },
   wallColors: { top: '#112233', left: '#445566', bottom: '#778899' },
+  outsideColors: { top: '#aa1100', right: '#0044aa', bottom: '#119933' },
   wallHeights: { bottom: 1.2, right: 0.9 },
   loadBearing: { top: true, right: true },
   colourNames: { '#112233': { name: 'Navy', code: 'N-7' } },
@@ -131,6 +132,8 @@ const rawRich = () => ({
       x2: 2.5,
       y2: 4.25,
       thickness: 0.1,
+      frontColor: '#cc2222',
+      backColor: '#2222cc',
       doors: [{ id: 'iw-2-door', offset: 0.5, width: 0.8 }],
       windows: [],
       pictures: [],
@@ -236,6 +239,12 @@ function roomFacts(room, rooms) {
       marked: wall.loadBearing === true,
       colour: wall.color ?? null,
       height: wall.height ?? null,
+      // the paint on each side, with the way that side faces on the plan (the front is the side on the right as the wall is drawn from its first
+      // end to its second: u turned a quarter clockwise, y being down), so that a side can be found again after a mirror whatever it is called
+      sides: [
+        { faces: vector(-u.y, u.x), colour: wall.frontColor ?? wall.color ?? null },
+        { faces: vector(u.y, -u.x), colour: wall.backColor ?? wall.color ?? null },
+      ],
     }
   })
 
@@ -268,6 +277,7 @@ function roomFacts(room, rooms) {
       at: { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 },
       enabled: edge.enabled,
       colour: room.wallColors?.[edge.key] ?? null,
+      outside: room.outsideColors?.[edge.key] ?? null,
       height: room.wallHeights?.[edge.key] ?? null,
       marked: room.loadBearing?.[edge.key] === true,
     })),
@@ -334,6 +344,7 @@ export function mirrorProblems(before, after, reflect) {
       if (!found) return problems.push(`${wall}: nothing at ${show(reflect.point(x.at))}`)
       same(`${wall} switched on`, x.enabled, found.enabled)
       same(`${wall} colour`, x.colour, found.colour)
+      same(`${wall} outside colour`, x.outside, found.outside)
       same(`${wall} height`, x.height, found.height)
       same(`${wall} load-bearing`, x.marked, found.marked)
     })
@@ -346,6 +357,12 @@ export function mirrorProblems(before, after, reflect) {
       eachOf(`${label} windows`, x.windows, y.windows, (win, e, f) => opening(win, e, f, { swing: false }))
       eachOf(`${label} pictures`, x.pictures, y.pictures, (pic, e, f) => point(pic, e.middle, f.middle))
       ;['marked', 'colour', 'height'].forEach((field) => same(`${label} ${field}`, x[field], y[field]))
+      // the paint on the side that faces some way is on the side that faces the mirrored way
+      x.sides.forEach((side, i) => {
+        const found = y.sides.find((candidate) => Math.hypot(reflect.vector(side.faces).x - candidate.faces.x, reflect.vector(side.faces).y - candidate.faces.y) <= TOLERANCE)
+        if (!found) problems.push(`${label} side ${i}: nothing faces ${show(reflect.vector(side.faces))}`)
+        else same(`${label} side ${i} colour`, side.colour, found.colour)
+      })
     })
     eachOf(`${name} furniture`, p.furniture, q.furniture, (label, x, y) => {
       point(`${label} middle`, x.centre, y.centre)

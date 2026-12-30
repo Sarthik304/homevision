@@ -196,6 +196,40 @@ describe('copyRooms: mirrored copies', () => {
   })
 })
 
+describe('copyRooms: the paint on each face of a wall', () => {
+  const rooms = [richRect({ id: 'a', x: 0, y: 0, level: undefined }), turned(richQuad({ id: 'b', x: 9, y: 1, level: undefined }), 30)]
+
+  it('copies the outside paint and the front and back of every wall inside as they are, sharing nothing with the original', () => {
+    const { copies } = copyRooms(rooms, ['a', 'b'], { count: 2 })
+    copies.forEach((copy, i) => {
+      const original = rooms[i % 2]
+      expect(copy.outsideColors).toEqual(original.outsideColors)
+      expect(copy.outsideColors).not.toBe(original.outsideColors)
+      const [one, other] = [copy.interiorWalls.find((w) => w.frontColor), original.interiorWalls.find((w) => w.frontColor)]
+      expect([one.frontColor, one.backColor]).toEqual([other.frontColor, other.backColor])
+    })
+  })
+
+  it('moves the outside paint with the walls in a mirrored copy, and trades the front and back of the walls inside, so every paint is on the same side in the world', () => {
+    ;['right', 'down'].forEach((way) => {
+      const axis = way === 'right' ? 'x' : 'y'
+      const { copies } = copyRooms(rooms, ['a', 'b'], { direction: way, mirror: true })
+      const box = houseExtent(rooms)
+      const line = axis === 'x' ? box.right : box.bottom
+      expect(mirrorProblems(rooms, copies, reflection(axis, line))).toEqual([])
+      const first = copies[0]
+      expect(first.outsideColors).toEqual(axis === 'x' ? { top: '#aa1100', left: '#0044aa', bottom: '#119933' } : { bottom: '#aa1100', right: '#0044aa', top: '#119933' })
+      const wall = first.interiorWalls.find((w) => w.frontColor)
+      expect([wall.frontColor, wall.backColor]).toEqual(['#2222cc', '#cc2222'])
+    })
+  })
+
+  it('leaves the single colour of an older wall inside as it is, in a mirrored copy too', () => {
+    const { copies } = copyRooms(rooms, ['a'], { mirror: true })
+    expect(copies[0].interiorWalls.find((w) => w.color).color).toBe('#aabbcc')
+  })
+})
+
 describe('copyRooms: ids', () => {
   it('gives every room, door, window, picture, wall inside a room, piece of furniture, stair, column and beam an id of its own', () => {
     const rooms = [richRect({ id: 'a', x: 0, y: 0 }), richQuad({ id: 'b', x: 9, y: 0 })]

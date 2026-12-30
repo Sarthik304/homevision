@@ -82,10 +82,10 @@ describe('selectForMenu', () => {
 })
 
 describe('the menu for a room', () => {
-  it('offers rename, duplicate, lock and delete, titled with the room name', () => {
+  it('offers rename, duplicate, flip, copy and mirror, lock and delete, titled with the room name', () => {
     const { title, items } = planMenuItems({ kind: 'room', roomId: 1 })
     expect(title).toBe('Living Room')
-    expect(items.map((i) => i.label)).toEqual(['Rename…', 'Duplicate', 'Lock this room', 'Delete this room…'])
+    expect(items.map((i) => i.label)).toEqual(['Rename…', 'Duplicate', 'Flip left-right', 'Flip top-bottom', 'Copy and mirror to the right', 'Lock this room', 'Delete this room…'])
     expect(items.find((i) => i.key === 'duplicate').keys).toBe('Ctrl/Cmd + D')
     expect(items.find((i) => i.key === 'delete').danger).toBe(true)
   })
@@ -139,13 +139,13 @@ describe('the menu for several selected rooms', () => {
   it('is for all of them: lock them together, delete them together', () => {
     const { title, items } = planMenuItems({ kind: 'room', roomId: 1 })
     expect(title).toBe('2 rooms')
-    expect(items.map((i) => i.label)).toEqual(['Lock these 2 rooms', 'Delete these 2 rooms…'])
+    expect(items.map((i) => i.label)).toEqual(['Lock these 2 rooms', 'Flip left-right', 'Flip top-bottom', 'Copy and mirror to the right', 'Delete these 2 rooms…'])
     items[0].run()
     expect(room(1).locked).toBe(true)
     expect(room(2).locked).toBe(true)
     const unlock = planMenuItems({ kind: 'room', roomId: 1 })
     expect(unlock.items[0].label).toBe('Unlock these 2 rooms')
-    expect(unlock.items[1].disabled).toBe('Unlock them first')
+    expect(unlock.items.find((i) => i.key === 'delete').disabled).toBe('Unlock them first')
     unlock.items[0].run()
     expect(room(1).locked).toBeFalsy()
     expect(room(2).locked).toBeFalsy()
@@ -153,7 +153,7 @@ describe('the menu for several selected rooms', () => {
 
   it('deletes all of them once confirmed', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    planMenuItems({ kind: 'room', roomId: 2 }).items[1].run()
+    planMenuItems({ kind: 'room', roomId: 2 }).items.find((i) => i.key === 'delete').run()
     expect(store().rooms).toHaveLength(0)
   })
 
@@ -161,7 +161,81 @@ describe('the menu for several selected rooms', () => {
     store().addRoom()
     const third = store().rooms.find((r) => r.id !== 1 && r.id !== 2).id
     store().setSelectedRoomIds([1, 2])
-    expect(planMenuItems({ kind: 'room', roomId: third }).items.map((i) => i.key)).toEqual(['rename', 'duplicate', 'lock', 'delete'])
+    expect(planMenuItems({ kind: 'room', roomId: third }).items.map((i) => i.key)).toEqual(['rename', 'duplicate', 'flip-x', 'flip-y', 'copy-mirror', 'lock', 'delete'])
+  })
+})
+
+describe('flipping and copying from the menu for a room', () => {
+  const item = (key, target = { kind: 'room', roomId: 1 }) => planMenuItems(target).items.find((i) => i.key === key)
+
+  it('flips the room left to right in place, in one undo step, and says so', () => {
+    const before = store().rooms
+    const x = room(1).x
+    selectForMenu({ kind: 'room', roomId: 1 })
+    item('flip-x').run()
+    expect(room(1).x).toBe(x) // (a room flipped about its own middle stays where it is)
+    expect(useToastStore.getState().toast.message).toBe('Flipped "Living Room" left to right. One undo takes it back.')
+    expect(store().undo()).toBe(true)
+    expect(store().rooms).toBe(before)
+  })
+
+  it('flips it top to bottom', () => {
+    selectForMenu({ kind: 'room', roomId: 1 })
+    item('flip-y').run()
+    expect(useToastStore.getState().toast.message).toBe('Flipped "Living Room" top to bottom. One undo takes it back.')
+  })
+
+  it('copies a room mirrored to the right: a copy beside it that touches it, selected, with one undo to take it back', () => {
+    const before = store().rooms
+    selectForMenu({ kind: 'room', roomId: 1 })
+    item('copy-mirror').run()
+    expect(store().rooms).toHaveLength(3)
+    const copy = store().rooms[2]
+    expect(copy.name).toBe('Living Room (2)')
+    expect(copy.x).toBe(12) // (the living room is 12 m wide, from x = 0)
+    expect(store().selectedRoomIds).toEqual([copy.id])
+    expect(useToastStore.getState().toast.message).toMatch(/^Made 1 copy, a mirror image of the original, side by side to the right\./)
+    expect(store().undo()).toBe(true)
+    expect(store().rooms).toBe(before)
+  })
+
+  it('works on the room that was clicked even when the menu is opened without picking it first', () => {
+    store().selectRoom(2)
+    item('copy-mirror', { kind: 'room', roomId: 1 }).run()
+    expect(store().rooms.map((r) => r.name)).toContain('Living Room (2)')
+    expect(store().rooms.map((r) => r.name)).not.toContain('Bedroom (2)')
+  })
+
+  it('greys out the flips for a locked room, saying why, but still lets it be copied (the copy starts unlocked)', () => {
+    store().setRoomLocked(1, true)
+    expect(item('flip-x').disabled).toBe('Unlock it first')
+    expect(item('flip-y').disabled).toBe('Unlock it first')
+    expect(item('copy-mirror').disabled).toBeUndefined()
+    selectForMenu({ kind: 'room', roomId: 1 })
+    item('flip-x').run() // (even run anyway, the store says no, and the room does not move)
+    expect(useToastStore.getState().toast.message).toBe('"Living Room" is locked, so it cannot be flipped. Unlock it first.')
+    item('copy-mirror').run()
+    expect(store().rooms[2].locked).toBeUndefined()
+  })
+
+  it('says why in the toast when the room cannot be flipped (an L-shaped room)', () => {
+    store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 4 })
+    selectForMenu({ kind: 'room', roomId: 2 })
+    item('flip-x', { kind: 'room', roomId: 2 }).run()
+    expect(useToastStore.getState().toast.message).toMatch(/The L-shaped room 'Bedroom' cannot be flipped yet/)
+    expect(store().rooms).toHaveLength(2)
+  })
+
+  it('does it for every room of a group when several are selected, and for the group only', () => {
+    store().addRoom()
+    const third = store().rooms[2].id
+    store().setSelectedRoomIds([1, 2])
+    const flipped = store().rooms
+    planMenuItems({ kind: 'room', roomId: 1 }).items.find((i) => i.key === 'flip-x').run()
+    expect(useToastStore.getState().toast.message).toBe('Flipped the 2 selected rooms left to right. One undo takes it back.')
+    expect(store().rooms.find((r) => r.id === third)).toBe(flipped[2]) // (the third was not touched)
+    planMenuItems({ kind: 'room', roomId: 1 }).items.find((i) => i.key === 'copy-mirror').run()
+    expect(store().rooms).toHaveLength(5)
   })
 })
 

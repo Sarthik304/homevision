@@ -93,6 +93,23 @@ const deleteItem = (label, room) => ({
   run: () => deleteTarget(useHouseStore.getState(), getDeletionTarget(useHouseStore.getState())),
 })
 
+// Flip the room(s) left to right or top to bottom, or copy them mirrored to the right (the store's flipSelection and copySelection, one undo step each;
+// the card in the side panel has the rest of the choices). The rooms the menu is for are the ones it acts on, whatever was selected when it opened.
+// A flip moves rooms, so it is greyed out for a locked one; a copy leaves them where they are, so it is not.
+function copyFlipItems(picked) {
+  const act = (run) => () => {
+    const house = useHouseStore.getState()
+    if (picked.some((r) => !house.selectedRoomIds.includes(r.id))) house.setSelectedRoomIds(picked.map((r) => r.id))
+    useToastStore.getState().show(run(useHouseStore.getState()).message)
+  }
+  const frozen = picked.some((r) => r.locked) ? { disabled: picked.length > 1 ? 'Unlock them first' : 'Unlock it first' } : null
+  return [
+    { key: 'flip-x', label: 'Flip left-right', ...frozen, run: act((house) => house.flipSelection('selected', 'x')) },
+    { key: 'flip-y', label: 'Flip top-bottom', ...frozen, run: act((house) => house.flipSelection('selected', 'y')) },
+    { key: 'copy-mirror', label: 'Copy and mirror to the right', run: act((house) => house.copySelection('selected', { direction: 'right', mirror: true })) },
+  ]
+}
+
 // -> { title, items: [{ key, label, keys?, danger?, disabled?: 'why', run }] }. `editFurniture()` opens the piece's size panel.
 export function planMenuItems(target, { editFurniture = () => {} } = {}) {
   const house = useHouseStore.getState()
@@ -133,6 +150,7 @@ export function planMenuItems(target, { editFurniture = () => {} } = {}) {
       title: `${picked.length} rooms`,
       items: [
         { key: 'lock', label: allLocked ? `Unlock these ${picked.length} rooms` : `Lock these ${picked.length} rooms`, run: () => picked.forEach((r) => useHouseStore.getState().setRoomLocked(r.id, !allLocked)) },
+        ...copyFlipItems(picked),
         { ...deleteItem(`Delete these ${picked.length} rooms…`), ...(picked.some((r) => r.locked) ? { disabled: 'Unlock them first' } : null) },
       ],
     }
@@ -142,6 +160,7 @@ export function planMenuItems(target, { editFurniture = () => {} } = {}) {
     items: [
       { key: 'rename', label: 'Rename…', run: focusRoomName },
       { key: 'duplicate', label: 'Duplicate', keys: 'Ctrl/Cmd + D', run: () => useHouseStore.getState().duplicateRoom(room.id) },
+      ...copyFlipItems([room]),
       { key: 'lock', label: room.locked ? 'Unlock this room' : 'Lock this room', run: () => useHouseStore.getState().setRoomLocked(room.id, !room.locked) },
       deleteItem('Delete this room…', room),
     ],

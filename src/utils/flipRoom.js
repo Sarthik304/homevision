@@ -5,7 +5,12 @@
 // How each thing is mirrored (every one of these was worked out from the code that draws it, and is pinned by a test that looks at where
 // things really are on the plan):
 //   - the walls: left and right trade places when flipping left to right; top and bottom when flipping top to bottom. That covers
-//     `walls`, `wallColors`, `wallHeights`, `loadBearing` and the `wall` of every door, window and picture.
+//     `walls`, `wallColors` (the inside paint), `outsideColors` (the outside paint), `wallHeights`, `loadBearing` and the `wall` of every
+//     door, window and picture. Each face of a wall keeps its place in the world: the paint on the outside of the left wall is on the
+//     outside of the right wall afterwards.
+//   - a wall drawn inside the room has a front (the side on the right as it is drawn from its first end to its second) and a back. A mirror
+//     puts what was on the right on the left, so `frontColor` and `backColor` trade places (the paint on a given side of the wall in the
+//     world is the same after the flip). A wall painted before the two were told apart has one `color` for both sides, which stays.
 //   - how far along a wall a door, window or picture is (`offset`, 0 to 1): the plan counts it in the way the wall is drawn, which on a
 //     plain room is left to right along the top and bottom walls and top to bottom down the left and right ones, and on a four-sided
 //     room is clockwise round the outline. So on a plain room an opening keeps its `offset` on a wall that changes sides and has it
@@ -99,8 +104,10 @@ function flipInnerDoor(door) {
 function flipInteriorWall(wall, room, axis) {
   const across = axis === 'x' ? room.width : room.height
   const [a, b] = axis === 'x' ? ['x1', 'x2'] : ['y1', 'y2']
+  // (the side on the right as the wall is drawn is now the side that was on its left; each paint keeps its place in the wall's list of fields)
+  const sides = Object.fromEntries(Object.entries(wall).map(([key, value]) => [key === 'frontColor' ? 'backColor' : key === 'backColor' ? 'frontColor' : key, value]))
   return {
-    ...wall,
+    ...sides,
     ...(isNumber(wall[a]) ? { [a]: tidy(across - wall[a]) } : {}),
     ...(isNumber(wall[b]) ? { [b]: tidy(across - wall[b]) } : {}),
     ...(wall.doors ? { doors: wall.doors.map(flipInnerDoor) } : {}),
@@ -146,6 +153,7 @@ export function flipRoomContent(room, axis) {
   const next = { ...room }
   if (room.walls) next.walls = swapWalls(room.walls, axis)
   if (room.wallColors) next.wallColors = swapWalls(room.wallColors, axis)
+  if (room.outsideColors) next.outsideColors = swapWalls(room.outsideColors, axis)
   if (room.wallHeights) next.wallHeights = swapWalls(room.wallHeights, axis)
   if (room.loadBearing) next.loadBearing = swapWalls(room.loadBearing, axis)
   if (room.corners) next.corners = flipCorners(room.corners, room, axis)

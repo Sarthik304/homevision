@@ -163,6 +163,27 @@ describe('flipRooms: turned rooms', () => {
   })
 })
 
+describe('flipRooms: the paint on each face of a wall', () => {
+  it('keeps every paint on the same side of its wall in the world, for turned rooms and for each way to flip (outside paint, and the front and back of walls inside)', () => {
+    const painted = (id, x, y, rotation) => turned(richRect({ level: undefined, id, x, y }), rotation)
+    const rooms = [painted('a', 0, 0, 0), painted('b', 12, 1, 90), painted('c', 3, 12, 37), turned(richQuad({ level: undefined, id: 'd', x: -10, y: 7 }), 200)]
+    AXES.forEach((axis) => {
+      const result = flipRooms(rooms, rooms.map((r) => r.id), axis)
+      expect(mirrorProblems(rooms, result.rooms, reflection(axis, line(rooms, axis))), axis).toEqual([])
+      const after = byId(result.rooms, 'a')
+      expect(after.outsideColors).toEqual(axis === 'x' ? { top: '#aa1100', left: '#0044aa', bottom: '#119933' } : { bottom: '#aa1100', right: '#0044aa', top: '#119933' })
+      const wall = after.interiorWalls.find((w) => w.id === 'a:iw-2')
+      expect([wall.frontColor, wall.backColor]).toEqual(['#2222cc', '#cc2222'])
+    })
+  })
+
+  it('leaves the paint of rooms that were not picked as it was', () => {
+    const rooms = [richRect({ level: undefined, id: 'a', x: 0, y: 0 }), richRect({ level: undefined, id: 'b', x: 12, y: 0 })]
+    const { rooms: after } = flipRooms(rooms, ['a'], 'x')
+    expect(byId(after, 'b')).toBe(rooms[1])
+  })
+})
+
 describe('flipRooms: flipping twice', () => {
   it('gives back exactly the rooms there were, all of them and in every field, whichever way', () => {
     const rooms = [...flat(), richRect({ id: 'rich-a', x: 11, y: 0 }), turned(richQuad({ id: 'rich-b', x: 11, y: 8 }), 30), turned(stairRoom(), 45)]

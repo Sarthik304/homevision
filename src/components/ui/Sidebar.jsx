@@ -31,6 +31,7 @@ import StairsSection from './StairsSection'
 import RoomJoinSplit, { JoinSelectedPair } from './RoomJoinSplit'
 import AreaSummary from './AreaSummary'
 import PlotCard from './PlotCard'
+import CopyFlipCard from './CopyFlipCard'
 import BriefCard from './BriefCard'
 import LightAirCard from './LightAirCard'
 import VastuCard from './VastuCard'
@@ -935,6 +936,8 @@ export default function Sidebar() {
             </div>
           )}
         </div>
+
+        <CopyFlipCard color={color} sectionHeader={sectionHeader} />
 
         <WallThickness rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
 

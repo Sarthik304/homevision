@@ -32,6 +32,8 @@ import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { cleanWallFinish } from '../constants/wallFinishes'
 import { paintBoundary } from '../utils/wallFaces'
 import { limitPapers, patchPaper, setPaper } from '../utils/wallPapers'
+import { planCopy, planFlip } from '../utils/copyFlipPlan'
+import { planAcrossFlip, rememberFlip } from './flipTrail'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -282,12 +284,23 @@ function inOwnStep(change) {
 
 // swaps in `rooms` from history without recording it, dropping any selection that no longer exists
 function travelTo(set, get, rooms) {
-  const { selectedRoomIds } = get()
+  const { selectedRoomIds, rooms: current, plot, north } = get()
   const stillThere = selectedRoomIds.filter((id) => rooms.some((room) => room.id === id))
   travelling = true
-  set({ rooms, activeLevel: Math.min(get().activeLevel, levelCount(rooms) - 1), selectedRoomIds: stillThere, selectedRoomId: stillThere.length === 1 ? stillThere[0] : null, ...CLEAR_SUB_SELECTION })
+  set({ rooms, ...planAcrossFlip(current, rooms, { plot, north }), activeLevel: Math.min(get().activeLevel, levelCount(rooms) - 1), selectedRoomIds: stillThere, selectedRoomId: stillThere.length === 1 ? stillThere[0] : null, ...CLEAR_SUB_SELECTION })
   travelling = false
   lastChangeAt = 0 // the next edit starts a new step rather than joining this one
+}
+
+// puts what planFlip or planCopy worked out in the store as one undo step (the selected wall or piece is let go: a flip puts walls on other sides)
+// and answers { ok, message }. A flip of the whole plan is remembered so that undo also puts the plot and north back (see flipTrail.js).
+function applyCopyFlip(plan, set, get) {
+  if (plan.ok) {
+    const before = get().rooms
+    inOwnStep(() => set({ ...plan.patch, ...CLEAR_SUB_SELECTION }))
+    if (plan.flipped) rememberFlip(before, plan.patch.rooms, plan.flipped)
+  }
+  return { ok: plan.ok, message: plan.message }
 }
 
 const useHouseStore = create((set, get) => ({
@@ -515,6 +528,16 @@ const useHouseStore = create((set, get) => ({
     inOwnStep(() => set({ rooms: result.rooms, selectedRoomId: result.first.id, selectedRoomIds: [result.first.id], revealRoomId: result.first.id, ...CLEAR_SUB_SELECTION }))
     return { ...result, message: splitMessage(result) }
   },
+
+  // Flips the selected rooms, this floor or the whole plan ('selected', 'floor' or 'plan') left to right (axis 'x') or top to bottom ('y') about
+  // the middle of those rooms, in one undo step. Flipping the whole plan flips its plot and north arrow too. A locked room, or an L-shaped one, is
+  // refused with the reason. Returns { ok, message } (see utils/copyFlipPlan.js)
+  flipSelection: (scope, axis) => applyCopyFlip(planFlip(get(), scope, axis), set, get),
+
+  // Copies the selected rooms, this floor or the whole plan: `{ direction: 'right' | 'left' | 'up' | 'down', count: 1 to 20, gap (metres), mirror,
+  // toLevel }`, as copyRooms.js says (toLevel: a floor number, with one past the top floor making a new floor). One undo step; the copies are selected.
+  // Returns { ok, message }.
+  copySelection: (scope, options) => applyCopyFlip(planCopy(get(), scope, options), set, get),
 
   // adds a copy of a room, offset a metre down-right, and selects it
   duplicateRoom: (id) =>
