@@ -177,11 +177,12 @@ function ScreenshotBridge({ captureRef }) {
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
   useEffect(() => {
-    captureRef.current = () =>
+    const shoot = () =>
       withoutEditingAids(scene, () => {
         gl.render(scene, camera)
         return gl.domElement.toDataURL('image/png')
       })
+    captureRef.current = shoot
     // The plan pack asks the 3D view for a picture, too: the same view, drawn on a canvas at least 1200 wide, and wider than tall
     // (a portrait phone's screen would otherwise make a tall thin picture for a landscape page). The drawing buffer is resized only
     // for that one render, then put back; nothing is drawn to the screen at the other size.
@@ -191,17 +192,14 @@ function ScreenshotBridge({ captureRef }) {
       const aspect = width / Math.max(1, height)
       const wantedAspect = aspect < 1.4 ? 1.5 : aspect
       const wantedWidth = Math.min(1600, Math.max(1200, width))
-      if (!camera.isPerspectiveCamera || !(width > 0)) return captureRef.current()
+      if (!camera.isPerspectiveCamera || !(width > 0)) return shoot()
       const angle = packView() // (the angle starred in Views, if there is one: the picture is drawn from there, and the camera put back)
       const putBack = angle ? aimCamera(camera, angle) : null
       try {
         gl.setSize(wantedWidth, wantedWidth / wantedAspect, false)
         camera.aspect = wantedAspect
         camera.updateProjectionMatrix()
-        return withoutEditingAids(scene, () => {
-          gl.render(scene, camera)
-          return gl.domElement.toDataURL('image/png')
-        })
+        return shoot()
       } finally {
         putBack?.()
         gl.setSize(width, height, false)
@@ -335,28 +333,24 @@ export default function HouseViewer() {
   const roofHiddenReason = roofHiddenBy({ mode: roofMode, lowered: wallCut !== null, someFloors: !walking && shown < levels, spread: !walking && spreadTarget > 0 })
   const roofShown = roofMode !== 'off' && roofHiddenReason === null
 
-  const handleSelectWall = (kind, key) => {
-    if (kind === 'boundary') selectBoundaryWall(key)
-    else selectInteriorWall(key)
-  }
+  const handleSelectWall = (kind, key) => (kind === 'boundary' ? selectBoundaryWall : selectInteriorWall)(key)
 
   const closeColorPicker = () => {
     setColorPicker(null)
     setPickMode(false)
   }
 
-  const handleWallDoubleClick = (roomId, kind, key, nativeEvent) => {
+  // where a popup of `size` goes for a double-click at `nativeEvent` (null when the view is not on screen)
+  const popupAt = (nativeEvent, size) => {
     const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
+    if (!rect) return null
     const { clientX, clientY } = eventClientXY(nativeEvent)
-    const rawX = clientX - rect.left
-    const rawY = clientY - rect.top
-    setColorPicker({
-      roomId,
-      kind,
-      key,
-      ...placePopup({ x: rawX, y: rawY }, { width: wallPopupWidth, height: POPUP_HEIGHT }, rect),
-    })
+    return placePopup({ x: clientX - rect.left, y: clientY - rect.top }, size, rect)
+  }
+
+  const handleWallDoubleClick = (roomId, kind, key, nativeEvent) => {
+    const spot = popupAt(nativeEvent, { width: wallPopupWidth, height: POPUP_HEIGHT })
+    if (spot) setColorPicker({ roomId, kind, key, ...spot })
   }
 
   // the wall popup can be dragged by its header, so it can be moved off the door/window being adjusted
@@ -390,17 +384,8 @@ export default function HouseViewer() {
   // double-clicking the floor itself (not a wall/furniture item) offers to drop a furniture
   // preset right there, the same way double-clicking a wall offers to edit it
   const handleFloorDoubleClick = (roomId, atX, atY, nativeEvent) => {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const { clientX, clientY } = eventClientXY(nativeEvent)
-    const rawX = clientX - rect.left
-    const rawY = clientY - rect.top
-    setFurniturePicker({
-      roomId,
-      atX,
-      atY,
-      ...placePopup({ x: rawX, y: rawY }, { width: furniturePopupWidth, height: FURNITURE_POPUP_HEIGHT }, rect),
-    })
+    const spot = popupAt(nativeEvent, { width: furniturePopupWidth, height: FURNITURE_POPUP_HEIGHT })
+    if (spot) setFurniturePicker({ roomId, atX, atY, ...spot })
   }
 
   const handleAddFurniture = (preset) => {
@@ -512,22 +497,12 @@ export default function HouseViewer() {
     activeRoom && colorPicker?.kind === 'interior'
       ? activeRoom.interiorWalls?.find((w) => w.id === colorPicker.key)
       : null
-  const activeWallPictures = !activeRoom
-    ? []
-    : colorPicker.kind === 'boundary'
-      ? (activeRoom.pictures ?? []).filter((p) => p.wall === colorPicker.key)
-      : (activeInteriorWall?.pictures ?? [])
-  // boundary doors/windows live on the room tagged with a `wall` key; an interior wall carries its own
-  const activeWallDoors = !activeRoom
-    ? []
-    : colorPicker.kind === 'boundary'
-      ? (activeRoom.doors ?? []).filter((d) => d.wall === colorPicker.key)
-      : (activeInteriorWall?.doors ?? [])
-  const activeWallWindows = !activeRoom
-    ? []
-    : colorPicker.kind === 'boundary'
-      ? (activeRoom.windows ?? []).filter((w) => w.wall === colorPicker.key)
-      : (activeInteriorWall?.windows ?? [])
+  // what the wall carries: a room's boundary doors, windows and pictures live on the room tagged with a `wall` key; an interior wall carries its own
+  const onActiveWall = (field) =>
+    !activeRoom ? [] : colorPicker.kind === 'boundary' ? (activeRoom[field] ?? []).filter((item) => item.wall === colorPicker.key) : (activeInteriorWall?.[field] ?? [])
+  const activeWallPictures = onActiveWall('pictures')
+  const activeWallDoors = onActiveWall('doors')
+  const activeWallWindows = onActiveWall('windows')
   // a room's boundary walls are as thick as the room says (outside, or shared with a neighbour — it is the one in the middle of
   // this wall that is shown); interior walls each carry their own — see utils/wallThickness.js
   const activeThickness = !activeRoom
@@ -538,20 +513,14 @@ export default function HouseViewer() {
 
   const handleColorChange = (c) => {
     if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') {
-      updateWallColor(colorPicker.roomId, colorPicker.key, c)
-    } else {
-      updateInteriorWall(colorPicker.roomId, colorPicker.key, { color: c })
-    }
+    if (colorPicker.kind === 'boundary') updateWallColor(colorPicker.roomId, colorPicker.key, c)
+    else updateInteriorWall(colorPicker.roomId, colorPicker.key, { color: c })
   }
 
   const handleThicknessChange = (meters) => {
     if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') {
-      setRoomWallThickness(colorPicker.roomId, meters)
-    } else {
-      updateInteriorWall(colorPicker.roomId, colorPicker.key, { thickness: meters })
-    }
+    if (colorPicker.kind === 'boundary') setRoomWallThickness(colorPicker.roomId, meters)
+    else updateInteriorWall(colorPicker.roomId, colorPicker.key, { thickness: meters })
   }
 
   // how high the wall the popup is open on is, and what to tell the person about it (a shared wall is set in both rooms)

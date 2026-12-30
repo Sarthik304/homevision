@@ -65,6 +65,16 @@ const SOFA_BACK_DEPTH_RATIO = 0.18
 const SOFA_ARM_WIDTH_RATIO = 0.14
 const SOFA_ARM_HEIGHT_RATIO = 0.8
 
+// a box of one colour that casts and catches shadows, `position` its middle
+function Block({ position, size, color }) {
+  return (
+    <mesh position={position} castShadow receiveShadow>
+      <boxGeometry args={size} />
+      <meshStandardMaterial color={color} />
+    </mesh>
+  )
+}
+
 // a sofa built from 4 boxes (seat, backrest, 2 armrests) instead of one slab — the same
 // base + backrest + arms breakdown a real sofa build uses, just boxes instead of bricks
 function SofaMesh({ width, height, depth, color }) {
@@ -72,27 +82,13 @@ function SofaMesh({ width, height, depth, color }) {
   const backD = depth * SOFA_BACK_DEPTH_RATIO
   const seatH = height * SOFA_SEAT_HEIGHT_RATIO
   const armH = height * SOFA_ARM_HEIGHT_RATIO
-  const seatW = width - armW * 2
-  const seatD = depth - backD
 
   return (
     <group>
-      <mesh position={[0, seatH / 2, backD / 2]} castShadow receiveShadow>
-        <boxGeometry args={[seatW, seatH, seatD]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      <mesh position={[0, height / 2, -depth / 2 + backD / 2]} castShadow receiveShadow>
-        <boxGeometry args={[width, height, backD]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      <mesh position={[-width / 2 + armW / 2, armH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[armW, armH, depth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      <mesh position={[width / 2 - armW / 2, armH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[armW, armH, depth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
+      <Block position={[0, seatH / 2, backD / 2]} size={[width - armW * 2, seatH, depth - backD]} color={color} />
+      <Block position={[0, height / 2, -depth / 2 + backD / 2]} size={[width, height, backD]} color={color} />
+      <Block position={[-width / 2 + armW / 2, armH / 2, 0]} size={[armW, armH, depth]} color={color} />
+      <Block position={[width / 2 - armW / 2, armH / 2, 0]} size={[armW, armH, depth]} color={color} />
     </group>
   )
 }
@@ -139,73 +135,31 @@ function LegoBedMesh({ width, height, depth, color }) {
   const studHeight = courseH * LEGO_BED_STUD_HEIGHT_RATIO
   const studRadius = Math.min(width / LEGO_BED_STUD_COLS, mattressDepth / LEGO_BED_STUD_MATTRESS_ROWS, endDepth) * 0.3
 
+  // a grid of studs, `rows` of them between z `from` and `to`, on top of the course whose top is `course` courses up
+  const studs = (rows, from, to, fill, course = 2) => (
+    <StudGrid cols={LEGO_BED_STUD_COLS} rows={rows} xStart={-width / 2} xEnd={width / 2} zStart={from} zEnd={to} y={courseH * course} radius={studRadius} height={studHeight} color={fill} />
+  )
+  const headZ = (headZStart + headZEnd) / 2
+
   return (
     <group>
       {/* base frame — full footprint, no studs (the course above just rests on it) */}
-      <mesh position={[0, courseH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[width, courseH, depth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
+      <Block position={[0, courseH / 2, 0]} size={[width, courseH, depth]} color={color} />
 
       {/* headboard's lower course — no studs, the upper headboard course sits directly on it */}
-      <mesh position={[0, courseH * 1.5, (headZStart + headZEnd) / 2]} castShadow receiveShadow>
-        <boxGeometry args={[width, courseH, endDepth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
+      <Block position={[0, courseH * 1.5, headZ]} size={[width, courseH, endDepth]} color={color} />
 
       {/* footboard — studded */}
-      <mesh position={[0, courseH * 1.5, (footZStart + footZEnd) / 2]} castShadow receiveShadow>
-        <boxGeometry args={[width, courseH, endDepth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      <StudGrid
-        cols={LEGO_BED_STUD_COLS}
-        rows={1}
-        xStart={-width / 2}
-        xEnd={width / 2}
-        zStart={footZStart}
-        zEnd={footZEnd}
-        y={courseH * 2}
-        radius={studRadius}
-        height={studHeight}
-        color={color}
-      />
+      <Block position={[0, courseH * 1.5, (footZStart + footZEnd) / 2]} size={[width, courseH, endDepth]} color={color} />
+      {studs(1, footZStart, footZEnd, color)}
 
       {/* mattress plate — studded, always white regardless of the bed's chosen color */}
-      <mesh position={[0, courseH * 1.5, (mattressZStart + mattressZEnd) / 2]} castShadow receiveShadow>
-        <boxGeometry args={[width, courseH, mattressDepth]} />
-        <meshStandardMaterial color={LEGO_BED_WHITE} />
-      </mesh>
-      <StudGrid
-        cols={LEGO_BED_STUD_COLS}
-        rows={LEGO_BED_STUD_MATTRESS_ROWS}
-        xStart={-width / 2}
-        xEnd={width / 2}
-        zStart={mattressZStart}
-        zEnd={mattressZEnd}
-        y={courseH * 2}
-        radius={studRadius}
-        height={studHeight}
-        color={LEGO_BED_WHITE}
-      />
+      <Block position={[0, courseH * 1.5, (mattressZStart + mattressZEnd) / 2]} size={[width, courseH, mattressDepth]} color={LEGO_BED_WHITE} />
+      {studs(LEGO_BED_STUD_MATTRESS_ROWS, mattressZStart, mattressZEnd, LEGO_BED_WHITE)}
 
       {/* headboard's upper course — only over the head end, what makes it taller than the footboard */}
-      <mesh position={[0, courseH * 2.5, (headZStart + headZEnd) / 2]} castShadow receiveShadow>
-        <boxGeometry args={[width, courseH, endDepth]} />
-        <meshStandardMaterial color={color} />
-      </mesh>
-      <StudGrid
-        cols={LEGO_BED_STUD_COLS}
-        rows={1}
-        xStart={-width / 2}
-        xEnd={width / 2}
-        zStart={headZStart}
-        zEnd={headZEnd}
-        y={courseH * 3}
-        radius={studRadius}
-        height={studHeight}
-        color={color}
-      />
+      <Block position={[0, courseH * 2.5, headZ]} size={[width, courseH, endDepth]} color={color} />
+      {studs(1, headZStart, headZEnd, color, 3)}
     </group>
   )
 }
@@ -393,10 +347,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
       ) : isLegoBed ? (
         <LegoBedMesh width={item.width} height={item.height} depth={item.depth} color={item.color} />
       ) : (
-        <mesh position={[0, item.height / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[item.width, item.height, item.depth]} />
-          <meshStandardMaterial color={item.color} />
-        </mesh>
+        <Block position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} />
       )}
       {kind?.custom && <BoxLabel text={item.label} width={item.width} depth={item.depth} height={item.height} />}
       {isSelected && (
@@ -463,16 +414,12 @@ function computeOpenings(length, doors, windows) {
   const openings = []
 
   doors.forEach((d) => {
-    const w = Math.min(d.width, length)
-    const start = Math.max(0, d.offset * length - w / 2)
-    const end = Math.min(length, start + w)
+    const [start, end] = openingRange(length, d)
     openings.push({ start, end, bottom: 0, top: DOOR_HEIGHT, type: 'door' })
   })
 
   windows.forEach((win) => {
-    const w = Math.min(win.width, length)
-    const start = Math.max(0, win.offset * length - w / 2)
-    const end = Math.min(length, start + w)
+    const [start, end] = openingRange(length, win)
     // tall windows push the sill down rather than getting truncated
     const requestedHeight = Math.min(win.height, WALL_HEIGHT)
     const top = Math.min(WALL_HEIGHT, (win.sill ?? DEFAULT_SILL) + requestedHeight)
@@ -647,12 +594,13 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
     commitUpdate(resizePictureToPoint(resizeRef.current.anchor, local, length))
   }
 
-  const endResize = (e) => {
-    if (!resizeRef.current) return
+  const endDrag = (ref) => (e) => {
+    if (!ref.current) return
     e.stopPropagation()
-    resizeRef.current = null
+    ref.current = null
     onDragChange(false)
   }
+  const endResize = endDrag(resizeRef)
 
   const startMove = (e) => {
     e.stopPropagation()
@@ -672,12 +620,8 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
     commitUpdate(movePictureToPoint(local, moveRef.current.grabOffset, picture, length))
   }
 
-  const endMove = (e) => {
-    if (!moveRef.current) return
-    e.stopPropagation()
-    moveRef.current = null
-    onDragChange(false)
-  }
+  const endMove = endDrag(moveRef)
+  const moveEvents = { onPointerDown: startMove, onPointerMove: moveMove, onPointerUp: endMove, onPointerCancel: endMove }
 
   const corners = ['tl', 'tr', 'bl', 'br'].map((key) => ({
     key,
@@ -693,18 +637,12 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
         rotation={[0, insideSign > 0 ? 0 : Math.PI, 0]}
         onClick={(e) => e.stopPropagation()}
       >
-        <mesh onPointerDown={startMove} onPointerMove={moveMove} onPointerUp={endMove} onPointerCancel={endMove}>
+        <mesh {...moveEvents}>
           <boxGeometry args={[picture.width + PICTURE_FRAME_MARGIN, picture.height + PICTURE_FRAME_MARGIN, PICTURE_FRAME_DEPTH]} />
           <meshStandardMaterial color={PICTURE_FRAME_COLOR} />
         </mesh>
         {texture && (
-          <mesh
-            position={[0, 0, PICTURE_FRAME_DEPTH / 2 + 0.001]}
-            onPointerDown={startMove}
-            onPointerMove={moveMove}
-            onPointerUp={endMove}
-            onPointerCancel={endMove}
-          >
+          <mesh position={[0, 0, PICTURE_FRAME_DEPTH / 2 + 0.001]} {...moveEvents}>
             <planeGeometry args={[picture.width, picture.height]} />
             <meshStandardMaterial map={texture} />
           </mesh>
@@ -1028,6 +966,25 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   const hinges = doorHinges(rooms) // which end each door is hinged at
   const glassIds = new Set(ownedWindows(room, rooms).map((w) => w.id)) // and one window
 
+  // what every wall of this room is given the same
+  const wallProps = {
+    cut,
+    highlightColor: palette.brand,
+    glassColor: palette.glass,
+    windowGlow: lit ? lamp : null,
+    trimColor: palette.trim,
+    doorColor: palette.door,
+    hinges,
+    roomId: room.id,
+    finish: room.wallFinish,
+    onClick,
+    onSelectWall,
+    onWallDoubleClick,
+    pickMode,
+    onWallColorPick,
+    onPictureDragChange,
+  }
+
   return (
     <group position={[posX, levelElevation(levelOf(room)), posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
       {/* the floor a room above sits on: a slab under it, which is also the ceiling of whatever is below */}
@@ -1038,10 +995,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             <meshStandardMaterial color={palette.ceiling} />
           </mesh>
         ) : (
-          <mesh position={[0, -SLAB_THICKNESS / 2 - SLAB_SINK, 0]} castShadow receiveShadow>
-            <boxGeometry args={[width, SLAB_THICKNESS, height]} />
-            <meshStandardMaterial color={palette.ceiling} />
-          </mesh>
+          <Block position={[0, -SLAB_THICKNESS / 2 - SLAB_SINK, 0]} size={[width, SLAB_THICKNESS, height]} color={palette.ceiling} />
         ))}
       <mesh
         position={[0, 0, 0]}
@@ -1088,8 +1042,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
         .map((w, index) => (
           <WallWithOpenings
             key={w.key}
+            {...wallProps}
             topTrim={isPlannable(room) ? 0 : CORNER_TOP_STEP * (index + 1)}
-            cut={cut}
             length={w.length}
             position={w.position}
             rotation={w.rotation}
@@ -1098,31 +1052,17 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             wallHeight={boundaryHeight(room, w.key)}
             loadBearing={isBoundaryLoadBearing(room, w.key)}
             selected={pickedSide === w.key}
-            highlightColor={palette.brand}
             exteriorColor={room.exteriorColor}
-            finish={room.wallFinish}
             outerFinish={room.outerFinish}
             color={(room.wallColors ?? {})[w.key] ?? wallColor}
-            glassColor={palette.glass}
-            windowGlow={lit ? lamp : null}
-            trimColor={palette.trim}
-            doorColor={palette.door}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
-            hinges={hinges}
             glassIds={glassIds}
             farDepthAt={(s) => farFaceDepth(w, s)}
-            roomId={room.id}
             wallKind="boundary"
             wallKey={w.key}
-            onClick={onClick}
-            onSelectWall={onSelectWall}
-            onWallDoubleClick={onWallDoubleClick}
-            pickMode={pickMode}
-            onWallColorPick={onWallColorPick}
             doors={doors.filter((d) => d.wall === w.key)}
             windows={windows.filter((win) => win.wall === w.key)}
             pictures={pictures.filter((p) => p.wall === w.key)}
-            onPictureDragChange={onPictureDragChange}
           />
         ))}
 
@@ -1137,6 +1077,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
         return (
           <WallWithOpenings
             key={wall.id}
+            {...wallProps}
             length={wallLength}
             position={[midX, 0, midZ]}
             rotation={[0, angle, 0]}
@@ -1144,32 +1085,17 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             // where interior walls cross each other or meet a room wall their tops would sit in exactly the
             // same plane and flicker; each stops a different couple of millimetres short, which nobody can see
             topTrim={INTERIOR_TOP_STEP * (index + 1)}
-            cut={cut}
             wallHeight={interiorHeight(wall)}
             loadBearing={isInteriorLoadBearing(wall)}
             selected={pickedInner === wall.id}
-            highlightColor={palette.brand}
             color={wall.color ?? wallColor}
-            finish={room.wallFinish}
             outerFinish={room.wallFinish}
-            glassColor={palette.glass}
-            windowGlow={lit ? lamp : null}
-            trimColor={palette.trim}
-            roomId={room.id}
             wallKind="interior"
             wallKey={wall.id}
-            doorColor={palette.door}
             leafDoors={wall.doors ?? []}
-            hinges={hinges}
-            onClick={onClick}
-            onSelectWall={onSelectWall}
-            onWallDoubleClick={onWallDoubleClick}
-            pickMode={pickMode}
-            onWallColorPick={onWallColorPick}
             doors={wall.doors ?? []}
             windows={wall.windows ?? []}
             pictures={wall.pictures ?? []}
-            onPictureDragChange={onPictureDragChange}
           />
         )
       })}
