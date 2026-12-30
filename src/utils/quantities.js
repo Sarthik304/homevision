@@ -292,6 +292,7 @@ function openingsOf(room, rooms) {
 }
 
 const colourOf = (room, key) => hexOf(room.wallColors?.[key]) || hexOf(room.wallColor) || '#ffffff'
+const outsideOf = (room, key) => hexOf(room.outsideColors?.[key]) || hexOf(room.exteriorColor) || colourOf(room, '')
 
 // ---- the figures, floor by floor and room by room
 
@@ -364,7 +365,7 @@ function wallFigures(rooms) {
       const taken = (key, wantOutdoors) => openings.filter((o) => o.wall === key && (!wantOutdoors || o.outdoors)).reduce((sum, o) => sum + o.area, 0)
 
       faces.forEach((length, key) => grow(inside, colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, false)), room, 'paintInside'))
-      outer.forEach((length, key) => grow(outside, hexOf(room.exteriorColor) || colourOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room, 'paintOutside'))
+      outer.forEach((length, key) => grow(outside, outsideOf(room, key), Math.max(0, length * boundaryHeight(room, key) - taken(key, true)), room, 'paintOutside'))
 
       // the walls drawn inside the room: two faces each, and they are masonry too
       ;(room.interiorWalls ?? []).forEach((wall) => {
@@ -372,7 +373,9 @@ function wallFigures(rooms) {
         const height = interiorHeight(wall)
         grown(partitionThickness(wall), length * partitionThickness(wall), height, [[room.id, 1]])
         const holes = [...(wall.doors ?? []).map((door) => doorArea(door, height)), ...(wall.windows ?? []).map((win) => windowArea(win, height))].reduce((sum, a) => sum + a, 0)
-        grow(inside, hexOf(wall.color) || colourOf(room, ''), Math.max(0, 2 * (length * height - holes)), room, 'paintInside')
+        const face = Math.max(0, length * height - holes)
+        grow(inside, hexOf(wall.frontColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside')
+        grow(inside, hexOf(wall.backColor) || hexOf(wall.color) || colourOf(room, ''), face, room, 'paintInside')
       })
     })
   }

@@ -30,6 +30,7 @@ import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { cleanWallFinish } from '../constants/wallFinishes'
+import { paintBoundary } from '../utils/wallFaces'
 
 // what you were working on when you last left (null the first time, or if nothing usable was kept)
 const saved = readAutosave()
@@ -693,10 +694,9 @@ const useHouseStore = create((set, get) => ({
       }
     }),
 
-  updateWallColor: (roomId, wallKey, color) =>
-    set((state) => ({
-      rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, wallColors: { ...(room.wallColors ?? {}), [wallKey]: color } })),
-    })),
+  // one of a room's own walls painted: the inside (the default), the outside or both. The other face is left as it was.
+  updateWallColor: (roomId, wallKey, color, face = 'inside') =>
+    set((state) => ({ rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, ...paintBoundary(room, wallKey, face, color) })) })),
 
   // a name and a code for a colour ("Warm beige", "7841"), kept with the room and shown next to the colour (see utils/paintColours.js); the colour
   // itself is not touched. A note with nothing written takes the note away.

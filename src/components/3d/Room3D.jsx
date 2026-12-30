@@ -32,6 +32,7 @@ import { buildSolidSegments } from '../../utils/wallSolids'
 import { ceilingOutlines, stairColumn, stairRails, stairSteps, stairwellOutlines } from '../../utils/stairs'
 import { boxAt, boxesToGeometry, mergeGeometries, prismAt } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
+import { backColour, frontColour, insideColour, outsideColour } from '../../utils/wallFaces'
 import { wallFinishOf } from '../../constants/wallFinishes'
 import useWallTexture from './useWallTexture'
 import { floorRoughness } from '../../constants/floors'
@@ -702,9 +703,12 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   const outsideFinish = wallFinishOf(outerFinish)
   const insideTexture = useWallTexture(insideFinish?.key)
   const outsideTexture = useWallTexture(outsideFinish?.key)
-  // with a separate outside colour or finish, each box is cut at the wall's centre so the two faces can differ
-  const splitFaces = Boolean(exteriorColor) || insideFinish !== outsideFinish
-  const faces = useMemo(() => (splitFaces ? splitByFace(layers, insideSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, insideSign, splitFaces])
+  // with a separate outside colour or finish, each box is cut at the wall's centre so the two faces can differ (a wall inside a room has its
+  // front on +z, and its back, the far face, is what `exteriorColor` and `outerFinish` paint)
+  const faceColor = exteriorColor ?? color
+  const splitFaces = faceColor !== color || insideFinish !== outsideFinish
+  const frontSign = wallKind === 'interior' ? 1 : insideSign
+  const faces = useMemo(() => (splitFaces ? splitByFace(layers, frontSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, frontSign, splitFaces])
   // where the wall ends: its full height, or the cut height when the 3D view is cut away like a dollhouse
   const wallTop = wallTopFor(cut)
   const builtLayers = useMemo(() => {
@@ -791,18 +795,24 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   useEffect(() => () => shadowGeometry?.dispose(), [shadowGeometry])
   const lastClickRef = useRef(0)
 
+  // which face of the wall a click landed on: the inside or the outside of a room's own wall, the front or the back of one inside a room
+  const faceOf = (e) => {
+    const front = (wallGroupRef.current?.worldToLocal(e.point.clone()).z ?? 0) >= 0
+    return wallKind === 'interior' ? (front ? 'front' : 'back') : front === (insideSign > 0) ? 'inside' : 'outside'
+  }
+
   const handleClick = (e) => {
     e.stopPropagation()
 
     if (pickMode) {
-      onWallColorPick(roomId, wallKind, wallKey)
+      onWallColorPick(roomId, wallKind, wallKey, faceOf(e))
       return
     }
 
     onClick(roomId)
     onSelectWall(wallKind, wallKey)
 
-    if (isSecondClick(lastClickRef)) onWallDoubleClick(roomId, wallKind, wallKey, e.nativeEvent)
+    if (isSecondClick(lastClickRef)) onWallDoubleClick(roomId, wallKind, wallKey, e.nativeEvent, faceOf(e))
   }
 
   return (
@@ -824,7 +834,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
       )}
       {[
         [wallGeometries.inside, color, insideFinish, insideTexture],
-        [wallGeometries.outside, exteriorColor ?? color, outsideFinish, outsideTexture],
+        [wallGeometries.outside, faceColor, outsideFinish, outsideTexture],
       ].map(
         ([geometry, fill, kind, texture], i) =>
           geometry && (
@@ -924,7 +934,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   // the Night view (see RoomLights.jsx): whether this room's light is on, and so whether it glows
   const { night, off, lamp, ceilingShadows } = useContext(RoomLightContext)
   const lit = night && !off.has(room.id)
-  const { width, height, x, y, wallColor, floorColor } = room
+  const { width, height, x, y, floorColor } = room
   const floorMaterial = room.floorMaterial ?? 'plain'
   const isL = room.shape === 'L'
   const isQuad = room.shape === 'quad'
@@ -1058,9 +1068,9 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             wallHeight={boundaryHeight(room, w.key)}
             loadBearing={isBoundaryLoadBearing(room, w.key)}
             selected={pickedSide === w.key}
-            exteriorColor={room.exteriorColor}
+            exteriorColor={outsideColour(room, w.key)}
             outerFinish={room.outerFinish}
-            color={(room.wallColors ?? {})[w.key] ?? wallColor}
+            color={insideColour(room, w.key)}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
             glassIds={glassIds}
             farDepthAt={(s) => farFaceDepth(w, s)}
@@ -1094,7 +1104,8 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             wallHeight={interiorHeight(wall)}
             loadBearing={isInteriorLoadBearing(wall)}
             selected={pickedInner === wall.id}
-            color={wall.color ?? wallColor}
+            color={frontColour(room, wall)}
+            exteriorColor={backColour(room, wall)}
             outerFinish={room.wallFinish}
             wallKind="interior"
             wallKey={wall.id}

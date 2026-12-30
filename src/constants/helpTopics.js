@@ -120,7 +120,7 @@ const LISTED = [
   {
     id: 'colours',
     title: 'How do I change the colour of walls and floors?',
-    answer: 'Pick a room and open Colours and floor in the side panel: wall colour, floor colour, the floor finish (plain, wood, tiles or carpet) and the outside wall colour. In 3D, double-click a wall to change the colour of just that wall.',
+    answer: 'Pick a room and open Colours and floor in the side panel: wall colour, floor colour, the floor finish (plain, wood, tiles or carpet) and the outside wall colour. In 3D, double-click a wall to change the colour of just that wall: it goes on the side you clicked (Inside, Outside, or Both is a button away), and the other side stays as it was.',
     words: ['paint', 'colour', 'color', 'tiles', 'wood', 'carpet', 'finish', 'wall colour', 'texture', 'material', 'outside'],
   },
 

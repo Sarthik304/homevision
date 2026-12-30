@@ -18,6 +18,8 @@ import useDesktopPanel from '../../hooks/useDesktopPanel'
 import CollapsibleSection from './CollapsibleSection'
 import ColourNote from './ColourNote'
 import ColourPicker from './ColourPicker'
+import FacePicker from './FacePicker'
+import { BOUNDARY_FACES, faceColour, interiorFaceColour, interiorFaces, paintInterior } from '../../utils/wallFaces'
 import MaterialLibrary from './MaterialLibrary'
 import WallFinishLibrary from './WallFinishLibrary'
 import { noteOf, noteText } from '../../utils/paintColours'
@@ -122,13 +124,11 @@ function WallToggles({ room, toggleWall, color }) {
   )
 }
 
-function getBoundaryWallColor(room, key) {
-  return (room.wallColors ?? {})[key] ?? room.wallColor
-}
-
 function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNote, colorTarget, setColorTarget, color }) {
   const fieldLabel = getFieldLabel(color)
   const noteId = useId()
+  const [face, setFace] = useState('inside') // the side the colour goes on: each face of a wall is painted on its own
+  const paintOf = (key) => faceColour(room, key, face)
 
   if (availableWalls.length === 0) return null
   const openKey = availableWalls.find((key) => colorTarget === `boundary:${key}`)
@@ -136,6 +136,9 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
   return (
     <div>
       <label style={fieldLabel}>Per-wall colour</label>
+      <div style={{ marginBottom: 6 }}>
+        <FacePicker faces={BOUNDARY_FACES} value={face} onChange={setFace} color={color} />
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         {availableWalls.map((key) => {
           const target = `boundary:${key}`
@@ -168,14 +171,14 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
                     width: 14,
                     height: 14,
                     borderRadius: 3,
-                    background: getBoundaryWallColor(room, key),
+                    background: paintOf(key),
                     border: `1px solid ${color.border}`,
                     flexShrink: 0,
                   }}
                 />
                 {WALL_LABELS[key]}
               </button>
-              <ColourNote id={`${noteId}${key}`} value={getBoundaryWallColor(room, key)} note={noteOf(room, getBoundaryWallColor(room, key))} />
+              <ColourNote id={`${noteId}${key}`} value={paintOf(key)} note={noteOf(room, paintOf(key))} />
             </div>
           )
         })}
@@ -184,9 +187,9 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
         // (under the grid, the width of the panel: the picker's name, code and swatch lists do not fit in half of it)
         <div style={{ marginTop: 8 }}>
           <ColourPicker
-            value={getBoundaryWallColor(room, openKey)}
-            onChange={(c) => updateWallColor(room.id, openKey, c)}
-            note={noteOf(room, getBoundaryWallColor(room, openKey))}
+            value={paintOf(openKey)}
+            onChange={(c) => updateWallColor(room.id, openKey, c, face)}
+            note={noteOf(room, paintOf(openKey))}
             onNote={(note, forHex) => setColourNote(room.id, forHex, note)}
             color={color}
           />
@@ -292,7 +295,8 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
   const length = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)
   const colorTargetKey = `interior:${wall.id}`
   const isColorOpen = colorTarget === colorTargetKey
-  const wallColorValue = wall.color ?? room.wallColor
+  const [face, setFace] = useState('front') // the side the colour goes on: each face of a wall is painted on its own
+  const wallColorValue = interiorFaceColour(room, wall, face)
   const noteId = useId()
 
   const addButtonStyle = {
@@ -366,13 +370,16 @@ function InteriorWallCard({ room, wall, actions, colorTarget, setColorTarget, co
       </div>
 
       {isColorOpen && (
-        <ColourPicker
-          value={wallColorValue}
-          onChange={(c) => actions.updateInteriorWall(room.id, wall.id, { color: c })}
-          note={noteOf(room, wallColorValue)}
-          onNote={(note, forHex) => actions.setColourNote(room.id, forHex, note)}
-          color={color}
-        />
+        <>
+          <FacePicker faces={interiorFaces(wall)} value={face} onChange={setFace} color={color} />
+          <ColourPicker
+            value={wallColorValue}
+            onChange={(c) => actions.updateInteriorWall(room.id, wall.id, paintInterior(face, c))}
+            note={noteOf(room, wallColorValue)}
+            onNote={(note, forHex) => actions.setColourNote(room.id, forHex, note)}
+            color={color}
+          />
+        </>
       )}
 
       <WallHeightControl

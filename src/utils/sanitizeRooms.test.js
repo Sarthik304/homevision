@@ -199,6 +199,17 @@ describe('sanitizeRooms: colours of single walls and the names written for colou
     expect('color' in dropped).toBe(false)
   })
 
+  it('keeps the colour of an outside face and of the back of a wall inside a room, and drops one that is not a colour', () => {
+    const [room] = sanitizeRooms([bare({ outsideColors: { top: '#aabbcc', left: 'red', right: 5 } })])
+    expect(room.outsideColors).toEqual({ top: '#aabbcc' })
+    expect('outsideColors' in sanitizeRooms([bare({ outsideColors: { top: 'red' } })])[0]).toBe(false) // (none left: nothing is written)
+    expect('outsideColors' in sanitizeRooms([bare()])[0]).toBe(false)
+    const wall = { id: 'w', x1: 0, y1: 0, x2: 2, y2: 0 }
+    const [kept, dropped] = sanitizeRooms([bare({ interiorWalls: [{ ...wall, frontColor: '#112233', backColor: '#445566' }, { ...wall, id: 'x', frontColor: 'red', backColor: 'javascript:1' }] })])[0].interiorWalls
+    expect([kept.frontColor, kept.backColor]).toEqual(['#112233', '#445566'])
+    expect(['frontColor' in dropped, 'backColor' in dropped]).toEqual([false, false])
+  })
+
   it('keeps the names and codes written for real colours, tidied, and drops the rest', () => {
     const [room] = sanitizeRooms([bare({ colourNames: { '#D8C3A0': { name: '  Warm   beige ', code: 'AP 7841' }, '#abc': { code: 'X1' }, nope: { name: 'x' }, '#112233': { name: '' }, '#445566': 'text', '#778899': { name: 'a'.repeat(90) } } })])
     expect(room.colourNames).toEqual({ '#d8c3a0': { name: 'Warm beige', code: 'AP 7841' }, '#aabbcc': { code: 'X1' }, '#778899': { name: 'a'.repeat(40) } })

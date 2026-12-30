@@ -296,6 +296,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
   // each wall of the joined room is made of stretches of the walls of the two rooms: it is on if any of them was
   const walls = {}
   const wallColors = {}
+  const outsideColors = {}
   const wallHeights = {}
   const loadBearing = {}
   const mixedWalls = []
@@ -313,6 +314,8 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     const best = [...pieces].sort((p, q) => (q.room === a) - (p.room === a) || q.length - p.length)[0]
     const colour = best?.room.wallColors?.[best.key]
     if (colour) wallColors[e.key] = colour
+    const outside = best?.room.outsideColors?.[best.key]
+    if (outside) outsideColors[e.key] = outside
     const lowered = best?.room.wallHeights?.[best.key] // (and its height, if it is a lower wall)
     if (lowered) wallHeights[e.key] = lowered
     // a wall stays marked load-bearing when any stretch of it was (a note is better kept than lost)
@@ -354,6 +357,7 @@ export function joinRooms(rooms, primaryId, otherId, { name, unit = 'm' } = {}) 
     furniture: pooled('furniture', ['x'], ['y']),
   }
   if (a.stairs !== undefined || b.stairs !== undefined) merged.stairs = pooled('stairs', ['x'], ['y'])
+  setUnlessEmpty(merged, 'outsideColors', outsideColors)
   setUnlessEmpty(merged, 'wallHeights', wallHeights)
   setUnlessEmpty(merged, 'loadBearing', loadBearing)
   setUnlessEmpty(merged, 'columns', pooled('columns', ['x'], ['y']))
@@ -532,6 +536,7 @@ export function splitRoom(rooms, roomId, { axis, at, name, unit = 'm', newId = n
       beams: [], // (and each beam, cut in two when it crosses the new wall)
       ...(room.stairs !== undefined ? { stairs: [] } : {}),
     }
+    setUnlessEmpty(half, 'outsideColors', without(room.outsideColors))
     setUnlessEmpty(half, 'wallHeights', without(room.wallHeights))
     setUnlessEmpty(half, 'loadBearing', without(room.loadBearing))
     return half

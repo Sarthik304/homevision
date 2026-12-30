@@ -23,6 +23,11 @@ const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
 const EMBEDDED_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,/i
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+// a map of wall -> colour with only its colours kept (anything else is the room's colour again); null when none is left
+const colourMap = (value) => {
+  const kept = isObject(value) ? Object.entries(value).filter(([, hex]) => typeof hex === 'string' && HEX_COLOR.test(hex)) : []
+  return kept.length > 0 ? Object.fromEntries(kept) : null
+}
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const objects = (value) => (Array.isArray(value) ? value.filter(isObject) : [])
 
@@ -73,12 +78,14 @@ function cleanPictures(list, { wallKeys }) {
 }
 
 function cleanInteriorWall(wall) {
-  const { height, color, loadBearing, ...rest } = wall
+  const { height, color, frontColor, backColor, loadBearing, ...rest } = wall
   return {
     ...rest,
     // a wall marked load-bearing keeps the mark; anything but `true` is no mark, and nothing is written down
     ...(loadBearing === true ? { loadBearing: true } : {}),
     ...(typeof color === 'string' && HEX_COLOR.test(color) ? { color } : {}),
+    ...(typeof frontColor === 'string' && HEX_COLOR.test(frontColor) ? { frontColor } : {}),
+    ...(typeof backColor === 'string' && HEX_COLOR.test(backColor) ? { backColor } : {}),
     // a lower wall keeps its height; anything else (no number, or as high as walls are) is the usual full height, which is not written down
     ...(cleanWallHeight(height) === null ? {} : { height: cleanWallHeight(height) }),
     id: idOr(wall.id),
@@ -134,8 +141,7 @@ function cleanRoom(room) {
     floorColor: colorOr(room.floorColor, '#d4c5a9'),
     ...(room.floorMaterial !== undefined ? { floorMaterial: FLOOR_MATERIAL_KEYS.includes(room.floorMaterial) ? room.floorMaterial : 'plain' } : {}),
     walls: Object.fromEntries(wallKeys.map((key) => [key, typeof walls[key] === 'boolean' ? walls[key] : true])),
-    // (a wall's own colour is kept only when it is a colour: anything else is the room's wall colour again)
-    wallColors: isObject(room.wallColors) ? Object.fromEntries(Object.entries(room.wallColors).filter(([, value]) => typeof value === 'string' && HEX_COLOR.test(value))) : {},
+    wallColors: colourMap(room.wallColors) ?? {},
     doors: objects(room.doors).map((d) => ({ ...cleanDoor(d), wall: wallOr(d.wall, wallKeys) })),
     windows: objects(room.windows).map((w) => ({ ...cleanWindow(w), wall: wallOr(w.wall, wallKeys) })),
     pictures: cleanPictures(room.pictures, { wallKeys }),
@@ -172,6 +178,10 @@ function cleanRoom(room) {
   })
   // an outside colour is optional, so a bad one is dropped rather than replaced
   if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
+  // (the colours of the outside faces, the same: kept to colours, and not written when there is none)
+  const outsideColors = colourMap(room.outsideColors)
+  if (outsideColors) cleaned.outsideColors = outsideColors
+  else delete cleaned.outsideColors
   return cleaned
 }
 

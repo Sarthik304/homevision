@@ -323,6 +323,29 @@ describe('colours', () => {
   })
 })
 
+describe('colours: each face of a wall is its own paint', () => {
+  const paintBy = (rooms, item) => new Map(rowsOf(planQuantities(rooms, 'm'), 'paint').filter((r) => r.item === item).map((r) => [r.colour, r.raw]))
+
+  it("counts an outside face in the room's outside colour, not in the colour its inside wall was painted", () => {
+    const outside = paintBy([room({ wallColor: '#ffffff', wallColors: { top: '#ff0000' } })], 'Outside walls')
+    expect([...outside.keys()]).toEqual(['#ffffff']) // (the top wall's inside is red; its outside is not)
+    expect([...paintBy([room({ wallColor: '#ffffff', wallColors: { top: '#ff0000' }, outsideColors: { top: '#0000ff' } })], 'Outside walls').keys()].sort()).toEqual(['#0000ff', '#ffffff'])
+  })
+
+  it('counts the two faces of a wall inside a room in their own colours', () => {
+    const wall = { id: 'w', x1: 1, y1: 2, x2: 3, y2: 2, thickness: 0.1 }
+    const base = room({ wallColor: '#ffffff' })
+    const total = (r) => planQuantities([r], 'm').totals.paintInside
+    const plain = total(base)
+    near(total({ ...base, interiorWalls: [wall] }) - plain, 2 * 2 * H)
+    const split = paintBy([{ ...base, interiorWalls: [{ ...wall, frontColor: '#ff0000', backColor: '#0000ff' }] }], 'Inside walls')
+    near(split.get('#ff0000'), 2 * H)
+    near(split.get('#0000ff'), 2 * H)
+    const oneColour = paintBy([{ ...base, interiorWalls: [{ ...wall, color: '#ff0000' }] }], 'Inside walls')
+    near(oneColour.get('#ff0000'), 2 * 2 * H) // (a wall painted before the faces were told apart has the one colour on both)
+  })
+})
+
 describe('units', () => {
   it('says each quantity in the unit of the plan, with that unit beside it', () => {
     const rooms = [room()]

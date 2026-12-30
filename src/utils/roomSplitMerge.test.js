@@ -203,6 +203,8 @@ describe('joining two rooms', () => {
       expect(wallColors).toEqual({ top: '#111111', left: '#222222', right: '#555555' }) // (the first room's bottom wall is plain, so the joined bottom wall is)
       const l = joinRooms([room(1, 'Hall', 0, 4, 10, 4), room(2, 'Study', 0, 0, 6, 4, { wallColors: { top: '#777777', right: '#888888' } })], 1, 2).rooms[0]
       expect(l.wallColors).toEqual({ top: '#777777', notchV: '#888888' }) // (the Study's right wall is the L's inner side, and no part of the Hall's)
+      const outside = joinRooms([room(1, 'A', 0, 0, 5, 4, { outsideColors: { top: '#111111', left: '#222222' } }), room(2, 'B', 5, 0, 3, 4, { outsideColors: { top: '#444444', bottom: '#666666' } })], 1, 2).rooms[0]
+      expect(outside.outsideColors).toEqual({ top: '#111111', left: '#222222' }) // (the outside faces follow the walls, as the inside ones do)
     })
   })
 
@@ -425,6 +427,7 @@ describe('splitting a room in two', () => {
   const bedroom = room(1, 'Bedroom 1', 2, 3, 6, 4, {
     wallColor: '#e8f0fe', floorColor: '#a0aec0', floorMaterial: 'carpet', exteriorColor: '#999999', level: 1,
     wallColors: { top: '#111111', bottom: '#222222', left: '#333333', right: '#444444' },
+    outsideColors: { top: '#aaaaaa', bottom: '#bbbbbb', left: '#cccccc' },
     walls: { top: true, bottom: false, left: true, right: true },
   })
 
@@ -450,6 +453,8 @@ describe('splitting a room in two', () => {
       expect(second.walls).toEqual({ top: true, bottom: false, left: true, right: true }) // (the old bottom wall was off, and stays off; its top is the new wall)
       expect(first.wallColors).toEqual({ top: '#111111', left: '#333333', right: '#444444' })
       expect(second.wallColors).toEqual({ bottom: '#222222', left: '#333333', right: '#444444' })
+      expect(first.outsideColors).toEqual({ top: '#aaaaaa', left: '#cccccc' }) // (the outside faces go the same way)
+      expect(second.outsideColors).toEqual({ bottom: '#bbbbbb', left: '#cccccc' })
     })
 
     it('gives each half the doors, windows and pictures on its stretch of the walls, placed on the shorter wall', () => {

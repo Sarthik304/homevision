@@ -64,3 +64,23 @@ describe('a named floor finish', () => {
     expect(store().rooms).toBe(rooms)
   })
 })
+
+describe('painting one face of a wall', () => {
+  it("paints the inside of a room's wall alone by default, the outside or both on request", () => {
+    store().updateWallColor(2, 'top', '#ff0000')
+    expect(getRoom(2).wallColors).toEqual({ top: '#ff0000' })
+    expect(getRoom(2).outsideColors).toBeUndefined()
+    store().updateWallColor(2, 'top', '#0000ff', 'outside')
+    expect(getRoom(2).wallColors).toEqual({ top: '#ff0000' })
+    expect(getRoom(2).outsideColors).toEqual({ top: '#0000ff' })
+    store().updateWallColor(2, 'left', '#00ff00', 'both')
+    expect([getRoom(2).wallColors.left, getRoom(2).outsideColors.left]).toEqual(['#00ff00', '#00ff00'])
+    expect(getRoom(1).outsideColors).toBeUndefined()
+  })
+
+  it('is one undo step', () => {
+    store().updateWallColor(2, 'top', '#0000ff', 'outside')
+    store().undo()
+    expect(getRoom(2).outsideColors).toBeUndefined()
+  })
+})

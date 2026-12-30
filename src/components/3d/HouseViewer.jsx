@@ -55,6 +55,8 @@ import { WallHeightControl } from '../ui/WallHeight'
 import { LoadBearingToggle } from '../ui/Structure'
 import { isBoundaryLoadBearing, isInteriorLoadBearing, sharedNote } from '../../utils/structure'
 import ColourPicker from '../ui/ColourPicker'
+import FacePicker from '../ui/FacePicker'
+import { BOUNDARY_FACES, faceColour, interiorFaceColour, interiorFaces, paintInterior } from '../../utils/wallFaces'
 import { noteOf } from '../../utils/paintColours'
 import { boundaryHeight, boundaryWallName, interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 
@@ -78,11 +80,12 @@ const INITIAL_CAMERA = { position: [20, 20, 20], fov: 50, near: 0.1, far: 1000 }
 // debounces Canvas's resize-triggered reconnect, which was dropping OrbitControls mid-setup
 const RESIZE_OPTIONS = { debounce: { resize: 100 } }
 
-function getWallColor(room, kind, key) {
+// the colour on one face of a wall ('inside' or 'outside' of a room's own wall, 'front' or 'back' of one inside the room)
+function getWallColor(room, kind, key, face) {
   if (!room) return '#ffffff'
-  if (kind === 'boundary') return (room.wallColors ?? {})[key] ?? room.wallColor
+  if (kind === 'boundary') return faceColour(room, key, face)
   const wall = (room.interiorWalls ?? []).find((w) => w.id === key)
-  return wall?.color ?? room.wallColor
+  return wall ? interiorFaceColour(room, wall, face) : room.wallColor
 }
 
 function PipetteIcon() {
@@ -348,9 +351,10 @@ export default function HouseViewer() {
     return placePopup({ x: clientX - rect.left, y: clientY - rect.top }, size, rect)
   }
 
-  const handleWallDoubleClick = (roomId, kind, key, nativeEvent) => {
+  // (opened on the face that was double-clicked, which is the one the colour then goes on)
+  const handleWallDoubleClick = (roomId, kind, key, nativeEvent, face = kind === 'boundary' ? 'inside' : 'front') => {
     const spot = popupAt(nativeEvent, { width: wallPopupWidth, height: POPUP_HEIGHT })
-    if (spot) setColorPicker({ roomId, kind, key, ...spot })
+    if (spot) setColorPicker({ roomId, kind, key, face, ...spot })
   }
 
   // the wall popup can be dragged by its header, so it can be moved off the door/window being adjusted
@@ -492,7 +496,7 @@ export default function HouseViewer() {
   const viewsScopeKey = useDesignsStore((s) => s.activeDesignId) ?? 'plan' // (the angles saved in Views belong to the design that is open)
 
   const activeRoom = colorPicker ? rooms.find((r) => r.id === colorPicker.roomId) : null
-  const activeColor = activeRoom ? getWallColor(activeRoom, colorPicker.kind, colorPicker.key) : '#ffffff'
+  const activeColor = activeRoom ? getWallColor(activeRoom, colorPicker.kind, colorPicker.key, colorPicker.face) : '#ffffff'
   const activeInteriorWall =
     activeRoom && colorPicker?.kind === 'interior'
       ? activeRoom.interiorWalls?.find((w) => w.id === colorPicker.key)
@@ -513,8 +517,8 @@ export default function HouseViewer() {
 
   const handleColorChange = (c) => {
     if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') updateWallColor(colorPicker.roomId, colorPicker.key, c)
-    else updateInteriorWall(colorPicker.roomId, colorPicker.key, { color: c })
+    if (colorPicker.kind === 'boundary') updateWallColor(colorPicker.roomId, colorPicker.key, c, colorPicker.face)
+    else updateInteriorWall(colorPicker.roomId, colorPicker.key, paintInterior(colorPicker.face, c))
   }
 
   const handleThicknessChange = (meters) => {
@@ -539,10 +543,10 @@ export default function HouseViewer() {
     else setInteriorLoadBearing(colorPicker.roomId, colorPicker.key, on)
   }
 
-  const handleWallColorPick = (roomId, kind, key) => {
+  const handleWallColorPick = (roomId, kind, key, face) => {
     const sourceRoom = rooms.find((r) => r.id === roomId)
     if (!sourceRoom) return
-    const picked = getWallColor(sourceRoom, kind, key)
+    const picked = getWallColor(sourceRoom, kind, key, face)
     handleColorChange(picked)
     const written = noteOf(sourceRoom, picked) // (a name and code written for that colour come with it)
     if (written && colorPicker) setColourNote(colorPicker.roomId, picked, written)
@@ -805,6 +809,10 @@ export default function HouseViewer() {
                 ×
               </button>
             </div>
+          </div>
+          <div style={{ marginBottom: 8 }}>
+            <label style={popupFieldLabel(color)}>Paint which side</label>
+            <FacePicker faces={colorPicker.kind === 'boundary' ? BOUNDARY_FACES : interiorFaces(activeInteriorWall ?? {})} value={colorPicker.face} onChange={(face) => setColorPicker((p) => p && { ...p, face })} color={color} />
           </div>
           <ColourPicker compact value={activeColor} onChange={handleColorChange} note={noteOf(activeRoom, activeColor)} onNote={(note, forHex) => setColourNote(activeRoom.id, forHex, note)} color={color} />
 
