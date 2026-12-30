@@ -5,7 +5,7 @@ import WalkJoystick from './WalkJoystick'
 import WalkHud from './WalkHud'
 import useElementWidth from '../../hooks/useElementWidth'
 import useFullscreen from '../../hooks/useFullscreen'
-import { isTap } from '../../utils/walkSteering'
+import { isDoubleTap, isTap } from '../../utils/walkSteering'
 import { hintPillStyle, solidButtonStyle } from '../ui/uiStyles'
 
 // the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
@@ -36,6 +36,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
   const pointers = useRef(new Map()) // id -> { x, y } of each finger/pointer on the view (not the joystick or Run button)
   const pinchDistance = useRef(null) // gap between two fingers while pinching
   const tapCandidate = useRef(null) // the one pointer that might turn out to be a tap: { id, time, travelled }
+  const lastTap = useRef(null) // the tap before this one, { time, x, y }: two close together are a double-tap
   const [showStick] = useState(hasTouchScreen)
   const [running, setRunning] = useState(false) // touch has no Shift key, so running is a toggle
   const landscape = useIsLandscapePhone()
@@ -88,9 +89,18 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
   const handleLookEnd = (e) => {
     const candidate = tapCandidate.current
     if (e.type === 'pointerup' && candidate?.id === e.pointerId && isTap({ distance: candidate.travelled, ms: performance.now() - candidate.time })) {
-      // a tap: tell the walkthrough where on the view (in -1…1 screen coordinates), and it finds the floor spot
+      // a tap: tell the walkthrough where on the view (in -1…1 screen coordinates), and it finds the floor spot. A second tap close to the
+      // first is a double-tap instead: it does not walk, it edits the wall or the thing there, as a double-click does in the 3D view
       const rect = e.currentTarget.getBoundingClientRect()
-      lookInputRef.current.tap = { x: ((e.clientX - rect.left) / rect.width) * 2 - 1, y: -(((e.clientY - rect.top) / rect.height) * 2 - 1) }
+      const spot = { x: ((e.clientX - rect.left) / rect.width) * 2 - 1, y: -(((e.clientY - rect.top) / rect.height) * 2 - 1) }
+      const tapped = { time: performance.now(), x: e.clientX, y: e.clientY }
+      if (isDoubleTap(lastTap.current, tapped)) {
+        lookInputRef.current.doubleTap = { ...spot, clientX: e.clientX, clientY: e.clientY }
+        lastTap.current = null
+      } else {
+        lookInputRef.current.tap = spot
+        lastTap.current = tapped
+      }
     }
     tapCandidate.current = null
     pointers.current.delete(e.pointerId)
@@ -143,8 +153,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
         }}
       >
         {showStick
-          ? 'Drag to look · Tap the floor to walk there · Pinch to zoom · Joystick to walk · Door button opens a door'
-          : `Drag to look · Click the floor to walk there · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · ${fullscreen.supported ? 'F for full screen · ' : ''}${fullscreen.active ? 'Esc to leave full screen' : 'Esc to exit'}`}
+          ? 'Drag to look · Tap the floor to walk · Double-tap a wall or object to edit it · Pinch to zoom · Joystick to walk · Door button opens a door'
+          : `Drag to look · Click the floor to walk there · Double-click a wall or object to edit it · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · ${fullscreen.supported ? 'F for full screen · ' : ''}${fullscreen.active ? 'Esc to leave full screen' : 'Esc to exit'}`}
       </div>
 
       {door && (

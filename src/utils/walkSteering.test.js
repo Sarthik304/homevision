@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { floorPointFromRay, isTap, steerToward } from './walkSteering'
+import { floorPointFromRay, isDoubleTap, isTap, steerToward } from './walkSteering'
 
 describe('isTap', () => {
   it('is a quick press that barely moved', () => expect(isTap({ distance: 3, ms: 120 })).toBe(true))
@@ -64,4 +64,12 @@ describe('steerToward', () => {
   it('stands still at the target', () => {
     expect(steerToward(here, 1, { x: 0, z: 0 }, 1)).toEqual({ yaw: 1, forward: 0, distance: 0 })
   })
+})
+
+describe('isDoubleTap', () => {
+  const first = { time: 1000, x: 200, y: 300 }
+  it('is a second tap soon after the first and close to it', () => expect(isDoubleTap(first, { time: 1250, x: 210, y: 305 })).toBe(true))
+  it('is not when it comes too late', () => expect(isDoubleTap(first, { time: 1600, x: 200, y: 300 })).toBe(false))
+  it('is not when it lands somewhere else', () => expect(isDoubleTap(first, { time: 1200, x: 300, y: 300 })).toBe(false))
+  it('is not when there was no first tap', () => expect(isDoubleTap(null, { time: 1200, x: 200, y: 300 })).toBe(false))
 })

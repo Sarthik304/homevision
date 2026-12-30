@@ -9,6 +9,13 @@ export const ARRIVED_WITHIN = 0.2 // metres
 
 export const isTap = ({ distance, ms }) => distance <= MAX_TAP_DISTANCE && ms <= MAX_TAP_MS
 
+// A double-tap (or double-click) on the view: a second tap within this long, and this close to the first, which is how the 3D view
+// tells a double-click on a wall from two single ones. In the walkthrough it edits what you point at instead of walking to it.
+export const DOUBLE_TAP_MS = 350
+export const DOUBLE_TAP_DISTANCE = 30 // px between the two taps (a finger lands in a slightly different place the second time)
+export const isDoubleTap = (first, second) =>
+  Boolean(first) && second.time - first.time <= DOUBLE_TAP_MS && Math.hypot(second.x - first.x, second.y - first.y) <= DOUBLE_TAP_DISTANCE
+
 // where a ray from `origin` along `direction` meets the floor (y = 0), as { x, z }, or null if it
 // points at or above the horizon, or lands too far away to walk to
 export function floorPointFromRay(origin, direction, maxDistance = MAX_WALK_TARGET) {

@@ -234,7 +234,7 @@ export default function HouseViewer() {
   const [walkStart, setWalkStart] = useState(null) // { x, z, yaw, level, entrance } while walking through the house in first person, else null
   const [leaving, setLeaving] = useState(false) // true during the short glide back to the orbit view
   const moveInputRef = useRef({ forward: 0, strafe: 0, run: false }) // walk-pad (touch) input, read every frame by FirstPersonControls
-  const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null }) // look-drag pixels, wheel units and a pending tap since the last frame
+  const lookInputRef = useRef({ dx: 0, dy: 0, zoom: 0, tap: null, doubleTap: null }) // look-drag pixels, wheel units and a pending tap or double-tap since the last frame
   const presenceRef = useRef({ active: false, x: 0, y: 0, z: 0, yaw: 0 }) // where the walker is, for doors that swing open as they come near
   const walking = walkStart !== null
   // the dollhouse cut: the slider follows the finger at once, the walls catch up when they can; a walk always has full walls
@@ -355,7 +355,7 @@ export default function HouseViewer() {
   const startWalking = () => {
     if (rooms.length === 0) return
     moveInputRef.current = { forward: 0, strafe: 0, run: false }
-    lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null }
+    lookInputRef.current = { dx: 0, dy: 0, zoom: 0, tap: null, doubleTap: null }
     setLeaving(false)
     // you walk the floor you are on: the selected room's, else the one being edited in 2D
     const level = rooms.find((r) => r.id === selectedRoomId) ? levelOf(rooms.find((r) => r.id === selectedRoomId)) : only ? shownTop : Math.min(activeLevel, shownTop)
@@ -545,6 +545,7 @@ export default function HouseViewer() {
         <Grid
           args={[100, 100]}
           position={[0, -0.01, 0]}
+          raycast={() => null} // (a backdrop: nothing to pick, and a double-tap in the walkthrough must not stop at it)
           cellColor={gridColor.gridCell}
           sectionColor={gridColor.gridSection}
         />
@@ -706,7 +707,7 @@ export default function HouseViewer() {
             width: wallPopupWidth,
             ...scrollablePopupStyle(colorPicker.y),
             ...popupCardStyle(color),
-            zIndex: 10,
+            zIndex: walking ? 30 : 10, // (walking, the overlay that takes the taps is at 20: the panel goes over it)
           }}
         >
           <div
@@ -872,7 +873,7 @@ export default function HouseViewer() {
       )}
 
       {furniturePicker && (
-        <PopupCard x={furniturePicker.x} y={furniturePicker.y} width={furniturePopupWidth} color={color} zIndex={10}>
+        <PopupCard x={furniturePicker.x} y={furniturePicker.y} width={furniturePopupWidth} color={color} zIndex={walking ? 30 : 10}>
           <PopupHeader title="Add furniture" onClose={closeFurniturePicker} color={color} />
           <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} room={rooms.find((r) => r.id === furniturePicker.roomId) ?? null} />
         </PopupCard>

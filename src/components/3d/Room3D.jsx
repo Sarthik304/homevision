@@ -355,6 +355,14 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
       ref={groupRef}
       position={[baseX, lift + ground, baseZ]}
       rotation={[0, -((item.rotation ?? 0) * Math.PI) / 180, 0]}
+      userData={{
+        // (a double-tap in the walkthrough: selects the piece and opens its size panel, as a double-click does in the 3D view)
+        walkTap: () => {
+          onRoomSelect(room.id)
+          selectFurniture(item.id)
+          setShowDimensionPopup(true)
+        },
+      }}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -811,8 +819,16 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
     if (isSecondClick(lastClickRef)) onWallDoubleClick(roomId, wallKind, wallKey, e.nativeEvent, faceOf(e))
   }
 
+  // a double-tap in the walkthrough does what a double-click does here (selects the wall and opens its panel, on the side the ray came from);
+  // its doors, windows and pictures are part of this group, so a tap on any of them edits the wall they are in (see utils/walkTapTarget.js)
+  const walkTap = ({ ray, clientX, clientY }) => {
+    onClick(roomId)
+    onSelectWall(wallKind, wallKey)
+    onWallDoubleClick(roomId, wallKind, wallKey, { clientX, clientY }, faceOf({ ray }))
+  }
+
   return (
-    <group ref={wallGroupRef} position={position} rotation={rotation}>
+    <group ref={wallGroupRef} userData={{ walkTap }} position={position} rotation={rotation}>
       {selected && (
         // the wall picked in the plan or here: a tinted box round it, there only while editing (left out of saved pictures)
         <mesh name="editing-aid" position={[0, wallTop / 2, (depthLow + depthHigh) / 2]} raycast={() => null} renderOrder={3}>
@@ -960,6 +976,16 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   const posX = x + width / 2
   const posZ = y + height / 2
 
+  // a point in the world -> where it is on this room's floor, in the room's own (turned) metres
+  const floorSpot = (point) => {
+    const rotationRad = ((room.rotation ?? 0) * Math.PI) / 180
+    const cos = Math.cos(rotationRad)
+    const sin = Math.sin(rotationRad)
+    const dx = point.x - posX
+    const dz = point.z - posZ
+    return { localX: dx * cos + dz * sin + width / 2, localY: -dx * sin + dz * cos + height / 2 }
+  }
+
   const polygonPoints = isL
     ? getLPolygon(width, height, notchWidth, notchHeight)
     : isQuad
@@ -1040,17 +1066,17 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           onClick(room.id)
 
           if (isSecondClick(lastFloorClickRef)) {
-            // undo the room group's own position/rotation to land back in item.x/item.y's
-            // room-local, top-left-origin frame — same convention pointerToRoomLocal uses below
-            const rotationRad = ((room.rotation ?? 0) * Math.PI) / 180
-            const cos = Math.cos(rotationRad)
-            const sin = Math.sin(rotationRad)
-            const dx = e.point.x - posX
-            const dz = e.point.z - posZ
-            const localX = dx * cos + dz * sin + width / 2
-            const localY = -dx * sin + dz * cos + height / 2
+            const { localX, localY } = floorSpot(e.point)
             onFloorDoubleClick(room.id, localX, localY, e.nativeEvent)
           }
+        }}
+        userData={{
+          // (a double-tap in the walkthrough: the same as the double-click above)
+          walkTap: ({ point, clientX, clientY }) => {
+            onClick(room.id)
+            const { localX, localY } = floorSpot(point)
+            onFloorDoubleClick(room.id, localX, localY, { clientX, clientY })
+          },
         }}
       >
         {floorUsesShape ? <shapeGeometry args={[floorShape]} /> : <planeGeometry args={[width, height]} />}

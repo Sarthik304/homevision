@@ -6,6 +6,7 @@ import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walk
 import { levelElevation } from '../../constants/levels'
 import { groundHeightAt, levelAtHeight } from '../../utils/walkLevels'
 import { pickDoor } from '../../utils/doorInteraction'
+import { pickWalkTarget } from '../../utils/walkTapTarget'
 
 // Dragging "grabs the world", like the orbit view: drag right and the scene turns right with the
 // cursor, drag down and it tips down (so you look up). Flip the sign here to get game-style
@@ -205,6 +206,15 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
       p.vForward = 0
       p.vStrafe = 0
       p.target = null
+    }
+    // a double-tap: stop, and edit the wall or the thing under the finger (what a double-click does in the 3D view)
+    const doubleTap = look.doubleTap
+    look.doubleTap = null
+    if (doubleTap && !entering) {
+      p.target = null
+      raycaster.setFromCamera(new Vector2(doubleTap.x, doubleTap.y), camera)
+      const picked = pickWalkTarget(raycaster.intersectObjects(scene.children, true))
+      picked?.act({ ray: raycaster.ray.clone(), point: picked.hit.point, clientX: doubleTap.clientX, clientY: doubleTap.clientY })
     }
     // tap-to-walk: a tap on the floor sets a spot to walk to; any key, joystick push or look-drag cancels it
     const tap = look.tap
