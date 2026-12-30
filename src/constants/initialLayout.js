@@ -36,6 +36,12 @@ export const FLOOR_WET = '#b0bec5'
 export const FLOOR_KITCHEN = '#e0d5c0'
 export const FLOOR_DECK = '#c9b48a'
 
+// the wall and floor colours that most rooms share
+const WARM_WOOD = { wallColor: WALL_WARM, floorColor: FLOOR_WOOD }
+const COOL_TILE = { wallColor: WALL_COOL, floorColor: FLOOR_TILE }
+const WET = { wallColor: WALL_WET, floorColor: FLOOR_WET }
+const COOL_GREY = { wallColor: WALL_COOL, floorColor: FLOOR_GREY }
+
 const door = (id, wall, offset, widthFt) => ({ id, wall, offset, width: ft(widthFt) })
 const windowOn = (id, wall, offset, widthFt, heightFt) => ({ id, wall, offset, width: ft(widthFt), height: ft(heightFt) })
 
@@ -97,8 +103,7 @@ export const INITIAL_ROOMS = [
     to: [X.kitchen, Y.bedroom1],
     notchWidth: ft(X.kitchen - X.notch),
     notchHeight: ft(Y.toilet1 - Y.top),
-    wallColor: WALL_WARM,
-    floorColor: FLOOR_WOOD,
+    ...WARM_WOOD,
     doors: [door('door-b1-living', 'bottom', 0.1, 3), door('door-b1-toilet1', 'notchH', 0.31, 2.5)],
     windows: [windowOn('win-b1-top', 'top', 0.5, 5.75, 4), windowOn('win-b1-left', 'left', 0.29, 3.25, 4)],
     furniture: [piece('b1-bed', 'bed', 5, 3), piece('b1-wardrobe', 'wardrobe', 0.25, 10.75, { width: 7.25, depth: 1.75 })],
@@ -109,8 +114,7 @@ export const INITIAL_ROOMS = [
     name: 'Toilet 1',
     from: [X.notch, Y.top],
     to: [X.kitchen, Y.toilet1],
-    wallColor: WALL_COOL,
-    floorColor: FLOOR_TILE,
+    ...COOL_TILE,
     walls: { top: true, bottom: false, left: false, right: true },
     windows: [windowOn('win-t1-top', 'top', 0.5, 2, 2)],
   }),
@@ -119,8 +123,7 @@ export const INITIAL_ROOMS = [
     name: 'Wash',
     from: [X.kitchen, Y.top],
     to: [X.store, Y.wash],
-    wallColor: WALL_WET,
-    floorColor: FLOOR_WET,
+    ...WET,
     doors: [door('door-wash-kitchen', 'bottom', along(X.kitchen, X.store - X.kitchen, WASH_DOOR_AT), 3)],
     windows: [windowOn('win-wash-kitchen', 'bottom', 0.33, 3.75, 3)],
   }),
@@ -129,8 +132,7 @@ export const INITIAL_ROOMS = [
     name: 'Store',
     from: [X.store, Y.top],
     to: [X.bedroom2, Y.wash],
-    wallColor: WALL_WET,
-    floorColor: FLOOR_WET,
+    ...WET,
     doors: [door('door-store-kitchen', 'bottom', along(X.store, X.bedroom2 - X.store, STORE_DOOR_AT), 3)],
   }),
   // open to the dining area below, so no bottom wall; the wash and store doors are the same
@@ -153,8 +155,7 @@ export const INITIAL_ROOMS = [
     name: 'Bedroom 2',
     from: [X.bedroom2, Y.top],
     to: [X.right, Y.bedroom1],
-    wallColor: WALL_COOL,
-    floorColor: FLOOR_GREY,
+    ...COOL_GREY,
     doors: [
       door('door-b2-passage', 'bottom', along(X.bedroom2, X.right - X.bedroom2, 33.3), 3),
       door('door-b2-toilet2', 'bottom', along(X.bedroom2, X.right - X.bedroom2, BEDROOM2_TOILET_DOOR_AT), 2.5),
@@ -169,8 +170,7 @@ export const INITIAL_ROOMS = [
     name: 'Living Room',
     from: [X.deck, Y.bedroom1],
     to: [X.dining, Y.bottom],
-    wallColor: WALL_WARM,
-    floorColor: FLOOR_WOOD,
+    ...WARM_WOOD,
     walls: { top: false, bottom: true, left: true, right: false },
     doors: [
       door('door-living-deck', 'left', along(Y.bedroom1, Y.bottom - Y.bedroom1, 19.3), 6),
@@ -186,8 +186,7 @@ export const INITIAL_ROOMS = [
     name: 'Dining',
     from: [X.dining, Y.bedroom1],
     to: [X.bedroom2, Y.toilet3],
-    wallColor: WALL_WARM,
-    floorColor: FLOOR_WOOD,
+    ...WARM_WOOD,
     walls: NO_WALLS,
     furniture: [
       piece('dining-table', 'table', 2.1, 2.6, { label: 'Dining table', width: 5, depth: 2.75 }),
@@ -202,8 +201,7 @@ export const INITIAL_ROOMS = [
     name: 'Passage',
     from: [X.bedroom2, Y.bedroom1],
     to: [X.passage, Y.bedroom3],
-    wallColor: WALL_WARM,
-    floorColor: FLOOR_WOOD,
+    ...WARM_WOOD,
     walls: NO_WALLS,
   }),
   room({
@@ -211,8 +209,7 @@ export const INITIAL_ROOMS = [
     name: 'Toilet 2',
     from: [X.passage, Y.bedroom1],
     to: [X.right, Y.bedroom3],
-    wallColor: WALL_COOL,
-    floorColor: FLOOR_TILE,
+    ...COOL_TILE,
     doors: [door('door-b2-toilet2', 'top', along(X.passage, X.right - X.passage, BEDROOM2_TOILET_DOOR_AT), 2.5)],
   }),
   room({
@@ -220,8 +217,7 @@ export const INITIAL_ROOMS = [
     name: 'Bedroom 3',
     from: [X.bedroom2, Y.bedroom3],
     to: [X.right, Y.bottom],
-    wallColor: WALL_COOL,
-    floorColor: FLOOR_GREY,
+    ...COOL_GREY,
     doors: [door('door-b3-dining', 'left', along(Y.bedroom3, Y.bottom - Y.bedroom3, 18.3), 3)],
     windows: [windowOn('win-b3-right', 'right', 0.48, 5, 4)],
     furniture: [piece('b3-bed', 'bed', 4.75, 1), piece('b3-wardrobe', 'wardrobe', 0.25, 7.5, { width: 3.75, depth: 1.75 })],
@@ -231,8 +227,7 @@ export const INITIAL_ROOMS = [
     name: 'Co. Toilet 3',
     from: [X.duct, Y.toilet3],
     to: [X.bedroom2, Y.bottom],
-    wallColor: WALL_COOL,
-    floorColor: FLOOR_TILE,
+    ...COOL_TILE,
     doors: [door('door-toilet3-dining', 'top', along(X.duct, X.bedroom2 - X.duct, 29.6), 3)],
   }),
   room({
@@ -240,8 +235,7 @@ export const INITIAL_ROOMS = [
     name: 'Duct',
     from: [X.dining, Y.toilet3],
     to: [X.duct, Y.bottom],
-    wallColor: WALL_WET,
-    floorColor: FLOOR_WET,
+    ...WET,
   }),
   // open to the outside, so no walls; the living room reaches it through a wide sliding door
   room({

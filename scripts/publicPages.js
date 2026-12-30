@@ -39,9 +39,9 @@ export function softwareApplicationJsonLd() {
 const escapeHtml = (text) =>
   String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
-// a JSON block that cannot end its own <script> tag early
 const indent = (text, spaces) => text.split('\n').map((line) => (line ? ' '.repeat(spaces) + line : line)).join('\n')
 
+// a JSON block that cannot end its own <script> tag early
 const jsonForScript = (value) => JSON.stringify(value, null, 2).replace(/</g, '\\u003c')
 
 // "20 × 30 ft" and "600 sq ft (about 56 m²)": a plot of whole feet, as the app's cards show it
@@ -115,8 +115,7 @@ export function faqItems({ answers, disclaimer, disclaimerShort, photoImportPaus
   return items
 }
 
-function faqHtml(item) {
-  const [question, paragraphs] = item
+function faqHtml([question, paragraphs]) {
   return `<details>
   <summary>${escapeHtml(question)}</summary>
   <div class="answer">${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>

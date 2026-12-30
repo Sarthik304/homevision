@@ -109,40 +109,26 @@ async function signedInUserId(req) {
   }
 }
 
+const fail = (res, status, error) => res.status(status).json({ error })
+
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' })
-    return
-  }
+  if (req.method !== 'POST') return fail(res, 405, 'Method not allowed')
 
   const userId = await signedInUserId(req)
-  if (!userId) {
-    res.status(401).json({ error: 'Sign in to import a floor plan from a photo.' })
-    return
-  }
+  if (!userId) return fail(res, 401, 'Sign in to import a floor plan from a photo.')
 
   const turn = limiter.check(userId)
   if (!turn.allowed) {
     res.setHeader('Retry-After', String(turn.retryAfterSeconds))
-    res.status(429).json({ error: `You've imported a lot of photos — try again in ${Math.ceil(turn.retryAfterSeconds / 60)} minutes.` })
-    return
+    return fail(res, 429, `You've imported a lot of photos — try again in ${Math.ceil(turn.retryAfterSeconds / 60)} minutes.`)
   }
 
   const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    res.status(500).json({ error: 'Server is not configured with a GEMINI_API_KEY.' })
-    return
-  }
+  if (!apiKey) return fail(res, 500, 'Server is not configured with a GEMINI_API_KEY.')
 
   const parsed = parseDataUrl(req.body?.image)
-  if (!parsed) {
-    res.status(400).json({ error: 'Upload a valid image.' })
-    return
-  }
-  if (parsed.base64Data.length > MAX_BASE64_LENGTH) {
-    res.status(413).json({ error: 'That image is too large — try a smaller photo.' })
-    return
-  }
+  if (!parsed) return fail(res, 400, 'Upload a valid image.')
+  if (parsed.base64Data.length > MAX_BASE64_LENGTH) return fail(res, 413, 'That image is too large — try a smaller photo.')
 
   try {
     const client = new GoogleGenAI({ apiKey })
@@ -167,13 +153,12 @@ export default async function handler(req, res) {
     const layout = extractLayoutJson(interaction.output_text)
     if (!Array.isArray(layout?.rooms) || layout.rooms.length === 0) {
       console.error('analyze-layout: no usable rooms', interaction.output_text?.slice(0, 2000))
-      res.status(502).json({ error: "Couldn't read a layout from that photo. Try a clearer, simpler floor plan image." })
-      return
+      return fail(res, 502, "Couldn't read a layout from that photo. Try a clearer, simpler floor plan image.")
     }
 
     res.status(200).json(layout)
   } catch (err) {
     console.error('analyze-layout error', err)
-    res.status(502).json({ error: 'Failed to analyze the image. Please try again.' })
+    fail(res, 502, 'Failed to analyze the image. Please try again.')
   }
 }
