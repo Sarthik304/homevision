@@ -73,6 +73,8 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Import from a photo (on hold)** — the top bar's "Import from photo" button only says "coming soon" for now. The code that will read a photo or scan of a floor plan with Google's Gemini and draft a room layout from it is kept in the project but not switched on, see [Photo import](#photo-import-on-hold) below
 - **Several floors** — "Floors" in the sidebar: add a floor above (it starts as the outline of the floor below, with no furniture, doors or windows), switch between floors, remove one. The 2D plan edits one floor at a time with the floor below shown as a faint dashed guide; the 3D view stacks all the floors with a slab between them and a "Show" switch to hide the upper floors and look inside the lower ones. Walls, doorways and tidy-up work within each floor, and the walkthrough walks the floor you are on
 - **Stairs** — add stairs to a room ("Stairs" in the sidebar) and pick a shape: straight, L-shaped (turning left or right at a landing), U-shaped (coming back alongside) or a spiral round a post; set which way it climbs and how wide it is, and drag it around the 2D plan — inside its room, into the next one, or outside the house, where it settles flush against a wall (it stays with its room, so it moves with it). It works in rotated rooms too. It climbs to the floor above, which gets an opening of the same shape (shown as a dashed guide on that floor's plan, and as a real opening in 3D). In the walkthrough you walk up and down between floors; the stairs are railed along their sides, so you can only get on and off at the ends
+- **Stairs outside the house and stair looks** — in a room's **Stairs** part, **+ Add stairs outside** (with a choice of Top, Right, Bottom or Left of the plan) stands a stair against that outer wall, centred, climbing toward the house; if a neighbouring room is in the way it slides along to the nearest free spot, and says so in words when the whole side is taken. It starts as concrete; add a door on that wall upstairs, or an open area (terrace), for it to arrive at. Every stair also has **Material** (wood, concrete, stone, steel), **Railing** (thin bars, glass panels, solid wall, none) and **Steps** (solid, or open and see-through, with a thin beam under each side and the landing on posts), shown in 3D and kept with the plan, copies, flips and links. The walkthrough climbs an outside stair like any other.
+- **Worn surfaces** — the **Wall finish** gallery adds **Lap siding**, **Weathered plaster**, **Roughcast (stucco)** and **Bare concrete**, and **Floor finish** adds **Concrete**, **Flagstone paving**, **Gravel** and **Lawn** (an **Outdoor** group in **Floor materials** puts a pattern and a usual colour on a room or open area, so an open area can be a patio or a garden). They are drawn pixel by pixel from a seed on 512 to 1024 pixel pictures that cover 2 to 4.8 m before they repeat, with no visible grid: boards, panels and slabs each have their own tone, and damp, dirt, drips, cracks, flaked paint, moss, clover and thin patches are placed unevenly. Every picture averages the neutral level, so the colour you pick is the colour you get. They show in 3D only; nothing is priced, and the shopping list names the floor ("Lawn", "Flagstone paving") with its area.
 - **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account and sharing still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
@@ -215,6 +217,8 @@ src/
 │   │   ├── WalkHud.jsx          # Walkthrough room name, Map and Full screen buttons, the M and F keys, jump-to-room
 │   │   ├── WalkMinimap.jsx      # The walkthrough's map of the floor: you, your heading, tap a room to go there
 │   │   ├── DoorLeaf.jsx         # A door in 3D: open in the orbit view, shut until you come near in the walkthrough
+│   │   ├── Stairs3D.jsx         # A stair in 3D: steps, railing and materials from its look
+│   │   ├── stairMaterials.js    # The shared, counted materials stairs are drawn in
 │   │   ├── walkerPresence.js    # Where the walker is, shared with the scene so doors know when to open
 │   │   ├── WalkJoystick.jsx     # Touch joystick for walking: push further to go faster
 │   │   └── WalkOverlay.jsx      # Walkthrough on-screen layer: drag-to-look, controls hint, Exit, Run button
@@ -259,7 +263,7 @@ src/
 │   │   ├── FacePicker.jsx       # "Inside | Outside | Both": the side of a wall a colour goes on
 │   │   ├── CopyFlipCard.jsx     # The Copy and flip card in the side panel: flip or copy the picked rooms, a floor or the whole plan
 │   │   ├── WallPhotos.jsx       # The "Add photo" part of the wall popup: frame, wallpaper or pattern
-│   │   ├── MaterialLibrary.jsx  # The Floor materials gallery: 18 finishes with a canvas preview each
+│   │   ├── MaterialLibrary.jsx  # The Floor materials gallery: 22 finishes with a canvas preview each
 │   │   ├── WallFinishLibrary.jsx # The Wall finish gallery: brick, stone, wood, tiles, plaster, inside or outside, on this room, floor or house
 │   │   ├── SuggestionsCard.jsx  # The gentle Suggestions list under a room's furniture
 │   │   ├── InstallApp.jsx       # The Install HomeVision button, and the Add-to-Home-Screen steps for an iPhone
@@ -267,7 +271,9 @@ src/
 │   │   ├── Tooltip.jsx          # A small tooltip with the shortcut key, for mouse hover and keyboard focus only
 │   │   ├── Tour.jsx             # The first-run tour's cards (steps in utils/tourSteps.js, placement in utils/tourPlacement.js)
 │   │   ├── RoomJoinSplit.jsx    # Join a neighbour / Split in two panels in the room editor, and the join panel for two selected rooms
-│   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length
+│   │   ├── StairsSection.jsx    # The sidebar's Stairs controls: shape, direction, width, length, material, railing, steps
+│   │   ├── StairsOutsideControl.jsx # "+ Add stairs outside": the side to pick and the answer in words
+│   │   ├── StairStyleFields.jsx # A stair's Material, Railing and Steps choices
 │   │   ├── Modal.jsx            # Shared centered-dialog wrapper (used by the auth/designs panels)
 │   │   ├── AreaSummary.jsx      # The Area card: carpet and built-up per floor and for the whole home, and how they are worked out
 │   │   ├── StartOverModal.jsx   # Start over: a blank plan or the sample home
@@ -378,7 +384,15 @@ src/
 │   ├── planSheet.js             # The printable plan sheet: room areas and sizes, dimension lines, label layout, the page itself
 │   ├── footnote.js              # A line of small print along the foot of a saved picture (wraps to the picture's width)
 │   ├── tidyRooms.js             # "Tidy up": nudges rooms that are a few cm off into line with their neighbours
-│   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour
+│   ├── floorTextures.js         # Wood / tile / carpet floor patterns, drawn once on a canvas and tinted by the floor colour (the newer floors come from floorSurfaces.js, 1 to 3 m per repeat)
+│   ├── surfaceNoise.js          # Wrapping noise and marks for drawing worn surfaces pixel by pixel from a seed, and the neutral level they average
+│   ├── wallSurfaces.js          # Lap siding, weathered plaster, roughcast and bare concrete, drawn from a seed
+│   ├── floorSurfaces.js         # Poured concrete, flagstone, gravel and lawn, drawn from a seed
+│   ├── surfaceTestHelpers.js    # Measuring a drawn surface in tests: averages, seams, spread
+│   ├── stairsOutside.js         # Where a stair outside a room's wall goes, and why it cannot
+│   ├── stairStyle.js            # A stair's finish, railing and steps: the words, the checking and the numbers
+│   ├── stairMeshes.js           # The 3D shapes of a stair's steps (solid or open) and railing
+│   ├── stairTextures.js         # The pictures drawn on wood, concrete, stone and steel steps
 │   ├── mergeGeometries.js       # Joins a wall's many boxes into one geometry, so 3D needs far fewer draw calls
 │   ├── contactShadow.js         # The soft floor shadow strip drawn beside each room-facing wall in 3D
 │   ├── lighting.js              # The colour of the light in 3D: neutral, warm or cold, each with a day and a night (dark mode) version
