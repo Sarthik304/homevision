@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { joinMessage, joinRooms, loadBearingLostInJoin, splitRoom } from './roomSplitMerge'
 import { namedRoom as room } from './qToZTestHelpers'
 
-
 describe('splitting a room that has columns and marked walls', () => {
   const big = room(1, 'Hall', 0, 0, 8, 4, {
     loadBearing: { top: true, bottom: true, left: true },

@@ -14,12 +14,10 @@ export const INTERIOR_WALL_THICKNESS = PARTITION_THICKNESS
 export { MIN_WALL_THICKNESS, MAX_WALL_THICKNESS }
 const EPS = 0.001
 
-// {length, position, rotation, trimStart, trimEnd} for a rectangular room's 4 boundary walls.
-// `thickness` is either one number shared by all 4 walls, or a {top,bottom,left,right} map — the
-// latter is how Room3D halves a wall's thickness on just the side(s) it shares flush with a
-// neighboring room, so the pair reads as one shared wall instead of two full walls stacked
-// back to back. Each wall's own thickness only sets its own inset; left/right are trimmed by
-// top/bottom's thickness (whichever they actually abut), not their own.
+// {length, position, rotation, trimStart, trimEnd} for a rectangular room's 4 boundary walls. `thickness` is either one number shared by
+// all 4 walls, or a {top,bottom,left,right} map — the latter is how Room3D halves a wall's thickness on just the side(s) it shares flush
+// with a neighboring room, so the pair reads as one shared wall instead of two full walls stacked back to back. Each wall's own thickness
+// only sets its own inset; left/right are trimmed by top/bottom's thickness (whichever they actually abut), not their own.
 export function getRectWallDefs(width, height, thickness = WALL_THICKNESS) {
   const t = typeof thickness === 'number' ? { top: thickness, bottom: thickness, left: thickness, right: thickness } : thickness
   return [
@@ -242,16 +240,13 @@ export function halfAt(def, s) {
   return stretch ? stretch.half : def.pictureDepth
 }
 
-// A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them
-// (one source, so what you see is what blocks you). Every wall carries `layers`: the boxes it is made
-// of, as stretches along the wall and depths across it, around its centre line.
-//   - Plain and L-shaped rooms that aren't rotated are planned together with their neighbours (see
-//     wallPlan.js): shared walls are built once between the rooms, partly shared walls are right
-//     along their whole length, and corners close cleanly.
-//   - Rotated and four-sided rooms keep one slab per wall, set just inside the room's edge, as before; a
-//     four-sided room's slabs are cut to meet in mitres (`i0`/`i1` on the layer: where its room-facing face runs).
-//     Where such a wall lies flush against a neighbour's it is shared, not doubled (see sharedWalls.js): the
-//     wall then has fewer layers, or none, along that stretch.
+// A room's boundary walls, as Room3D builds them and the first-person walkthrough collides with them (one source, so what you see is what
+// blocks you). Every wall carries `layers`: the boxes it is made of, as stretches along the wall and depths across it, around its centre line.
+//   - Plain and L-shaped rooms that aren't rotated are planned together with their neighbours (see wallPlan.js): shared walls are built
+//     once between the rooms, partly shared walls are right along their whole length, and corners close cleanly.
+//   - Rotated and four-sided rooms keep one slab per wall, set just inside the room's edge; a four-sided room's slabs are cut to meet in
+//     mitres (`i0`/`i1` on the layer: where its room-facing face runs). Where such a wall lies flush against a neighbour's it is shared, not
+//     doubled (see sharedWalls.js): the wall then has fewer layers, or none, along that stretch.
 // `thicknessByKey` is each wall's full thickness (what the walkthrough treats as solid).
 export function getRoomWallLayout(room, rooms) {
   const boundaryThickness = outerThickness(room)

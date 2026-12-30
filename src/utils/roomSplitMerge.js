@@ -1,14 +1,12 @@
-// Joining two rooms into one, and splitting one room into two. Plain geometry on the rooms the store keeps (metres), with
-// no React and no store, so every case can be tested; useHouseStore's joinRooms / splitRoom call this and make the change in
-// one step. Both give back { ok: true, rooms, … } with the whole new list of rooms, or { ok: false, reason } with a sentence
-// in plain words and the rooms untouched: nothing is ever half done.
-//
-// What can be joined: two rooms on the same floor, neither locked, each a rectangle or an L-shape and standing square on the
-// plan (not turned), that share part of a wall, when together they make a rectangle, or an L whose missing corner is at the
-// top right (the only L the plan can hold: see constants/lshape.js). What can be split: a rectangle standing square on the
-// plan, by a wall across it or down it that does not cut through a door, a window, a picture or an inner wall.
-// Wall offsets: a rectangle's top and bottom walls run left to right and its left and right walls top to bottom; an L's six
-// walls run clockwise from its top left corner, so its bottom wall runs right to left and its left wall bottom to top.
+// Joining two rooms into one, and splitting one room into two. Plain geometry on the rooms the store keeps (metres), with no React and no
+// store, so every case can be tested; useHouseStore's joinRooms / splitRoom call this and make the change in one step. Both give back
+// { ok: true, rooms, … } with the whole new list of rooms, or { ok: false, reason } with a plain sentence and the rooms untouched (nothing
+// is ever half done). Can be joined: two rooms on the same floor, neither locked, each a rectangle or an L standing square on the plan
+// (not turned), that share part of a wall, when together they make a rectangle, or an L whose missing corner is at the top right (the only L
+// the plan can hold: see constants/lshape.js). Can be split: a rectangle standing square on the plan, by a wall across it or down it that
+// does not cut through a door, a window, a picture or an inner wall.
+// Wall offsets: a rectangle's top and bottom walls run left to right and its left and right walls top to bottom; an L's six walls run
+// clockwise from its top left corner, so its bottom wall runs right to left and its left wall bottom to top.
 import { L_WALL_KEYS, MIN_NOTCH, RECT_WALL_KEYS } from '../constants/lshape'
 import { MIN_ROOM_SIZE } from '../constants/floorPlan'
 import { levelOf } from '../constants/levels'

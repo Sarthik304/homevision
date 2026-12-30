@@ -39,6 +39,8 @@ import { STOREY_HEIGHT } from '../constants/levels'
 
 const room = (extra = {}) => ({ id: 1, x: 2, y: 1, width: 6, height: 8, ...extra })
 const stair = (extra = {}) => ({ id: 's', x: 1, y: 1, width: 1, length: 4, direction: 'n', ...extra })
+const box = (part) => [part.x0, part.y0, part.x1, part.y1].map((v) => Math.round(v * 1000) / 1000)
+const headings = (parts) => parts.map((p) => p.heading)
 
 // how far along a straight stair (or the first flight of a turned one) a point is, and how high above the floor its surface is there
 const stairProgress = (rm, st, px, py) => partProgress(stairFlights(rm, st)[0], px, py)
@@ -210,7 +212,6 @@ describe('unionOutlines', () => {
 describe('L-shaped stairs', () => {
   // 1 m wide flights of 2.4 m with a 1 m landing: a 3.4 m square, going north and turning left
   const turned = (extra = {}) => stair({ width: 1, length: 2.4, direction: 'n', turn: 'left', x: 0, y: 0, ...extra })
-  const box = (part) => [part.x0, part.y0, part.x1, part.y1].map((v) => Math.round(v * 1000) / 1000)
 
   it('has a square footprint of a flight plus a landing, whichever way it points', () => {
     ;['n', 'e', 's', 'w'].forEach((direction) => expect(stairSize(turned({ direction }))).toEqual({ w: 3.4, h: 3.4 }))
@@ -218,32 +219,23 @@ describe('L-shaped stairs', () => {
   })
 
   it('is a flight, a landing and a second flight, going north and turning left', () => {
-    const [first, landing, second] = stairParts(turned())
-    expect(box(first)).toEqual([2.4, 1, 3.4, 3.4])
-    expect(first.heading).toBe('n')
-    expect(box(landing)).toEqual([2.4, 0, 3.4, 1])
-    expect(landing.heading).toBe(null)
-    expect(box(second)).toEqual([0, 0, 2.4, 1])
-    expect(second.heading).toBe('w')
+    const parts = stairParts(turned())
+    expect(parts.map(box)).toEqual([[2.4, 1, 3.4, 3.4], [2.4, 0, 3.4, 1], [0, 0, 2.4, 1]])
+    expect(headings(parts)).toEqual(['n', null, 'w'])
   })
 
   it('turns right as the mirror image', () => {
-    const [first, landing, second] = stairParts(turned({ turn: 'right' }))
-    expect(box(first)).toEqual([0, 1, 1, 3.4])
-    expect(box(landing)).toEqual([0, 0, 1, 1])
-    expect(box(second)).toEqual([1, 0, 3.4, 1])
-    expect(second.heading).toBe('e')
+    const parts = stairParts(turned({ turn: 'right' }))
+    expect(parts.map(box)).toEqual([[0, 1, 1, 3.4], [0, 0, 1, 1], [1, 0, 3.4, 1]])
+    expect(parts[2].heading).toBe('e')
   })
 
   it('swings round with its direction: going east and turning left ends heading north', () => {
-    const [first, landing, second] = stairParts(turned({ direction: 'e' }))
-    expect(box(first)).toEqual([0, 2.4, 2.4, 3.4])
-    expect(first.heading).toBe('e')
-    expect(box(landing)).toEqual([2.4, 2.4, 3.4, 3.4])
-    expect(box(second)).toEqual([2.4, 0, 3.4, 2.4])
-    expect(second.heading).toBe('n')
-    expect(stairParts(turned({ direction: 's' })).map((p) => p.heading)).toEqual(['s', null, 'e'])
-    expect(stairParts(turned({ direction: 'w' })).map((p) => p.heading)).toEqual(['w', null, 's'])
+    const parts = stairParts(turned({ direction: 'e' }))
+    expect(parts.map(box)).toEqual([[0, 2.4, 2.4, 3.4], [2.4, 2.4, 3.4, 3.4], [2.4, 0, 3.4, 2.4]])
+    expect(headings(parts)).toEqual(['e', null, 'n'])
+    expect(headings(stairParts(turned({ direction: 's' })))).toEqual(['s', null, 'e'])
+    expect(headings(stairParts(turned({ direction: 'w' })))).toEqual(['w', null, 's'])
   })
 
   it('never overlaps itself, fills its L exactly and climbs the whole storey in the flights', () => {
@@ -350,7 +342,6 @@ describe('L-shaped stairs', () => {
 describe('U-shaped stairs', () => {
   // 1 m flights of 2.4 m, going north and coming back on the left: a footprint 2 m across and 3.4 m along
   const u = (extra = {}) => stair({ width: 1, length: 2.4, direction: 'n', turn: 'u-left', x: 0, y: 0, ...extra })
-  const box = (part) => [part.x0, part.y0, part.x1, part.y1].map((v) => Math.round(v * 1000) / 1000)
 
   it('is two flights wide and a flight plus a landing long, whichever way it points', () => {
     expect(stairSize(u())).toEqual({ w: 2, h: 3.4 })
@@ -360,21 +351,15 @@ describe('U-shaped stairs', () => {
   })
 
   it('goes up one flight, across the landing and back down alongside, going north and coming back on the left', () => {
-    const [first, landing, second] = stairParts(u())
-    expect(box(first)).toEqual([1, 1, 2, 3.4])
-    expect(first.heading).toBe('n')
-    expect(box(landing)).toEqual([0, 0, 2, 1])
-    expect(landing.heading).toBe(null)
-    expect(box(second)).toEqual([0, 1, 1, 3.4])
-    expect(second.heading).toBe('s')
+    const parts = stairParts(u())
+    expect(parts.map(box)).toEqual([[1, 1, 2, 3.4], [0, 0, 2, 1], [0, 1, 1, 3.4]])
+    expect(headings(parts)).toEqual(['n', null, 's'])
   })
 
   it('comes back on the right as the mirror image', () => {
-    const [first, landing, second] = stairParts(u({ turn: 'u-right' }))
-    expect(box(first)).toEqual([0, 1, 1, 3.4])
-    expect(box(landing)).toEqual([0, 0, 2, 1])
-    expect(box(second)).toEqual([1, 1, 2, 3.4])
-    expect(second.heading).toBe('s')
+    const parts = stairParts(u({ turn: 'u-right' }))
+    expect(parts.map(box)).toEqual([[0, 1, 1, 3.4], [0, 0, 2, 1], [1, 1, 2, 3.4]])
+    expect(parts[2].heading).toBe('s')
   })
 
   it('swings round with its direction, filling the footprint exactly in all eight arrangements', () => {

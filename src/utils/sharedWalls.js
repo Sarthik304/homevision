@@ -82,11 +82,10 @@ export function facedBy({ a, b, inward }, length, edge) {
   return s1 - s0 >= SHARED_MIN ? [s0, s1] : null
 }
 
-// Which stretches of a wall are shared with a neighbouring room. `line` is the wall's outer face where it
-// follows the room's outline, in house coordinates, running from `a` (s = 0) to `b`, with `inward` the unit
-// vector pointing into this room. Returns [{ s0, s1, planned, thickness }], in order along the wall and never
-// overlapping, where `planned` says the neighbour is a plain room (see the top of this file) and `thickness`
-// is how thick the neighbour's walls are.
+// Which stretches of a wall are shared with a neighbouring room. `line` is the wall's outer face where it follows the room's outline, in
+// house coordinates, running from `a` (s = 0) to `b`, with `inward` the unit vector pointing into this room. Returns [{ s0, s1, planned,
+// thickness }], in order along the wall and never overlapping, where `planned` says the neighbour is a plain room (see the top of this
+// file) and `thickness` is how thick the neighbour's walls are.
 export function sharedStretches(room, rooms, line) {
   const length = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y)
   if (length < EPS) return []

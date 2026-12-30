@@ -1,14 +1,12 @@
 // How thick the walls are, framework-free for testing.
 //
-// A wall is as thick as the room that builds it says: `room.wallThickness` for the walls that face outdoors, and
-// `room.innerWallThickness` for the stretches of its walls that a neighbouring room shares (a wall between two rooms).
-// A room with no `innerWallThickness` builds its shared walls as thick as its outside ones, which is how every plan was
-// drawn before this setting existed, so a plan that never set either looks and measures exactly as it did. The walls
-// drawn inside a room (partitions) each carry their own `thickness`.
-//
-// "Outer walls" and "Inner walls" in the sidebar set these for every room at once (see withPlanThickness), so the setting
-// travels with the rooms: saved designs, links, files, undo and the unsaved-changes check all see it with no extra field.
-// Turned and four-sided rooms are built as one slab per wall, so they use their outside thickness all round.
+// A wall is as thick as the room that builds it says: `room.wallThickness` for the walls that face outdoors, and `room.innerWallThickness`
+// for the stretches of its walls that a neighbouring room shares. A room with no `innerWallThickness` builds its shared walls as thick as
+// its outside ones, which is how every plan was drawn before this setting existed, so a plan that never set either looks and measures
+// exactly as it did. The walls drawn inside a room (partitions) each carry their own `thickness`.
+// "Outer walls" and "Inner walls" in the sidebar set these for every room at once (see withPlanThickness), so the setting travels with the
+// rooms: saved designs, links, files, undo and the unsaved-changes check all see it with no extra field. Turned and four-sided rooms are
+// built as one slab per wall, so they use their outside thickness all round.
 
 export const OUTER_WALL_THICKNESS = 0.23 // metres: a 9 in (230 mm) brick wall, the usual outside wall
 export const PARTITION_THICKNESS = 0.115 // metres: a 4.5 in (115 mm) brick wall, the usual partition

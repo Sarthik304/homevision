@@ -1,22 +1,18 @@
-// Stairs: a flight in a room that climbs to the floor above. A stair is { id, x, y, width, length, direction,
-// turn? } — `x`/`y` are where its footprint's top-left corner is, in metres from the room's own top-left,
-// `width` is across the flight, `length` along it, and `direction` ('n' | 'e' | 's' | 'w') is the way it
-// RISES (toward the top / right / bottom / left of the plan). A straight stair's footprint is width x length
-// for n/s and length x width for e/w.
+// Stairs: a flight in a room that climbs to the floor above: { id, x, y, width, length, direction, turn? }. `x`/`y` are the footprint's
+// top-left corner in metres from the room's own top-left, `width` is across the flight, `length` along it, and `direction`
+// ('n' | 'e' | 's' | 'w') is the way it RISES. A straight stair's footprint is width x length for n/s and length x width for e/w.
 // With `turn` the stair has two flights and a landing, half the storey's risers in each:
-//   'left' | 'right' — L-shaped: a first flight of `length` going `direction`, a square landing (width x width) at
-//     its head, then a second flight of `length` going off to the side it turns to. Its footprint is a
-//     (length + width) square, L-shaped inside it.
-//   'u-left' | 'u-right' — U-shaped: the second flight comes back alongside the first, on that side, the landing
-//     joining the two (2 x width wide). Its footprint is 2 x width across and length + width along.
-//   'spiral-right' | 'spiral-left' — spiral: one turn round a central column, climbing clockwise or anticlockwise
-//     on the plan, `width` across each step (`length` is not used). Its footprint is a square just holding the
-//     circle. `direction` is the way you are heading as you step on, at the foot.
-// Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it
-// starts and ends at — so the drawing, the openings and the walkthrough all work from the same shape.
-// A stair belongs to a room — its position is measured from the room's corner and it moves with the room — but it is not
-// held inside it: it can stand against the house outside, or in the next room along. Its sizes have limits of their own.
-// Framework-free, for testing.
+//   'left' | 'right' — L-shaped: a first flight of `length` going `direction`, a square landing (width x width) at its head, then a
+//     second flight of `length` off to the side it turns to. The footprint is a (length + width) square, L-shaped inside it.
+//   'u-left' | 'u-right' — U-shaped: the second flight comes back alongside the first, on that side, the landing joining the two
+//     (2 x width wide). The footprint is 2 x width across and length + width along.
+//   'spiral-right' | 'spiral-left' — spiral: one turn round a central column, clockwise or anticlockwise on the plan, `width` across
+//     each step (`length` is not used). The footprint is a square just holding the circle. `direction` is the way you are heading
+//     as you step on, at the foot.
+// Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it starts and ends at — so the
+// drawing, the openings and the walkthrough all work from the same shape.
+// A stair belongs to a room — measured from the room's corner, moving with it — but is not held inside it: it can stand against the
+// house outside, or in the next room along. Its sizes have limits of their own. Framework-free, for testing.
 import { STOREY_HEIGHT, levelOf, sameLevel } from '../constants/levels'
 import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
 

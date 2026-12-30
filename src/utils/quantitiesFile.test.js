@@ -5,7 +5,6 @@ import { planQuantities } from './quantities'
 import { CSV_COLUMNS, csvCell, downloadQuantitiesCsv, quantitiesCsv, quantitiesFileName } from './quantitiesFile'
 import { room } from './qToZTestHelpers'
 
-
 // a small reader for what a spreadsheet would make of the text: rows of cells, with quotes undone
 function parse(text) {
   const rows = []

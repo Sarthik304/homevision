@@ -1,16 +1,12 @@
-// Draws the walls of a whole house as one clean piece of masonry. Each wall is a strip centred on the
-// line between a room and what's beyond it (or the outdoors) — as an architect draws it — and the
-// strips of all the rooms are cut into boxes that touch but never overlap, so two rooms side by side
-// share one wall (half built by each, in each room's own colour), a wall that is only partly shared
-// is thick where it is shared and thick where it isn't, and corners and T-junctions close up with no
-// notch, no stub and no two surfaces fighting over the same pixels.
-//
-// How: every room edge becomes a strip, widened by half a wall on each side and capped half a wall
-// past each end. The strips' edges slice the floor plan into small cells; each cell inside a strip is
-// handed to exactly one wall (preferring the room it sits inside, then horizontal over vertical walls,
-// so corners are won by the same wall every time). A wall's cells are then glued back into as few
-// boxes as possible. Works for plain and L-shaped rooms that aren't rotated; other rooms keep the
-// simple one-slab-per-wall layout (see getRoomWallLayout).
+// Draws the walls of a whole house as one clean piece of masonry. Each wall is a strip centred on the line between a room and what's
+// beyond it (or the outdoors) — as an architect draws it — and the strips of all the rooms are cut into boxes that touch but never overlap,
+// so two rooms side by side share one wall (half built by each, in each room's own colour), a wall that is only partly shared is thick
+// where it is shared and thick where it isn't, and corners and T-junctions close up with no notch, no stub and no two surfaces fighting
+// over the same pixels.
+// How: every room edge becomes a strip, widened by half a wall on each side and capped half a wall past each end. The strips' edges slice
+// the floor plan into small cells; each cell inside a strip is handed to exactly one wall (preferring the room it sits inside, then
+// horizontal over vertical walls, so corners are won by the same wall every time). A wall's cells are then glued back into as few boxes
+// as possible. Works for plain and L-shaped rooms that aren't rotated; other rooms keep the simple one-slab-per-wall layout (see getRoomWallLayout).
 import { getLEdges } from '../constants/lshape'
 import { levelOf, roomsOnLevel } from '../constants/levels'
 import { isPlannable } from './plannable'

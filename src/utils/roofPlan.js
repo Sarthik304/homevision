@@ -1,18 +1,13 @@
 // Where the roof goes, on the plan (metres, house coordinates: x across, y down; the 3D view's z is the plan's y).
-//
-// Each floor of the house has a roof over its rooms, except where another room stands above (that room's floor is the roof
-// there) and where a stair comes up through it. So a house whose upper floor is smaller than the one below has a roof, which
-// the 3D view can draw as a terrace, over the part of the lower floor left open to the sky.
-//
-// What comes out, one entry for each floor that has any roof: `pieces` are the roof's slab as convex polygons (a list of
-// [x, y] points, anticlockwise) that together cover exactly the roof, and `parapets` are the edge wall as quads along the
-// outside of the roof, each with the colour of the room it stands on. The plan is the same for every look of the roof;
-// utils/roofGeometry.js turns it into 3D shapes.
-//
-// How: a room's roof is its outline grown by half a wall (the walls stand on the outline, half in and half out, and the roof
-// has to cover their tops). The rooms above, and the openings of stairs, are taken away from it piece by piece: every room
-// is first cut into convex pieces, and taking a convex piece away from a convex piece is a few straight cuts. The edge wall
-// follows the outline of everything one floor covers (see outlineUnion.js), without the stretches that run under a room above.
+// Each floor has a roof over its rooms, except where another room stands above (that room's floor is the roof there) and where a stair
+// comes up through it. So a house whose upper floor is smaller than the one below has a roof, which the 3D view can draw as a terrace.
+// What comes out, one entry for each floor that has any roof: `pieces` are the roof's slab as convex polygons (lists of [x, y] points,
+// anticlockwise) that together cover exactly the roof, and `parapets` are the edge wall as quads along the outside of the roof, each with
+// the colour of the room it stands on. The plan is the same for every look of the roof; utils/roofGeometry.js turns it into 3D shapes.
+// How: a room's roof is its outline grown by half a wall (the walls stand half in, half out, and the roof has to cover their tops). The
+// rooms above, and the openings of stairs, are taken away piece by piece: every room is first cut into convex pieces, and taking a convex
+// piece from a convex piece is a few straight cuts. The edge wall follows the outline of everything one floor covers (see outlineUnion.js),
+// without the stretches that run under a room above.
 import { ShapeUtils, Vector2 } from 'three'
 import { getLPolygon } from '../constants/lshape'
 import { getQuadPolygon, quadCornersOf } from '../constants/quad'
