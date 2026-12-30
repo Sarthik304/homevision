@@ -795,9 +795,10 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   useEffect(() => () => shadowGeometry?.dispose(), [shadowGeometry])
   const lastClickRef = useRef(0)
 
-  // which face of the wall a click landed on: the inside or the outside of a room's own wall, the front or the back of one inside a room
+  // which face of the wall a click landed on: the inside or the outside of a room's own wall, the front or the back of one inside a room. It is the
+  // side the click came from, so a click on the top edge of a wall counts for the side it is seen from
   const faceOf = (e) => {
-    const front = (wallGroupRef.current?.worldToLocal(e.point.clone()).z ?? 0) >= 0
+    const front = (wallGroupRef.current?.worldToLocal(e.ray.origin.clone()).z ?? 0) >= 0
     return wallKind === 'interior' ? (front ? 'front' : 'back') : front === (insideSign > 0) ? 'inside' : 'outside'
   }
 
