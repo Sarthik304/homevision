@@ -10,13 +10,19 @@
 //   'spiral-right' | 'spiral-left' — spiral: one turn round a central column, clockwise or anticlockwise on the plan, `width` across
 //     each step (`length` is not used). The footprint is a square just holding the circle. `direction` is the way you are heading
 //     as you step on, at the foot.
-// Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it starts and ends at — so the
-// drawing, the openings and the walkthrough all work from the same shape.
+//   'winder-left' | 'winder-right' — like the L, but the steps fan round the corner instead of a flat landing: three wedge-shaped winder
+//     steps, each turning 30 degrees about the inner corner, in the corner square. A first flight of 7 steps, the 3 winders, then a second
+//     flight of 8 (18 risers in all, each the same height). The footprint is the L's: a (length + width) square.
+//   'half-winder-left' | 'half-winder-right' — like the U, but six winder steps (30 degrees each) fan round the half turn in place of the
+//     landing, about the middle of its inner edge: 6 steps, the 6 winders, 6 steps. The footprint is the U's.
+// Everything is described as PARTS — flights and landings, each a rectangle with a heading and the height it starts and ends at (a spiral
+// is one curved part, and a fan of winders is a rectangle with a `kind` of its own) — so the drawing, the openings and the walkthrough
+// all work from the same shape.
 // A stair belongs to a room — measured from the room's corner, moving with it — but is not held inside it: it can stand against the
 // house outside, or in the next room along. Its sizes have limits of their own. Framework-free, for testing.
 import { STOREY_HEIGHT, levelOf, sameLevel } from '../constants/levels'
 import { roomPointFromHouse, roomPointToHouse } from './sharedWalls'
-import { cleanStairStyle } from './stairStyle'
+import { cleanStairStyle, stairRail, stairRisers } from './stairStyle'
 
 export const STAIR_STEPS = 18 // risers per flight: about 18 cm each over a 3.2 m storey
 export const STAIR_RISER = STOREY_HEIGHT / STAIR_STEPS
@@ -26,16 +32,22 @@ export const MIN_STAIR_LENGTH = 1.5
 export const MAX_STAIR_LENGTH = 10
 export const STAIR_DIRECTIONS = ['n', 'e', 's', 'w']
 export const MAX_TURNED_LENGTH = 5 // each flight of an L-shaped stair
-export const STAIR_TURNS = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left']
+export const STAIR_TURNS = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left', 'winder-left', 'winder-right', 'half-winder-left', 'half-winder-right']
 export const SPIRAL_CORE = 0.15 // metres: the radius of the column a spiral stair winds round
+export const WINDER_ANGLE = Math.PI / 6 // how far each winder step turns round the corner: 30 degrees
+export const WINDER_POST = 0.05 // metres: the radius of the post at the inner corner of a fan of winders
+const STAIR_RAIL_HEIGHT = 0.9 // metres: how far above the steps a railing runs
 export const DEFAULT_STAIR = { width: 1, length: 4.5, direction: 'n' }
 export const STAIR_REACH = 30 // metres: how far past its room's edges a stair may be put (a limit against nonsense, not a rule of the plan)
 export const STAIR_SNAP = 0.2 // metres: how near a wall a dragged stair has to come to settle flush against it
 
 export const stairTurn = (stair) => (STAIR_TURNS.includes(stair.turn) ? stair.turn : null)
-const isU = (turn) => turn === 'u-left' || turn === 'u-right'
+const isWinder = (turn) => turn === 'winder-left' || turn === 'winder-right' // the L with a fan of winders at the corner
+const isHalfWinder = (turn) => turn === 'half-winder-left' || turn === 'half-winder-right' // the U with a fan of winders round the half turn
+const hasFan = (turn) => isWinder(turn) || isHalfWinder(turn)
+const isU = (turn) => turn === 'u-left' || turn === 'u-right' || isHalfWinder(turn) // (the shape of the footprint)
 export const isSpiral = (turn) => turn === 'spiral-left' || turn === 'spiral-right'
-const turnsRight = (turn) => turn === 'right' || turn === 'u-right'
+const turnsRight = (turn) => turn === 'right' || turn === 'u-right' || turn === 'winder-right' || turn === 'half-winder-right'
 
 // the way each direction points on the plan (y grows downward)
 const HEADING = { n: { x: 0, y: -1 }, e: { x: 1, y: 0 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 } }
@@ -100,6 +112,75 @@ const onSpiral = (part, r, step) => {
   return { x: part.cx + r * Math.cos(angle), y: part.cy + r * Math.sin(angle) }
 }
 
+// ---- a fan of winders: wedge steps round a corner
+// A fan is a rectangle with a pivot on its edge (the inner corner of an L, the middle of a U's inner edge) and `steps` wedges of WINDER_ANGLE
+// each fanning from it, starting at the angle `start` and going on the way `dir` says (+1 clockwise on the plan, -1 anticlockwise: y is down).
+// `open` lists the sides of the rectangle that are open to the air and want a rail, each as the direction it faces: [[1, 0], [0, -1]].
+const EPS = 1e-9
+const tidy = (value) => Math.round(value * 1e9) / 1e9
+const turnedBy = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle)) // (an angle from -pi to pi)
+
+// where a ray from the pivot at `angle` leaves the rectangle
+function fanHit(part, angle) {
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  const reach = Math.min(
+    dx > EPS ? (part.x1 - part.pivotX) / dx : Infinity,
+    dx < -EPS ? (part.x0 - part.pivotX) / dx : Infinity,
+    dy > EPS ? (part.y1 - part.pivotY) / dy : Infinity,
+    dy < -EPS ? (part.y0 - part.pivotY) / dy : Infinity
+  )
+  return { x: tidy(part.pivotX + reach * dx), y: tidy(part.pivotY + reach * dy) }
+}
+
+// how far round the fan a point is from the pivot, in radians from the fan's first edge, taken the way round that puts every angle the fan
+// covers between 0 and its whole sweep
+function fanTurned(part, px, py) {
+  const sweep = part.steps * WINDER_ANGLE
+  const turned = part.dir * (Math.atan2(py - part.pivotY, px - part.pivotX) - part.start)
+  const wrapped = ((((turned - sweep / 2 + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI
+  return wrapped + sweep / 2
+}
+
+// how far up the fan a point is: 0 at its first edge, 1 at its last
+const fanProgress = (part, px, py) => Math.max(0, Math.min(1, fanTurned(part, px, py) / (part.steps * WINDER_ANGLE)))
+
+// where the ray between winder `k - 1` and winder `k` leaves the rectangle
+const fanEdge = (part, k) => fanHit(part, part.start + part.dir * k * WINDER_ANGLE)
+
+// the outline of each wedge, convex, from the pivot out to the first ray, round any corner of the rectangle it takes in, and back along the last ray
+function fanWedges(part) {
+  const corners = [[part.x0, part.y0], [part.x1, part.y0], [part.x1, part.y1], [part.x0, part.y1]]
+    .filter(([x, y]) => Math.hypot(x - part.pivotX, y - part.pivotY) > EPS)
+    .map(([x, y]) => ({ x, y, turned: fanTurned(part, x, y) / WINDER_ANGLE }))
+  return Array.from({ length: part.steps }, (_, i) => {
+    const between = corners.filter((c) => c.turned > i + 1e-6 && c.turned < i + 1 - 1e-6).sort((a, b) => a.turned - b.turned)
+    return [{ x: part.pivotX, y: part.pivotY }, fanEdge(part, i), ...between.map(({ x, y }) => ({ x, y })), fanEdge(part, i + 1)]
+  })
+}
+
+// the L or U drawn going north and turning left, but with winders at the turn. The flights have as nearly as can be the same number of
+// steps: 7 + 3 winders + 8 for the L, 6 + 6 winders + 6 for the U.
+function fannedParts(width, along, halfTurn) {
+  const turning = halfTurn ? 6 : 3
+  const first = Math.floor((STAIR_STEPS - turning) / 2)
+  const second = STAIR_STEPS - turning - first
+  const at = (risers) => risers / STAIR_STEPS
+  const fan = (box, pivot, open) => ({ kind: 'winder', ...box, heading: null, pivotX: pivot, pivotY: width, start: 0, dir: -1, open, from: at(first), to: at(first + turning), steps: turning })
+  if (halfTurn) {
+    return [
+      { x0: width, y0: width, x1: 2 * width, y1: along, heading: 'n', from: 0, to: at(first), steps: first },
+      fan({ x0: 0, y0: 0, x1: 2 * width, y1: width }, width, [[1, 0], [0, -1], [-1, 0]]),
+      { x0: 0, y0: width, x1: width, y1: along, heading: 's', from: at(first + turning), to: 1, steps: second },
+    ]
+  }
+  return [
+    { x0: along - width, y0: width, x1: along, y1: along, heading: 'n', from: 0, to: at(first), steps: first },
+    fan({ x0: along - width, y0: 0, x1: along, y1: width }, along - width, [[1, 0], [0, -1]]),
+    { x0: 0, y0: 0, x1: along - width, y1: width, heading: 'w', from: at(first + turning), to: 1, steps: second },
+  ]
+}
+
 // in metres from the footprint's own top-left
 export function stairParts(stair) {
   const { width, length, direction } = stair
@@ -114,19 +195,36 @@ export function stairParts(stair) {
   const along = length + width
   const u = isU(turn)
   const box = u ? { w: 2 * width, h: along } : { w: along, h: along }
-  const northLeft = u
-    ? [
-        { x0: width, y0: width, x1: 2 * width, y1: along, heading: 'n', from: 0, to: 0.5, steps: half },
-        { x0: 0, y0: 0, x1: 2 * width, y1: width, heading: null, from: 0.5, to: 0.5, steps: 0 },
-        { x0: 0, y0: width, x1: width, y1: along, heading: 's', from: 0.5, to: 1, steps: half },
-      ]
-    : [
-        { x0: along - width, y0: width, x1: along, y1: along, heading: 'n', from: 0, to: 0.5, steps: half },
-        { x0: along - width, y0: 0, x1: along, y1: width, heading: null, from: 0.5, to: 0.5, steps: 0 },
-        { x0: 0, y0: 0, x1: along - width, y1: width, heading: 'w', from: 0.5, to: 1, steps: half },
-      ]
-  const mirrored = (part, w) => ({ ...part, x0: w - part.x1, x1: w - part.x0, heading: part.heading && MIRROR[part.heading] })
-  const quarterTurned = (part, h) => ({ ...part, x0: h - part.y1, y0: part.x0, x1: h - part.y0, y1: part.x1, heading: part.heading && QUARTER_TURN[part.heading] })
+  const northLeft = hasFan(turn)
+    ? fannedParts(width, along, u)
+    : u
+      ? [
+          { x0: width, y0: width, x1: 2 * width, y1: along, heading: 'n', from: 0, to: 0.5, steps: half },
+          { x0: 0, y0: 0, x1: 2 * width, y1: width, heading: null, from: 0.5, to: 0.5, steps: 0 },
+          { x0: 0, y0: width, x1: width, y1: along, heading: 's', from: 0.5, to: 1, steps: half },
+        ]
+      : [
+          { x0: along - width, y0: width, x1: along, y1: along, heading: 'n', from: 0, to: 0.5, steps: half },
+          { x0: along - width, y0: 0, x1: along, y1: width, heading: null, from: 0.5, to: 0.5, steps: 0 },
+          { x0: 0, y0: 0, x1: along - width, y1: width, heading: 'w', from: 0.5, to: 1, steps: half },
+        ]
+  // (a fan's pivot, where it starts, the way it turns and its open sides go with it: a mirror reverses the turn, a quarter turn does not)
+  const mirrored = (part, w) => ({
+    ...part,
+    x0: w - part.x1,
+    x1: w - part.x0,
+    heading: part.heading && MIRROR[part.heading],
+    ...(part.kind === 'winder' ? { pivotX: w - part.pivotX, start: Math.PI - part.start, dir: -part.dir, open: part.open.map(([nx, ny]) => [0 - nx, ny]) } : {}),
+  })
+  const quarterTurned = (part, h) => ({
+    ...part,
+    x0: h - part.y1,
+    y0: part.x0,
+    x1: h - part.y0,
+    y1: part.x1,
+    heading: part.heading && QUARTER_TURN[part.heading],
+    ...(part.kind === 'winder' ? { pivotX: h - part.pivotY, pivotY: part.pivotX, start: part.start + Math.PI / 2, open: part.open.map(([nx, ny]) => [0 - ny, nx]) } : {}),
+  })
   return northLeft.map((part) => {
     let placed = turnsRight(turn) ? mirrored(part, box.w) : part
     let { h } = box
@@ -135,7 +233,7 @@ export function stairParts(stair) {
       placed = quarterTurned(placed, h)
       ;[w, h] = [h, w]
     }
-    return placed
+    return placed.kind === 'winder' ? { ...placed, start: turnedBy(placed.start) } : placed
   })
 }
 
@@ -143,25 +241,34 @@ export function stairParts(stair) {
 export function stairFlights(room, stair) {
   const dx = room.x + stair.x
   const dy = room.y + stair.y
-  return stairParts(stair).map((part) => ({ ...part, x0: part.x0 + dx, y0: part.y0 + dy, x1: part.x1 + dx, y1: part.y1 + dy, ...(part.kind === 'spiral' ? { cx: part.cx + dx, cy: part.cy + dy } : {}) }))
+  return stairParts(stair).map((part) => ({
+    ...part,
+    x0: part.x0 + dx,
+    y0: part.y0 + dy,
+    x1: part.x1 + dx,
+    y1: part.y1 + dy,
+    ...(part.kind === 'spiral' ? { cx: part.cx + dx, cy: part.cy + dy } : {}),
+    ...(part.kind === 'winder' ? { pivotX: part.pivotX + dx, pivotY: part.pivotY + dy } : {}),
+  }))
 }
 
 export const insideRect = (rect, px, py) => px >= rect.x0 && px <= rect.x1 && py >= rect.y0 && py <= rect.y1
 
-// is a point on a part: in its rectangle, or for a spiral in the ring between its column and its edge
+// is a point on a part: in its rectangle (a fan of winders fills its), or for a spiral in the ring between its column and its edge
 export function insidePart(part, px, py) {
   if (part.kind !== 'spiral') return insideRect(part, px, py)
   const distance = Math.hypot(px - part.cx, py - part.cy)
   return distance >= part.r0 && distance <= part.r1
 }
 
-// how far along a flight a point is: 0 at its foot, 1 at its head, clamped
+// how far along a flight a point is: 0 at its foot, 1 at its head, clamped (for a fan of winders, how far round it is, by its angle)
 export function partProgress(part, px, py) {
   if (part.kind === 'spiral') {
     // how far round the turn the point is, from where the first step starts, in the way it climbs
     const turned = (part.dir * (Math.atan2(py - part.cy, px - part.cx) - part.start)) % (2 * Math.PI)
     return (turned < 0 ? turned + 2 * Math.PI : turned) / (2 * Math.PI)
   }
+  if (part.kind === 'winder') return fanProgress(part, px, py) // (how far round the fan: each winder is a share of the angle)
   const heading = stairHeading(part.heading)
   const length = heading.x !== 0 ? part.x1 - part.x0 : part.y1 - part.y0
   const along = heading.x !== 0 ? (heading.x > 0 ? px - part.x0 : part.x1 - px) : heading.y > 0 ? py - part.y0 : part.y1 - py
@@ -173,7 +280,7 @@ export function partProgress(part, px, py) {
 export function heightOnFlights(flights, px, py) {
   const part = flights.find((flight) => insidePart(flight, px, py))
   if (!part) return null
-  const climbed = part.heading ? partProgress(part, px, py) * (part.to - part.from) : 0
+  const climbed = part.heading || part.kind ? partProgress(part, px, py) * (part.to - part.from) : 0
   return (part.from + climbed) * STOREY_HEIGHT
 }
 
@@ -529,6 +636,15 @@ export function stairSteps(stair) {
         return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), poly, top: (i + 1) * STAIR_RISER }
       })
     }
+    if (part.kind === 'winder') {
+      // each winder is a wedge round the pivot, a riser higher than the one before it (the spiral's way: an outline on the plan and the rectangle round it)
+      const risen = Math.round(part.from * STAIR_STEPS)
+      return fanWedges(part).map((poly, i) => {
+        const xs = poly.map((p) => p.x)
+        const ys = poly.map((p) => p.y)
+        return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), poly, top: (risen + i + 1) * STAIR_RISER }
+      })
+    }
     if (!part.heading) return [{ x0: part.x0, y0: part.y0, x1: part.x1, y1: part.y1, top: part.from * STOREY_HEIGHT }]
     const heading = stairHeading(part.heading)
     const alongX = heading.x !== 0
@@ -544,13 +660,24 @@ export function stairSteps(stair) {
   })
 }
 
-// the post a spiral stair winds round, from the floor to the floor above, in metres from the footprint's top-left (null for the rest)
+// the post a spiral stair winds round, from the floor to the floor above, in metres from the footprint's top-left; or the post at the inner
+// corner of a fan of winders (standing in the corner just clear of both edges, up to the top of the railing there, or to the top of the
+// highest winder when the stair has no railing; with solid steps and no railing there is none to show); null for the rest
 export function stairColumn(stair) {
-  const [part] = stairParts(stair)
-  return part.kind === 'spiral' ? { x: part.cx, y: part.cy, radius: part.r0, height: STOREY_HEIGHT } : null
+  const parts = stairParts(stair)
+  const [part] = parts
+  if (part.kind === 'spiral') return { x: part.cx, y: part.cy, radius: part.r0, height: STOREY_HEIGHT }
+  const fan = parts.find((p) => p.kind === 'winder')
+  if (!fan) return null
+  const railed = stairRail(stair) !== 'none'
+  if (!railed && stairRisers(stair) !== 'open') return null
+  const sweep = fan.steps * WINDER_ANGLE
+  const middle = fan.start + (fan.dir * sweep) / 2
+  const away = WINDER_POST / Math.sin(sweep / 2) // (far enough from the pivot for the post to be tangent to the two edges that meet there)
+  return { x: fan.pivotX + away * Math.cos(middle), y: fan.pivotY + away * Math.sin(middle), radius: WINDER_POST, height: fan.to * STOREY_HEIGHT + (railed ? STAIR_RAIL_HEIGHT : 0) }
 }
 
-// the lines across a stair that mark its steps (and where a landing starts), as [x0, y0, x1, y1] from the footprint's top-left
+// the lines across a stair that mark its steps (and where a landing starts; a fan's run out from its pivot), as [x0, y0, x1, y1] from the footprint's top-left
 export function stairTreadLines(stair) {
   return stairParts(stair).flatMap((part) => {
     if (part.kind === 'spiral') {
@@ -558,6 +685,13 @@ export function stairTreadLines(stair) {
         const a = onSpiral(part, part.r0, k + 1)
         const b = onSpiral(part, part.r1, k + 1)
         return [a.x, a.y, b.x, b.y]
+      })
+    }
+    if (part.kind === 'winder') {
+      // a line from the pivot to where each ray between two winders meets the edge
+      return Array.from({ length: part.steps - 1 }, (_, k) => {
+        const end = fanEdge(part, k + 1)
+        return [part.pivotX, part.pivotY, end.x, end.y]
       })
     }
     if (!part.heading) return []
@@ -575,7 +709,7 @@ export function stairTreadLines(stair) {
   })
 }
 
-// the line the arrow on a plan follows, from near the foot up the first flight, through the landing, to near the head
+// the line the arrow on a plan follows, from near the foot up the first flight, through the landing (or round the fan of winders), to near the head
 export function stairPath(stair) {
   const parts = stairParts(stair)
   if (parts[0].kind === 'spiral') {
@@ -598,16 +732,46 @@ export function stairPath(stair) {
     const l = centre(landing)
     return stairHeading(flight.heading).x !== 0 ? { x: l.x, y: c.y } : { x: c.x, y: l.y }
   }
+  const fan = parts.find((part) => part.kind === 'winder')
+  if (fan) {
+    // up the first flight, round the fan along the middle of the steps (half a stair's width from the pivot, where the middle of both flights meets it), and on up the second
+    const middle = Math.min(fan.x1 - fan.x0, fan.y1 - fan.y0) / 2
+    const round = fan.steps * 4
+    const arc = Array.from({ length: round + 1 }, (_, i) => {
+      const angle = fan.start + (fan.dir * i * fan.steps * WINDER_ANGLE) / round
+      return { x: fan.pivotX + middle * Math.cos(angle), y: fan.pivotY + middle * Math.sin(angle) }
+    })
+    return [inset(parts[0], false), ...arc, inset(parts[parts.length - 1], true)]
+  }
   const landing = parts.find((part) => !part.heading)
   const bends = landing ? [bend(parts[0], landing), bend(parts[parts.length - 1], landing)] : []
   const apart = (p, i) => i === 0 || Math.hypot(p.x - bends[i - 1].x, p.y - bends[i - 1].y) > 1e-6 // (an L's two bends are one point)
   return [inset(parts[0], false), ...bends.filter(apart), inset(parts[parts.length - 1], true)]
 }
 
+// the rails round the open sides of a fan of winders: the edge of each wedge, a straight bar from one ray to the next (and to any corner between) at the
+// height of the steps there, so the rail climbs round with the fan and meets the flights' rails at either end
+function fanRails(part, height, inset) {
+  const rise = (p) => (part.from + fanProgress(part, p.x, p.y) * (part.to - part.from)) * STOREY_HEIGHT + height
+  // (the rail stands a little inside the edge, as the flights' do)
+  const inside = (p) =>
+    part.open.reduce((at, [nx, ny]) => {
+      const onSide = nx === 0 ? Math.abs(p.y - (ny > 0 ? part.y1 : part.y0)) < 1e-6 : Math.abs(p.x - (nx > 0 ? part.x1 : part.x0)) < 1e-6
+      return onSide ? { x: at.x - nx * inset, y: at.y - ny * inset } : at
+    }, p)
+  return fanWedges(part).flatMap((wedge) => {
+    const edge = wedge.slice(1) // (all but the pivot)
+    return edge.slice(0, -1).map((a, i) => {
+      const [from, to] = [inside(a), inside(edge[i + 1])]
+      return { ax: from.x, ay: rise(a), az: from.y, bx: to.x, by: rise(edge[i + 1]), bz: to.y }
+    })
+  })
+}
+
 // The rails along a stair's open sides, as straight bars { ax, ay, az, bx, by, bz } in metres from the
 // footprint's top-left (y is up): they follow a flight's slope and run level over a landing. Sides where one
 // part meets another, and the ends of the flights, get none.
-export function stairRails(stair, height = 0.9, inset = 0.03) {
+export function stairRails(stair, height = STAIR_RAIL_HEIGHT, inset = 0.03) {
   const parts = stairParts(stair)
   if (parts[0].kind === 'spiral') {
     // along the outer edge, a bar for each step but the ones you step on and off by
@@ -622,6 +786,10 @@ export function stairRails(stair, height = 0.9, inset = 0.03) {
   }
   const rails = []
   parts.forEach((part) => {
+    if (part.kind === 'winder') {
+      rails.push(...fanRails(part, height, inset)) // (round a fan's outer edge: the flights' inner rails meet at its post)
+      return
+    }
     const heading = part.heading ? stairHeading(part.heading) : null
     const sides = [
       { ax: part.x0, ay: part.y0, bx: part.x1, by: part.y0, nx: 0, ny: -1 },

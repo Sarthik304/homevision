@@ -32,8 +32,8 @@ describe('the rooms these tests use', () => {
   })
 
   it('have every kind of stair in all four directions', () => {
-    expect(stairGallery()).toHaveLength(28)
-    expect(stairRoom().stairs).toHaveLength(29)
+    expect(stairGallery()).toHaveLength(44) // the straight one and ten turns, each in four directions
+    expect(stairRoom().stairs).toHaveLength(45)
   })
 
   it('are told apart from a wrong flip by the world check (so a passing check means something)', () => {
@@ -448,8 +448,19 @@ describe('flipRoomContent: stairs', () => {
     expect(flipped(stair({ direction: 'w' }), 'y').direction).toBe('w')
   })
 
-  it('gives each shape its other hand: the L, the U and the spiral', () => {
-    const turns = { left: 'right', right: 'left', 'u-left': 'u-right', 'u-right': 'u-left', 'spiral-left': 'spiral-right', 'spiral-right': 'spiral-left' }
+  it('gives each shape its other hand: the L, the U, the spiral and the two with winders', () => {
+    const turns = {
+      left: 'right',
+      right: 'left',
+      'u-left': 'u-right',
+      'u-right': 'u-left',
+      'spiral-left': 'spiral-right',
+      'spiral-right': 'spiral-left',
+      'winder-left': 'winder-right',
+      'winder-right': 'winder-left',
+      'half-winder-left': 'half-winder-right',
+      'half-winder-right': 'half-winder-left',
+    }
     Object.entries(turns).forEach(([turn, other]) => {
       AXES.forEach((axis) => expect(flipped(stair({ turn }), axis).turn).toBe(other))
     })

@@ -540,6 +540,29 @@ describe('Stairs', () => {
     expect(stairOf(LIVING_ROOM_ID).turn).toBe('u-right')
   })
 
+  it('offers the L and the U with winder steps round the turn, each flight keeping its length when the shape changes between them', () => {
+    addStairsTo('Living Room')
+    const straightLength = stairOf(LIVING_ROOM_ID).length
+    const options = within(screen.getByLabelText('Stair shape')).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(
+      expect.arrayContaining(['L-shaped with winders, turns left', 'L-shaped with winders, turns right', 'U-shaped with winders, turns left', 'U-shaped with winders, turns right'])
+    )
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'winder-left' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'winder-left', length: straightLength / 2 })
+    expect(screen.getByText(/^Each flight \(/)).toBeInTheDocument() // a flight before the winders and a flight after them
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'left' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'left', length: straightLength / 2 }) // swapping the landing for winders (and back) keeps the length
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'winder-right' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'winder-right', length: straightLength / 2 })
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'half-winder-left' } })
+    expect(stairOf(LIVING_ROOM_ID)).toMatchObject({ turn: 'half-winder-left', length: straightLength / 2 })
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: 'half-winder-right' } })
+    expect(stairOf(LIVING_ROOM_ID).turn).toBe('half-winder-right')
+    fireEvent.change(screen.getByLabelText('Stair shape'), { target: { value: '' } })
+    expect('turn' in stairOf(LIVING_ROOM_ID)).toBe(false)
+    expect(stairOf(LIVING_ROOM_ID).length).toBe(straightLength)
+  })
+
   it('offers a spiral, which has a width but no flights to give a length to', () => {
     addStairsTo('Living Room')
     expect(screen.getByText(/^Length \(/)).toBeInTheDocument()
@@ -557,7 +580,7 @@ describe('Stairs', () => {
     useHouseStore.setState({ rooms: useHouseStore.getState().rooms.map((r) => (r.id === BEDROOM_ID ? { ...r, width: 2.2 } : r)) })
     addStairsTo('Bedroom')
     const shapes = within(screen.getByLabelText('Stair shape')).getAllByRole('option')
-    expect(shapes.length).toBeGreaterThanOrEqual(7)
+    expect(shapes.length).toBeGreaterThanOrEqual(11)
     shapes.forEach((option) => expect(option).not.toBeDisabled())
   })
 

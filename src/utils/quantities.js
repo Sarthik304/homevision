@@ -488,7 +488,18 @@ function openingRows(rooms, kind, unit) {
     )
 }
 
-const TURN_WORDS = { left: 'L-shaped, turning left', right: 'L-shaped, turning right', 'u-left': 'U-shaped, turning left', 'u-right': 'U-shaped, turning right', 'spiral-left': 'spiral', 'spiral-right': 'spiral' }
+const TURN_WORDS = {
+  left: 'L-shaped, turning left',
+  right: 'L-shaped, turning right',
+  'u-left': 'U-shaped, turning left',
+  'u-right': 'U-shaped, turning right',
+  'spiral-left': 'spiral',
+  'spiral-right': 'spiral',
+  'winder-left': 'L-shaped with winders, turning left',
+  'winder-right': 'L-shaped with winders, turning right',
+  'half-winder-left': 'U-shaped with winders, turning left',
+  'half-winder-right': 'U-shaped with winders, turning right',
+}
 
 function stairRows(rooms, unit) {
   const groups = new Map()

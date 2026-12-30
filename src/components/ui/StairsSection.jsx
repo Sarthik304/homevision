@@ -12,6 +12,10 @@ const SHAPES = [
   { value: 'right', label: 'L-shaped, turns right' },
   { value: 'u-left', label: 'U-shaped, comes back on the left' },
   { value: 'u-right', label: 'U-shaped, comes back on the right' },
+  { value: 'winder-left', label: 'L-shaped with winders, turns left' },
+  { value: 'winder-right', label: 'L-shaped with winders, turns right' },
+  { value: 'half-winder-left', label: 'U-shaped with winders, turns left' },
+  { value: 'half-winder-right', label: 'U-shaped with winders, turns right' },
   { value: 'spiral-right', label: 'Spiral, climbs clockwise' },
   { value: 'spiral-left', label: 'Spiral, climbs anticlockwise' },
 ]

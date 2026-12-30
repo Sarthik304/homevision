@@ -65,7 +65,18 @@ const SWAPPED_SIDES = { frontColor: 'backColor', backColor: 'frontColor', front:
 const swapSides = (map) => Object.fromEntries(Object.entries(map).map(([key, value]) => [SWAPPED_SIDES[key] ?? key, value]))
 
 const SWAPPED_DIRECTION = { x: { e: 'w', w: 'e' }, y: { n: 's', s: 'n' } }
-const SWAPPED_TURN = { left: 'right', right: 'left', 'u-left': 'u-right', 'u-right': 'u-left', 'spiral-left': 'spiral-right', 'spiral-right': 'spiral-left' }
+const SWAPPED_TURN = {
+  left: 'right',
+  right: 'left',
+  'u-left': 'u-right',
+  'u-right': 'u-left',
+  'spiral-left': 'spiral-right',
+  'spiral-right': 'spiral-left',
+  'winder-left': 'winder-right',
+  'winder-right': 'winder-left',
+  'half-winder-left': 'half-winder-right',
+  'half-winder-right': 'half-winder-left',
+}
 
 // whether the plan counts an opening's `offset` the other way round on this wall once the room is mirrored (see the top)
 const reversesOffset = (room, key, axis) => (room.shape === 'quad' ? true : axis === 'x' ? key === 'top' || key === 'bottom' : key === 'left' || key === 'right')

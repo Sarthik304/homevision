@@ -381,6 +381,16 @@ describe('stairs and furniture', () => {
     expect(onLayer(spiral, 'STAIRS', 'CIRCLE')).toHaveLength(1)
   })
 
+  it('draws a stair with winders as the L, with the fan\'s lines out from its post, and a post to mark the corner', () => {
+    const file = dxfOf([room({ width: 8, height: 8, stairs: [{ id: 's', x: 1, y: 1, width: 1, length: 2.4, direction: 'n', turn: 'winder-left' }] })])
+    expect(onLayer(file, 'STAIRS', 'POLYLINE').length).toBe(2) // the outline (an L) and the way up
+    expect(onLayer(file, 'STAIRS', 'LINE').length).toBe(6 + 2 + 7 + 2) // the lines of both flights (7 and 8 steps), the 2 between the 3 winders, and the arrowhead
+    expect(onLayer(file, 'STAIRS', 'CIRCLE')).toHaveLength(1)
+    const outline = box(onLayer(file, 'STAIRS', 'POLYLINE').find((p) => p.closed).points)
+    expect(outline.right - outline.left).toBeCloseTo(3400, 3)
+    expect(outline.top - outline.bottom).toBeCloseTo(3400, 3)
+  })
+
   it('draws furniture as its footprint, turned as it is turned on the plan', () => {
     const file = dxfOf([room({ furniture: [{ id: 'f', x: 1, y: 1, width: 2, depth: 1, height: 1, rotation: 0 }, { id: 'g', x: 1, y: 1, width: 2, depth: 1, height: 1, rotation: 90 }] })])
     const [flat, turned] = onLayer(file, 'FURNITURE', 'POLYLINE').map((p) => box(p.points))

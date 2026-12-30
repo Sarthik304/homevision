@@ -10,6 +10,8 @@ const SHAPES = [
   ['L', { ...straight, length: 2.4, turn: 'left' }],
   ['U', { ...straight, length: 2.4, turn: 'u-right', direction: 'e' }],
   ['spiral', { ...straight, turn: 'spiral-right' }],
+  ['L with winders', { ...straight, length: 2.4, turn: 'winder-left' }],
+  ['U with winders', { ...straight, length: 2.4, turn: 'half-winder-right', direction: 'e' }],
 ]
 // (the points are held to about seven digits, so sizes are compared to a hundredth of a millimetre)
 const TOLERANCE = 1e-5
@@ -64,6 +66,22 @@ describe('the steps', () => {
     expect(open.attributes.position.count).toBeGreaterThan(closed.attributes.position.count) // posts and beams as well as slabs
     // the posts reach the floor: there is geometry at floor level beyond the beams' feet
     expect(range(open, 'y').min).toBeCloseTo(0, 5)
+  })
+
+  it('winders are a wedge each, solid to the floor when closed and a thin slab with the flights\' beams when open', () => {
+    const winders = { ...straight, length: 2.4, turn: 'winder-left' }
+    // 15 boxes of 24 corners in the flights, two triangular wedges of 18 and a four-sided one of 24 (a top, a bottom and a face on each side)
+    expect(stairBodyGeometry(winders).attributes.position.count).toBe(15 * 24 + 2 * 18 + 24)
+    const open = stairBodyGeometry({ ...winders, risers: 'open' })
+    expect(open.attributes.position.count).toBe(15 * 24 + 2 * 18 + 24 + 2 * 15 * 24) // (a beam under each side of the flights' steps, none under the fan)
+    const y = range(open, 'y')
+    expect(y.max).toBeCloseTo(STOREY_HEIGHT, 5)
+    expect(y.min).toBeGreaterThanOrEqual(-TOLERANCE)
+    // the top winder's slab is a slab's thickness under its tread, at the tenth riser
+    const heights = new Set()
+    for (let i = 0; i < open.attributes.position.count; i++) heights.add(Math.round(open.attributes.position.getY(i) * 1e4) / 1e4)
+    expect(heights.has(Math.round(10 * STAIR_RISER * 1e4) / 1e4)).toBe(true)
+    expect(heights.has(Math.round((10 * STAIR_RISER - STAIR_DETAIL.slab) * 1e4) / 1e4)).toBe(true)
   })
 
   it('lay their texture out in metres, so a picture is the same size on every step', () => {

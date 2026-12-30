@@ -833,6 +833,27 @@ for (const shape of shapes) {
   await step(`stairs shape "${shape || 'straight'}" draws on the plan`, async () => { await pickShape(shape); sizes.push(await snap()); return (await page.getByLabel('Stair shape').inputValue()) === shape })
 }
 await step('the plan actually changes between stair shapes', async () => new Set(sizes).size >= 5, `${new Set(sizes).size} distinct pictures out of ${sizes.length}`)
+await step('the L and U stairs with winders fan their steps round the turn (not a flat landing), in 2D and 3D, and are kept', async () => {
+  const fanned = ['winder-left', 'winder-right', 'half-winder-left', 'half-winder-right']
+  const pictures = {}
+  for (const shape of ['left', 'u-left', ...fanned]) {
+    await pickShape(shape)
+    if ((await page.getByLabel('Stair shape').inputValue()) !== shape) throw new Error(`"${shape}" could not be chosen`)
+    pictures[shape] = await snap()
+  }
+  // (the last one chosen, half-winder-right, is what is kept: the plan is saved a moment after a change)
+  await page.waitForTimeout(1200)
+  const house = await page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null'))
+  const kept = house?.rooms?.find((r) => r.name === 'Living Room')?.stairs?.some((st) => st.turn === 'half-winder-right')
+  await page.getByRole('button', { name: '3D View' }).click(); await page.waitForTimeout(3500)
+  const drawn = (await snap()) > 20000
+  await page.getByRole('button', { name: '2D Plan' }).click(); await page.waitForTimeout(500)
+  await pickShape('') // (back to the straight stair the next steps expect)
+  const distinct = new Set(fanned.map((shape) => pictures[shape])).size
+  const unlikeTheLandings = pictures['winder-left'] !== pictures.left && pictures['half-winder-left'] !== pictures['u-left']
+  if (!(kept && drawn && unlikeTheLandings && distinct >= 3)) throw new Error(JSON.stringify({ kept, drawn, unlikeTheLandings, distinct }))
+  return `${distinct} different pictures out of 4 winder shapes; none the same as the L or U with a landing`
+})
 await step('a straight stair has a length field; a spiral has none', async () => {
   const straightHasLength = (await page.getByText(/^Length \(/).count()) > 0
   await pickShape('spiral-right')

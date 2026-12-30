@@ -213,6 +213,23 @@ describe('several floors', () => {
     expect(rows[0].size).toContain(`${STAIR_STEPS} steps`)
     expect(rows[0].qty).toBe(1)
   })
+
+  it('names each shape of stair in words, the ones with winders too', () => {
+    const turns = ['left', 'right', 'u-left', 'u-right', 'spiral-left', 'winder-left', 'winder-right', 'half-winder-left', 'half-winder-right']
+    const stairs = turns.map((turn, i) => ({ id: `s${i}`, x: 1, y: 1, width: 1, length: 2.4, direction: 'n', turn }))
+    const items = rowsOf(planQuantities([room({ id: 3, name: 'Hall', stairs })], 'm'), 'stairs').map((row) => row.item)
+    expect(items).toEqual([
+      'Staircase, L-shaped, turning left',
+      'Staircase, L-shaped, turning right',
+      'Staircase, U-shaped, turning left',
+      'Staircase, U-shaped, turning right',
+      'Staircase, spiral',
+      'Staircase, L-shaped with winders, turning left',
+      'Staircase, L-shaped with winders, turning right',
+      'Staircase, U-shaped with winders, turning left',
+      'Staircase, U-shaped with winders, turning right',
+    ])
+  })
 })
 
 describe('doors and windows', () => {

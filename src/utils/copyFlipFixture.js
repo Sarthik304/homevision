@@ -44,7 +44,8 @@ const ALL_WALLS = { top: true, bottom: true, left: true, right: true }
 const picture = (id, wall, offset) => ({ id, wall, offset, width: 0.6, height: 0.4, bottom: 1.2, src: PICTURE_SRC })
 const piece = (id, type, label, x, y, width, depth, height, color, rotation) => ({ id, type, label, x, y, width, depth, height, color, rotation })
 
-// every kind of stair the app has, in each of the four directions: a straight one, the two L-shaped, the two U-shaped and the two spirals
+// every kind of stair the app has, in each of the four directions: a straight one, the two L-shaped, the two U-shaped, the two spirals, and
+// the two L-shaped and two U-shaped with winders
 export const STAIR_SHAPES = [null, ...STAIR_TURNS]
 export function stairGallery(prefix = 'st') {
   return STAIR_SHAPES.flatMap((turn, i) =>
@@ -61,7 +62,7 @@ export function stairRoom(extra = {}) {
     x: 4,
     y: 2,
     width: 40,
-    height: 60,
+    height: 100, // (a row of 8 m for each shape)
     wallColor: '#ffffff',
     floorColor: '#d4c5a9',
     walls: { ...ALL_WALLS },
@@ -275,6 +276,11 @@ function roomFacts(room, rooms) {
   const stairs = (room.stairs ?? []).map((stair) =>
     stairParts(stair).map((part) => {
       if (part.kind === 'spiral') return { kind: 'spiral', centre: house(part.cx + stair.x, part.cy + stair.y), dir: part.dir, start: part.start + turn, r: [part.r0, part.r1] }
+      if (part.kind === 'winder') {
+        const corners = [[part.x0, part.y0], [part.x1, part.y0], [part.x1, part.y1], [part.x0, part.y1]].map(([x, y]) => house(x + stair.x, y + stair.y))
+        const faces = part.open.map(([nx, ny]) => vector(nx, ny)) // (the sides that are open to the air, as the way each faces)
+        return { kind: 'winder', corners, pivot: house(part.pivotX + stair.x, part.pivotY + stair.y), dir: part.dir, start: part.start + turn, faces, climbs: [part.from, part.to, part.steps] }
+      }
       const corners = [[part.x0, part.y0], [part.x1, part.y0], [part.x1, part.y1], [part.x0, part.y1]].map(([x, y]) => house(x + stair.x, y + stair.y))
       const heading = part.heading ? stairHeading(part.heading) : null
       return { kind: 'flight', corners, heading: heading ? vector(heading.x, heading.y) : null, climbs: [part.from, part.to, part.steps] }
@@ -397,6 +403,15 @@ export function mirrorProblems(before, after, reflect) {
           point(`${part} centre`, e.centre, f.centre)
           same(`${part} turns`, -e.dir, f.dir)
           if (!sameAngle(reflect.angle(e.start), f.start)) problems.push(`${part}: starts at ${show(f.start)}, wanted ${show(reflect.angle(e.start))}`)
+          return undefined
+        }
+        if (e.kind === 'winder') {
+          pointSet(`${part} corners`, e.corners, f.corners)
+          point(`${part} pivot`, e.pivot, f.pivot)
+          same(`${part} turns`, -e.dir, f.dir)
+          if (!sameAngle(reflect.angle(e.start), f.start)) problems.push(`${part}: starts at ${show(f.start)}, wanted ${show(reflect.angle(e.start))}`)
+          eachOf(`${part} open sides`, e.faces, f.faces, (side, x, y) => vector(side, x, y))
+          same(`${part} climb`, e.climbs, f.climbs)
           return undefined
         }
         pointSet(`${part} corners`, e.corners, f.corners)
