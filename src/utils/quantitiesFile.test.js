@@ -3,9 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { planQuantities } from './quantities'
 import { CSV_COLUMNS, csvCell, downloadQuantitiesCsv, quantitiesCsv, quantitiesFileName } from './quantitiesFile'
+import { room } from './qToZTestHelpers'
 
-const WALLS = { top: true, bottom: true, left: true, right: true }
-const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 5, height: 4, shape: 'rect', walls: { ...WALLS }, wallColors: {}, wallColor: '#f5f0eb', floorColor: '#c8a882', doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra })
 
 // a small reader for what a spreadsheet would make of the text: rows of cells, with quotes undone
 function parse(text) {

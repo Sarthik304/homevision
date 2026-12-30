@@ -5,14 +5,11 @@ import { doorAxis } from './sharedDoors'
 import { openingRange } from './wallPlan2d'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { TEMPLATES, buildTemplate } from '../constants/templates'
+import { namedRoom as room } from './qToZTestHelpers'
 
 const ALL = { top: true, bottom: true, left: true, right: true }
 const L_ALL = { top: true, notchV: true, notchH: true, right: true, bottom: true, left: true }
 
-const room = (id, name, x, y, width, height, extra = {}) => ({
-  id, name, shape: 'rect', x, y, width, height, rotation: 0, walls: { ...ALL }, wallColor: '#ffffff', floorColor: '#d4c5a9', wallColors: {},
-  doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
 const lRoom = (id, name, x, y, width, height, notchWidth, notchHeight, extra = {}) => room(id, name, x, y, width, height, { shape: 'L', notchWidth, notchHeight, walls: { ...L_ALL }, ...extra })
 const door = (id, wall, offset, width = 0.9, extra = {}) => ({ id, wall, offset, width, ...extra })
 const win = (id, wall, offset, width = 1.2, extra = {}) => ({ id, wall, offset, width, height: 1.2, ...extra })

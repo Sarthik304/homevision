@@ -38,6 +38,31 @@ function boxesTouch(a, b, eps = 1e-6) {
   return xOverlap && zOverlap
 }
 
+const byKey = (defs) => Object.fromEntries(defs.map((d) => [d.key, d]))
+const ALL_WALLS = { top: true, right: true, bottom: true, left: true }
+
+// every wall of a four-walled outline meets the next one round it with no gap
+const expectNoGaps = (defs) => ['top', 'right', 'bottom', 'left'].forEach((key, i, ring) => expect(boxesTouch(footprintAABB(byKey(defs)[key]), footprintAABB(byKey(defs)[ring[(i + 1) % 4]]))).toBe(true))
+
+// a door/window's `offset` (0-1) must land on the same physical point in 2D (FloorPlanEditor, which walks edge.from -> edge.to as offset goes 0 -> 1) and 3D
+// (the wall def's local x-axis, offset*length from the wall's start): otherwise dragging a door in 2D moves it to the mirrored spot in 3D.
+// Loose tolerance: position carries a WALL_INSET (0.05m) nudge that from/to don't have, plenty tight to still fail hard on an actual from/to swap.
+function expectEndsOn(def, width, height, from, to) {
+  const [start, end] = [0, 1].map((offset) => {
+    const { x, z } = localToWorld(def, offset * def.length - def.length / 2, 0)
+    return { x: x + width / 2, y: z + height / 2 }
+  })
+  expect(start.x).toBeCloseTo(from.x, 0)
+  expect(start.y).toBeCloseTo(from.y, 0)
+  expect(end.x).toBeCloseTo(to.x, 0)
+  expect(end.y).toBeCloseTo(to.y, 0)
+}
+
+// rooms for the shared-wall tests: plain and four-sided ones, as getRoomWallLayout gets them
+const plain = (id, x, y, width, height, extra = {}) => ({ id, name: `p${id}`, x, y, width, height, shape: 'rect', rotation: 0, walls: ALL_WALLS, doors: [], windows: [], ...extra })
+const quad = (id, x, y, width, height, corners, extra = {}) => ({ ...plain(id, x, y, width, height, extra), name: `q${id}`, shape: 'quad', corners, ...extra })
+const square = (w, h) => ({ tl: { x: 0, y: 0 }, tr: { x: w, y: 0 }, br: { x: w, y: h }, bl: { x: 0, y: h } })
+
 describe('getLWallDefs', () => {
   const width = 10
   const height = 8
@@ -51,18 +76,9 @@ describe('getLWallDefs', () => {
   })
 
   it('only trims vertical (x-constant) edges', () => {
-    const defs = getLWallDefs(width, height, notchWidth, notchHeight)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
-    expect(byKey.top.trimStart).toBe(0)
-    expect(byKey.top.trimEnd).toBe(0)
-    expect(byKey.bottom.trimStart).toBe(0)
-    expect(byKey.bottom.trimEnd).toBe(0)
-    expect(byKey.notchH.trimStart).toBe(0)
-    expect(byKey.notchH.trimEnd).toBe(0)
-    expect(byKey.left.trimStart).toBe(WALL_THICKNESS)
-    expect(byKey.left.trimEnd).toBe(WALL_THICKNESS)
-    expect(byKey.right.trimStart).toBe(WALL_THICKNESS)
-    expect(byKey.right.trimEnd).toBe(WALL_THICKNESS)
+    const defs = byKey(getLWallDefs(width, height, notchWidth, notchHeight))
+    ;['top', 'bottom', 'notchH'].forEach((key) => expect([defs[key].trimStart, defs[key].trimEnd]).toEqual([0, 0]))
+    ;['left', 'right'].forEach((key) => expect([defs[key].trimStart, defs[key].trimEnd]).toEqual([WALL_THICKNESS, WALL_THICKNESS]))
   })
 
   it("trims notchV's start (convex corner with top) but not its end (reflex corner with notchH)", () => {
@@ -74,15 +90,11 @@ describe('getLWallDefs', () => {
 
   describe('every wall meets its neighbor with no gap', () => {
     const edges = getLEdges(width, height, notchWidth, notchHeight)
-    const defs = getLWallDefs(width, height, notchWidth, notchHeight)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
+    const defs = byKey(getLWallDefs(width, height, notchWidth, notchHeight))
 
-    it.each(edges.map((e, i) => [e.key, edges[(i + 1) % edges.length].key]))(
-      '%s wall touches %s wall',
-      (fromKey, toKey) => {
-        expect(boxesTouch(footprintAABB(byKey[fromKey]), footprintAABB(byKey[toKey]))).toBe(true)
-      }
-    )
+    it.each(edges.map((e, i) => [e.key, edges[(i + 1) % edges.length].key]))('%s wall touches %s wall', (fromKey, toKey) => {
+      expect(boxesTouch(footprintAABB(defs[fromKey]), footprintAABB(defs[toKey]))).toBe(true)
+    })
   })
 
   it('would leave a gap at the reflex corner if notchV were trimmed like every other vertical edge (guards against reverting the fix)', () => {
@@ -92,28 +104,10 @@ describe('getLWallDefs', () => {
     expect(boxesTouch(footprintAABB(buggyNotchV), footprintAABB(notchH))).toBe(false)
   })
 
-  // a door/window's `offset` (0-1) must land on the same physical point in 2D (FloorPlanEditor,
-  // which walks edge.from -> edge.to as offset goes 0 -> 1) and 3D (this wall def's local x-axis,
-  // offset*length from the wall's start). Otherwise dragging a door in 2D moves it to the mirrored
-  // spot in 3D — this caught top/notchH/bottom all being reversed before the atan2 sign fix.
+  // (this caught top/notchH/bottom all being reversed before the atan2 sign fix)
   it('offset 0 lands on edge.from and offset 1 lands on edge.to, in both 2D and 3D', () => {
-    const edges = getLEdges(width, height, notchWidth, notchHeight)
     const defs = getLWallDefs(width, height, notchWidth, notchHeight)
-    edges.forEach((edge, i) => {
-      const def = defs[i]
-      const atOffset = (offset) => {
-        const { x, z } = localToWorld(def, offset * def.length - def.length / 2, 0)
-        return { x: x + width / 2, y: z + height / 2 }
-      }
-      // loose tolerance: position carries a WALL_INSET (0.05m) nudge along the wall's normal
-      // that from/to don't have — plenty tight to still fail hard on an actual from/to swap
-      const start = atOffset(0)
-      const end = atOffset(1)
-      expect(start.x).toBeCloseTo(edge.from.x, 0)
-      expect(start.y).toBeCloseTo(edge.from.y, 0)
-      expect(end.x).toBeCloseTo(edge.to.x, 0)
-      expect(end.y).toBeCloseTo(edge.to.y, 0)
-    })
+    getLEdges(width, height, notchWidth, notchHeight).forEach((edge, i) => expectEndsOn(defs[i], width, height, edge.from, edge.to))
   })
 })
 
@@ -125,15 +119,7 @@ describe('getRectWallDefs', () => {
   const width = 10
   const height = 8
 
-  it('every wall meets its neighbor with no gap', () => {
-    const defs = getRectWallDefs(width, height)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
-    const cycle = ['top', 'right', 'bottom', 'left']
-    cycle.forEach((key, i) => {
-      const nextKey = cycle[(i + 1) % cycle.length]
-      expect(boxesTouch(footprintAABB(byKey[key]), footprintAABB(byKey[nextKey]))).toBe(true)
-    })
-  })
+  it('every wall meets its neighbor with no gap', () => expectNoGaps(getRectWallDefs(width, height)))
 
   // must match FloorPlanEditor's RoomWalls (2D): offset 0 is the left end for top/bottom walls
   // and the top end for left/right walls — this is exactly the convention that 'top' and 'left'
@@ -145,22 +131,7 @@ describe('getRectWallDefs', () => {
       left: { from: { x: 0, y: 0 }, to: { x: 0, y: height } },
       right: { from: { x: width, y: 0 }, to: { x: width, y: height } },
     }
-    const defs = getRectWallDefs(width, height)
-    defs.forEach((def) => {
-      const { from, to } = expected[def.key]
-      const atOffset = (offset) => {
-        const { x, z } = localToWorld(def, offset * def.length - def.length / 2, 0)
-        return { x: x + width / 2, y: z + height / 2 }
-      }
-      // loose tolerance: position carries a WALL_INSET (0.05m) nudge that from/to don't have —
-      // plenty tight to still fail hard on an actual from/to swap
-      const start = atOffset(0)
-      const end = atOffset(1)
-      expect(start.x).toBeCloseTo(from.x, 0)
-      expect(start.y).toBeCloseTo(from.y, 0)
-      expect(end.x).toBeCloseTo(to.x, 0)
-      expect(end.y).toBeCloseTo(to.y, 0)
-    })
+    getRectWallDefs(width, height).forEach((def) => expectEndsOn(def, width, height, expected[def.key].from, expected[def.key].to))
   })
 })
 
@@ -191,34 +162,13 @@ describe('getQuadWallDefs', () => {
     expect(defs.map((d) => d.key)).not.toContain('top')
   })
 
-  it('every wall meets its neighbor with no gap, including across the slanted edge', () => {
-    const defs = getQuadWallDefs(corners, width, height)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
-    const cycle = ['top', 'right', 'bottom', 'left']
-    cycle.forEach((key, i) => {
-      const nextKey = cycle[(i + 1) % cycle.length]
-      expect(boxesTouch(footprintAABB(byKey[key]), footprintAABB(byKey[nextKey]))).toBe(true)
-    })
-  })
+  it('every wall meets its neighbor with no gap, including across the slanted edge', () => expectNoGaps(getQuadWallDefs(corners, width, height)))
 
   // exercises localToWorld's rotation matrix at a genuinely non-90°-multiple angle (the slanted
   // 'left' edge) — every L-shape/rect edge above only ever hits exact right angles
   it('offset 0 lands on edge.from and offset 1 lands on edge.to, for every wall including the slanted one', () => {
-    const edges = getQuadEdges(corners)
     const defs = getQuadWallDefs(corners, width, height)
-    edges.forEach((edge, i) => {
-      const def = defs[i]
-      const atOffset = (offset) => {
-        const { x, z } = localToWorld(def, offset * def.length - def.length / 2, 0)
-        return { x: x + width / 2, y: z + height / 2 }
-      }
-      const start = atOffset(0)
-      const end = atOffset(1)
-      expect(start.x).toBeCloseTo(edge.from.x, 0)
-      expect(start.y).toBeCloseTo(edge.from.y, 0)
-      expect(end.x).toBeCloseTo(edge.to.x, 0)
-      expect(end.y).toBeCloseTo(edge.to.y, 0)
-    })
+    getQuadEdges(corners).forEach((edge, i) => expectEndsOn(defs[i], width, height, edge.from, edge.to))
   })
 })
 
@@ -316,10 +266,6 @@ describe('mitred corners of a four-sided room', () => {
 
 describe('walls shared with a neighbour (rooms not planned with their neighbours)', () => {
   const t = WALL_THICKNESS
-  const base = { rotation: 0, walls: { top: true, right: true, bottom: true, left: true }, doors: [], windows: [] }
-  const plain = (id, x, y, width, height, extra = {}) => ({ id, name: `p${id}`, x, y, width, height, shape: 'rect', ...base, ...extra })
-  const quad = (id, x, y, width, height, corners, extra = {}) => ({ id, name: `q${id}`, x, y, width, height, shape: 'quad', corners, ...base, ...extra })
-  const square = (w, h) => ({ tl: { x: 0, y: 0 }, tr: { x: w, y: 0 }, br: { x: w, y: h }, bl: { x: 0, y: h } })
   const wall = (room, rooms, key) => getRoomWallLayout(room, rooms).defs.find((d) => d.key === key)
 
   it('builds the whole wall, as one slab, when nothing shares it', () => {
@@ -449,7 +395,7 @@ describe('wallsToDraw', () => {
   const wall = (key, layers) => ({ key, layers })
   const built = [{ s0: 0, s1: 5, d0: -0.1, d1: 0.1 }]
   const defs = [wall('top', built), wall('right', []), wall('bottom', built), wall('left', [])]
-  const allOn = { top: true, right: true, bottom: true, left: true }
+  const allOn = ALL_WALLS
 
   it('draws the walls that are switched on and have masonry of their own', () => {
     expect(wallsToDraw(defs, allOn, {}).map((d) => d.key)).toEqual(['top', 'bottom'])
@@ -467,10 +413,8 @@ describe('wallsToDraw', () => {
   })
 
   it('keeps pictures on a shared wall in the real layout: a four-sided room beside a plain one', () => {
-    const base = { rotation: 0, walls: allOn, doors: [], windows: [] }
-    const plain = { id: 1, x: 0, y: 0, width: 6, height: 6, shape: 'rect', ...base }
-    const mine = { id: 2, x: 6, y: 0, width: 5, height: 6, shape: 'quad', corners: { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 5, y: 6 }, bl: { x: 0, y: 6 } }, ...base }
-    const { defs: realDefs } = getRoomWallLayout(mine, [plain, mine])
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    const { defs: realDefs } = getRoomWallLayout(mine, [plain(1, 0, 0, 6, 6), mine])
     expect(wallsToDraw(realDefs, allOn, {}).map((d) => d.key)).not.toContain('left') // the plain room builds the wall between them
     expect(wallsToDraw(realDefs, allOn, { pictures: [{ wall: 'left' }] }).map((d) => d.key)).toContain('left') // but a picture hung on it is still drawn
   })
@@ -490,9 +434,8 @@ describe('farFaceDepth', () => {
   })
 
   it('is what the real layout reports for a four-sided room beside a plain one', () => {
-    const next = { id: 1, x: 0, y: 0, width: 6, height: 6, shape: 'rect', rotation: 0, walls: { top: true, right: true, bottom: true, left: true } }
-    const mine = { id: 2, x: 6, y: 0, width: 5, height: 6, shape: 'quad', corners: { tl: { x: 0, y: 0 }, tr: { x: 5, y: 0 }, br: { x: 5, y: 6 }, bl: { x: 0, y: 6 } }, rotation: 0, walls: { top: true, right: true, bottom: true, left: true } }
-    const left = getRoomWallLayout(mine, [next, mine]).defs.find((d) => d.key === 'left')
+    const mine = quad(2, 6, 0, 5, 6, square(5, 6))
+    const left = byKey(getRoomWallLayout(mine, [plain(1, 0, 0, 6, 6), mine]).defs).left
     expect(farFaceDepth(left, 3)).toBeCloseTo(WALL_THICKNESS / 2 + WALL_THICKNESS / 2, 9) // across the whole party wall
     expect(faceDepthAt(left.layers, 3, 1)).toBe(0) // while this room's own face is at the middle
   })
@@ -546,24 +489,17 @@ describe('faceStretch and pieceFace', () => {
 
 describe('wallInwardSign', () => {
   it('picks the local-Z side of each rect wall that faces the room center, for every wall key', () => {
-    const defs = getRectWallDefs(10, 8)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
+    const defs = byKey(getRectWallDefs(10, 8))
     // verified by hand: getRectWallDefs special-cases top/bottom/left/right rotations rather
     // than deriving them from edge direction, so the inward sign isn't the same for every key
-    expect(wallInwardSign(byKey.top.position, byKey.top.rotation[1])).toBe(1)
-    expect(wallInwardSign(byKey.bottom.position, byKey.bottom.rotation[1])).toBe(-1)
-    expect(wallInwardSign(byKey.left.position, byKey.left.rotation[1])).toBe(-1)
-    expect(wallInwardSign(byKey.right.position, byKey.right.rotation[1])).toBe(1)
+    const signOf = (key) => wallInwardSign(defs[key].position, defs[key].rotation[1])
+    expect([signOf('top'), signOf('bottom'), signOf('left'), signOf('right')]).toEqual([1, -1, -1, 1])
   })
 
   it('agrees for the equivalent edge-based L-shape walls (no notch, so effectively a plain rect)', () => {
     // built via the general edge-direction rotation formula instead of getRectWallDefs' special
     // case — a consistently-wound polygon should put every edge's inward side at the same sign
-    const defs = getLWallDefs(10, 8, 0, 0)
-    const byKey = Object.fromEntries(defs.map((d) => [d.key, d]))
-    expect(wallInwardSign(byKey.top.position, byKey.top.rotation[1])).toBe(1)
-    expect(wallInwardSign(byKey.bottom.position, byKey.bottom.rotation[1])).toBe(1)
-    expect(wallInwardSign(byKey.left.position, byKey.left.rotation[1])).toBe(1)
-    expect(wallInwardSign(byKey.right.position, byKey.right.rotation[1])).toBe(1)
+    const defs = byKey(getLWallDefs(10, 8, 0, 0))
+    ;['top', 'bottom', 'left', 'right'].forEach((key) => expect(wallInwardSign(defs[key].position, defs[key].rotation[1])).toBe(1))
   })
 })

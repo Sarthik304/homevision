@@ -4,9 +4,8 @@ import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { planQuantities } from './quantities'
 import { quantitiesHtml } from './quantitiesHtml'
 import { quantitiesPageHtml } from './packHtml'
+import { room } from './qToZTestHelpers'
 
-const WALLS = { top: true, bottom: true, left: true, right: true }
-const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 5, height: 4, shape: 'rect', walls: { ...WALLS }, wallColors: {}, wallColor: '#f5f0eb', floorColor: '#c8a882', doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra })
 const dom = (text) => new DOMParser().parseFromString(text, 'text/html')
 
 describe('quantitiesHtml', () => {

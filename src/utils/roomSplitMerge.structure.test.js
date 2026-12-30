@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { joinMessage, joinRooms, loadBearingLostInJoin, splitRoom } from './roomSplitMerge'
+import { namedRoom as room } from './qToZTestHelpers'
 
-const ALL = { top: true, bottom: true, left: true, right: true }
-const room = (id, name, x, y, width, height, extra = {}) => ({
-  id, name, shape: 'rect', x, y, width, height, rotation: 0, walls: { ...ALL }, wallColor: '#ffffff', floorColor: '#d4c5a9', wallColors: {},
-  doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
 
 describe('splitting a room that has columns and marked walls', () => {
   const big = room(1, 'Hall', 0, 0, 8, 4, {

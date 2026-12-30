@@ -4,11 +4,8 @@ import { buildTemplate } from '../constants/templates'
 import { buildWallPlan } from './wallPlan'
 import { ENCLOSED, indoorsOf, innerStretches } from './wallKinds'
 import { withPlanThickness } from './wallThickness'
+import { rectRoom as room } from './qToZTestHelpers'
 
-const room = (id, x, y, width, height, extra = {}) => ({
-  id, name: `R${id}`, x, y, width, height, shape: 'rect', rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true }, doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
 const NO_WALLS = { top: false, bottom: false, left: false, right: false }
 
 // the right-hand wall of a room, as the planner asks for it

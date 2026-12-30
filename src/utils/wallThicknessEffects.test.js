@@ -11,11 +11,7 @@ import { buildWalkSegments } from './walkGeometry'
 import { planDxf } from './planDxf'
 import { readDxf } from '../test/dxfCheck'
 import { withPlanThickness, withRoomThickness } from './wallThickness'
-
-const room = (id, x, y, width, height, extra = {}) => ({
-  id, name: `R${id}`, x, y, width, height, shape: 'rect', rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true }, wallColors: {}, doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
+import { rectRoom as room } from './qToZTestHelpers'
 
 // every box of every wall as a rectangle in house coordinates
 function boxes(rooms) {

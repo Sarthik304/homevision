@@ -2,25 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { TEMPLATES, buildTemplate } from '../constants/templates'
 import { vastuChecks } from './vastu'
+import { rectRoom } from './qToZTestHelpers'
 
-const box = (id, name, x, y, width, height, extra = {}) => ({
-  id,
-  name,
-  shape: 'rect',
-  x,
-  y,
-  width,
-  height,
-  rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true },
-  wallColors: {},
-  doors: [],
-  windows: [],
-  pictures: [],
-  interiorWalls: [],
-  furniture: [],
-  ...extra,
-})
+const box = (id, name, x, y, width, height, extra = {}) => rectRoom(id, x, y, width, height, { name, ...extra })
 
 // a house cut into nine rooms, 4 m each, named for where they are with north up the page (one row of names for each row of the house)
 const ninth = (names, doorsOn = {}) =>

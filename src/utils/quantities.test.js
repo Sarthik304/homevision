@@ -7,15 +7,13 @@ import { houseAreas } from './areas'
 import { openingSchedule } from './measureList'
 import { STAIR_STEPS } from './stairs'
 import { QUANTITY_NOTES, allRows, inUnit, planQuantities, quantityText } from './quantities'
+import { near, randomRooms, room } from './qToZTestHelpers'
 
 const T = 0.23 // the usual outside wall
 const H = WALL_HEIGHT
-const WALLS = { top: true, bottom: true, left: true, right: true }
 
-const room = (extra) => ({ id: 1, name: 'Hall', x: 0, y: 0, width: 5, height: 4, shape: 'rect', walls: { ...WALLS }, wallColors: {}, wallColor: '#f5f0eb', floorColor: '#c8a882', doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra })
 const section = (bill, key) => bill.sections.find((s) => s.key === key)
 const rowsOf = (bill, key) => section(bill, key).rows
-const near = (value, expected, places = 6) => expect(value).toBeCloseTo(expected, places)
 
 // the figures a plan's lists must agree with: the Area card's
 function agreesWithAreaCard(rooms, bill = planQuantities(rooms, 'm')) {
@@ -402,36 +400,9 @@ describe('the sample home and the ready-made homes', () => {
 })
 
 describe('plans of every sort', () => {
-  // a seeded random number, so a failure can be run again
-  const random = (seed) => () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296)
-
   it('gives real, positive numbers for plans with rooms of every shape, turned, on several floors, with openings, partitions and furniture', () => {
     for (let seed = 1; seed <= 60; seed += 1) {
-      const next = random(seed)
-      const rooms = Array.from({ length: 1 + Math.floor(next() * 7) }, (_, i) => {
-        const shape = ['rect', 'rect', 'L', 'quad'][Math.floor(next() * 4)]
-        const width = 2 + next() * 6
-        const height = 2 + next() * 6
-        return room({
-          id: i + 1,
-          name: `Room ${i + 1}`,
-          x: Math.round(next() * 12),
-          y: Math.round(next() * 12),
-          width,
-          height,
-          shape,
-          level: next() < 0.3 ? 1 : 0,
-          ...(next() < 0.3 ? { rotation: Math.floor(next() * 360) } : {}),
-          ...(shape === 'L' ? { notchWidth: width / 3, notchHeight: height / 3, walls: { ...DEFAULT_L_WALLS } } : {}),
-          ...(shape === 'quad' ? { corners: { tl: { x: next(), y: 0 }, tr: { x: width, y: next() }, br: { x: width - next(), y: height }, bl: { x: 0, y: height - next() } } } : {}),
-          ...(next() < 0.3 ? { walls: { top: next() < 0.5, bottom: true, left: next() < 0.5, right: true, ...(shape === 'L' ? { notchV: true, notchH: false } : {}) } } : {}),
-          ...(next() < 0.3 ? { wallThickness: 0.1 + next() * 0.3 } : {}),
-          doors: [{ id: `d${i}`, wall: 'top', offset: next(), width: 0.9 }],
-          windows: [{ id: `w${i}`, wall: 'bottom', offset: next(), width: 1.2, height: 1.2, sill: 0.9 }],
-          interiorWalls: next() < 0.4 ? [{ id: `p${i}`, x1: 1, y1: 0, x2: 1, y2: 2, thickness: 0.115, doors: [], windows: [] }] : [],
-          furniture: [{ id: `f${i}`, type: 'bed', label: 'Bed', x: 0, y: 0, width: 1.6, depth: 2, height: 0.6, rotation: 0 }],
-        })
-      })
+      const rooms = randomRooms(seed)
       const bill = planQuantities(rooms, ['m', 'ft', 'yd', 'in'][seed % 4])
       allRows(bill).forEach((r) => {
         expect(Number.isFinite(r.raw), `seed ${seed}: ${r.item}`).toBe(true)

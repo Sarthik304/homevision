@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_BEAMS } from './structure'
 import { joinMessage, joinRooms, splitRoom } from './roomSplitMerge'
+import { namedRoom as room } from './qToZTestHelpers'
 
-const ALL = { top: true, bottom: true, left: true, right: true }
-const room = (id, name, x, y, width, height, extra = {}) => ({
-  id, name, shape: 'rect', x, y, width, height, rotation: 0, walls: { ...ALL }, wallColor: '#ffffff', floorColor: '#d4c5a9', wallColors: {},
-  doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
 const beam = (id, x1, y1, x2, y2, extra = {}) => ({ id, x1, y1, x2, y2, width: 0.23, depth: 0.3, ...extra })
 let counter = 100
 const newId = () => ++counter

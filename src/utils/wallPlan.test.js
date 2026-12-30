@@ -2,13 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { buildWallPlan, getWallPlan, splitByFace } from './wallPlan'
 import { getRoomWallLayout } from './wallGeometry'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
+import { rectRoom as room } from './qToZTestHelpers'
 
 const H = 0.115 // half of the standard 0.23 m wall
-
-const room = (id, x, y, width, height, extra = {}) => ({
-  id, name: `R${id}`, x, y, width, height, shape: 'rect', rotation: 0,
-  walls: { top: true, bottom: true, left: true, right: true }, doors: [], windows: [], pictures: [], interiorWalls: [], furniture: [], ...extra,
-})
 
 // every box of every wall, as an axis-aligned rectangle in house coordinates
 function boxes(rooms) {

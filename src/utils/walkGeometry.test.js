@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLAYER_RADIUS, buildLevelSegments, buildWalkSegments, doorHinges, doorSpots, getSpawnPoint, getSpawnYaw, resolveCollisions, withHinges } from './walkGeometry'
-
-function makeRoom(overrides = {}) {
-  return {
-    id: 1,
-    x: 0,
-    y: 0,
-    width: 10,
-    height: 8,
-    rotation: 0,
-    walls: { top: true, bottom: true, left: true, right: true },
-    doors: [],
-    windows: [],
-    interiorWalls: [],
-    furniture: [],
-    ...overrides,
-  }
-}
+import { makeRoom } from './qToZTestHelpers'
 
 // walks a player from `start` toward `dir` in small steps, the way the per-frame controller does
 function walk(rooms, start, dir, steps = 200, stepSize = 0.05) {

@@ -1,25 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { buildLevelSegments, buildWalkSegments, resolveCollisions } from './walkGeometry'
+import { makeRoom } from './qToZTestHelpers'
 import { findEntrance, insideOutline, outlineOf, roomAt, roomSpot, roomTitle } from './walkPlaces'
 
-function makeRoom(overrides = {}) {
-  return {
-    id: 1,
-    name: 'Room',
-    x: 0,
-    y: 0,
-    width: 10,
-    height: 8,
-    rotation: 0,
-    walls: { top: true, bottom: true, left: true, right: true },
-    doors: [],
-    windows: [],
-    interiorWalls: [],
-    furniture: [],
-    ...overrides,
-  }
-}
 const door = (overrides = {}) => ({ id: 'd', wall: 'bottom', offset: 0.5, width: 1, ...overrides })
 const faces = (yaw) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) }) // the way you look at this yaw
 
