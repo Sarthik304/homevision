@@ -11,7 +11,7 @@
 //   - copying the whole plan side by side leaves the plot alone (there is one piece of land), and says so
 //   - copying to another floor puts the copies at the same place on an existing floor, or on a new floor above the top one (never in between: a
 //     floor is only a number on its rooms, so one in the middle would mean renumbering the rooms above it)
-import { MAX_LEVELS, levelCount, levelName, roomsOnLevel } from '../constants/levels'
+import { MAX_LEVELS, levelCount, levelName, levelOf, roomsOnLevel } from '../constants/levels'
 import { roomExtent } from './dimensionLines'
 import { copyRooms } from './copyRooms'
 import { flipRooms } from './flipLayout'
@@ -176,6 +176,8 @@ export function planCopy(state, scope, options = {}) {
     if (!newFloor && sitsOnRooms(roomsOnLevel(state.rooms, toLevel), made.copies)) notes.push(`Some of the copies stand on top of rooms already on the ${lowerName(toLevel)}: move them where you want them.`)
   } else {
     headline = `Made ${plural(copiesMade, 'copy', 'copies')}${picked.rooms.length > 1 ? ` (${plural(made.copies.length, 'new room', 'new rooms')})` : ''}, ${spread}, side by side ${DIRECTION_WORDS[direction]}.`
+    // (each copy is checked against the rooms already on its own floor; the rooms it was copied from only touch it)
+    if (made.copies.some((copy) => sitsOnRooms(roomsOnLevel(state.rooms, levelOf(copy)), [copy]))) notes.push('Some of the copies stand on top of rooms that are already there: move them where you want them.')
     if (scope === 'plan' && state.plot) notes.push('The plot (the land boundary) was not copied.')
     const crossed = roomsOutsidePlot(rooms, state.plot).length - roomsOutsidePlot(state.rooms, state.plot).length
     if (state.plot && crossed > 0) notes.push(`${plural(crossed, 'room now stands', 'rooms now stand')} outside the plot.`)

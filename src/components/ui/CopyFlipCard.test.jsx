@@ -159,7 +159,7 @@ describe('the Copy and flip card', () => {
       expect(store().rooms).toHaveLength(5)
       expect(store().rooms.slice(2).map((r) => r.x)).toEqual([12, 24, 36])
       expect(store().selectedRoomIds).toHaveLength(3)
-      expect(status()).toHaveTextContent('Made 3 copies, each a mirror image of the one before, side by side to the right. One undo takes them back.')
+      expect(status()).toHaveTextContent('Made 3 copies, each a mirror image of the one before, side by side to the right. Some of the copies stand on top of rooms that are already there: move them where you want them. One undo takes them back.')
     })
 
     it('passes the choices to the store as they are, the gap in metres whatever the plan shows', () => {

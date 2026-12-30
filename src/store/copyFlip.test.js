@@ -240,9 +240,9 @@ describe('flipSelection', () => {
 describe('copySelection: side by side', () => {
   beforeEach(() => store().selectRoom(1))
 
-  it('makes copies that touch (no gap), each the mirror image of the one before, selects them, and says so', () => {
+  it('makes copies that touch (no gap), each the mirror image of the one before, selects them, and says so (the first one lands on the kitchen beside the living room, so it says that too)', () => {
     const result = store().copySelection('selected', { direction: 'right', count: 3, mirror: true })
-    expect(result).toEqual({ ok: true, message: 'Made 3 copies, each a mirror image of the one before, side by side to the right. One undo takes them back.' })
+    expect(result).toEqual({ ok: true, message: 'Made 3 copies, each a mirror image of the one before, side by side to the right. Some of the copies stand on top of rooms that are already there: move them where you want them. One undo takes them back.' })
     expect(store().rooms).toHaveLength(5)
     const copies = store().rooms.slice(2)
     expect(copies.map((r) => r.name)).toEqual(['Living Room (2)', 'Living Room (3)', 'Living Room (4)'])

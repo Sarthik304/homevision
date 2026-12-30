@@ -100,6 +100,18 @@ describe('planFlip and planCopy', () => {
     expect(flipped).toBeNull()
   })
 
+  it('say so when a copy side by side lands on top of a room that is already there, and say nothing when it has the space', () => {
+    // the hall copied to the right lands on the bedroom next to it; the bedroom copied to the right lands in the clear; a copy on another floor
+    // only counts the rooms on its own floor (the study is above, so it is not in the way of anything on the ground floor)
+    const blocked = planCopy(stateOf(flat(), { selectedRoomIds: ['a'] }), 'selected', { direction: 'right' })
+    expect(blocked.ok).toBe(true)
+    expect(blocked.message).toContain('Some of the copies stand on top of rooms that are already there: move them where you want them.')
+    expect(blocked.message).not.toContain('already on the')
+    const clear = planCopy(stateOf(flat(), { selectedRoomIds: ['b'] }), 'selected', { direction: 'right' })
+    expect(clear.message).not.toContain('stand on top')
+    expect(planCopy(stateOf(flat()), 'floor', { direction: 'right' }).message).not.toContain('stand on top')
+  })
+
   it('refuse a copy to a floor past the limit with the words for it, and a copy of nothing', () => {
     const tower = Array.from({ length: MAX_LEVELS }, (_, level) => room(`r${level}`, `Flat ${level}`, 0, 0, 4, 4, level > 0 ? { level } : {}))
     expect(planCopy(stateOf(tower, { selectedRoomIds: ['r0'] }), 'selected', { toLevel: MAX_LEVELS }).message).toBe(`A house can have up to ${MAX_LEVELS} floors, and this one already has ${MAX_LEVELS}.`)
