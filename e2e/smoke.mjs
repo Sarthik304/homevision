@@ -645,7 +645,8 @@ await step('desktop editing: the arrow keys nudge a room (a held key is one undo
     // a right-click opens the menu with the room's actions, Escape closes it, and the room stays picked
     await p.mouse.click(spot.x, spot.y, { button: 'right' }); await p.waitForTimeout(250)
     const items = await p.locator('[role="menuitem"]').allTextContents()
-    const menu = items.length === 4 && /Rename/.test(items[0]) && /Duplicate/.test(items[1]) && /Lock/.test(items[2]) && /Delete/.test(items[3])
+    const has = (pattern) => items.some((text) => pattern.test(text))
+    const menu = [/Rename/, /Duplicate/, /Flip left-right/, /Flip top-bottom/, /Copy and mirror/, /Lock/, /Delete/].every(has) && items.length === 7
     await p.keyboard.press('Escape'); await p.waitForTimeout(150)
     const closed = (await p.locator('[role="menu"]').count()) === 0 && (await p.locator('input[aria-label="Room name"]').count()) === 1
     // a mouse resting on a button names it, and its shortcut
