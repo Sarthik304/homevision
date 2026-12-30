@@ -519,3 +519,23 @@ describe('copyRooms: the inputs, and speed', () => {
     expect(performance.now() - started).toBeLessThan(1500)
   })
 })
+
+describe('copyRooms: wallpaper', () => {
+  const photo = (tail) => ({ src: `data:image/png;base64,iVBORw0KGgo${tail}`, mode: 'fill', size: 0.6 })
+  const room = (id, x, count) => ({ ...richRect({ id, x, y: 0, level: undefined }), wallPapers: Object.fromEntries(['top', 'bottom', 'left', 'right'].slice(0, count).map((wall, i) => [`${wall}:inside`, photo(`A00${i}`)])) })
+
+  it('goes with a copy while the plan has room for it', () => {
+    const result = copyRooms([room('a', 0, 3)], ['a'], { count: 2 })
+    expect(result.copies.map((copy) => Object.keys(copy.wallPapers).length)).toEqual([3, 3])
+    expect(result.note).toBe('')
+  })
+
+  it('is left off the copies, not the rooms that were there, once the plan holds as many as it can, and the copies are still valid', () => {
+    const rooms = [room('a', 0, 4)]
+    const result = copyRooms(rooms, ['a'], { count: 3 })
+    expect(result.copies.map((copy) => Object.keys(copy.wallPapers ?? {}).length)).toEqual([4, 2, 0]) // (4 + 4 + 2 = 10)
+    expect(result.note).toBe('6 wallpapers were left off the copies: a plan holds up to 10.')
+    expect(copyRooms(rooms, ['a'], { count: 2 }).note).toBe('2 wallpapers were left off the copies: a plan holds up to 10.')
+    expect(sanitizeRooms([...rooms, ...result.copies])).toEqual([...rooms, ...result.copies])
+  })
+})

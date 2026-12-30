@@ -10,6 +10,17 @@ import { openingRange } from './wallPlan2d'
 
 export const PICTURE_SRC = 'data:image/png;base64,iVBORw0KGgo='
 
+// a wallpaper, its photo told apart from the others by its last letters
+export const paper = (mode, size, tail) => ({ src: `data:image/png;base64,iVBORw0KGgo${tail}`, mode, size })
+const paperTag = (value) => (value ? `${value.mode}/${value.size}/${value.src.slice(-4)}` : null)
+// the room with wallpaper on some faces of its own walls and on both sides of the wall inside it that has paint on both (a plan holds only ten
+// wallpapers, so the rooms the copy tests make many of do not have any: the tests of a flip and a mirror do)
+export const papered = (room) => ({
+  ...room,
+  wallPapers: { 'top:inside': paper('fill', 0.6, 'AAAA'), 'left:outside': paper('tile', 0.8, 'BBBB'), 'bottom:inside': paper('tile', 1.2, 'CCCC') },
+  interiorWalls: (room.interiorWalls ?? []).map((wall) => (wall.backColor ? { ...wall, papers: { front: paper('fill', 0.6, 'DDDD'), back: paper('tile', 0.4, 'EEEE') } } : wall)),
+})
+
 export const deepFreeze = (value) => {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value)
@@ -242,8 +253,8 @@ function roomFacts(room, rooms) {
       // the paint on each side, with the way that side faces on the plan (the front is the side on the right as the wall is drawn from its first
       // end to its second: u turned a quarter clockwise, y being down), so that a side can be found again after a mirror whatever it is called
       sides: [
-        { faces: vector(-u.y, u.x), colour: wall.frontColor ?? wall.color ?? null },
-        { faces: vector(u.y, -u.x), colour: wall.backColor ?? wall.color ?? null },
+        { faces: vector(-u.y, u.x), colour: wall.frontColor ?? wall.color ?? null, paper: paperTag(wall.papers?.front) },
+        { faces: vector(u.y, -u.x), colour: wall.backColor ?? wall.color ?? null, paper: paperTag(wall.papers?.back) },
       ],
     }
   })
@@ -278,6 +289,7 @@ function roomFacts(room, rooms) {
       enabled: edge.enabled,
       colour: room.wallColors?.[edge.key] ?? null,
       outside: room.outsideColors?.[edge.key] ?? null,
+      papers: ['inside', 'outside'].map((face) => paperTag(room.wallPapers?.[`${edge.key}:${face}`])),
       height: room.wallHeights?.[edge.key] ?? null,
       marked: room.loadBearing?.[edge.key] === true,
     })),

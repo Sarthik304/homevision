@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sanitizeRooms } from './sanitizeRooms'
 import { canFlip, flipRoomContent, tidy, turnedTo } from './flipRoom'
 import { interiorFaceColour, sideNames } from './wallFaces'
-import { PICTURE_SRC, deepFreeze, mirrorProblems, openingFacts, reflection, richQuad, richRect, stairGallery, stairRoom, turned } from './copyFlipFixture'
+import { PICTURE_SRC, deepFreeze, mirrorProblems, openingFacts, paper, papered, reflection, richQuad, richRect, stairGallery, stairRoom, turned } from './copyFlipFixture'
 
 const AXES = ['x', 'y']
 // the line a room flips about when only it is flipped: through the middle of its box
@@ -98,10 +98,10 @@ describe('flipRoomContent: the room itself', () => {
 
 describe('flipRoomContent: twice is the room as it was', () => {
   const cases = [
-    ['a plain room', richRect()],
-    ['a four-sided room', richQuad()],
-    ['a turned plain room', turned(richRect(), 30)],
-    ['a turned four-sided room', turned(richQuad(), 135)],
+    ['a plain room', papered(richRect())],
+    ['a four-sided room', papered(richQuad())],
+    ['a turned plain room', turned(papered(richRect()), 30)],
+    ['a turned four-sided room', turned(papered(richQuad()), 135)],
     ['a room with every stair', stairRoom()],
   ]
   cases.forEach(([label, room]) => {
@@ -129,8 +129,8 @@ describe('flipRoomContent: twice is the room as it was', () => {
 
 describe('flipRoomContent: where everything ends up on the plan', () => {
   const rooms = [
-    ['a plain room', richRect({ level: undefined })],
-    ['a four-sided room', richQuad({ level: undefined })],
+    ['a plain room', papered(richRect({ level: undefined }))],
+    ['a four-sided room', papered(richQuad({ level: undefined }))],
     ['a room with no wall switched off but one with nothing on it', richRect({ walls: { top: true, bottom: true, left: true, right: false }, doors: richRect().doors.filter((d) => d.wall !== 'right'), windows: richRect().windows.filter((w) => w.wall !== 'right'), pictures: [], wallColors: { top: '#112233' } })],
   ]
   rooms.forEach(([label, room]) => {
@@ -277,6 +277,29 @@ describe('flipRoomContent: the walls and everything kept by wall', () => {
 
   it('moves the wall settings to where the walls are on the plan', () => {
     AXES.forEach((axis) => expect(mirrorProblems([room], [flipRoomContent(room, axis)], reflection(axis, middleOf(room, axis)))).toEqual([]))
+  })
+})
+
+describe('flipRoomContent: the wallpaper on each face of a wall', () => {
+  const [a, b] = [paper('fill', 0.6, 'AAAA'), paper('tile', 0.8, 'BBBB')]
+  const papered = plain({ wallPapers: { 'top:inside': a, 'left:outside': b, 'bottom:outside': a } })
+
+  it('goes with its wall, on the same face: left and right trade places left to right, top and bottom top to bottom', () => {
+    expect(flipRoomContent(papered, 'x').wallPapers).toEqual({ 'top:inside': a, 'right:outside': b, 'bottom:outside': a })
+    expect(flipRoomContent(papered, 'y').wallPapers).toEqual({ 'bottom:inside': a, 'left:outside': b, 'top:outside': a })
+  })
+
+  it('swaps front and back on a wall inside the room, in a mirror either way', () => {
+    const wall = { id: 'w', x1: 1, y1: 2, x2: 5, y2: 2, thickness: 0.1, papers: { front: a, back: b }, doors: [], windows: [], pictures: [] }
+    const room = plain({ interiorWalls: [wall] })
+    ;['x', 'y'].forEach((axis) => expect(flipRoomContent(room, axis).interiorWalls[0].papers).toEqual({ front: b, back: a }))
+    const onlyFront = plain({ interiorWalls: [{ ...wall, papers: { front: a } }] })
+    expect(flipRoomContent(onlyFront, 'x').interiorWalls[0].papers).toEqual({ back: a })
+  })
+
+  it('leaves a room with no wallpaper with none (not even an empty list), and does not change the room it was given', () => {
+    expect(flipRoomContent(plain(), 'x')).not.toHaveProperty('wallPapers')
+    expect(papered.wallPapers).toEqual({ 'top:inside': a, 'left:outside': b, 'bottom:outside': a })
   })
 })
 

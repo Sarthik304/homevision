@@ -476,3 +476,23 @@ describe('copySelection: to another floor', () => {
     expect(sanitizeRooms(store().rooms)).toEqual(store().rooms)
   })
 })
+
+describe('copying a room that has wallpaper', () => {
+  const photo = (tail) => ({ src: `data:image/png;base64,iVBORw0KGgo${tail}`, mode: 'fill', size: 0.6 })
+
+  it('keeps the wallpaper on the copies while the plan has room for it, and says what had to go without when it does not', () => {
+    const room = (id, name, x) => ({ ...copyOf(1), id, name, x, wallPapers: { 'top:inside': photo('AAAA'), 'left:inside': photo('BBBB'), 'right:inside': photo('CCCC'), 'bottom:inside': photo('DDDD') } })
+    open([room(1, 'A', 0)])
+    store().selectRoom(1)
+    const first = store().copySelection('selected', { direction: 'right', count: 1 })
+    expect(first.ok).toBe(true)
+    expect(first.message).not.toMatch(/wallpaper/i) // (8 faces: within the limit)
+    store().selectRoom(1)
+    later()
+    const second = store().copySelection('selected', { direction: 'down', count: 1 })
+    expect(second.message).toMatch(/2 wallpapers were left off the copies: a plan holds up to 10/)
+    expect(store().rooms.flatMap((r) => Object.keys(r.wallPapers ?? {}))).toHaveLength(10)
+    expect(Object.keys(getRoom(1).wallPapers)).toHaveLength(4) // (the room that was there first keeps all of its own)
+    expect(sanitizeRooms(store().rooms)).toEqual(store().rooms) // (and nothing is left for loading the plan to take off)
+  })
+})

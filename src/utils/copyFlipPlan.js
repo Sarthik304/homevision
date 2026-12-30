@@ -168,12 +168,11 @@ export function planCopy(state, scope, options = {}) {
   const copiesMade = toLevel !== null ? 1 : count
   const spread = mirror ? (copiesMade === 1 ? 'a mirror image of the original' : 'each a mirror image of the one before') : copiesMade === 1 ? 'the same way round' : 'all the same way round'
 
-  const notes = []
+  const notes = [made.note] // (what had to be left out of the copies)
   let headline
   if (toLevel !== null) {
     const newFloor = toLevel >= levels
     headline = `Copied ${whatWords(state, scope, picked.rooms)} to ${newFloor ? `a new floor, ${levelName(toLevel)}` : levelName(toLevel)}${mirror ? `, mirrored ${direction === 'up' || direction === 'down' ? 'top to bottom' : 'left to right'}` : ''}.`
-    notes.push(made.note)
     if (!newFloor && sitsOnRooms(roomsOnLevel(state.rooms, toLevel), made.copies)) notes.push(`Some of the copies stand on top of rooms already on the ${lowerName(toLevel)}: move them where you want them.`)
   } else {
     headline = `Made ${plural(copiesMade, 'copy', 'copies')}${picked.rooms.length > 1 ? ` (${plural(made.copies.length, 'new room', 'new rooms')})` : ''}, ${spread}, side by side ${DIRECTION_WORDS[direction]}.`

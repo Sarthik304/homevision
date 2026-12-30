@@ -7,6 +7,7 @@ import { flipRooms } from './flipLayout'
 import { canFlip, tidy } from './flipRoom'
 import { isOutside } from './furnitureOutside'
 import { nextId } from './id'
+import { MAX_WALL_PAPERS, countPapers, limitPapers } from './wallPapers'
 
 export const MAX_COPIES = 20
 // (the most rooms sanitizeRooms.js keeps when a design is opened: a plan with more would lose the rest)
@@ -145,5 +146,9 @@ export function copyRooms(rooms, ids, options = {}) {
     })
     copies.push(...made)
   }
-  return { ok: true, copies, why: '', note: toAnotherFloor ? leftOutNote(chosen) : '' }
+  // a plan only holds so many wallpapers: the copies are the ones that go without (a copy is a plain room as far as saving it goes)
+  const kept = limitPapers([...rooms, ...copies]).slice(rooms.length)
+  const without = countPapers(copies) - countPapers(kept)
+  const wallpaperNote = without > 0 ? `${without === 1 ? 'One wallpaper was' : `${without} wallpapers were`} left off the copies: a plan holds up to ${MAX_WALL_PAPERS}.` : ''
+  return { ok: true, copies: kept, why: '', note: [toAnotherFloor ? leftOutNote(chosen) : '', wallpaperNote].filter(Boolean).join(' ') }
 }

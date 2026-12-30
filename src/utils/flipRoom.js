@@ -5,7 +5,7 @@
 // How each thing is mirrored (every one of these was worked out from the code that draws it, and is pinned by a test that looks at where
 // things really are on the plan):
 //   - the walls: left and right trade places when flipping left to right; top and bottom when flipping top to bottom. That covers
-//     `walls`, `wallColors` (the inside paint), `outsideColors` (the outside paint), `wallHeights`, `loadBearing` and the `wall` of every
+//     `walls`, `wallColors` (the inside paint), `outsideColors` (the outside paint), `wallPapers` (the wallpaper, by wall and face), `wallHeights`, `loadBearing` and the `wall` of every
 //     door, window and picture. Each face of a wall keeps its place in the world: the paint on the outside of the left wall is on the
 //     outside of the right wall afterwards.
 //   - a wall drawn inside the room has a front (the side on the right as it is drawn from its first end to its second) and a back. A mirror
@@ -57,6 +57,12 @@ const SWAPPED_WALLS = { x: { left: 'right', right: 'left' }, y: { top: 'bottom',
 const swapWall = (key, axis) => SWAPPED_WALLS[axis][key] ?? key
 // a list of values by wall ({ top: true }): the same values on the mirrored walls (the keys come out in the order they went in)
 const swapWalls = (map, axis) => Object.fromEntries(Object.entries(map).map(([key, value]) => [swapWall(key, axis), value]))
+// a room's wallpapers are kept by "<wall>:<face>" (see wallPapers.js): the wall's mirror, on the same face
+const swapPaperWalls = (map, axis) =>
+  Object.fromEntries(Object.entries(map).map(([key, value]) => [`${swapWall(key.slice(0, key.lastIndexOf(':')), axis)}${key.slice(key.lastIndexOf(':'))}`, value]))
+// what is on the right of a wall inside a room as it is drawn goes to its left in a mirror: the two sides trade their paint and their wallpaper
+const SWAPPED_SIDES = { frontColor: 'backColor', backColor: 'frontColor', front: 'back', back: 'front' }
+const swapSides = (map) => Object.fromEntries(Object.entries(map).map(([key, value]) => [SWAPPED_SIDES[key] ?? key, value]))
 
 const SWAPPED_DIRECTION = { x: { e: 'w', w: 'e' }, y: { n: 's', s: 'n' } }
 const SWAPPED_TURN = { left: 'right', right: 'left', 'u-left': 'u-right', 'u-right': 'u-left', 'spiral-left': 'spiral-right', 'spiral-right': 'spiral-left' }
@@ -105,9 +111,9 @@ function flipInteriorWall(wall, room, axis) {
   const across = axis === 'x' ? room.width : room.height
   const [a, b] = axis === 'x' ? ['x1', 'x2'] : ['y1', 'y2']
   // (the side on the right as the wall is drawn is now the side that was on its left; each paint keeps its place in the wall's list of fields)
-  const sides = Object.fromEntries(Object.entries(wall).map(([key, value]) => [key === 'frontColor' ? 'backColor' : key === 'backColor' ? 'frontColor' : key, value]))
   return {
-    ...sides,
+    ...swapSides(wall),
+    ...(wall.papers ? { papers: swapSides(wall.papers) } : {}),
     ...(isNumber(wall[a]) ? { [a]: tidy(across - wall[a]) } : {}),
     ...(isNumber(wall[b]) ? { [b]: tidy(across - wall[b]) } : {}),
     ...(wall.doors ? { doors: wall.doors.map(flipInnerDoor) } : {}),
@@ -154,6 +160,7 @@ export function flipRoomContent(room, axis) {
   if (room.walls) next.walls = swapWalls(room.walls, axis)
   if (room.wallColors) next.wallColors = swapWalls(room.wallColors, axis)
   if (room.outsideColors) next.outsideColors = swapWalls(room.outsideColors, axis)
+  if (room.wallPapers) next.wallPapers = swapPaperWalls(room.wallPapers, axis)
   if (room.wallHeights) next.wallHeights = swapWalls(room.wallHeights, axis)
   if (room.loadBearing) next.loadBearing = swapWalls(room.loadBearing, axis)
   if (room.corners) next.corners = flipCorners(room.corners, room, axis)
