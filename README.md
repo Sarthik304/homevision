@@ -75,6 +75,7 @@ An interactive home configurator. Design your floor plan in 2D, then walk throug
 - **Stairs** — add stairs to a room ("Stairs" in the sidebar) and pick a shape: straight, L-shaped (turning left or right at a landing), U-shaped (coming back alongside) or a spiral round a post; set which way it climbs and how wide it is, and drag it around the 2D plan — inside its room, into the next one, or outside the house, where it settles flush against a wall (it stays with its room, so it moves with it). It works in rotated rooms too. It climbs to the floor above, which gets an opening of the same shape (shown as a dashed guide on that floor's plan, and as a real opening in 3D). In the walkthrough you walk up and down between floors; the stairs are railed along their sides, so you can only get on and off at the ends
 - **Stairs outside the house and stair looks** — in a room's **Stairs** part, **+ Add stairs outside** (with a choice of Top, Right, Bottom or Left of the plan) stands a stair against that outer wall, centred, climbing toward the house; if a neighbouring room is in the way it slides along to the nearest free spot, and says so in words when the whole side is taken. It starts as concrete; add a door on that wall upstairs, or an open area (terrace), for it to arrive at. Every stair also has **Material** (wood, concrete, stone, steel), **Railing** (thin bars, glass panels, solid wall, none) and **Steps** (solid, or open and see-through, with a thin beam under each side and the landing on posts), shown in 3D and kept with the plan, copies, flips and links. The walkthrough climbs an outside stair like any other.
 - **Worn surfaces** — the **Wall finish** gallery adds **Lap siding**, **Weathered plaster**, **Roughcast (stucco)** and **Bare concrete**, and **Floor finish** adds **Concrete**, **Flagstone paving**, **Gravel** and **Lawn** (an **Outdoor** group in **Floor materials** puts a pattern and a usual colour on a room or open area, so an open area can be a patio or a garden). They are drawn pixel by pixel from a seed on 512 to 1024 pixel pictures that cover 2 to 4.8 m before they repeat, with no visible grid: boards, panels and slabs each have their own tone, and damp, dirt, drips, cracks, flaked paint, moss, clover and thin patches are placed unevenly. Every picture averages the neutral level, so the colour you pick is the colour you get. They show in 3D only; nothing is priced, and the shopping list names the floor ("Lawn", "Flagstone paving") with its area.
+- **Natural look (3D)** — a **Natural look** switch in **Sun & lights**, on by default and remembered in the browser, adds slight, seeded variation, wear and dirt to the 3D view: plaster mottling and a scuffed foot on walls, rain splash and drips under windows outside, a different lay for each room's floor, a slightly different tone for each furniture piece, a lawn in several greens with clover and thin patches, trees where no two are alike with bark streaks, and a damp band round the roof edge. It never changes the plan, its size or its places, and it is not saved in plans or links; every effect averages out, so the colour you pick still reads as that colour, and **Off** is the exact paint colours (the same pictures as before). It is also what **Save image** and the walkthrough show.
 - **Works offline** — after one visit the app opens with no connection, 2D and 3D included (a service worker saves the app's own files; your work is already kept in the browser). Saving to your account and sharing still need a connection. A new version arrives the next time you're online
 - **Installable on a phone** — "Add to Home Screen" opens HomeVision like an app, without the browser bars
 - **Outside wall colour** — each room can have a different colour on the outside of its walls from the inside ("Outside wall colour" in the sidebar); where two rooms share a wall each side keeps its own room's colour
@@ -196,6 +197,9 @@ src/
 │   │   ├── WallCutSlider.jsx    # The Walls slider over the 3D view (dollhouse cutaway)
 │   │   ├── ViewsControl.jsx     # The Views button, its panel and the saved angles (utils/cameraViews.js, savedViews.js)
 │   │   ├── LightControl.jsx     # The Sun & lights button and its panel: time of day, shadows, Night view, a light in each room
+│   │   ├── NaturalLookSwitch.jsx # The Natural look switch in Sun & lights
+│   │   ├── NaturalMaterial.jsx  # The material wrapper that adds the Natural look to a surface
+│   │   ├── useNaturalLook.js    # Hooks: what the Natural look does to a wall, floor, piece or tree
 │   │   ├── PopoverControl.jsx   # The button-and-panel shell that Views and Sun & lights share
 │   │   ├── usePopover.js        # Open/shut, Escape, notice and panel height for those panels
 │   │   ├── usePaperTexture.js   # Loads a wallpaper photo as a texture (shared, freed when unused)
@@ -316,6 +320,7 @@ src/
 │   ├── useAuthStore.js          # Signed-in user + sign up/in/out/delete, reset and change password, backed by Supabase Auth
 │   ├── useGridStore.js          # Grid on/off and snap size, kept in the browser
 │   ├── useRoofStore.js          # The roof choice, kept in the browser
+│   ├── useNaturalLookStore.js   # The Natural look choice (on or off), kept in the browser
 │   ├── usePeopleStore.js        # The show or hide people switch, kept in the browser
 │   ├── usePlanPromptStore.js    # Asks for the keep-your-plan dialog, and says whether the plan on screen is only in this browser
 │   ├── useTourStore.js          # The first-run tour: when it starts, where it is, and the seen mark (utils/tourFlag.js)
@@ -412,6 +417,10 @@ src/
 │   ├── roofGeometry.js          # The roof's plan as 3D shapes, joined into a few geometries
 │   ├── roomSplitMerge.js        # Join two rooms into one / split one in two: geometry, doors, windows and furniture carried over, plain-language refusals
 │   ├── plot.js                  # The plot: size, position, sides, which rooms are outside it, the open space left, and the wording
+│   ├── naturalLook.js           # Natural look: the limits, the seeded variation, the noise pictures and the per-surface settings
+│   ├── naturalPatch.js          # Natural look: the small change to the standard material's shader
+│   ├── naturalTextures.js       # Natural look: the shared noise textures, counted and disposed
+│   ├── naturalParts.js          # Natural look: the rules for each part of a furniture piece or a tree
 │   ├── furnitureMount.js        # Wall and ceiling mounting: height, whether it blocks the floor, placement against a wall
 │   ├── furnitureSearch.js       # Search and grouping for the furniture list
 │   ├── furnitureOutside.js      # Outside pieces (car, tree, gate, wall): where they go, kept with a ground-floor room, not held inside the room

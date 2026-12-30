@@ -118,6 +118,12 @@ const LISTED = [
     words: ['storey', 'story', 'level', 'upstairs', 'first floor', 'ground floor', 'duplex', 'multi', 'basement', 'upper'],
   },
   {
+    id: 'natural-look',
+    title: 'What is the Natural look, and how do I turn it off?',
+    answer: 'Natural look adds slight variation, dirt and wear to the 3D view so surfaces look less flat: gentle patches on walls, scuffs at the foot, a few streaks under windows, a lawn with several greens, and trees where no two are alike. It only changes how things look in 3D and in saved pictures, never your plan. Turn it off in Sun & lights to see the exact paint colours.',
+    words: ['natural', 'realistic', 'dirt', 'wear', 'weathered', 'texture', 'variation', 'flat', 'exact colour', 'exact color', 'plain'],
+  },
+  {
     id: 'stairs',
     title: 'How do I add stairs?',
     answer: 'Pick a room and open Stairs in the side panel, then press + Add stairs. Choose a shape (straight, L-shaped, U-shaped or a spiral), which way it climbs and how wide it is, and drag it on the plan to where you want it. It stays with its room. For a stair outside the house, pick a side of the room and press + Add stairs outside: it stands against that wall and climbs toward it, so the floor above needs a way in at the top of it: an entrance in that wall, or an open area (terrace) there. Each stair can also be made of wood, concrete, stone or steel, with thin bars, glass, a solid wall or no railing, and solid or open (see-through) steps: you see this in 3D.',
