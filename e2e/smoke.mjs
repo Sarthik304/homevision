@@ -826,7 +826,7 @@ await step('switch back to the ground floor', async () => { await page.getByRole
 await step('select the living room again', async () => { await page.locator('text=/Living Room/').first().click(); await page.waitForTimeout(500); return true })
 
 // ---- stairs: every shape
-await step('add stairs to the room', async () => { await page.getByRole('button', { name: '+ Add stairs' }).click(); await page.waitForTimeout(600); return (await page.getByLabel('Stair shape').count()) > 0 })
+await step('add stairs to the room', async () => { await page.getByRole('button', { name: '+ Add stairs', exact: true }).click(); await page.waitForTimeout(600); return (await page.getByLabel('Stair shape').count()) > 0 })
 const shapes = ['left', 'right', 'u-left', 'u-right', 'spiral-right', 'spiral-left', '']
 const sizes = []
 for (const shape of shapes) {
