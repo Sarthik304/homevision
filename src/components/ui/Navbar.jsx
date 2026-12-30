@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -79,27 +79,13 @@ function MenuPanel({ color, inFlow, minWidth, children }) {
 
 export default function Navbar() {
   const { activeView, setActiveView, darkMode, toggleDarkMode, lightTone, setLightTone, unit, setUnit, canUndo, canRedo, undo, redo } = useHouseStore(
-    useShallow((s) => ({
-      activeView: s.activeView,
-      setActiveView: s.setActiveView,
-      darkMode: s.darkMode,
-      toggleDarkMode: s.toggleDarkMode,
-      lightTone: s.lightTone,
-      setLightTone: s.setLightTone,
-      unit: s.unit,
-      setUnit: s.setUnit,
-      canUndo: s.canUndo,
-      canRedo: s.canRedo,
-      undo: s.undo,
-      redo: s.redo,
-    }))
+    usePicked(
+      'activeView', 'setActiveView', 'darkMode', 'toggleDarkMode', 'lightTone', 'setLightTone', 'unit', 'setUnit', 'canUndo', 'canRedo', 'undo',
+      'redo'
+    )
   )
-  const { user, initializing, signOut } = useAuthStore(
-    useShallow((s) => ({ user: s.user, initializing: s.initializing, signOut: s.signOut }))
-  )
-  const { activeDesignId, designs, fetchDesigns } = useDesignsStore(
-    useShallow((s) => ({ activeDesignId: s.activeDesignId, designs: s.designs, fetchDesigns: s.fetchDesigns }))
-  )
+  const { user, initializing, signOut } = useAuthStore(usePicked('user', 'initializing', 'signOut'))
+  const { activeDesignId, designs, fetchDesigns } = useDesignsStore(usePicked('activeDesignId', 'designs', 'fetchDesigns'))
   const color = getColors(darkMode)
   const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'account' | 'share' | 'start-over' | 'open-design' | 'import-photo'
   const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
@@ -178,6 +164,11 @@ export default function Navbar() {
   const openModalFromMenu = (name) => {
     setMenuOpen(false)
     setModal(name)
+  }
+
+  const needAccount = () => {
+    setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
+    setModal('auth')
   }
 
   const secondaryControls = (
@@ -266,70 +257,35 @@ export default function Navbar() {
         )}
       </div>
 
-      <button
-        className="pixel-btn"
-        data-tour="share"
-        onClick={() => openModalFromMenu('share')}
-        title="Send this plan to someone as a link — no account needed"
-        style={secondaryBtn}
-      >
-        Share
-      </button>
-
-      <button
-        className="pixel-btn"
-        onClick={() => openModalFromMenu('open-design')}
-        title="Open a design from its shared link"
-        style={secondaryBtn}
-      >
-        Open design
-      </button>
-
-      <button
-        className="pixel-btn"
-        onClick={() => openModalFromMenu('start-over')}
-        title="Replace the current layout with a blank plan or the sample home"
-        style={secondaryBtn}
-      >
-        Start over
-      </button>
-
-      <button
-        className="pixel-btn"
-        onClick={() => openModalFromMenu('import-photo')}
-        title="Generate a layout from a floor plan photo"
-        style={secondaryBtn}
-      >
-        Import from photo
-      </button>
-
-      {collapsed && ( // (across the bar there is no room for it: it is under More tips below the plan)
-        <button
-          className="pixel-btn"
-          onClick={() => {
-            setMenuOpen(false)
-            useTourStore.getState().replay()
-          }}
-          title="A short tour of the plan, 3D, Save and Share"
-          style={secondaryBtn}
-        >
-          Show the tour again
+      {[
+        ['share', 'Share', 'Send this plan to someone as a link — no account needed'],
+        ['open-design', 'Open design', 'Open a design from its shared link'],
+        ['start-over', 'Start over', 'Replace the current layout with a blank plan or the sample home'],
+        ['import-photo', 'Import from photo', 'Generate a layout from a floor plan photo'],
+      ].map(([name, label, title]) => (
+        <button key={name} className="pixel-btn" data-tour={name === 'share' ? 'share' : undefined} onClick={() => openModalFromMenu(name)} title={title} style={secondaryBtn}>
+          {label}
         </button>
-      )}
+      ))}
 
-      {collapsed && (
-        <button
-          className="pixel-btn"
-          onClick={() => {
-            setMenuOpen(false)
-            useHelpStore.getState().show()
-          }}
-          title="Short answers to 'how do I…', searched on this device"
-          style={secondaryBtn}
-        >
-          Help
-        </button>
-      )}
+      {collapsed && // (across the bar there is no room for these: the tour is under More tips below the plan)
+        [
+          ['Show the tour again', 'A short tour of the plan, 3D, Save and Share', () => useTourStore.getState().replay()],
+          ['Help', "Short answers to 'how do I…', searched on this device", () => useHelpStore.getState().show()],
+        ].map(([label, title, run]) => (
+          <button
+            key={label}
+            className="pixel-btn"
+            onClick={() => {
+              setMenuOpen(false)
+              run()
+            }}
+            title={title}
+            style={secondaryBtn}
+          >
+            {label}
+          </button>
+        ))}
 
       {collapsed && <InstallApp color={color} style={secondaryBtn} />}
 
@@ -517,10 +473,7 @@ export default function Navbar() {
             color={color}
             compact={isMobile}
             note={roomyDesktop}
-            onNeedAccount={() => {
-              setAuthFromSave(true)
-              setModal('auth')
-            }}
+            onNeedAccount={needAccount}
           />
         )}
 
@@ -593,10 +546,7 @@ export default function Navbar() {
         <PlanLinkSheet
           onClose={() => setModal(null)}
           color={color}
-          onNeedAccount={() => {
-            setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
-            setModal('auth')
-          }}
+          onNeedAccount={needAccount}
         />
       )}
       {modal === 'start-over' && (
@@ -606,10 +556,7 @@ export default function Navbar() {
           onBlank={() => startAgain('startBlank')}
           onSample={() => startAgain('startOver')}
           onTemplate={(key) => startAgain('startTemplate', key)}
-          onNeedAccount={() => {
-            setAuthFromSave(true) // (once someone is in, the plan is saved, as with Save)
-            setModal('auth')
-          }}
+          onNeedAccount={needAccount}
         />
       )}
       {modal === 'open-design' && <OpenDesignModal onClose={() => setModal(null)} color={color} />}

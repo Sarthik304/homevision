@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useHouseStore from '../../store/useHouseStore'
 import useToastStore from '../../store/useToastStore'
 import { getColors, radius } from '../../theme'
@@ -47,7 +47,7 @@ export default function RoomJoinSplit({ room, onResult }) {
 
 // Two rooms picked together on the plan (shift-click, or a box dragged over them): offers to join them
 export function JoinSelectedPair({ onResult }) {
-  const { rooms, selectedRoomIds, darkMode } = useHouseStore(useShallow((s) => ({ rooms: s.rooms, selectedRoomIds: s.selectedRoomIds, darkMode: s.darkMode })))
+  const { rooms, selectedRoomIds, darkMode } = useHouseStore(usePicked('rooms', 'selectedRoomIds', 'darkMode'))
   const color = getColors(darkMode)
   if (selectedRoomIds.length !== 2) return null
   const [first, second] = selectedRoomIds.map((id) => rooms.find((r) => r.id === id))
@@ -65,7 +65,7 @@ export function JoinSelectedPair({ onResult }) {
 // ---- joining
 
 function JoinPanel({ room, fixedOther = null, onDone }) {
-  const { rooms, unit, darkMode } = useHouseStore(useShallow((s) => ({ rooms: s.rooms, unit: s.unit, darkMode: s.darkMode })))
+  const { rooms, unit, darkMode } = useHouseStore(usePicked('rooms', 'unit', 'darkMode'))
   const color = getColors(darkMode)
   const inputStyle = textInputStyle(color)
   const candidates = fixedOther ? [] : joinCandidates(rooms, room.id, { unit })
@@ -191,7 +191,7 @@ function SplitDiagram({ room, axis, at, color }) {
 }
 
 function SplitPanel({ room, onDone }) {
-  const { unit, darkMode } = useHouseStore(useShallow((s) => ({ unit: s.unit, darkMode: s.darkMode })))
+  const { unit, darkMode } = useHouseStore(usePicked('unit', 'darkMode'))
   const color = getColors(darkMode)
   const inputStyle = textInputStyle(color)
   const rooms = useHouseStore((s) => s.rooms)

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import Modal from './Modal'
 import useAuthStore from '../../store/useAuthStore'
 import useHouseStore from '../../store/useHouseStore'
-import { radius } from '../../theme'
 import { BRIEF_MAX_CHARS, COUNT_FIELDS, MAX_COUNT, TEXT_FIELDS, briefFromForm, briefLength, formFromBrief, roomFor } from '../../utils/brief'
-import { solidButtonStyle, textInputStyle } from './uiStyles'
+import { DialogButton, DialogFooter } from './DialogFooter'
+import { dialogButtonStyles, textInputStyle } from './uiStyles'
 
 const FIELD_LABEL = (color) => ({ display: 'block', fontSize: 13, fontWeight: 700, color: color.text, marginBottom: 2 })
 const HINT = (color) => ({ fontSize: 11, color: color.muted, lineHeight: 1.4, margin: '0 0 6px' })
@@ -55,7 +55,7 @@ export default function BriefDialog({ onClose, color }) {
     </div>
   )
 
-  const buttonBase = { minHeight: 44, padding: '0 14px', borderRadius: radius.sm, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
+  const buttons = dialogButtonStyles(color)
 
   return (
     <Modal title="Brief for your architect" onClose={onClose} color={color} width={520}>
@@ -98,46 +98,24 @@ export default function BriefDialog({ onClose, color }) {
         </div>
       ))}
 
-      {/* the buttons stay in reach however short the screen is: the form scrolls under them */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: -20,
-          margin: '0 -20px -20px',
-          padding: '10px 20px',
-          background: color.bg,
-          borderTop: `1px solid ${color.border}`,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
+      <DialogFooter color={color}>
         <span role="status" style={{ flex: '1 1 140px', fontSize: 12, color: full ? color.danger : color.muted, lineHeight: 1.4 }}>
           {full ? `That is the most there is room for (${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters). Shorten an answer to write more.` : `${used.toLocaleString('en-US')} of ${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters used`}
         </span>
         {confirmClear ? (
           <>
-            <button className="pixel-btn" onClick={clearAll} style={{ ...buttonBase, border: `1px solid ${color.danger}`, background: color.bg, color: color.danger }}>
-              Yes, clear it all
-            </button>
-            <button className="pixel-btn" onClick={() => setConfirmClear(false)} style={{ ...buttonBase, border: `1px solid ${color.border}`, background: color.bg, color: color.text }}>
-              Keep it
-            </button>
+            <DialogButton look={buttons.danger} onClick={clearAll}>Yes, clear it all</DialogButton>
+            <DialogButton look={buttons.plain} onClick={() => setConfirmClear(false)}>Keep it</DialogButton>
           </>
         ) : (
           <>
             {used > 0 || Object.values(form).some((value) => value !== '') ? (
-              <button className="pixel-btn" onClick={() => setConfirmClear(true)} style={{ ...buttonBase, border: `1px solid ${color.border}`, background: color.bg, color: color.text }}>
-                Clear
-              </button>
+              <DialogButton look={buttons.plain} onClick={() => setConfirmClear(true)}>Clear</DialogButton>
             ) : null}
-            <button className="pixel-btn" onClick={onClose} style={{ ...solidButtonStyle(color), ...buttonBase, border: `1px solid ${color.brand}` }}>
-              Done
-            </button>
+            <DialogButton look={buttons.done} onClick={onClose}>Done</DialogButton>
           </>
         )}
-      </div>
+      </DialogFooter>
     </Modal>
   )
 }

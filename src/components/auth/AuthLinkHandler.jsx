@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors } from '../../theme'
@@ -14,9 +14,7 @@ import NewPasswordForm from './NewPasswordForm'
 // for a link that has expired or been used, a plain message and a way to ask for another. Shows nothing otherwise, so the editor
 // and the sample home open exactly as before.
 export default function AuthLinkHandler() {
-  const { recovery, user, dismissRecovery: dismiss, linkExpired } = useAuthStore(
-    useShallow((s) => ({ recovery: s.recovery, user: s.user, dismissRecovery: s.dismissRecovery, linkExpired: s.linkExpired }))
-  )
+  const { recovery, user, dismissRecovery: dismiss, linkExpired } = useAuthStore(usePicked('recovery', 'user', 'dismissRecovery', 'linkExpired'))
   const color = getColors(useHouseStore((s) => s.darkMode))
   const [changed, setChanged] = useState(false) // the new password has been saved
   const [signingIn, setSigningIn] = useState(false) // "Sign in instead", from the expired-link message

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import { checkNewPassword, MIN_PASSWORD_LENGTH, PASSWORD_HINT } from '../../utils/passwordRules'
 import { solidButtonStyle } from '../ui/uiStyles'
@@ -9,12 +9,7 @@ import PasswordField from './PasswordField'
 // `onDone` is called once the password has been changed; `onExpired` when the sign-in behind the form has run out.
 export default function NewPasswordForm({ color, submitLabel = 'Save new password', onDone, onExpired, autoFocus = false }) {
   const { updatePassword, authLoading, authError, clearAuthError } = useAuthStore(
-    useShallow((s) => ({
-      updatePassword: s.updatePassword,
-      authLoading: s.authLoading,
-      authError: s.authError,
-      clearAuthError: s.clearAuthError,
-    }))
+    usePicked('updatePassword', 'authLoading', 'authError', 'clearAuthError')
   )
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')

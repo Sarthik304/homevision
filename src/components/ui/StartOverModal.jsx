@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import Modal from './Modal'
 import HomesList from './HomesList'
 import { startChoiceStyle, textInputStyle } from './uiStyles'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
@@ -23,7 +23,9 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   const brief = useHouseStore((s) => s.brief)
   const unit = useHouseStore((s) => s.unit)
   const user = useAuthStore((s) => s.user)
-  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, sharedDesign } = useDesignsStore(useShallow((s) => ({ activeDesignId: s.activeDesignId, activeDesignName: s.activeDesignName, savedRooms: s.savedRooms, savedNorth: s.savedNorth, savedCutHeight: s.savedCutHeight, savedPlot: s.savedPlot, savedBrief: s.savedBrief, sharedDesign: s.sharedDesign })))
+  const { activeDesignId, activeDesignName, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, sharedDesign } = useDesignsStore(
+    usePicked('activeDesignId', 'activeDesignName', 'savedRooms', 'savedNorth', 'savedCutHeight', 'savedPlot', 'savedBrief', 'sharedDesign')
+  )
   const [kept, setKept] = useState(null) // null | 'busy' | 'copied' | 'toobig' | 'failed' | { url } (a link the browser would not copy by itself)
   const [saved, setSaved] = useState(null) // null | 'busy' | 'done' | 'failed': saving the plan to the account first
   const linkField = useRef(null)

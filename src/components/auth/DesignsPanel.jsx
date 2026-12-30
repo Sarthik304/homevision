@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from '../ui/Modal'
@@ -11,39 +11,15 @@ import { copyName } from '../../utils/designNames'
 import { radius } from '../../theme'
 import { solidButtonStyle, textInputStyle } from '../ui/uiStyles'
 
-const selectDesignsState = (s) => ({
-  designs: s.designs,
-  savingDesign: s.savingDesign,
-  deletingAllDesigns: s.deletingAllDesigns,
-  designsError: s.designsError,
-  designsLoadFailed: s.designsLoadFailed,
-  activeDesignId: s.activeDesignId,
-  activeDesignName: s.activeDesignName,
-  sharedDesign: s.sharedDesign,
-  fetchDesigns: s.fetchDesigns,
-  saveDesign: s.saveDesign,
-  saveAsCopy: s.saveAsCopy,
-  deleteAllDesigns: s.deleteAllDesigns,
-  startNewDesign: s.startNewDesign,
-})
-
 export default function DesignsPanel({ onClose, color, onOpenAccount }) {
   const user = useAuthStore((s) => s.user)
   const {
-    designs,
-    savingDesign,
-    deletingAllDesigns,
-    designsError,
-    designsLoadFailed,
-    activeDesignId,
-    activeDesignName,
-    sharedDesign,
-    fetchDesigns,
-    saveDesign,
-    saveAsCopy,
-    deleteAllDesigns,
-    startNewDesign,
-  } = useDesignsStore(useShallow(selectDesignsState))
+    designs, savingDesign, deletingAllDesigns, designsError, designsLoadFailed, activeDesignId, activeDesignName, sharedDesign,
+    fetchDesigns, saveDesign, saveAsCopy, deleteAllDesigns, startNewDesign,
+  } = useDesignsStore(
+    usePicked('designs', 'savingDesign', 'deletingAllDesigns', 'designsError', 'designsLoadFailed', 'activeDesignId', 'activeDesignName', 'sharedDesign',
+      'fetchDesigns', 'saveDesign', 'saveAsCopy', 'deleteAllDesigns', 'startNewDesign')
+  )
   const [nameDraft, setNameDraft] = useState(activeDesignName ?? sharedDesign?.name ?? 'Untitled design')
   const [sharingId, setSharingId] = useState(null) // the design whose share sheet is open
   const [copying, setCopying] = useState(false) // while the name for a copy of the plan on screen is asked

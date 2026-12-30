@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useHouseStore from '../../store/useHouseStore'
 import { getColors, radius } from '../../theme'
 import { MIN_ROOM_SIZE } from '../../constants/floorPlan'
@@ -475,7 +475,6 @@ function FurnitureRow({ item, warning, onDuplicate, onRemove, color }) {
   )
 }
 
-// state selector for useShallow
 // a colour swatch that opens a picker underneath when clicked; `target` is its key in `colorTarget`
 function ColorField({ label, value, target, colorTarget, setColorTarget, onChange, color, note = null, onNote, others, onCopy, copyLabel }) {
   const open = colorTarget === target
@@ -514,20 +513,10 @@ function ColorField({ label, value, target, colorTarget, setColorTarget, onChang
   )
 }
 
-const selectSidebarState = (s) => ({
-  rooms: s.rooms,
-  selectedRoomId: s.selectedRoomId,
-  selectedBoundaryWallKey: s.selectedBoundaryWallKey,
-  selectedInteriorWallId: s.selectedInteriorWallId,
-  activeLevel: s.activeLevel,
-  darkMode: s.darkMode,
-  unit: s.unit,
-  activeView: s.activeView,
-  plot: s.plot,
-})
-
 export default function Sidebar() {
-  const { rooms, selectedRoomId, selectedBoundaryWallKey, selectedInteriorWallId, activeLevel, darkMode, unit, activeView, plot } = useHouseStore(useShallow(selectSidebarState))
+  const { rooms, selectedRoomId, selectedBoundaryWallKey, selectedInteriorWallId, activeLevel, darkMode, unit, activeView, plot } = useHouseStore(
+    usePicked('rooms', 'selectedRoomId', 'selectedBoundaryWallKey', 'selectedInteriorWallId', 'activeLevel', 'darkMode', 'unit', 'activeView', 'plot')
+  )
   // the store's actions never change, so they are read once here rather than selected (and listed again) above
   const {
     selectRoom, updateRoomColor, updateRoom, resetQuadShape, updateWallColor, addRoom, addFloor, removeRoom,

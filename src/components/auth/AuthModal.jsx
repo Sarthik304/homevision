@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import { supabase } from '../../lib/supabaseClient'
 import Modal from '../ui/Modal'
@@ -11,14 +11,7 @@ import PasswordField from './PasswordField'
 // `initialMode` is which tab opens first; `onSignedIn` is called once someone is in (signed in, or signed up with no email to confirm)
 export default function AuthModal({ onClose, color, initialMode = 'sign-in', onSignedIn }) {
   const { user, signIn, signUp, authLoading, authError, clearAuthError } = useAuthStore(
-    useShallow((s) => ({
-      user: s.user,
-      signIn: s.signIn,
-      signUp: s.signUp,
-      authLoading: s.authLoading,
-      authError: s.authError,
-      clearAuthError: s.clearAuthError,
-    }))
+    usePicked('user', 'signIn', 'signUp', 'authLoading', 'authError', 'clearAuthError')
   )
   const [mode, setMode] = useState(initialMode) // 'sign-in' | 'sign-up' | 'forgot' (asking for a link to choose a new password)
   const [email, setEmail] = useState('')

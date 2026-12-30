@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import { radius } from '../../theme'
 import { textInputStyle } from '../ui/uiStyles'
@@ -9,12 +9,7 @@ const CONFIRM_WORD = 'DELETE'
 // "Danger zone" for deleting the whole account — requires typing a confirmation word. `savedDesignCount` is null when how many designs there are is not known.
 export default function DeleteAccountSection({ savedDesignCount, onDeleted, color, note = null }) {
   const { deleteAccount, authLoading, authError, clearAuthError } = useAuthStore(
-    useShallow((s) => ({
-      deleteAccount: s.deleteAccount,
-      authLoading: s.authLoading,
-      authError: s.authError,
-      clearAuthError: s.clearAuthError,
-    }))
+    usePicked('deleteAccount', 'authLoading', 'authError', 'clearAuthError')
   )
   const [confirming, setConfirming] = useState(false)
   const [confirmText, setConfirmText] = useState('')

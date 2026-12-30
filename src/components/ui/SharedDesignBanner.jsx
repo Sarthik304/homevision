@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -14,13 +14,7 @@ export default function SharedDesignBanner() {
   const color = getColors(darkMode)
   const user = useAuthStore((s) => s.user)
   const { sharedDesign, sharedDesignError, savingDesign, clearSharedDesign, saveDesign } = useDesignsStore(
-    useShallow((s) => ({
-      sharedDesign: s.sharedDesign,
-      sharedDesignError: s.sharedDesignError,
-      savingDesign: s.savingDesign,
-      clearSharedDesign: s.clearSharedDesign,
-      saveDesign: s.saveDesign,
-    }))
+    usePicked('sharedDesign', 'sharedDesignError', 'savingDesign', 'clearSharedDesign', 'saveDesign')
   )
   const [showAuth, setShowAuth] = useState(false)
   const [savedName, setSavedName] = useState(null) // post-save confirmation (sharedDesign is cleared by then)

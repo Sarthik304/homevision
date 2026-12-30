@@ -102,6 +102,24 @@ function createPicture(src) {
   }
 }
 
+// puts what `make(room)` gives (a new column or beam, or a copy of one; falsy for none) in the room's `key` list when it has fewer than `max`,
+// and returns its id (null when nothing was added)
+function addStructure(set, get, roomId, key, max, make) {
+  const room = get().rooms.find((r) => r.id === roomId)
+  const item = room && (room[key] ?? []).length < max ? make(room) : null
+  if (!item) return null
+  set((state) => ({ rooms: editList(state.rooms, roomId, key, append(item)) }))
+  return item.id
+}
+
+// takes one column or beam out of a room; the room has no such field at all once none is left
+const removeStructure = (rooms, roomId, key, id) =>
+  mapRoom(rooms, roomId, (room) => {
+    const { [key]: _unused, ...rest } = room // eslint-disable-line no-unused-vars
+    const left = (room[key] ?? []).filter((item) => item.id !== id)
+    return left.length > 0 ? { ...rest, [key]: left } : rest
+  })
+
 const NEARBY_GAP_TOLERANCE = 0.6 // meters, max gap closed when a wall between rooms is removed
 
 // finds a nearby (not touching) room across wallKey's gap, to pull flush when that wall is removed
@@ -111,22 +129,14 @@ function findNearbyRoomAcrossGap(rooms, room, wallKey) {
   let bestGap = NEARBY_GAP_TOLERANCE
   rooms.forEach((r) => {
     if (r.id === room.id || !sameLevel(r, room) || !isPlainRect(r) || r.rotation) return
-    if (wallKey === 'right' || wallKey === 'left') {
-      const overlap = Math.min(room.y + room.height, r.y + r.height) - Math.max(room.y, r.y)
-      if (overlap <= 0) return
-      const gap = wallKey === 'right' ? r.x - (room.x + room.width) : room.x - (r.x + r.width)
-      if (gap >= 0 && gap < bestGap) {
-        bestGap = gap
-        nearest = { room: r, gap }
-      }
-    } else {
-      const overlap = Math.min(room.x + room.width, r.x + r.width) - Math.max(room.x, r.x)
-      if (overlap <= 0) return
-      const gap = wallKey === 'bottom' ? r.y - (room.y + room.height) : room.y - (r.y + r.height)
-      if (gap >= 0 && gap < bestGap) {
-        bestGap = gap
-        nearest = { room: r, gap }
-      }
+    // along: the axis the two walls run along (where they must overlap); across: the one the gap is measured on
+    const [along, alongSize, across, acrossSize] = wallKey === 'right' || wallKey === 'left' ? ['y', 'height', 'x', 'width'] : ['x', 'width', 'y', 'height']
+    const overlap = Math.min(room[along] + room[alongSize], r[along] + r[alongSize]) - Math.max(room[along], r[along])
+    if (overlap <= 0) return
+    const gap = wallKey === 'right' || wallKey === 'bottom' ? r[across] - (room[across] + room[acrossSize]) : room[across] - (r[across] + r[acrossSize])
+    if (gap >= 0 && gap < bestGap) {
+      bestGap = gap
+      nearest = { room: r, gap }
     }
   })
   return nearest
@@ -752,13 +762,7 @@ const useHouseStore = create((set, get) => ({
 
   // columns, kept with the room they stand in (see structure.js). addColumn puts one of `size` metres at a free spot and returns its id (null for no such
   // room, or a room that already has as many as there can be)
-  addColumn: (roomId, size) => {
-    const room = get().rooms.find((r) => r.id === roomId)
-    if (!room || (room.columns ?? []).length >= MAX_COLUMNS) return null
-    const column = newColumn(room, size)
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'columns', append(column)) }))
-    return column.id
-  },
+  addColumn: (roomId, size) => addStructure(set, get, roomId, 'columns', MAX_COLUMNS, (room) => newColumn(room, size)),
 
   updateColumn: (roomId, columnId, patch) =>
     set((state) => {
@@ -767,34 +771,18 @@ const useHouseStore = create((set, get) => ({
     }),
 
   // a copy a little way along from the column, selected by whoever called (returns its id, or null)
-  duplicateColumn: (roomId, columnId) => {
-    const room = get().rooms.find((r) => r.id === roomId)
-    const original = room?.columns?.find((column) => column.id === columnId)
-    if (!original || room.columns.length >= MAX_COLUMNS) return null
-    const copy = copyOfColumn(room, original)
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'columns', append(copy)) }))
-    return copy.id
-  },
+  duplicateColumn: (roomId, columnId) =>
+    addStructure(set, get, roomId, 'columns', MAX_COLUMNS, (room) => {
+      const original = room.columns?.find((column) => column.id === columnId)
+      return original && copyOfColumn(room, original)
+    }),
 
   // takes a column out; the room has no `columns` field at all when it has none
-  removeColumn: (roomId, columnId) =>
-    set((state) => ({
-      rooms: mapRoom(state.rooms, roomId, (room) => {
-        const { columns: _unused, ...rest } = room // eslint-disable-line no-unused-vars
-        const left = (room.columns ?? []).filter((column) => column.id !== columnId)
-        return left.length > 0 ? { ...rest, columns: left } : rest
-      }),
-    })),
+  removeColumn: (roomId, columnId) => set((state) => ({ rooms: removeStructure(state.rooms, roomId, 'columns', columnId) })),
 
   // beams, kept with the room they are in (see structure.js). addBeam puts one of `size` ({ width, depth }) across the room and returns its id (null for no
   // such room, or a room that already has as many as there can be)
-  addBeam: (roomId, size) => {
-    const room = get().rooms.find((r) => r.id === roomId)
-    if (!room || (room.beams ?? []).length >= MAX_BEAMS) return null
-    const beam = newBeam(room, size)
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'beams', append(beam)) }))
-    return beam.id
-  },
+  addBeam: (roomId, size) => addStructure(set, get, roomId, 'beams', MAX_BEAMS, (room) => newBeam(room, size)),
 
   // puts a change in a beam's ends or section; returns false when it was left alone because it would leave the beam too short
   updateBeam: (roomId, beamId, patch) => {
@@ -808,24 +796,14 @@ const useHouseStore = create((set, get) => ({
   },
 
   // a copy to one side of the beam, selected by whoever called (returns its id, or null)
-  duplicateBeam: (roomId, beamId) => {
-    const room = get().rooms.find((r) => r.id === roomId)
-    const original = room?.beams?.find((beam) => beam.id === beamId)
-    if (!original || room.beams.length >= MAX_BEAMS) return null
-    const copy = copyOfBeam(room, original)
-    set((state) => ({ rooms: editList(state.rooms, roomId, 'beams', append(copy)) }))
-    return copy.id
-  },
+  duplicateBeam: (roomId, beamId) =>
+    addStructure(set, get, roomId, 'beams', MAX_BEAMS, (room) => {
+      const original = room.beams?.find((beam) => beam.id === beamId)
+      return original && copyOfBeam(room, original)
+    }),
 
   // takes a beam out; the room has no `beams` field at all when it has none
-  removeBeam: (roomId, beamId) =>
-    set((state) => ({
-      rooms: mapRoom(state.rooms, roomId, (room) => {
-        const { beams: _unused, ...rest } = room // eslint-disable-line no-unused-vars
-        const left = (room.beams ?? []).filter((beam) => beam.id !== beamId)
-        return left.length > 0 ? { ...rest, beams: left } : rest
-      }),
-    })),
+  removeBeam: (roomId, beamId) => set((state) => ({ rooms: removeStructure(state.rooms, roomId, 'beams', beamId) })),
 
   // doors, windows and pictures: `wall` is a boundary wall's key or an interior wall's id (see addToWall). A door or window on
   // a wall two rooms share is one opening through both halves of it, added, changed and removed together

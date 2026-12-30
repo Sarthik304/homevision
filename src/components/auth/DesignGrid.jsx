@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import useNow from '../../hooks/useNow'
@@ -9,21 +9,12 @@ import { smallSolidButtonStyle, textInputStyle } from '../ui/uiStyles'
 import DesignCard from './DesignCard'
 import './designGrid.css'
 
-const selectGridState = (s) => ({
-  designs: s.designs,
-  loadingDesigns: s.loadingDesigns,
-  designsLoadFailed: s.designsLoadFailed,
-  designsError: s.designsError,
-  savingDesign: s.savingDesign,
-  activeDesignId: s.activeDesignId,
-  fetchDesigns: s.fetchDesigns,
-  loadPlans: s.loadPlans,
-})
-
 // The saved designs of the signed-in person as cards, with a search by name and a sort. It says so when there is nothing yet,
 // while the list is being read, and when it could not be read (with a way to try again). `onSaveHere()` saves the plan on screen.
 export default function DesignGrid({ user, color, onClose, onShare, onSaveHere }) {
-  const { designs, loadingDesigns, designsLoadFailed, designsError, savingDesign, activeDesignId, fetchDesigns, loadPlans } = useDesignsStore(useShallow(selectGridState))
+  const { designs, loadingDesigns, designsLoadFailed, designsError, savingDesign, activeDesignId, fetchDesigns, loadPlans } = useDesignsStore(
+    usePicked('designs', 'loadingDesigns', 'designsLoadFailed', 'designsError', 'savingDesign', 'activeDesignId', 'fetchDesigns', 'loadPlans')
+  )
   const unit = useHouseStore((s) => s.unit)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT)

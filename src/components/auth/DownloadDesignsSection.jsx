@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { downloadDesignsFile } from '../../utils/designsFile'
@@ -10,7 +10,7 @@ import { solidButtonStyle } from '../ui/uiStyles'
 // designs are read, and a plain message if they cannot be (then nothing is downloaded: a file with some missing would pass for all).
 export default function DownloadDesignsSection({ user, color }) {
   const { designs, loadingDesigns, designsLoadFailed, readAllDesigns } = useDesignsStore(
-    useShallow((s) => ({ designs: s.designs, loadingDesigns: s.loadingDesigns, designsLoadFailed: s.designsLoadFailed, readAllDesigns: s.readAllDesigns }))
+    usePicked('designs', 'loadingDesigns', 'designsLoadFailed', 'readAllDesigns')
   )
   const unit = useHouseStore((s) => s.unit)
   const [phase, setPhase] = useState('idle') // 'idle' | 'working' | 'done' | 'failed'

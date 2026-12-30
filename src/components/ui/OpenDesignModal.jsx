@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useDesignsStore from '../../store/useDesignsStore'
 import { packedPlanIn } from '../../utils/planLink'
 import { readPlanFile } from '../../utils/planFile'
@@ -24,7 +24,7 @@ function extractDesignId(input) {
 }
 
 export default function OpenDesignModal({ onClose, color }) {
-  const { loadPublicDesign, openPlanLink, openPlanFile } = useDesignsStore(useShallow((s) => ({ loadPublicDesign: s.loadPublicDesign, openPlanLink: s.openPlanLink, openPlanFile: s.openPlanFile })))
+  const { loadPublicDesign, openPlanLink, openPlanFile } = useDesignsStore(usePicked('loadPublicDesign', 'openPlanLink', 'openPlanFile'))
   const [link, setLink] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useHouseStore from '../../store/useHouseStore'
 import { radius } from '../../theme'
 import { makePlanLink } from '../../utils/planLink'
@@ -16,7 +16,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 //   name   what the whole plan is called in the sheet
 export default function PartShare({ name, color }) {
   const { rooms, selectedRoomIds, activeLevel, unit, north, cutHeight } = useHouseStore(
-    useShallow((s) => ({ rooms: s.rooms, selectedRoomIds: s.selectedRoomIds, activeLevel: s.activeLevel, unit: s.unit, north: s.north, cutHeight: s.cutHeight }))
+    usePicked('rooms', 'selectedRoomIds', 'activeLevel', 'unit', 'north', 'cutHeight')
   )
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState(null) // the key of the part chosen in the list (null: the first one offered)

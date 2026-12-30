@@ -1,4 +1,4 @@
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
@@ -8,19 +8,6 @@ import { samePlot } from '../../utils/plot'
 import { sameBrief } from '../../utils/brief'
 import { smallSolidButtonStyle } from './uiStyles'
 import { radius } from '../../theme'
-
-const selectSaveState = (s) => ({
-  activeDesignId: s.activeDesignId,
-  savingDesign: s.savingDesign,
-  saveError: s.saveError,
-  savedAt: s.savedAt,
-  savedRooms: s.savedRooms,
-  savedNorth: s.savedNorth,
-  savedCutHeight: s.savedCutHeight,
-  savedPlot: s.savedPlot,
-  savedBrief: s.savedBrief,
-  saveCurrentDesign: s.saveCurrentDesign,
-})
 
 // Save, in the header for everyone. Signed out, it offers a free account (the plan is already kept in this browser,
 // so nothing is lost meanwhile). Signed in, it saves to the account and says plainly where things stand:
@@ -33,7 +20,14 @@ export default function SaveButton({ color, compact, note = false, onNeedAccount
   const cutHeight = useHouseStore((s) => s.cutHeight)
   const plot = useHouseStore((s) => s.plot)
   const brief = useHouseStore((s) => s.brief)
-  const { activeDesignId, savingDesign, saveError, savedAt, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, saveCurrentDesign } = useDesignsStore(useShallow(selectSaveState))
+  const {
+    activeDesignId, savingDesign, saveError, savedAt, savedRooms, savedNorth, savedCutHeight, savedPlot, savedBrief, saveCurrentDesign
+  } = useDesignsStore(
+    usePicked(
+      'activeDesignId', 'savingDesign', 'saveError', 'savedAt', 'savedRooms', 'savedNorth', 'savedCutHeight', 'savedPlot', 'savedBrief',
+      'saveCurrentDesign'
+    )
+  )
 
   if (!user) {
     // Signed out, the plan is kept only in this browser. `note` (a bar with room to spare) says so beside the button, and that it

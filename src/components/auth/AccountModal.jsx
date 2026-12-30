@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import Modal from '../ui/Modal'
@@ -12,7 +12,7 @@ import DownloadDesignsSection from './DownloadDesignsSection'
 export default function AccountModal({ onClose, color }) {
   const user = useAuthStore((s) => s.user)
   const { designs, loadingDesigns, designsLoadFailed, fetchDesigns } = useDesignsStore(
-    useShallow((s) => ({ designs: s.designs, loadingDesigns: s.loadingDesigns, designsLoadFailed: s.designsLoadFailed, fetchDesigns: s.fetchDesigns }))
+    usePicked('designs', 'loadingDesigns', 'designsLoadFailed', 'fetchDesigns')
   )
 
   useEffect(() => {

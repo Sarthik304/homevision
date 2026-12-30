@@ -53,6 +53,16 @@ export const solidButtonStyle = (color, busy = false) => ({
   fontWeight: 700,
 })
 
+// the buttons in a dialog's footer (see DialogFooter.jsx); `flex` lets them share the width of the row
+export const dialogButtonStyles = (color, flex = false) => {
+  const base = { ...(flex && { flex: '1 1 auto' }), minHeight: 44, padding: '0 14px', borderRadius: radius.sm, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
+  return {
+    plain: { ...base, border: `1px solid ${color.border}`, background: color.bg, color: color.text },
+    danger: { ...base, border: `1px solid ${color.danger}`, background: color.bg, color: color.danger },
+    done: { ...solidButtonStyle(color), ...base, border: `1px solid ${color.brand}` },
+  }
+}
+
 // a small filled action button ("+ Add"); `padding` is the part that differs between the places it sits
 export const smallSolidButtonStyle = (color, padding = '4px 10px') => ({ ...solidButtonStyle(color), padding, borderRadius: radius.sm, fontSize: 12, whiteSpace: 'nowrap' })
 

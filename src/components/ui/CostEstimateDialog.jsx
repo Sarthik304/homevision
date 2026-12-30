@@ -12,7 +12,8 @@ import { openCostEstimate } from '../../utils/costPrint'
 import { MAX_NAME, MAX_NOTE, SYMBOLS, cleanRates, rateCount, rateUnit, readRates, withRate, writeRates, emptyRates } from '../../utils/costRates'
 import { designTitle, whyNotOpened } from '../../utils/planPack'
 import { GROUPS, OTHER_FURNITURE, roomQuantities } from '../../utils/roomQuantities'
-import { solidButtonStyle, textInputStyle } from './uiStyles'
+import { DialogButton, DialogFooter } from './DialogFooter'
+import { dialogButtonStyles, textInputStyle } from './uiStyles'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -60,8 +61,7 @@ export default function CostEstimateDialog({ onClose, color }) {
   }
 
   const unitName = AREA_UNIT[rateUnit(unit)]
-  const buttonBase = { flex: '1 1 auto', minHeight: 44, padding: '0 14px', borderRadius: radius.sm, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
-  const plainButton = { ...buttonBase, border: `1px solid ${color.border}`, background: color.bg, color: color.text }
+  const buttons = dialogButtonStyles(color, true)
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }
   const heading = { fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: color.muted, margin: '0 0 4px' }
   const fieldLabel = { display: 'block', fontSize: 12, color: color.muted, margin: '0 0 4px' }
@@ -212,62 +212,37 @@ export default function CostEstimateDialog({ onClose, color }) {
               (confirmClear ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                   <span style={{ ...note, margin: 0, flex: '1 1 160px' }}>Clear all {plural(rateCount(settings), 'rate', 'rates')}?</span>
-                  <button
-                    className="pixel-btn"
+                  <DialogButton
+                    look={buttons.plain}
                     onClick={() => {
                       update({ ...emptyRates(), symbol: typed.symbol, name: typed.name, note: typed.note })
                       setConfirmClear(false)
                       setMessage({ ok: true, text: 'Your rates are cleared.' })
                     }}
-                    style={plainButton}
                   >
                     Yes, clear them
-                  </button>
-                  <button className="pixel-btn" onClick={() => setConfirmClear(false)} style={plainButton}>
-                    Keep them
-                  </button>
+                  </DialogButton>
+                  <DialogButton look={buttons.plain} onClick={() => setConfirmClear(false)}>Keep them</DialogButton>
                 </div>
               ) : (
-                <button className="pixel-btn" onClick={() => setConfirmClear(true)} style={{ ...plainButton, flex: '0 0 auto' }}>
-                  Clear all rates
-                </button>
+                <DialogButton look={{ ...buttons.plain, flex: '0 0 auto' }} onClick={() => setConfirmClear(true)}>Clear all rates</DialogButton>
               ))}
           </div>
         </>
       )}
 
-      {/* the buttons stay in reach however short the screen is: the rest scrolls under them */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: -20,
-          margin: '12px -20px -20px',
-          padding: '10px 20px',
-          background: color.bg,
-          borderTop: `1px solid ${color.border}`,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
+      <DialogFooter color={color} spaced>
         <span role="status" style={{ flex: message ? '1 1 100%' : '1 1 0', minWidth: 0, order: -1, fontSize: 12, color: message && !message.ok ? color.danger : color.muted, lineHeight: 1.4 }}>
           {message?.text ?? ''}
         </span>
         {!estimate.empty && (
           <>
-            <button className="pixel-btn" onClick={print} style={plainButton}>
-              Print, or save as PDF
-            </button>
-            <button className="pixel-btn" onClick={download} style={plainButton}>
-              Download as a spreadsheet
-            </button>
+            <DialogButton look={buttons.plain} onClick={print}>Print, or save as PDF</DialogButton>
+            <DialogButton look={buttons.plain} onClick={download}>Download as a spreadsheet</DialogButton>
           </>
         )}
-        <button className="pixel-btn" onClick={onClose} style={{ ...solidButtonStyle(color), ...buttonBase, border: `1px solid ${color.brand}` }}>
-          Done
-        </button>
-      </div>
+        <DialogButton look={buttons.done} onClick={onClose}>Done</DialogButton>
+      </DialogFooter>
     </Modal>
   )
 }

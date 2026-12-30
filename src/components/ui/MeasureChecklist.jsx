@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import Modal from './Modal'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
-import { radius } from '../../theme'
 import { MAX_MEASURED, groupedItems, measureItems, readChecks, writeChecks } from '../../utils/measureList'
 import { LOAD_BEARING_NOTE } from '../../utils/structure'
 import { checklistScope, openChecklist, whyNotOpened } from '../../utils/planPack'
-import { solidButtonStyle, textInputStyle } from './uiStyles'
+import { DialogButton, DialogFooter } from './DialogFooter'
+import { dialogButtonStyles, textInputStyle } from './uiStyles'
 
 // The things to measure on site, each with a box to tick and a place to write what was found. Ticks and notes are kept in this browser
 // with the plan (they are for a site visit on this device, not part of the design), and they go into the printed checklist and the
@@ -40,8 +40,7 @@ export default function MeasureChecklist({ onClose, color }) {
   }
 
   const done = items.filter((item) => checks[item.key]?.done).length
-  const buttonBase = { minHeight: 44, padding: '0 14px', borderRadius: radius.sm, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
-  const plainButton = { ...buttonBase, border: `1px solid ${color.border}`, background: color.bg, color: color.text }
+  const buttons = dialogButtonStyles(color)
 
   return (
     <Modal title="Measuring checklist" onClose={onClose} color={color} width={560}>
@@ -88,52 +87,28 @@ export default function MeasureChecklist({ onClose, color }) {
         </>
       )}
 
-      {/* the buttons stay in reach however short the screen is: the list scrolls under them */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: -20,
-          margin: '0 -20px -20px',
-          padding: '10px 20px',
-          background: color.bg,
-          borderTop: `1px solid ${color.border}`,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
+      <DialogFooter color={color}>
         <span role="status" style={{ flex: '1 1 130px', fontSize: 12, color: message || !kept ? color.danger : color.muted, lineHeight: 1.4 }}>
           {message ?? (!kept ? "Your browser wouldn't keep these: they last until you close the page." : items.length > 0 ? `${done} of ${items.length} checked` : '')}
         </span>
         {items.length > 0 &&
           (confirmClear ? (
             <>
-              <button className="pixel-btn" onClick={clearAll} style={{ ...buttonBase, border: `1px solid ${color.danger}`, background: color.bg, color: color.danger }}>
-                Yes, clear them
-              </button>
-              <button className="pixel-btn" onClick={() => setConfirmClear(false)} style={plainButton}>
-                Keep them
-              </button>
+              <DialogButton look={buttons.danger} onClick={clearAll}>Yes, clear them</DialogButton>
+              <DialogButton look={buttons.plain} onClick={() => setConfirmClear(false)}>Keep them</DialogButton>
             </>
           ) : (
             <>
               {done > 0 || Object.keys(checks).length > 0 ? (
-                <button className="pixel-btn" onClick={() => setConfirmClear(true)} style={plainButton}>
-                  Clear ticks
-                </button>
+                <DialogButton look={buttons.plain} onClick={() => setConfirmClear(true)}>Clear ticks</DialogButton>
               ) : null}
-              <button className="pixel-btn" onClick={print} style={plainButton}>
-                Print the checklist
-              </button>
+              <DialogButton look={buttons.plain} onClick={print}>Print the checklist</DialogButton>
             </>
           ))}
         {!confirmClear && (
-          <button className="pixel-btn" onClick={onClose} style={{ ...solidButtonStyle(color), ...buttonBase, border: `1px solid ${color.brand}` }}>
-            Done
-          </button>
+          <DialogButton look={buttons.done} onClick={onClose}>Done</DialogButton>
         )}
-      </div>
+      </DialogFooter>
     </Modal>
   )
 }

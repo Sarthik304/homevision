@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import Modal from './Modal'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
-import { radius } from '../../theme'
 import { designTitle, openQuantities, whyNotOpened } from '../../utils/planPack'
 import { planQuantities, unitsSentence } from '../../utils/quantities'
 import { downloadQuantitiesCsv } from '../../utils/quantitiesFile'
-import { solidButtonStyle } from './uiStyles'
+import { DialogButton, DialogFooter } from './DialogFooter'
+import { dialogButtonStyles } from './uiStyles'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -29,8 +29,7 @@ export default function QuantitiesDialog({ onClose, color }) {
     setMessage(result.ok ? { ok: true, text: `Saved as ${result.name}. Open it in Excel or Google Sheets.` } : { ok: false, text: result.reason === 'empty' ? whyNotOpened('empty') : "Couldn't make the file. Try again." })
   }
 
-  const buttonBase = { flex: '1 1 auto', minHeight: 44, padding: '0 14px', borderRadius: radius.sm, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
-  const plainButton = { ...buttonBase, border: `1px solid ${color.border}`, background: color.bg, color: color.text }
+  const buttons = dialogButtonStyles(color, true)
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }
 
   return (
@@ -91,38 +90,18 @@ export default function QuantitiesDialog({ onClose, color }) {
         </>
       )}
 
-      {/* the buttons stay in reach however short the screen is: the lists scroll under them */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: -20,
-          margin: '12px -20px -20px',
-          padding: '10px 20px',
-          background: color.bg,
-          borderTop: `1px solid ${color.border}`,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
+      <DialogFooter color={color} spaced>
         <span role="status" style={{ flex: message ? '1 1 100%' : '1 1 0', minWidth: 0, order: -1, fontSize: 12, color: message && !message.ok ? color.danger : color.muted, lineHeight: 1.4 }}>
           {message?.text ?? ''}
         </span>
         {!bill.empty && (
           <>
-            <button className="pixel-btn" onClick={print} style={plainButton}>
-              Print, or save as PDF
-            </button>
-            <button className="pixel-btn" onClick={download} style={plainButton}>
-              Download as a spreadsheet
-            </button>
+            <DialogButton look={buttons.plain} onClick={print}>Print, or save as PDF</DialogButton>
+            <DialogButton look={buttons.plain} onClick={download}>Download as a spreadsheet</DialogButton>
           </>
         )}
-        <button className="pixel-btn" onClick={onClose} style={{ ...solidButtonStyle(color), ...buttonBase, border: `1px solid ${color.brand}` }}>
-          Done
-        </button>
-      </div>
+        <DialogButton look={buttons.done} onClick={onClose}>Done</DialogButton>
+      </DialogFooter>
     </Modal>
   )
 }

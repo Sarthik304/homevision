@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { usePicked } from '../../store/usePicked'
 import useAuthStore from '../../store/useAuthStore'
 import { RESET_SENT_TITLE, resetSentText } from '../../utils/authMessages'
 import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiStyles'
@@ -8,12 +8,7 @@ import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiSty
 // address, whether or not it has an account. `onBack` goes back to where the person came from (the sign-in form).
 export default function ForgotPasswordForm({ color, initialEmail = '', onBack, backLabel = 'Back to sign in', intro }) {
   const { requestPasswordReset, authLoading, authError, clearAuthError } = useAuthStore(
-    useShallow((s) => ({
-      requestPasswordReset: s.requestPasswordReset,
-      authLoading: s.authLoading,
-      authError: s.authError,
-      clearAuthError: s.clearAuthError,
-    }))
+    usePicked('requestPasswordReset', 'authLoading', 'authError', 'clearAuthError')
   )
   const [email, setEmail] = useState(initialEmail)
   const [sentTo, setSentTo] = useState(null) // the address the link was asked for, once it has been
