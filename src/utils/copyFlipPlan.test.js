@@ -45,12 +45,17 @@ describe('scopeSummary', () => {
 })
 
 describe('canMirrorScope', () => {
-  it('is fine for plain rooms, and names an L-shaped one that cannot be mirrored', () => {
+  it('is fine for plain rooms and for L-shaped ones (an L can be mirrored: see lFlip.js)', () => {
     const rooms = [...flat(), room('l', 'Living', 20, 0, 6, 6, { shape: 'L', notchWidth: 2, notchHeight: 2 })]
-    expect(canMirrorScope(stateOf(rooms), 'floor')).toMatchObject({ ok: false })
-    expect(canMirrorScope(stateOf(rooms), 'floor').why).toMatch(/The L-shaped room 'Living' cannot be flipped yet/)
-    expect(canMirrorScope(stateOf(rooms, { selectedRoomIds: ['a'] }), 'selected').ok).toBe(true)
+    expect(canMirrorScope(stateOf(rooms), 'floor')).toEqual({ ok: true, why: '' })
+    expect(canMirrorScope(stateOf(rooms), 'plan')).toEqual({ ok: true, why: '' })
+    expect(canMirrorScope(stateOf(rooms, { selectedRoomIds: ['l'] }), 'selected')).toEqual({ ok: true, why: '' })
     expect(canMirrorScope(stateOf(rooms), 'selected').ok).toBe(true) // (nothing picked: nothing to complain about yet)
+  })
+
+  it('names an L-shaped room that has lost the size of its corner, which has nothing to mirror', () => {
+    const rooms = [...flat(), room('l', 'Living', 20, 0, 6, 6, { shape: 'L' })]
+    expect(canMirrorScope(stateOf(rooms), 'floor')).toEqual({ ok: false, why: "The L-shaped room 'Living' has no size for its corner, so it cannot be flipped." })
   })
 })
 
@@ -126,11 +131,15 @@ const approx = (value) => JSON.parse(JSON.stringify(value, (key, v) => (typeof v
 // a random plan with every doorway and window in the middle of its wall: a flip pushes one that is too near a wall's end in from it (see flipRoom.js),
 // which is no longer the offset it had, so only those can come back as they were
 const centred = (rooms) => rooms.map((r) => ({ ...r, doors: r.doors.map((d) => ({ ...d, offset: 0.5 })), windows: r.windows.map((w) => ({ ...w, offset: 0.5 })) }))
+// (a flip of an L writes down what was only meant: that a room with no turn written down has a turn of 0, and that a stair with no direction climbs north)
+const withTurn = (rooms, flipped) =>
+  rooms.map((r) => (r.shape === 'L' && flipped.some((f) => f.id === r.id) ? { ...r, rotation: r.rotation ?? 0, ...(r.stairs ? { stairs: r.stairs.map((stair) => ({ ...stair, direction: stair.direction ?? 'n' })) } : {}) } : r))
 const SEEDS = Array.from({ length: 80 }, (_, i) => i + 1)
 
 describe('random plans', () => {
-  it('come back unchanged when flipped twice (the whole plan, a floor or some rooms, either way), and an L-shaped one is refused and left alone', () => {
+  it('come back unchanged when flipped twice (the whole plan, a floor or some rooms, either way), L-shaped rooms and all', () => {
     let flippable = 0
+    let withL = 0
     SEEDS.forEach((seed) => {
       const rooms = centred(randomRooms(seed, seed % 2 === 0))
       const state = stateOf(rooms, { plot: { x: -3, y: -3, width: 40, height: 40 }, north: 20, selectedRoomIds: [rooms[0].id] })
@@ -138,17 +147,12 @@ describe('random plans', () => {
         ['x', 'y'].forEach((axis) => {
           const once = planFlip(state, scope, axis)
           if (!scopeRooms(state, scope).ok) return expect(once.ok).toBe(false) // (a plan with nothing on the ground floor has nothing to flip there)
-          const hasL = scopeRooms(state, scope).rooms.some((r) => r.shape === 'L')
-          if (hasL) {
-            expect(once.ok, `seed ${seed} ${scope} ${axis}`).toBe(false)
-            expect(once.message).toMatch(/L-shaped room/)
-            return
-          }
           expect(once.ok, `seed ${seed} ${scope} ${axis}: ${once.message}`).toBe(true)
           flippable += 1
+          if (scopeRooms(state, scope).rooms.some((r) => r.shape === 'L')) withL += 1
           const twice = planFlip({ ...state, ...once.patch }, scope, axis)
           expect(twice.ok, `seed ${seed} ${scope} ${axis}`).toBe(true)
-          expect(approx(twice.patch.rooms), `seed ${seed} ${scope} ${axis}`).toEqual(approx(rooms))
+          expect(approx(twice.patch.rooms), `seed ${seed} ${scope} ${axis}`).toEqual(approx(withTurn(rooms, scopeRooms(state, scope).rooms)))
           if (scope === 'plan') {
             expect(twice.patch.plot).toEqual(state.plot)
             expect(twice.patch.north).toBe(state.north)
@@ -156,7 +160,8 @@ describe('random plans', () => {
         })
       )
     })
-    expect(flippable).toBeGreaterThan(150) // (most of the random plans have no L in them, so most of this was really tried)
+    expect(flippable).toBeGreaterThan(150)
+    expect(withL).toBeGreaterThan(30) // (and a good many of them have an L in them)
   })
 
   it('make copies that sanitizeRooms keeps exactly as they are (and the plan they are added to), for every way of copying', () => {
@@ -165,9 +170,8 @@ describe('random plans', () => {
       const base = sanitizeRooms(randomRooms(seed, true))
       if (JSON.stringify(sanitizeRooms(base)) !== JSON.stringify(base)) return // (a random plan that sanitizeRooms itself would change is no test of ours)
       const state = stateOf(base)
-      const hasL = base.some((r) => r.shape === 'L')
       const top = newFloorLevel(base)
-      const ways = [{ count: 3, gap: 0.5 }, { direction: 'down', count: 2 }, { toLevel: top }, ...(hasL ? [] : [{ count: 3, mirror: true }, { direction: 'up', count: 2, mirror: true, gap: 1 }, { toLevel: top, mirror: true }])]
+      const ways = [{ count: 3, gap: 0.5 }, { direction: 'down', count: 2 }, { toLevel: top }, { count: 3, mirror: true }, { direction: 'up', count: 2, mirror: true, gap: 1 }, { toLevel: top, mirror: true }]
       ways.forEach((options) => {
         const plan = planCopy(state, 'plan', options)
         if (!plan.ok) {

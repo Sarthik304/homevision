@@ -194,6 +194,54 @@ export const richQuad = (extra = {}) =>
     ...extra,
   })
 
+// the same again in an L-shaped room: 9 m wide and 7 m tall with a notch 3 m wide and 2.5 m tall missing from its top right, a door, a window and
+// a picture on each of its six walls (the walls inside it and the pieces in it are the same, put where they stand inside the L)
+const L_WALLS = ['top', 'notchV', 'notchH', 'right', 'bottom', 'left']
+export const richL = (extra = {}) => {
+  const base = rawRich()
+  const room = {
+    ...base,
+    id: 'rich-l',
+    name: 'Hall',
+    shape: 'L',
+    x: 2,
+    y: 3,
+    width: 9,
+    height: 7,
+    notchWidth: 3,
+    notchHeight: 2.5,
+    walls: Object.fromEntries(L_WALLS.map((key) => [key, true])),
+    wallColors: { top: '#112233', left: '#445566', bottom: '#778899', notchV: '#334455' },
+    outsideColors: { top: '#aa1100', right: '#0044aa', bottom: '#119933', notchH: '#9933aa' },
+    wallHeights: { bottom: 1.2, right: 0.9, notchV: 1.1 },
+    loadBearing: { top: true, right: true, notchH: true },
+    // (the right wall is only 4.5 m long here, so the openings on it are moved to keep clear of one another)
+    doors: [
+      ...base.doors.map((door) => (door.id === 'd-right-2' ? { ...door, offset: 0.85 } : door)),
+      { id: 'd-notchV', wall: 'notchV', offset: 0.7, width: 0.9, flip: true },
+      { id: 'd-notchH', wall: 'notchH', offset: 0.65, width: 0.8 },
+    ],
+    windows: [
+      ...base.windows.map((win) => (win.id === 'w-right' ? { ...win, offset: 0.6, width: 1 } : win)),
+      { id: 'w-notchV', wall: 'notchV', offset: 0.3, width: 0.8, height: 1.2 },
+      { id: 'w-notchH', wall: 'notchH', offset: 0.35, width: 1, height: 1.2, sill: 0.9 },
+    ],
+    pictures: [...base.pictures, picture('p-notchV', 'notchV', 0.3), picture('p-notchH', 'notchH', 0.8)],
+    furniture: base.furniture.map((item) => (item.id === 'f-wardrobe' ? { ...item, x: 4.2 } : item)),
+    ...extra,
+  }
+  return prefixIds(room)
+}
+
+// a big L with the whole gallery of stairs in it, and one more standing outside it
+export const stairL = (extra = {}) => stairRoom({ id: 'stair-l', name: 'Stairs L', shape: 'L', notchWidth: 10, notchHeight: 20, rotation: 0, walls: Object.fromEntries(L_WALLS.map((key) => [key, true])), ...extra })
+
+// the L with wallpaper on some faces of its own walls and on both sides of the wall inside it that has paint on both
+export const paperedL = (room) => ({
+  ...papered(room),
+  wallPapers: { 'top:inside': paper('fill', 0.6, 'AAAA'), 'left:outside': paper('tile', 0.8, 'BBBB'), 'notchV:inside': paper('tile', 1.2, 'CCCC'), 'notchH:outside': paper('fill', 0.5, 'FFFF') },
+})
+
 // a turned room: the same room, turned about its middle
 export const turned = (room, degrees) => ({ ...room, rotation: degrees })
 
@@ -215,8 +263,15 @@ export function openingFacts(room, rooms, item) {
   const axis = doorAxis(room, rooms, item.wall)
   if (!axis) throw new Error(`"${room.name}" has no wall "${item.wall}"`)
   const [from, to] = openingRange(axis.length, item)
-  const at = (s) => ({ x: axis.start.x + axis.u.x * s, y: axis.start.y + axis.u.y * s })
-  const inward = roomWallEdges(room).find((edge) => edge.key === item.wall).normal
+  const edge = roomWallEdges(room).find((e) => e.key === item.wall)
+  // (a room that is planned with its neighbours has its walls centred on its outline and one that is turned has them just inside it, so a place on a wall is
+  // taken on the outline: where it is along the wall is the same either way, and a flipped L can be either)
+  const at = (s) => {
+    const p = { x: axis.start.x + axis.u.x * s, y: axis.start.y + axis.u.y * s }
+    const back = (p.x - edge.a.x) * edge.normal.x + (p.y - edge.a.y) * edge.normal.y
+    return { x: p.x - edge.normal.x * back, y: p.y - edge.normal.y * back }
+  }
+  const inward = edge.normal
   const side = item.flip ? -1 : 1
   return { middle: at((from + to) / 2), start: at(from), end: at(to), swing: { x: inward.x * side, y: inward.y * side }, length: axis.length, along: axis.u }
 }
@@ -225,7 +280,10 @@ export function openingFacts(room, rooms, item) {
 function pictureFacts(room, rooms, item) {
   const axis = doorAxis(room, rooms, item.wall)
   if (!axis) throw new Error(`"${room.name}" has no wall "${item.wall}"`)
-  return { middle: { x: axis.start.x + axis.u.x * item.offset * axis.length, y: axis.start.y + axis.u.y * item.offset * axis.length } }
+  const edge = roomWallEdges(room).find((e) => e.key === item.wall)
+  const p = { x: axis.start.x + axis.u.x * item.offset * axis.length, y: axis.start.y + axis.u.y * item.offset * axis.length }
+  const back = (p.x - edge.a.x) * edge.normal.x + (p.y - edge.a.y) * edge.normal.y // (on the outline, as for a door)
+  return { middle: { x: p.x - edge.normal.x * back, y: p.y - edge.normal.y * back } }
 }
 
 function roomFacts(room, rooms) {

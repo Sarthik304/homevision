@@ -113,12 +113,25 @@ describe('the Copy and flip card', () => {
       expect(store().rooms).toBe(before)
     })
 
-    it('says an L-shaped room cannot be flipped, and names it', () => {
-      store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 4 })
+    it('flips an L-shaped room like any other: no warning about it, and the room is the mirror image', () => {
+      store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 3, rotation: 0 })
+      store().selectRoom(2)
+      renderCard()
+      open()
+      const before = store().rooms.find((r) => r.id === 2)
+      fireEvent.click(screen.getByRole('button', { name: 'Flip left-right' }))
+      expect(status()).toHaveTextContent('Flipped "Bedroom" left to right. One undo takes it back.')
+      expect(status()).not.toHaveTextContent(/cannot be flipped/)
+      const after = store().rooms.find((r) => r.id === 2)
+      expect([after.width, after.height, after.notchWidth, after.notchHeight]).toEqual([before.height, before.width, before.notchHeight, before.notchWidth])
+    })
+
+    it('says an L-shaped room that has lost the size of its corner cannot be flipped, and names it', () => {
+      store().updateRoom(2, { shape: 'L', notchWidth: undefined, notchHeight: undefined })
       renderCard()
       open()
       fireEvent.click(screen.getByRole('button', { name: 'Flip left-right' }))
-      expect(status()).toHaveTextContent("The L-shaped room 'Bedroom' cannot be flipped yet")
+      expect(status()).toHaveTextContent("The L-shaped room 'Bedroom' has no size for its corner, so it cannot be flipped.")
     })
   })
 
@@ -215,12 +228,22 @@ describe('the Copy and flip card', () => {
       expect(status()).toBeEmptyDOMElement()
     })
 
-    it('does not offer to mirror an L-shaped room: it says so in place of the line, and the button is off', () => {
+    it('offers to mirror an L-shaped room like any other: the line says what it will make and the button is on', () => {
       store().updateRoom(1, { shape: 'L', notchWidth: 4, notchHeight: 4 })
       renderCard()
       open()
       fireEvent.click(screen.getByLabelText('Mirror each copy'))
-      expect(preview()).toHaveTextContent("Cannot mirror: The L-shaped room 'Living Room' cannot be flipped yet")
+      expect(preview()).toHaveTextContent('1 copy, a mirror image, side by side to the right, touching.')
+      expect(preview()).not.toHaveTextContent(/Cannot mirror/)
+      expect(screen.getByRole('button', { name: 'Make copies' })).toBeEnabled()
+    })
+
+    it('does not offer to mirror an L-shaped room that has lost the size of its corner: it says so in place of the line, and the button is off', () => {
+      store().updateRoom(1, { shape: 'L' })
+      renderCard()
+      open()
+      fireEvent.click(screen.getByLabelText('Mirror each copy'))
+      expect(preview()).toHaveTextContent("Cannot mirror: The L-shaped room 'Living Room' has no size for its corner, so it cannot be flipped.")
       expect(screen.getByRole('button', { name: 'Make copies' })).toBeDisabled()
       fireEvent.click(screen.getByLabelText('Mirror each copy'))
       expect(screen.getByRole('button', { name: 'Make copies' })).toBeEnabled()

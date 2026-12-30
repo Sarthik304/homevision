@@ -79,7 +79,8 @@ export function scopeSummary(state, scope) {
   return `${plural(n, 'room', 'rooms')} on ${plural(levels, 'floor', 'floors')}. Flipping the whole plan flips its plot and north arrow too.`
 }
 
-// whether the rooms of a scope can be mirrored at all: { ok, why } (an L-shaped room cannot, see flipRoom.js)
+// whether the rooms of a scope can be mirrored at all: { ok, why } (every room can, an L-shaped one too; only an L that has lost the size of its corner
+// cannot, see canFlip in flipRoom.js)
 export function canMirrorScope(state, scope) {
   const picked = scopeRooms(state, scope)
   if (!picked.ok) return { ok: true, why: '' } // (nothing to say until there is something to mirror)

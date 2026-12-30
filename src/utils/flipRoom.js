@@ -1,6 +1,6 @@
 // Flipping what is inside one room: everything in the room's own frame (measured from its top-left corner, before the room is
 // turned) is mirrored left to right (axis 'x') or top to bottom (axis 'y'). The room's own place, size and turn are not touched
-// here (flipLayout.js moves the room itself). Framework-free, for testing.
+// here (flipLayout.js moves the room itself), except for an L-shaped room (below). Framework-free, for testing.
 //
 // How each thing is mirrored (every one of these was worked out from the code that draws it, and is pinned by a test that looks at where
 // things really are on the plan):
@@ -33,23 +33,23 @@
 // Numbers are kept to a billionth of a metre so that flipping twice gives back exactly what was there (anything written with up to
 // nine decimals comes back to the last digit; the plan itself never has more than millimetres).
 //
-// Not done: an L-shaped room (the app only draws an L with its corner missing at the top right: its mirror image cannot be drawn, see
-// canFlip), and the drawings are not mirrored (above).
+// An L-shaped room is the one kind that cannot keep its own shape: the app only draws an L with its corner missing at the top right, and the
+// mirror image of one has it missing at the top left. It is written down as the same shape turned a quarter of a turn, which changes the box
+// (its width and height trade places, as do the notch's) and the room's turn, and everything in it is written down again in that frame: that is
+// all in lFlip.js, and flipRoomContent hands an L over to it. The drawings are not mirrored (above).
 import { getQuadEdges, quadCornersOf } from '../constants/quad'
 import { stairSize, stairTurn } from './stairs'
+import { SWAPPED_TURN, flipInnerDoor, isNumber, reversedOffset, swapSides, tidy, turnedTo } from './flipParts'
+import { flipLRoom, hasNotch } from './lFlip'
+
+export { tidy, turnedTo }
 
 export const FLIP_AXES = ['x', 'y']
 
-const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
-// to a billionth, and never -0
-export const tidy = (value) => Math.round(value * 1e9) / 1e9 + 0
-
-// an angle in degrees as the app keeps them: 0 up to just under 360
-export const turnedTo = (degrees) => tidy((((degrees % 360) + 360) % 360))
-
-// whether a room can be flipped, and if not why (in words to show to a person)
+// whether a room can be flipped, and if not why (in words to show to a person). Any room can, whatever its shape; only an L-shaped room that
+// has lost the size of its notch has nothing to flip.
 export function canFlip(room) {
-  if (room?.shape === 'L') return { ok: false, why: `The L-shaped room '${room.name}' cannot be flipped yet: the app only draws an L with its corner missing at the top right.` }
+  if (room?.shape === 'L' && !hasNotch(room)) return { ok: false, why: `The L-shaped room '${room.name}' has no size for its corner, so it cannot be flipped.` }
   return { ok: true, why: '' }
 }
 
@@ -60,23 +60,8 @@ const swapWalls = (map, axis) => Object.fromEntries(Object.entries(map).map(([ke
 // a room's wallpapers are kept by "<wall>:<face>" (see wallPapers.js): the wall's mirror, on the same face
 const swapPaperWalls = (map, axis) =>
   Object.fromEntries(Object.entries(map).map(([key, value]) => [`${swapWall(key.slice(0, key.lastIndexOf(':')), axis)}${key.slice(key.lastIndexOf(':'))}`, value]))
-// what is on the right of a wall inside a room as it is drawn goes to its left in a mirror: the two sides trade their paint and their wallpaper
-const SWAPPED_SIDES = { frontColor: 'backColor', backColor: 'frontColor', front: 'back', back: 'front' }
-const swapSides = (map) => Object.fromEntries(Object.entries(map).map(([key, value]) => [SWAPPED_SIDES[key] ?? key, value]))
 
 const SWAPPED_DIRECTION = { x: { e: 'w', w: 'e' }, y: { n: 's', s: 'n' } }
-const SWAPPED_TURN = {
-  left: 'right',
-  right: 'left',
-  'u-left': 'u-right',
-  'u-right': 'u-left',
-  'spiral-left': 'spiral-right',
-  'spiral-right': 'spiral-left',
-  'winder-left': 'winder-right',
-  'winder-right': 'winder-left',
-  'half-winder-left': 'half-winder-right',
-  'half-winder-right': 'half-winder-left',
-}
 
 // whether the plan counts an opening's `offset` the other way round on this wall once the room is mirrored (see the top)
 const reversesOffset = (room, key, axis) => (room.shape === 'quad' ? true : axis === 'x' ? key === 'top' || key === 'bottom' : key === 'left' || key === 'right')
@@ -90,32 +75,12 @@ function wallLength(room, key) {
   return key === 'top' || key === 'bottom' ? room.width : key === 'left' || key === 'right' ? room.height : NaN
 }
 
-// The `offset` of a door or window turned round along its wall: 1 - offset. An opening too near the start of its wall is drawn pushed in from it
-// (its middle is never nearer than half its width), and one too near the far end is cut short by it, which no mirror image can be (a cut short
-// opening cannot start at the wall's start). Such an opening is turned round by where its middle is drawn (pushed in at both ends), so it comes
-// out the width it was, at the end of the wall it was at.
-function reversed(offset, width, length) {
-  if (!isNumber(offset)) return offset
-  if (!isNumber(width) || !(length > 0)) return tidy(1 - offset)
-  const half = Math.min(width, length) / 2
-  const middle = Math.min(length - half, Math.max(half, offset * length)) / length
-  const fits = Math.abs(middle - offset) < 1e-9
-  return tidy(1 - (fits ? offset : middle))
-}
-
 function flipOpening(item, room, axis, { pushedIn }) {
   if (item.wall === undefined) return { ...item }
   const flipped = { ...item, wall: swapWall(item.wall, axis) }
   if (!reversesOffset(room, item.wall, axis)) return flipped
-  flipped.offset = pushedIn ? reversed(item.offset, item.width, wallLength(room, item.wall)) : isNumber(item.offset) ? tidy(1 - item.offset) : item.offset
+  flipped.offset = pushedIn ? reversedOffset(item.offset, item.width, wallLength(room, item.wall)) : isNumber(item.offset) ? tidy(1 - item.offset) : item.offset
   return flipped
-}
-
-// what an opening on a wall drawn inside the room does: it stays where it is along the wall (the wall keeps its direction), and a door turns
-// the other way over, so that it swings to the mirrored side
-function flipInnerDoor(door) {
-  const { flip, ...rest } = door
-  return flip === true ? rest : { ...rest, flip: true }
 }
 
 function flipInteriorWall(wall, room, axis) {
@@ -164,8 +129,12 @@ function flipCorners(corners, room, axis) {
 
 // `room` with everything in it mirrored, `axis` 'x' (left becomes right) or 'y' (top becomes bottom): a new room, with the same place, size
 // and turn. A room that cannot be flipped (see canFlip) comes back as it is, in a new room; check first.
+// An L-shaped room is the exception to "the same place, size and turn": its box is the other way up (its width and height, and its notch's, trade
+// places) and it is turned a quarter more, about the same middle, so that what comes back is the room flipped about the middle of its box, as
+// the app draws an L (see lFlip.js; `about` there moves the middle).
 export function flipRoomContent(room, axis) {
   if (!FLIP_AXES.includes(axis) || !canFlip(room).ok) return { ...room }
+  if (room.shape === 'L') return flipLRoom(room, axis)
   const list = (items, change) => (Array.isArray(items) ? items.map(change) : items)
   const next = { ...room }
   if (room.walls) next.walls = swapWalls(room.walls, axis)

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setUpTwoRoomHouse } from '../test/houseHarness'
 import { MAX_LEVELS, levelCount, levelOf } from '../constants/levels'
+import { DEFAULT_L_WALLS } from '../constants/lshape'
 import { sanitizeRooms } from '../utils/sanitizeRooms'
 
 const { store, getRoom, later } = setUpTwoRoomHouse()
@@ -116,15 +117,47 @@ describe('flipSelection', () => {
     })
   })
 
-  it('refuses an L-shaped room, saying which, and changes none of the other rooms either', () => {
-    store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 4 })
-    open(store().rooms)
-    const before = store().rooms
-    const result = store().flipSelection('plan', 'x')
-    expect(result.ok).toBe(false)
-    expect(result.message).toBe("The L-shaped room 'Bedroom' cannot be flipped yet: the app only draws an L with its corner missing at the top right.")
-    expect(store().rooms).toBe(before)
-    expect(store().canUndo).toBe(false)
+  describe('an L-shaped room', () => {
+    beforeEach(() => {
+      // (rooms the app makes have their turn written down, 0 when they are not turned)
+      store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 3, rotation: 0, walls: { ...DEFAULT_L_WALLS } })
+      open(store().rooms)
+    })
+
+    it('is flipped with the others: its box turns the other way up (width and height, and the corner\'s, trade places), about the middle of the box it was in', () => {
+      store().selectRoom(2)
+      const before = getRoom(2)
+      expect(store().flipSelection('selected', 'x')).toEqual({ ok: true, message: 'Flipped "Bedroom" left to right. One undo takes it back.' })
+      const flipped = getRoom(2)
+      expect([flipped.width, flipped.height, flipped.notchWidth, flipped.notchHeight]).toEqual([before.height, before.width, before.notchHeight, before.notchWidth])
+      expect(flipped.x + flipped.width / 2).toBeCloseTo(before.x + before.width / 2, 9) // (still about its own middle)
+      expect(flipped.y + flipped.height / 2).toBeCloseTo(before.y + before.height / 2, 9)
+      expect(flipped.rotation).toBe(270)
+      expect(sanitizeRooms([flipped])).toEqual([flipped])
+    })
+
+    it('is flipped with the whole plan, in one undo step, and undo and redo give the very same rooms back', () => {
+      const before = store().rooms
+      expect(store().flipSelection('plan', 'x').ok).toBe(true)
+      const flipped = store().rooms
+      expect(getRoom(2).shape).toBe('L')
+      expect(store().undo()).toBe(true)
+      expect(store().rooms).toBe(before)
+      expect(store().canUndo).toBe(false)
+      expect(store().redo()).toBe(true)
+      expect(store().rooms).toBe(flipped)
+    })
+
+    it('comes back exactly as it was when the plan is flipped twice, left to right and top to bottom', () => {
+      const before = store().rooms
+      ;['x', 'y'].forEach((axis) => {
+        store().flipSelection('plan', axis)
+        later()
+        store().flipSelection('plan', axis)
+        later()
+        expect(store().rooms).toEqual(before)
+      })
+    })
   })
 
   describe('scope: this floor', () => {
@@ -366,12 +399,28 @@ describe('copySelection: side by side', () => {
       refused('selected', {}, /Pick a room first/)
     })
 
-    it('does not mirror an L-shaped room, and says which', () => {
-      store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 4 })
+    it('does not mirror an L-shaped room that has lost the size of its corner, and says which (a plain copy of it is fine)', () => {
+      store().updateRoom(2, { shape: 'L', notchWidth: undefined, notchHeight: undefined })
       open(store().rooms)
       store().selectRoom(2)
-      refused('selected', { mirror: true }, /The L-shaped room 'Bedroom' cannot be flipped yet/)
-      expect(store().copySelection('selected', {}).ok).toBe(true) // (a plain copy of it is fine)
+      refused('selected', { mirror: true }, /The L-shaped room 'Bedroom' has no size for its corner/)
+      expect(store().copySelection('selected', {}).ok).toBe(true)
+    })
+
+    it('mirrors an L-shaped room: the copy is the mirror image beside it, in one undo step', () => {
+      store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 3, walls: { ...DEFAULT_L_WALLS } })
+      open(store().rooms)
+      store().selectRoom(2)
+      const before = store().rooms
+      const result = store().copySelection('selected', { direction: 'right', mirror: true })
+      expect(result.ok).toBe(true)
+      expect(result.message).toMatch(/^Made 1 copy, a mirror image of the original, side by side to the right\./)
+      const [original, copy] = [store().rooms[1], store().rooms[2]]
+      expect(copy.shape).toBe('L')
+      expect([copy.width, copy.height, copy.notchWidth, copy.notchHeight]).toEqual([original.height, original.width, original.notchHeight, original.notchWidth])
+      expect(copy.x + copy.width / 2).toBeCloseTo(original.x + 1.5 * original.width, 9) // (its middle is the original's, mirrored in the line along its right edge)
+      expect(store().undo()).toBe(true)
+      expect(store().rooms).toBe(before)
     })
 
     it('says the gap has to be 0 or more', () => {

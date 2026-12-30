@@ -205,12 +205,22 @@ describe('flipRooms: flipping twice', () => {
 })
 
 describe('flipRooms: what it will not do, and why', () => {
-  it('does not flip an L-shaped room, says so, and changes nothing (not even the other rooms picked with it)', () => {
-    const rooms = [...flat(), room('hall', 'Hall', 0, 8, 4, 4, { shape: 'L', notchWidth: 2, notchHeight: 2 })]
+  it('does not flip an L-shaped room that has lost the size of its corner, says so, and changes nothing (not even the other rooms picked with it)', () => {
+    const rooms = [...flat(), room('hall', 'Hall', 0, 8, 4, 4, { shape: 'L' })]
     const result = flipRooms(rooms, ['living', 'hall'], 'x')
     expect(result.ok).toBe(false)
-    expect(result.why).toBe("The L-shaped room 'Hall' cannot be flipped yet: the app only draws an L with its corner missing at the top right.")
+    expect(result.why).toBe("The L-shaped room 'Hall' has no size for its corner, so it cannot be flipped.")
     expect(result.rooms).toBe(rooms)
+  })
+
+  it('flips an L-shaped room with the others: it comes out as an L the other way up, in the mirrored place', () => {
+    const rooms = [...flat(), room('hall', 'Hall', 0, 8, 4, 4, { shape: 'L', notchWidth: 2, notchHeight: 1 })]
+    const result = flipRooms(rooms, ['living', 'bedroom', 'passage', 'hall'], 'x')
+    expect(result.ok).toBe(true)
+    const hall = byId(result.rooms, 'hall')
+    // (the box of the four is 10 wide, so the hall's middle, 2 from the left, goes to 8 from it; the hall is 4 wide and 4 tall, the corner 2 by 1)
+    expect([hall.x, hall.y, hall.width, hall.height, hall.notchWidth, hall.notchHeight, hall.rotation]).toEqual([6, 8, 4, 4, 1, 2, 270])
+    expect(mirrorProblems([rooms[3]], [hall], reflection('x', result.about))).toEqual([])
   })
 
   it('flips the rooms around an L-shaped one when the L is not picked', () => {

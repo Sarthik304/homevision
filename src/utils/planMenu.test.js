@@ -218,11 +218,20 @@ describe('flipping and copying from the menu for a room', () => {
     expect(store().rooms[2].locked).toBeUndefined()
   })
 
-  it('says why in the toast when the room cannot be flipped (an L-shaped room)', () => {
+  it('flips an L-shaped room like any other, and says so in the toast', () => {
     store().updateRoom(2, { shape: 'L', notchWidth: 4, notchHeight: 4 })
     selectForMenu({ kind: 'room', roomId: 2 })
     item('flip-x', { kind: 'room', roomId: 2 }).run()
-    expect(useToastStore.getState().toast.message).toMatch(/The L-shaped room 'Bedroom' cannot be flipped yet/)
+    expect(useToastStore.getState().toast.message).toBe('Flipped "Bedroom" left to right. One undo takes it back.')
+    expect(store().rooms).toHaveLength(2)
+    expect(store().rooms[1].rotation).toBe(270)
+  })
+
+  it('says why in the toast when an L-shaped room has lost the size of its corner and cannot be flipped', () => {
+    store().updateRoom(2, { shape: 'L' })
+    selectForMenu({ kind: 'room', roomId: 2 })
+    item('flip-x', { kind: 'room', roomId: 2 }).run()
+    expect(useToastStore.getState().toast.message).toMatch(/The L-shaped room 'Bedroom' has no size for its corner/)
     expect(store().rooms).toHaveLength(2)
   })
 

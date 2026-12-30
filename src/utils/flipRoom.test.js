@@ -55,11 +55,14 @@ describe('canFlip', () => {
     expect(canFlip(richQuad()).ok).toBe(true)
   })
 
-  it('is no for an L-shaped room, and says why in plain words with the room\'s name', () => {
-    const l = plain({ name: 'Hall', shape: 'L', notchWidth: 3, notchHeight: 2 })
-    const check = canFlip(l)
+  it('is yes for an L-shaped room too (its mirror image is drawn as an L turned a quarter: see lFlip.js)', () => {
+    expect(canFlip(plain({ name: 'Hall', shape: 'L', notchWidth: 3, notchHeight: 2 }))).toEqual({ ok: true, why: '' })
+  })
+
+  it('is no for an L-shaped room with no size for its corner, and says why in plain words with the room\'s name', () => {
+    const check = canFlip(plain({ name: 'Hall', shape: 'L' }))
     expect(check.ok).toBe(false)
-    expect(check.why).toBe("The L-shaped room 'Hall' cannot be flipped yet: the app only draws an L with its corner missing at the top right.")
+    expect(check.why).toBe("The L-shaped room 'Hall' has no size for its corner, so it cannot be flipped.")
   })
 })
 
@@ -82,12 +85,18 @@ describe('flipRoomContent: the room itself', () => {
     })
   })
 
-  it('gives an L-shaped room (or an axis it does not know) back as it was, in a new room', () => {
-    const l = plain({ shape: 'L', notchWidth: 3, notchHeight: 2, furniture: [{ id: 'f', type: 'chair', label: 'Chair', x: 1, y: 1, width: 1, depth: 1, height: 1, color: '#ffffff', rotation: 0 }] })
-    const same = flipRoomContent(l, 'x')
-    expect(same).toEqual(l)
-    expect(same).not.toBe(l)
+  it('gives a room it cannot flip (an L with no size for its corner, or an axis it does not know) back as it was, in a new room', () => {
+    const broken = plain({ shape: 'L', furniture: [{ id: 'f', type: 'chair', label: 'Chair', x: 1, y: 1, width: 1, depth: 1, height: 1, color: '#ffffff', rotation: 0 }] })
+    const same = flipRoomContent(broken, 'x')
+    expect(same).toEqual(broken)
+    expect(same).not.toBe(broken)
     expect(flipRoomContent(plain(), 'diagonal')).toEqual(plain())
+    expect(flipRoomContent(plain({ shape: 'L', notchWidth: 3, notchHeight: 2 }), 'diagonal')).toEqual(plain({ shape: 'L', notchWidth: 3, notchHeight: 2 }))
+  })
+
+  it('hands an L-shaped room to lFlip.js, which draws it as an L the other way up (its box and notch trade width and height)', () => {
+    const flipped = flipRoomContent(plain({ shape: 'L', notchWidth: 3, notchHeight: 2, rotation: 0 }), 'x')
+    expect([flipped.width, flipped.height, flipped.notchWidth, flipped.notchHeight, flipped.rotation]).toEqual([6, 10, 2, 3, 270])
   })
 
   it('does not add a field the room did not have', () => {

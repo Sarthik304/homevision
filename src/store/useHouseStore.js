@@ -542,8 +542,8 @@ const useHouseStore = create((set, get) => ({
   },
 
   // Flips the selected rooms, this floor or the whole plan ('selected', 'floor' or 'plan') left to right (axis 'x') or top to bottom ('y') about
-  // the middle of those rooms, in one undo step. Flipping the whole plan flips its plot and north arrow too. A locked room, or an L-shaped one, is
-  // refused with the reason. Returns { ok, message } (see utils/copyFlipPlan.js)
+  // the middle of those rooms, in one undo step. Flipping the whole plan flips its plot and north arrow too. A locked room is
+  // refused with the reason (an L-shaped room is flipped as a quarter-turned L: see utils/lFlip.js). Returns { ok, message } (see utils/copyFlipPlan.js)
   flipSelection: (scope, axis) => applyCopyFlip(planFlip(get(), scope, axis), set, get),
 
   // Copies the selected rooms, this floor or the whole plan: `{ direction: 'right' | 'left' | 'up' | 'down', count: 1 to 20, gap (metres), mirror,

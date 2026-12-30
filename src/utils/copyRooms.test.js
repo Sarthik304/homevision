@@ -3,7 +3,7 @@ import { INITIAL_ROOMS } from '../constants/initialLayout'
 import { MAX_LEVELS } from '../constants/levels'
 import { MAX_COPIES, MAX_ROOMS, copyRooms } from './copyRooms'
 import { houseExtent } from './dimensionLines'
-import { deepFreeze, mirrorProblems, openingFacts, reflection, richQuad, richRect, stairRoom, turned } from './copyFlipFixture'
+import { deepFreeze, mirrorProblems, openingFacts, reflection, richL, richQuad, richRect, stairRoom, turned } from './copyFlipFixture'
 import { sanitizeRooms } from './sanitizeRooms'
 import { adjacentWalls, repairSharedOpenings } from './sharedOpenings'
 
@@ -188,11 +188,36 @@ describe('copyRooms: mirrored copies', () => {
     })
   })
 
-  it('does not mirror an L-shaped room, and makes no copies at all, saying why', () => {
-    const rooms = [room('hall', 'Hall', 0, 0, 4, 4, { shape: 'L', notchWidth: 2, notchHeight: 2 }), room('a', 'A', 4, 0, 4, 4)]
-    const result = copyRooms(rooms, ['hall', 'a'], { mirror: true })
-    expect(result).toEqual({ ok: false, copies: [], why: "The L-shaped room 'Hall' cannot be flipped yet: the app only draws an L with its corner missing at the top right.", note: '' })
-    expect(copyRooms(rooms, ['hall', 'a'], {}).ok).toBe(true) // (an unmirrored copy of an L is fine)
+  it('mirrors an L-shaped room too, as part of a block of mixed rooms: each copy is the mirror image of the one before, about the middle of the gap', () => {
+    const l = richL({ id: 'hall', level: undefined, rotation: 0, doors: [], windows: [], pictures: [] })
+    const rooms = [l, { ...richRect({ id: 'a', level: undefined, rotation: 0 }), x: l.x + l.width }, { ...turned(richQuad({ id: 'q', level: undefined }), 30), x: l.x, y: l.y + l.height + 3 }]
+    ;[['right', 'x'], ['left', 'x'], ['down', 'y'], ['up', 'y']].forEach(([direction, axis]) => {
+      const result = copyRooms(rooms, ['hall', 'a', 'q'], { mirror: true, direction, gap: 1.5, count: 3 })
+      expect(result.ok, `${direction}: ${result.why}`).toBe(true)
+      expect(result.copies).toHaveLength(9)
+      const box = houseExtent(rooms)
+      const step = (axis === 'x' ? box.right - box.left : box.bottom - box.top) + 1.5
+      const sign = direction === 'right' || direction === 'down' ? 1 : -1
+      const edge = axis === 'x' ? (sign > 0 ? box.right : box.left) : sign > 0 ? box.bottom : box.top
+      // (each copy is the mirror image of the one before it about the middle of the gap between them, the first one of the rooms it was made from)
+      const set = (k) => (k === 0 ? rooms : result.copies.slice((k - 1) * 3, k * 3))
+      ;[1, 2, 3].forEach((k) => expect(mirrorProblems(set(k - 1), set(k), reflection(axis, edge + sign * ((k - 1) * step + 0.75))), `${direction}, copy ${k}`).toEqual([]))
+      expect(sanitizeRooms(result.copies)).toEqual(result.copies)
+    })
+    expect(copyRooms(rooms, ['hall', 'a'], {}).ok).toBe(true) // (and an unmirrored copy of an L is fine)
+  })
+
+  it('mirrors an L-shaped room onto another floor, in the same place: the mirror image about the middle of the block', () => {
+    // (the stairs and the pieces standing outside the house are not repeated on another floor)
+    const l = richL({ id: 'hall', level: undefined, rotation: 0, stairs: [], furniture: richL().furniture.filter((piece) => !['car', 'tree'].includes(piece.type)) })
+    ;['left', 'up'].forEach((direction) => {
+      const result = copyRooms([l], ['hall'], { mirror: true, toLevel: 2, direction })
+      expect(result.ok).toBe(true)
+      const axis = direction === 'left' ? 'x' : 'y'
+      const box = houseExtent([l])
+      expect(mirrorProblems([{ ...l, level: 2 }], result.copies, reflection(axis, axis === 'x' ? (box.left + box.right) / 2 : (box.top + box.bottom) / 2))).toEqual([])
+      expect(result.copies[0].level).toBe(2)
+    })
   })
 })
 

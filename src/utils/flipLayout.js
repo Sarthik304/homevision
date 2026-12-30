@@ -6,8 +6,12 @@
 // moves the middle of the box to its mirror image, turns the room by `-rotation` instead of `rotation`, and mirrors the room's own
 // frame (every reflection undoes a turn when it comes first: S R(t) = R(-t) S). So a flipped room is flipRoomContent with the same axis,
 // at the reflected middle, with rotation -r.
+//
+// An L-shaped room is the exception: its mirror image cannot be drawn as an L in the same box, so it is written down as the same shape in the box
+// the other way up and turned a quarter more, about the reflected middle (lFlip.js works out the box, the turn and everything in the room).
 import { houseExtent } from './dimensionLines'
 import { canFlip, FLIP_AXES, flipRoomContent, tidy, turnedTo } from './flipRoom'
+import { flipLRoom } from './lFlip'
 
 const refuse = (rooms, why) => ({ ok: false, rooms, why, note: '', about: null })
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
@@ -21,6 +25,7 @@ function openingsLeftBehind(rooms, picked) {
 
 // One room reflected across the line `about` (a coordinate: x for axis 'x', y for axis 'y').
 export function flipRoomAbout(room, axis, about) {
+  if (room.shape === 'L' && FLIP_AXES.includes(axis) && canFlip(room).ok) return flipLRoom(room, axis, about)
   const flipped = flipRoomContent(room, axis)
   if (axis === 'x') flipped.x = tidy(2 * about - room.x - room.width)
   else flipped.y = tidy(2 * about - room.y - room.height)

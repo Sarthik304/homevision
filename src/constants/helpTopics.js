@@ -88,7 +88,7 @@ const LISTED = [
   {
     id: 'copy-flip',
     title: 'How do I copy a room or a flat, or flip it like a mirror?',
-    answer: 'Open Copy and flip in the side panel and choose what to work on: the rooms you picked, this floor or the whole plan. Flip left-right or Flip top-bottom mirrors them about their middle (the whole plan takes its plot and north arrow with it). Make copies puts 1 to 20 copies beside them, each the same way round or a mirror image of the one before, the way flats sit along a corridor, or copies them onto another floor. One undo takes each back. Right-click a room for the quick versions. An L-shaped room cannot be flipped yet.',
+    answer: 'Open Copy and flip in the side panel and choose what to work on: the rooms you picked, this floor or the whole plan. Flip left-right or Flip top-bottom mirrors them about their middle (the whole plan takes its plot and north arrow with it). Make copies puts 1 to 20 copies beside them, each the same way round or a mirror image of the one before, the way flats sit along a corridor, or copies them onto another floor. One undo takes each back. Right-click a room for the quick versions. An L-shaped room flips and mirrors like any other: its corner ends up on the other side, and the app draws it turned a quarter, so its width and height trade places in the room\'s settings.',
     words: ['duplicate', 'clone', 'repeat', 'mirror', 'reverse', 'opposite', 'apartment', 'flat', 'building', 'block', 'floor plan', 'side by side', 'row', 'copies', 'paste', 'symmetric', 'handed', 'flip'],
   },
   {
