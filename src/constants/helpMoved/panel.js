@@ -108,8 +108,8 @@ export const PANEL_TOPICS = [
     id: 'panel-furniture-list',
     group: 'Doors, windows, furniture and floors',
     title: 'What are Outside, People for scale and Custom item in the furniture list?',
-    answer: 'Outside pieces stand on the ground, beyond the walls. People for scale are figures to judge how big a room or a door is, and the Show people switch hides them on the plan and in 3D. Custom item is for something you already have, like a sofa or a cot: type its name and size to see if it fits, and if it is bigger than the room it still goes in and sticks out of a wall. If a search finds nothing, try a shorter word, like “fan” or “sofa”, or press Show everything.',
-    words: ['outside', 'car', 'tree', 'people', 'person', 'scale', 'human', 'figure', 'custom', 'own', 'size', 'fits', 'search', 'nothing matches', 'find', 'show everything'],
+    answer: 'Lights, fans & AC are for any room, and a piece such as a rug or a curtain is in every room it suits. Outside pieces stand on the ground, beyond the walls. People for scale are figures to judge how big a room or a door is, and the Show people switch hides them on the plan and in 3D. Custom item is for something you already have, like a sofa or a cot: type its name and size to see if it fits, and if it is bigger than the room it still goes in and sticks out of a wall. If a search finds nothing, try a shorter word, like “fan” or “sofa”, or press Show everything to go back to the rooms.',
+    words: ['outside', 'lights', 'fans', 'ac', 'rooms', 'car', 'tree', 'people', 'person', 'scale', 'human', 'figure', 'custom', 'own', 'size', 'fits', 'search', 'nothing matches', 'find', 'show everything'],
   },
   {
     id: 'panel-furnish',

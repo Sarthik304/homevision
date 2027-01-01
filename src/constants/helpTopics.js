@@ -124,8 +124,8 @@ const LISTED = [
   {
     id: 'furniture',
     title: 'How do I add furniture?',
-    answer: 'Pick a room and open Furniture in the side panel. Search it by name (sofa, almirah, AC, mandir) and press the piece to add it. Drag it into place, drag a corner to resize, or double-click (double-tap) it to type its exact size. For your own piece, choose Custom item and type a name and size: it goes in as a box so you can see whether it fits. In 3D, double-click the floor to add furniture there.',
-    words: ['sofa', 'bed', 'table', 'chair', 'wardrobe', 'almirah', 'ac', 'fan', 'custom', 'fridge', 'tv', 'decor', 'item', 'place', 'people', 'car', 'tree'],
+    answer: 'Pick a room and press Add furniture in the side panel. Choose a room (Living room, Bedroom, Kitchen…) to see its pieces with a small picture of each, or type a name in the search box (sofa, almirah, AC, mandir) to find a piece in any room. Press the piece to add it; the list then folds away. The room the piece is going into is at the top, marked This room. Drag the piece into place, drag a corner to resize, or double-click (double-tap) it to type its exact size. For your own piece, choose Custom item and type a name and size: it goes in as a box so you can see whether it fits. In 3D, double-click the floor and press Furniture there.',
+    words: ['sofa', 'bed', 'table', 'chair', 'wardrobe', 'almirah', 'ac', 'fan', 'custom', 'fridge', 'tv', 'decor', 'item', 'place', 'people', 'car', 'tree', 'room', 'rooms', 'picture', 'preview', 'menu', 'list', 'this room'],
   },
   {
     id: 'add-floor',

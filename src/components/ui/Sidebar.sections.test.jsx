@@ -32,6 +32,8 @@ describe("folding the room's settings in the side panel", () => {
     expect(screen.getByText('Doorways')).toBeInTheDocument()
     expect(screen.getByText('Windows')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Add stairs' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add furniture' })).toHaveAttribute('aria-expanded', 'false') // (the furniture list is one button until it is opened)
+    fireEvent.click(screen.getByRole('button', { name: 'Add furniture' }))
     expect(screen.getByRole('searchbox', { name: 'Search furniture' })).toBeInTheDocument()
   })
 

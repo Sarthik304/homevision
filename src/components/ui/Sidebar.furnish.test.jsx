@@ -18,10 +18,20 @@ describe('furnishing a room from the side panel', () => {
   it('puts Auto-furnish, Add a set and the suggestions in the Furniture part, ahead of the furniture list', () => {
     render(<Sidebar />)
     const auto = screen.getByRole('button', { name: 'Auto-furnish this room' })
-    const search = screen.getByRole('searchbox', { name: 'Search furniture' })
+    const list = screen.getByRole('button', { name: 'Add furniture' })
     expect(screen.getByRole('button', { name: '+ Add a set' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Suggestions for this room' })).toBeInTheDocument()
-    expect(auto.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(auto.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('puts a piece in the selected room through the furniture button: its rooms, then the piece', () => {
+    render(<Sidebar />)
+    const before = useHouseStore.getState().rooms.find((r) => r.id === 1).furniture.length
+    fireEvent.click(screen.getByRole('button', { name: 'Add furniture' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Living room, \d+ pieces$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Sofa' }))
+    expect(useHouseStore.getState().rooms.find((r) => r.id === 1).furniture).toHaveLength(before + 1)
+    expect(screen.getByRole('button', { name: 'Add furniture' })).toHaveAttribute('aria-expanded', 'false') // (and the list folds away)
   })
 
   it('goes away with the Furniture part when it is folded, and follows the room that is selected', () => {

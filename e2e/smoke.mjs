@@ -263,28 +263,51 @@ await step('furniture can be duplicated with Ctrl+D, and a piece dragged in fron
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
   return before.length === 1 && afterCopy.length === 2 && outlined === 1 && said === 1 && viaList === 3 ? 'copied with Ctrl+D and from the list; the copy in front of the deck door is outlined and named' : false
 })
-await step('the furniture list can be searched: "fan" finds the ceiling fan, which goes on the plan drawn dashed as an overhead piece, and a search with no match says so and has a way back', async () => {
+await step('the furniture list is one button that opens to the rooms: a room lists its pieces with a picture each, "fan" finds the ceiling fan, which goes on the plan drawn dashed as an overhead piece, a search with no match says so and has a way back, and choosing a piece folds the list away', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
   await page.getByText('Living Room').first().click(); await page.waitForTimeout(400)
+  const picker = page.getByRole('button', { name: 'Add furniture', exact: true })
   const search = page.getByRole('searchbox', { name: 'Search furniture' })
-  const cards = () => page.getByRole('button', { name: /^Add (?!a plot)/ }) // (not the Plot card's own Add a plot)
+  const cards = page.locator('[data-furniture-card]') // (only the list's own pieces, never another Add button)
+  const rooms = page.getByRole('group', { name: 'Rooms', exact: true })
+  const expanded = async () => (await picker.getAttribute('aria-expanded')) === 'true'
   const art = () => page.evaluate(() => window.Konva.stages[0].find('.furniture-art').length)
   const fans = () => page.evaluate(() => window.Konva.stages[0].find('Rect').filter((r) => r.fill() === '#e8e2d6' && r.draggable()).map((r) => r.dash()))
-  const all = await cards().count()
+  const closed = !(await expanded()) && (await search.count()) === 0 && (await cards.count()) === 0 // (one button and nothing else to begin with)
+  await picker.click(); await page.waitForTimeout(250)
+  const opened = (await expanded()) && (await rooms.count()) === 1 && (await search.count()) === 1 && (await cards.count()) === 1 // (the rooms, and the custom item's own row)
+  const rows = await rooms.getByRole('button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))
+  const roomRows = rows.filter((label) => /, \d+ pieces$/.test(label))
+  const here = /^Living room, /.test(rows[0]) && (await rooms.getByRole('button').first().innerText()).includes('This room') // (the room the piece goes into is first, and says so)
+  await rooms.getByRole('button', { name: /^Bedroom, \d+ pieces$/ }).click(); await page.waitForTimeout(400)
+  const bedroom = page.getByRole('group', { name: 'Bedroom', exact: true })
+  const pieces = await bedroom.locator('[data-furniture-card]').count()
+  const pictures = await bedroom.locator('[data-picker-preview]').evaluateAll((b) => b.filter((x) => x.getBoundingClientRect().width >= 40 && x.getBoundingClientRect().height >= 30).length)
+  const hasBed = (await bedroom.getByRole('button', { name: /^Add .*bed$/i }).count()) >= 1
+  await page.getByRole('button', { name: 'Back to the rooms' }).click(); await page.waitForTimeout(250)
+  const backToRooms = (await rooms.count()) === 1
   const artBefore = await art()
-  await search.fill('fan'); await page.waitForTimeout(200)
-  const found = await cards().evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))
-  await cards().first().click(); await page.waitForTimeout(400)
+  await search.fill('fan'); await page.waitForTimeout(250)
+  const found = await cards.evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))
+  const foundPicture = (await page.locator('[data-furniture-card] [data-picker-preview]').count()) === 1
+  await cards.first().click(); await page.waitForTimeout(400)
   const dashes = await fans()
   const drawn = (await art()) === artBefore + 1 && dashes.length === 1 && dashes[0]?.length > 0
-  await search.fill('xyz'); await page.waitForTimeout(200)
-  const empty = (await page.getByText(/Nothing matches/).count()) === 1 && (await cards().count()) === 0
-  await page.getByRole('button', { name: 'Show everything' }).click(); await page.waitForTimeout(200)
-  const back = (await cards().count()) === all && (await search.inputValue()) === ''
+  const folded = !(await expanded()) && (await search.count()) === 0
+  await picker.click(); await page.waitForTimeout(250)
+  const again = (await rooms.count()) === 1 && (await search.inputValue()) === '' // (the list of rooms again, not the last search)
+  await search.fill('xyz'); await page.waitForTimeout(250)
+  const empty = (await page.getByText(/Nothing matches/).count()) === 1 && (await cards.count()) === 0
+  await page.getByRole('button', { name: 'Show everything' }).click(); await page.waitForTimeout(250)
+  const back = (await rooms.count()) === 1 && (await search.inputValue()) === ''
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150) // (the focus is in the search box: Escape steps out of the list)
+  const escaped = !(await expanded())
   await page.waitForTimeout(800) // (past the autosave's delay, so what was just changed is written before it is wiped)
   await page.evaluate(() => localStorage.removeItem('homevision:autosave'))
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
-  return all > 7 && found.length === 1 && found[0] === 'Add Ceiling fan' && drawn && empty && back ? `${all} things to add; "fan" finds only the ceiling fan, drawn dashed; "xyz" says nothing matches and Show everything brings the ${all} back` : false
+  const state = { closed, opened, here, roomRows: roomRows.length, pieces, pictures, hasBed, backToRooms, found, foundPicture, drawn, folded, again, empty, back, escaped }
+  if (!(closed && opened && here && roomRows.length >= 8 && pieces > 5 && pictures === pieces && hasBed && backToRooms && found.length === 1 && found[0] === 'Add Ceiling fan' && foundPicture && drawn && folded && again && empty && back && escaped)) throw new Error(JSON.stringify(state))
+  return `one button; it opens to ${roomRows.length} rooms, Bedroom lists ${pieces} pieces with a picture each; "fan" finds only the ceiling fan, drawn dashed, and adding folds the list away; "xyz" says nothing matches and Show everything goes back to the rooms`
 })
 await step('Auto-furnish fills an empty room in one step: the dialog shows a plan and how many pieces, Add puts in exactly that many inside the room and says how to take them back, and one Ctrl+Z takes them all back', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
@@ -334,6 +357,9 @@ await step('a custom item is added by name and size and written on the plan, a c
   const dashesOf = (fill) => page.evaluate((fill) => window.Konva.stages[0].find('Rect').filter((r) => r.draggable() && r.fill() === fill).map((r) => r.dash()), fill)
   const kept = async () => { await page.waitForTimeout(1000); return page.evaluate(() => JSON.parse(localStorage.getItem('homevision:autosave') ?? 'null')?.rooms ?? []) } // (past the autosave's delay)
   const before = (await labels()).length
+  const picker = page.getByRole('button', { name: 'Add furniture', exact: true })
+  const openPicker = async () => { if ((await picker.getAttribute('aria-expanded')) !== 'true') { await picker.click(); await page.waitForTimeout(250) } } // (the list folds away after each piece)
+  await openPicker()
   await page.getByRole('button', { name: 'Add Custom item' }).click()
   const form = page.getByRole('form', { name: 'Custom item' })
   await form.getByRole('button', { name: 'Add to the room' }).click(); await page.waitForTimeout(200)
@@ -343,12 +369,14 @@ await step('a custom item is added by name and size and written on the plan, a c
   await form.getByLabel(/^Width/).fill('7'); await form.getByLabel(/^Depth/).fill('3'); await form.getByLabel(/^Height/).fill('2.8')
   await form.getByRole('button', { name: 'Add to the room' }).click(); await page.waitForTimeout(400)
   const written = (await labels()).filter((t) => t === 'Zed couch').length === 1 && (await labels()).length === before + 1
+  const foldedAfterCustom = (await picker.getAttribute('aria-expanded')) === 'false'
   const search = page.getByRole('searchbox', { name: 'Search furniture' })
-  await search.fill('car'); await page.getByRole('button', { name: 'Add Car', exact: true }).click(); await page.waitForTimeout(600)
-  await search.fill('adult'); await page.getByRole('button', { name: 'Add Adult', exact: true }).click(); await page.waitForTimeout(400)
+  await openPicker(); await search.fill('car'); await page.getByRole('button', { name: 'Add Car', exact: true }).click(); await page.waitForTimeout(600)
+  await openPicker(); await search.fill('adult'); await page.getByRole('button', { name: 'Add Adult', exact: true }).click(); await page.waitForTimeout(400)
   const shown = await dashesOf('#e07a5f') // (a person is drawn dashed, as a piece that is only there to judge sizes by)
+  await openPicker()
+  await page.getByRole('group', { name: 'Rooms', exact: true }).getByRole('button', { name: /^People for scale, \d+ pieces$/ }).click(); await page.waitForTimeout(250) // (the switch is in the people's own room of the list)
   const people = page.getByRole('checkbox', { name: /Show people on the plan/ })
-  await search.fill('')
   await people.uncheck(); await page.waitForTimeout(300)
   const hidden = (await dashesOf('#e07a5f')).length === 0
   await people.check(); await page.waitForTimeout(300)
@@ -361,7 +389,7 @@ await step('a custom item is added by name and size and written on the plan, a c
   const sized = Boolean(couch) && Math.abs(couch.width - 7 * 0.3048) < 0.01 && Math.abs(couch.height - 2.8 * 0.3048) < 0.01 && couch.type === 'custom'
   await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:hide-people') })
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
-  if (!(said && nothing && written && shown.length >= 1 && shown.every((d) => d?.length > 0) && hidden && back && outside && sized)) throw new Error(JSON.stringify({ said, nothing, written, shown, hidden, back, outside, sized }))
+  if (!(said && nothing && written && foldedAfterCustom && shown.length >= 1 && shown.every((d) => d?.length > 0) && hidden && back && outside && sized)) throw new Error(JSON.stringify({ said, nothing, written, foldedAfterCustom, shown, hidden, back, outside, sized }))
   return 'a form with nothing in it adds nothing; "Zed couch" (7 x 3 ft) is written on the plan at the size typed; the car is below the lowest wall; a person is dashed and goes away and comes back with the switch'
 })
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
@@ -409,7 +437,7 @@ await step('the room editor has a wider panel on a laptop, its parts fold to a h
     const plan = await stage().boundingBox()
     const openAtFirst = await Promise.all(parts.map(async (name) => (await part(name).getAttribute('aria-expanded')) === 'true'))
     const doorways = page.getByText('Doorways', { exact: true })
-    const search = page.getByRole('searchbox', { name: 'Search furniture' })
+    const search = page.getByRole('button', { name: 'Add furniture', exact: true }) // (the furniture part holds the furniture button: its list is shut until it is pressed)
     const there = (await doorways.count()) === 1 && (await search.count()) === 1
     await part('Doors and windows').click(); await page.waitForTimeout(150)
     const folded = (await part('Doors and windows').getAttribute('aria-expanded')) === 'false' && (await doorways.count()) === 0 && (await search.count()) === 1 // (only that part folds)

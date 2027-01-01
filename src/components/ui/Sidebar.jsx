@@ -1224,6 +1224,7 @@ export default function Sidebar() {
               color={color}
               unit={unit}
               room={selectedRoom}
+              label="Add furniture"
             />
 
             {(selectedRoom.furniture ?? []).length > 0 && (

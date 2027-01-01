@@ -74,7 +74,10 @@ const MOBILE_POPUP_WIDTH = 270 // wide enough for 16px inputs, which phones need
 const overlayButton = { padding: '8px 16px', borderRadius: radius.pill, cursor: 'pointer', fontSize: 12, fontWeight: 700 }
 const POPUP_HEIGHT = 560
 const FURNITURE_POPUP_WIDTH = 220
-const FURNITURE_POPUP_HEIGHT = 330
+const FURNITURE_POPUP_HEIGHT = 400 // (with the list open; it is short until then)
+// how tall the furniture list may be inside the popup: what is left below the popup's top, less the popup's own header, button and search
+// box (`chrome`: 156 px, and 180 on a touch screen, where its buttons and the box are 44 px tall)
+const furniturePickerListHeight = ({ below, chrome }) => `${Math.round(Math.max(120, Math.min(290, below - chrome)))}px`
 // hoisted so Canvas's `camera` prop keeps a stable reference across renders
 const INITIAL_CAMERA = { position: [20, 20, 20], fov: 50, near: 0.1, far: 1000 }
 // debounces Canvas's resize-triggered reconnect, which was dropping OrbitControls mid-setup
@@ -228,7 +231,7 @@ export default function HouseViewer() {
   const wallPopupWidth = isMobile ? MOBILE_POPUP_WIDTH : POPUP_WIDTH
   const furniturePopupWidth = isMobile ? MOBILE_POPUP_WIDTH : FURNITURE_POPUP_WIDTH
   const [colorPicker, setColorPicker] = useState(null) // { roomId, kind, key, x, y }
-  const [furniturePicker, setFurniturePicker] = useState(null) // { roomId, atX, atY, x, y } — atX/atY are room-local meters, x/y are screen position
+  const [furniturePicker, setFurniturePicker] = useState(null) // { roomId, atX, atY, x, y, below, chrome } — atX/atY are room-local meters, x/y are screen position, the rest sizes the list
   const [pickMode, setPickMode] = useState(false) // eyedropper: sampling colour from another wall
   const [draggingFurniture, setDraggingFurniture] = useState(false) // disables orbit while dragging
   const [draggingPicture, setDraggingPicture] = useState(false) // disables orbit while resizing a picture
@@ -342,7 +345,7 @@ export default function HouseViewer() {
   // preset right there, the same way double-clicking a wall offers to edit it
   const handleFloorDoubleClick = (roomId, atX, atY, nativeEvent) => {
     const spot = popupAt(nativeEvent, { width: furniturePopupWidth, height: FURNITURE_POPUP_HEIGHT })
-    if (spot) setFurniturePicker({ roomId, atX, atY, ...spot })
+    if (spot) setFurniturePicker({ roomId, atX, atY, ...spot, below: containerRef.current.getBoundingClientRect().height - spot.y, chrome: window.matchMedia?.('(pointer: coarse)').matches ? 180 : 156 })
   }
 
   const handleAddFurniture = (preset) => {
@@ -874,7 +877,7 @@ export default function HouseViewer() {
       {furniturePicker && (
         <PopupCard x={furniturePicker.x} y={furniturePicker.y} width={furniturePopupWidth} color={color} zIndex={walking ? 30 : 10}>
           <PopupHeader title="Add furniture" onClose={closeFurniturePicker} color={color} />
-          <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} room={rooms.find((r) => r.id === furniturePicker.roomId) ?? null} />
+          <FurnitureCatalog presets={FURNITURE_PRESETS} onAdd={handleAddFurniture} color={color} unit={unit} maxHeight={furniturePickerListHeight(furniturePicker)} room={rooms.find((r) => r.id === furniturePicker.roomId) ?? null} />
         </PopupCard>
       )}
     </div>
