@@ -131,8 +131,8 @@ export function makeWeaveData() {
 export function makeCottonData() {
   const thread = weave(3, 23, 0.2)
   const crease = waves(9, 3, 3, 12)
-  const height = field((x, y) => Math.min(1, Math.max(0, thread(x, y) * 0.3 + 0.4 + crease(x, y) * 0.3)))
-  return pack(height, { floor: 0.82, gain: 0.22, shade: (x, y) => crease(x, y) * 0.04 })
+  const height = field((x, y) => Math.min(1, Math.max(0, thread(x, y) * 0.3 + 0.45 + crease(x, y) * 0.18)))
+  return pack(height, { floor: 0.84, gain: 0.2, shade: (x, y) => crease(x, y) * 0.02 })
 }
 
 // a quilted cover: a lattice of diamonds stitched down, each one puffed up between its stitches

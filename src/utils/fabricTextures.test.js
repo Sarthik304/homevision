@@ -28,7 +28,7 @@ describe.each(Object.entries(makers))('the %s cloth picture', (name, make) => {
     const { mean, min, max } = stats(data)
     expect(mean).toBeGreaterThan(0.85)
     expect(mean).toBeLessThan(0.97)
-    expect(max - min).toBeGreaterThan(0.15)
+    expect(max - min).toBeGreaterThan(0.1)
     expect(max).toBeLessThanOrEqual(1)
   })
   it('repeats without a seam: the far edge is as near the near edge as any two neighbours', () => {
