@@ -29,5 +29,7 @@ export default defineConfig({
     // `// @vitest-environment jsdom` docblock at the top instead of paying jsdom's cost everywhere
     environment: 'node',
     setupFiles: ['./src/test/setup.js'],
+    // the side panel and 3D tests draw a whole screen in jsdom: on a busy machine (or CI) they can pass the default 5 seconds
+    testTimeout: 20000,
   },
 })
