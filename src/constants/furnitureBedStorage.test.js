@@ -31,6 +31,8 @@ const WANTED = [
 const piece = (type) => BED_STORAGE.find((p) => p.type === type)
 const top = (part) => part.y + part.h / 2
 const bottom = (part) => part.y - part.h / 2
+// how high a part reaches, its soft puff included (a pad's `k` is in metres, the rest in fractions of the piece)
+const reach = (part, height) => top(part) + (part.k ?? 0) / height
 
 describe('the bedroom and storage pieces', () => {
   it('are the nineteen asked for, in order, with the sizes and groups of a real home', () => {
@@ -66,12 +68,13 @@ describe('the bedroom and storage pieces', () => {
     })
   })
 
-  it('draw each piece with a few simple shapes and at most fourteen 3D parts, none of them a light', () => {
+  it('draw each piece with a few simple shapes and at most thirty 3D parts (sixteen of them soft), none of them a light', () => {
     BED_STORAGE.forEach((p) => {
       expect(p.plan.length).toBeGreaterThanOrEqual(2)
       expect(p.plan.length).toBeLessThanOrEqual(7)
       expect(p.model.length).toBeGreaterThanOrEqual(6)
-      expect(p.model.length).toBeLessThanOrEqual(14)
+      expect(p.model.length).toBeLessThanOrEqual(30)
+      expect(p.model.filter((part) => part.s === 'pad').length).toBeLessThanOrEqual(16)
       p.model.forEach((part) => expect(part.c).not.toBe('glow'))
     })
   })
@@ -79,25 +82,26 @@ describe('the bedroom and storage pieces', () => {
   it('rest on the floor and fill the height they are given: a part starts at the bottom, and one reaches the top', () => {
     BED_STORAGE.forEach((p) => {
       expect(Math.min(...p.model.map(bottom))).toBeCloseTo(0, 3)
-      expect(Math.max(...p.model.map(top))).toBeCloseTo(1, 3)
+      expect(Math.max(...p.model.map((part) => reach(part, p.height)))).toBeCloseTo(1, 2)
     })
   })
 
   describe('the beds', () => {
     it.each(['single-bed', 'double-bed', 'king-bed', 'bunk-bed'])('%s has its tallest part at the back, a headboard (or posts), with a mattress in front of it', (type) => {
       const model = piece(type).model
-      const tallest = model.filter((part) => top(part) > 0.999)
+      const tallest = model.filter((part) => reach(part, piece(type).height) > 0.995)
       expect(tallest.length).toBeGreaterThan(0)
       if (type !== 'bunk-bed') tallest.forEach((part) => expect(part.z).toBeLessThan(-0.4))
       expect(model.filter((part) => part.c === 'cream' || part.c === 'white').length).toBeGreaterThanOrEqual(2) // a mattress and a pillow, or two mattresses
     })
 
-    it('have the pillows near the headboard, one for a single and two for a double or a king', () => {
-      const pillows = (type) => piece(type).model.filter((part) => part.c === 'white' && part.h < 0.12)
+    it('have the pillows near the headboard: one for a single, two for a double, and four for a king (two large, two smaller)', () => {
+      // a pillow is a white cotton pad; the sheet folded back over the duvet is one too, but it runs most of the bed's width
+      const pillows = (type) => piece(type).model.filter((part) => part.s === 'pad' && part.mat === 'cotton' && part.c === 'white' && part.w < 0.8)
       expect(pillows('single-bed')).toHaveLength(1)
       expect(pillows('double-bed')).toHaveLength(2)
-      expect(pillows('king-bed')).toHaveLength(2)
-      ;['single-bed', 'double-bed', 'king-bed'].forEach((type) => pillows(type).forEach((part) => expect(part.z).toBeLessThan(-0.3)))
+      expect(pillows('king-bed')).toHaveLength(4)
+      ;['single-bed', 'double-bed', 'king-bed'].forEach((type) => pillows(type).forEach((part) => expect(part.z).toBeLessThan(-0.2)))
     })
 
     it('get wider from single to double to king, at the same length (give or take a little)', () => {
@@ -110,18 +114,30 @@ describe('the bedroom and storage pieces', () => {
       const bunk = piece('bunk-bed')
       const mattresses = bunk.model.filter((part) => part.c === 'cream').sort((a, b) => a.y - b.y)
       expect(mattresses).toHaveLength(2)
+      mattresses.forEach((part) => expect(part.s).toBe('pad'))
       expect(mattresses[1].y - mattresses[0].y).toBeGreaterThan(0.3 / bunk.height)
+      const covers = bunk.model.filter((part) => part.s === 'pad' && part.c === 'body') // a cover in the bunk's colour on each bunk
+      expect(covers).toHaveLength(2)
       const posts = bunk.model.filter((part) => part.h > 0.99 && part.w < 0.1)
       expect(posts).toHaveLength(4)
       const ladder = bunk.model.filter((part) => part.z > 0.45 && part.d < 0.03 && part.c === 'dim')
       expect(ladder.length).toBeGreaterThanOrEqual(3)
     })
 
-    it('make a cot with bars all round and a mattress inside', () => {
+    it('make a cot with bars all round and a mattress inside, with a soft bumper along each side and across each end, and a small blanket', () => {
       const cot = piece('cot')
       const bars = cot.model.filter((part) => part.c === 'dim' && part.h > 0.3)
       expect(bars.length).toBeGreaterThanOrEqual(4)
       expect(cot.model.some((part) => part.c === 'white' && part.w > 0.8)).toBe(true)
+      expect(cot.model.filter((part) => part.s === 'pad' && part.c === 'pale')).toHaveLength(4) // the bumpers
+      expect(cot.model.filter((part) => part.s === 'pad' && part.mat === 'quilt')).toHaveLength(2) // the mattress and the blanket
+    })
+
+    it('give the storage bench a padded lid', () => {
+      const lid = piece('storage-bench').model.find((part) => part.s === 'pad')
+      expect(lid).toBeDefined()
+      expect(lid.y).toBeGreaterThan(0.85) // up at the top
+      expect(lid.w).toBeGreaterThan(0.9) // and the width of the bench
     })
   })
 

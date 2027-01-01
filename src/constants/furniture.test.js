@@ -80,7 +80,8 @@ describe('the furniture catalogue', () => {
     it('has a 3D model: a hand-built one, or a few simple parts that stay inside the piece', () => {
       if (typeof preset.model === 'string') return expect(BUILT_IN_MODELS).toContain(preset.model)
       expect(preset.model.length).toBeGreaterThan(0)
-      expect(preset.model.length).toBeLessThanOrEqual(16) // (cheap to draw)
+      expect(preset.model.length).toBeLessThanOrEqual(30) // (cheap to draw)
+      expect(preset.model.filter((part) => part.s === 'pad').length).toBeLessThanOrEqual(16) // (each soft part is about 1,500 triangles)
       preset.model.forEach((part) => {
         expect(['box', 'cyl', 'cone', 'sph', 'pad']).toContain(part.s)
         if (part.s === 'pad') {

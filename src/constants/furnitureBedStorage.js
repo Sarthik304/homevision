@@ -6,15 +6,14 @@
 // (the side a drawer, a door or a sleeper's feet face); the back, and a bed's headboard, is at -z. In the 2D drawings the top is the back.
 
 import { entry, fitting } from './furnitureFittings'
+import { BUNK_BED_MODEL, COT_MODEL, DOUBLE_BED_MODEL, KING_BED_MODEL, SINGLE_BED_MODEL } from './furnitureBedModels'
 
 // ---- beds
 
-// a bed with a headboard at the back, a frame with a low footboard, a mattress, a cover over its lower part and one or two pillows
-function bed(fields, { pillows, blanket, mattress }) {
-  const { width: W, depth: D, height: H } = fields
-  const hx = W / 2
-  const back = -D / 2
-  const front = D / 2
+// a bed with a headboard at the back, a base, a mattress, a cover over its lower part and one or two pillows: the 2D drawing is built here, the
+// dressed-up 3D model (furnitureBedModels.js) is the `model` each bed is given
+function bed(fields, { pillows, model }) {
+  const { width: W, depth: D } = fields
   const pillowWidth = pillows === 1 ? 0.55 : Math.min(0.7, W / 2 - 0.12)
   const pillowMiddles = pillows === 1 ? [0] : [-W / 4, W / 4]
   return fitting(
@@ -25,36 +24,27 @@ function bed(fields, { pillows, blanket, mattress }) {
       ...pillowMiddles.map((x) => p.rect(W / 2 + x - pillowWidth / 2, 0.1, pillowWidth, 0.4, 'light')),
       p.line([0.035, D / 2 - 0.05, W - 0.035, D / 2 - 0.05]), // where the cover starts
     ],
-    (m) => [
-      m.box([-hx, hx], [0.16, H], [back, back + 0.06]), // the headboard
-      m.box([-hx, hx], [0.16, 0.3], [back + 0.06, front]), // the frame
-      m.box([-hx, hx], [0.3, 0.44], [front - 0.04, front]), // the low footboard
-      m.box([-hx + 0.04, hx - 0.04], [0.3, 0.55], [back + 0.06, front - 0.04], mattress),
-      m.box([-hx + 0.03, hx - 0.03], [0.3, 0.58], [-0.05, front - 0.05], blanket), // the cover, hanging over the sides
-      ...pillowMiddles.map((x) => m.box([x - pillowWidth / 2, x + pillowWidth / 2], [0.55, 0.64], [back + 0.1, back + 0.5], 'white')),
-      ...m.grid([[-hx, -hx + 0.06], [hx - 0.06, hx]], [0, 0.16], [[back, back + 0.06]], 'dark'), // four legs
-      ...m.grid([[-hx, -hx + 0.06], [hx - 0.06, hx]], [0, 0.3], [[front - 0.06, front]], 'dark'),
-    ]
+    model
   )
 }
 
 const SINGLE_BED = bed(
   entry('single-bed', 'Single bed', [0.95, 2.05, 0.9], '#d8b88a', 'Bedroom',
     ['palang', 'twin bed', 'kids bed', 'guest bed', 'narrow bed', 'mattress', 'bedroom']),
-  { pillows: 1, blanket: 'blue', mattress: 'cream' }
+  { pillows: 1, model: SINGLE_BED_MODEL }
 )
 
 const DOUBLE_BED = bed(
   entry('double-bed', 'Double bed', [1.5, 2.05, 0.95], '#8a6a4a', 'Bedroom', ['palang', 'queen bed', 'master bed', 'couple bed', 'mattress', 'bedroom']),
-  { pillows: 2, blanket: 'green', mattress: 'white' }
+  { pillows: 2, model: DOUBLE_BED_MODEL }
 )
 
 const KING_BED = bed(
   entry('king-bed', 'King bed', [1.8, 2.1, 0.95], '#6d7078', 'Bedroom', ['palang', 'large bed', 'master bed', 'super king', 'mattress', 'bedroom']),
-  { pillows: 2, blanket: 'metal', mattress: 'white' }
+  { pillows: 2, model: KING_BED_MODEL }
 )
 
-// four posts, a bunk above a bunk, a guard board along the top one and a ladder at the foot end
+// four posts, a bunk above a bunk, each with a mattress and a cover, a guard board along the top one and a ladder at the foot end
 const BUNK_BED = fitting(
   entry('bunk-bed', 'Bunk bed', [0.97, 2.07, 1.7], '#d4a373', 'Bedroom',
     ['bunk', 'bunks', 'kids bed', 'children', 'two level', 'ladder', 'sleepover', 'bedroom']),
@@ -63,19 +53,10 @@ const BUNK_BED = fitting(
     ...p.rects([0, 0.91], [0, 2.01], 0.06, 0.06, 'dark'), // the four posts
     p.rect(0.31, 2.02, 0.35, 0.04, 'dark'), // the ladder
   ],
-  (m) => [
-    ...m.grid([[-0.485, -0.425], [0.425, 0.485]], [0, 1.7], [[-1.035, -0.975], [0.975, 1.035]]), // the four posts
-    m.box([-0.425, 0.425], [0.28, 0.32], [-0.975, 0.975], 'dim'), // the lower bunk's base and mattress
-    m.box([-0.425, 0.425], [0.32, 0.5], [-0.975, 0.975], 'cream'),
-    m.box([-0.425, 0.425], [1.0, 1.04], [-0.975, 0.975], 'dim'), // the top bunk's
-    m.box([-0.425, 0.425], [1.04, 1.22], [-0.975, 0.975], 'cream'),
-    ...m.grid([[-0.47, -0.44], [0.44, 0.47]], [1.3, 1.6], [[-0.975, 0.975]]), // a guard board along each side of the top bunk
-    ...m.grid([[-0.19, -0.16], [0.16, 0.19]], [0, 1.35], [[1.0, 1.03]], 'dim'), // the ladder at the foot end: two uprights and two rungs
-    ...m.shelves([-0.16, 0.16], [0.34, 0.68], 0.03, [1.0, 1.03], 'dim'),
-  ]
+  BUNK_BED_MODEL
 )
 
-// a baby cot: posts, a mattress, a rail round the top and a few thin bars
+// a baby cot: posts, a rail round the top, a few thin bars, and inside a mattress, soft bumper pads and a small blanket
 const COT = fitting(
   entry('cot', 'Cot', [0.7, 1.3, 0.95], '#f1ece1', 'Bedroom', ['baby cot', 'crib', 'cradle', 'baby bed', 'nursery', 'infant', 'palna', 'jhula']),
   (p) => [
@@ -84,15 +65,7 @@ const COT = fitting(
     p.line([0.04, 0.35, 0.04, 0.95]), // the bars along each side
     p.line([0.66, 0.35, 0.66, 0.95]),
   ],
-  (m) => [
-    ...m.grid([[-0.35, -0.31], [0.31, 0.35]], [0, 0.95], [[-0.65, -0.61], [0.61, 0.65]]), // four corner posts
-    m.box([-0.31, 0.31], [0.28, 0.4], [-0.61, 0.61], 'white'), // the mattress
-    ...m.grid([[-0.35, -0.31], [0.31, 0.35]], [0.87, 0.93], [[-0.61, 0.61]]), // a rail along each side, and across each end
-    ...m.grid([[-0.31, 0.31]], [0.87, 0.93], [[-0.65, -0.61], [0.61, 0.65]]),
-    ...m.grid([[-0.34, -0.32]], [0.4, 0.87], [[-0.25, -0.23], [0.23, 0.25]], 'dim'), // the bars: two in each side, one across the foot
-    ...m.grid([[0.32, 0.34]], [0.4, 0.87], [[-0.25, -0.23], [0.23, 0.25]], 'dim'),
-    m.box([-0.01, 0.01], [0.4, 0.87], [0.63, 0.65], 'dim'),
-  ]
+  COT_MODEL
 )
 
 // ---- bedroom storage
@@ -199,7 +172,7 @@ const STORAGE_BENCH = fitting(
     m.box([-0.48, 0.48], [0.06, 0.4], [-0.18, 0.18]),
     m.box([-0.44, 0.44], [0.1, 0.34], [0.18, 0.195], 'dim'), // the front panel
     m.box([-0.05, 0.05], [0.3, 0.32], [0.195, 0.2], 'metal'), // a pull for the lid
-    m.box([-0.5, 0.5], [0.4, 0.45], [-0.2, 0.2], 'cream'), // the cushioned lid
+    m.pad([-0.488, 0.488], [0.392, 0.438], [-0.188, 0.188], 'cream', { mat: 'fabric', r: 0.022, k: 0.012 }), // the cushioned lid
   ]
 )
 
