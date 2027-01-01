@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_ROOF_MODE, PARAPET_HEIGHT, ROOF_MODES, isRoofMode, roofHiddenBy, roofNote } from './roof'
 
 describe('the ways to look at the roof', () => {
-  it('are off, a flat roof and a terrace, in that order, each with a plain label and a hover explanation', () => {
+  it('are off, a flat roof and a terrace, in that order, each with a plain label and a few words on hover', () => {
     expect(ROOF_MODES.map((mode) => mode.key)).toEqual(['off', 'roof', 'terrace'])
     expect(ROOF_MODES.map((mode) => mode.label)).toEqual(['Off', 'Flat roof', 'Terrace'])
-    ROOF_MODES.forEach((mode) => expect(mode.title.length).toBeGreaterThan(10))
+    ROOF_MODES.forEach((mode) => expect(mode.title.length).toBeGreaterThan(10)) // (and short: what they show is in the Help)
+    ROOF_MODES.forEach((mode) => expect(mode.title.length).toBeLessThan(60))
   })
 
   it('start with the roof off, so the house is open to look into as it has always been', () => {
@@ -49,13 +50,11 @@ describe('roofHiddenBy', () => {
 })
 
 describe('roofNote', () => {
-  it('says in plain words why the roof is not showing and what brings it back', () => {
+  it('says in plain words why the roof is not showing', () => {
     expect(roofNote('lowered')).toMatch(/walls are lowered/)
-    expect(roofNote('lowered')).toMatch(/Slide Walls to the right/)
     expect(roofNote('floors')).toMatch(/only some floors/)
-    expect(roofNote('floors')).toMatch(/Choose All/)
     expect(roofNote('spread')).toMatch(/spread apart/)
-    expect(roofNote('spread')).toMatch(/Together/)
+    ;['lowered', 'floors', 'spread'].forEach((reason) => expect(roofNote(reason).length).toBeLessThan(70)) // (how to bring it back is in the Help)
   })
 
   it('says nothing when the roof is showing or off', () => {

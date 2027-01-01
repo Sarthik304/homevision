@@ -29,10 +29,10 @@ describe('the Roof control', () => {
     expect(onChange).toHaveBeenLastCalledWith('off')
   })
 
-  it('explains each choice on hover, in plain words', () => {
+  it('names each choice on hover, in a few words', () => {
     show()
-    expect(screen.getByRole('button', { name: 'Off' }).title).toMatch(/look into the house from above/)
-    expect(screen.getByRole('button', { name: 'Terrace' }).title).toMatch(/tiled floor/)
+    expect(screen.getByRole('button', { name: 'Off' }).title).toBe('No roof: see into the house')
+    expect(screen.getByRole('button', { name: 'Terrace' }).title).toBe('A terrace with a tall edge wall')
   })
 
   it('has 44 px buttons on a touch screen', () => {
@@ -46,7 +46,7 @@ describe('the Roof control', () => {
   })
 
   it('says why the roof is not showing, when it is on but out of the way', () => {
-    show({ mode: 'terrace', note: 'The roof is hidden while the walls are lowered. Slide Walls to the right to see it.' })
+    show({ mode: 'terrace', note: 'The roof is hidden while the walls are lowered.' })
     expect(screen.getByRole('status')).toHaveTextContent('The roof is hidden while the walls are lowered')
   })
 })

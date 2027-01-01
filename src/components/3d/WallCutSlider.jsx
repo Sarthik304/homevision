@@ -26,7 +26,6 @@ export default function WallCutSlider({ cutHeight, unit, onChange, color }) {
         value={cut ? cutHeight : WALL_HEIGHT}
         onChange={(event) => onChange(Number(event.target.value))}
         aria-valuetext={cut ? `${formatLength(cutHeight, unit)} above the floor` : shown}
-        title="Lower the walls to see into the house from above, like a dollhouse. Slide all the way right for full-height walls."
         style={{ flex: '1 1 150px', width: 150, minWidth: 80, accentColor: color.brand, cursor: 'pointer' }}
       />
       <span data-wall-height style={{ fontSize: 11, color: cut ? color.text : color.muted, fontWeight: cut ? 700 : 400, minWidth: 66, whiteSpace: 'nowrap' }}>

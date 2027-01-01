@@ -37,11 +37,11 @@ afterEach(() => {
 })
 
 describe('WalkOverlay', () => {
-  it('still has the controls hint (doors on E) and an Exit button that leaves the walk', () => {
+  it('has an Exit button that leaves the walk, and no line of instructions over the view', () => {
     const onExit = vi.fn()
-    renderOverlay({ onExit })
-    expect(screen.getByText(/E to open or shut a door/)).toBeInTheDocument()
-    expect(screen.getByText(/Esc to exit/)).toBeInTheDocument()
+    const { container } = renderOverlay({ onExit })
+    expect(screen.queryByText(/to open or shut a door|Double-click|Esc to exit/)).toBeNull() // (the keys are in the Help)
+    expect(container.textContent).not.toMatch(/Drag to look/)
     fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
     expect(onExit).toHaveBeenCalled()
   })
@@ -53,17 +53,15 @@ describe('WalkOverlay', () => {
     expect(screen.getByRole('button', { name: 'Map' })).toBeInTheDocument()
   })
 
-  it('offers full screen, and the F key in the hint, only where the browser has it', () => {
+  it('offers full screen only where the browser has it', () => {
     renderOverlay()
     expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull()
-    expect(screen.queryByText(/F for full screen/)).toBeNull()
   })
 
-  it('tells you about F, and that Esc leaves full screen first, where it has it', () => {
+  it('offers the Full screen button, with its key in the tooltip, where the browser has it', () => {
     Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true })
     const { unmount } = renderOverlay()
-    expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
-    expect(screen.getByText(/F for full screen · Esc to exit/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Full screen' })).toHaveAttribute('title', 'Fill the screen with the walk (F)')
     unmount()
   })
 

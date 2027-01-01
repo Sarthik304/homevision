@@ -667,8 +667,7 @@ export default function HouseViewer() {
           role="status"
           style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 'min(340px, calc(100% - 32px))', boxSizing: 'border-box', zIndex: 10, background: color.bg, border: `1.5px solid ${color.text}`, borderRadius: radius.md, '--pixel-shadow-color': color.text, padding: '14px 16px', textAlign: 'center' }}
         >
-          <div style={{ fontSize: 14, fontWeight: 700, color: color.text, marginBottom: 6 }}>Nothing to show in 3D yet</div>
-          <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 10px' }}>Add a room on the 2D plan and it will stand up here.</p>
+          <div style={{ fontSize: 14, fontWeight: 700, color: color.text, marginBottom: 10 }}>Nothing to show in 3D yet</div>
           <button className="pixel-btn" onClick={() => useHouseStore.getState().setActiveView('2d')} style={{ ...overlayButton, minHeight: 44, background: color.brand, border: `1px solid ${color.brand}`, color: color.onBrand }}>
             Go to the 2D plan
           </button>
@@ -692,7 +691,7 @@ export default function HouseViewer() {
         <div
           style={{ ...hintPillStyle(color), zIndex: 20 }}
         >
-          Click a wall to sample its colour · Esc to cancel
+          Click a wall to pick its colour
         </div>
       )}
 
@@ -788,9 +787,6 @@ export default function HouseViewer() {
               onCommit={handleThicknessChange}
               style={popupInputStyle(color)}
             />
-            {colorPicker.kind === 'boundary' && (
-              <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 4 }}>This sets all of this room's walls. The plan's other walls are in the sidebar.</div>
-            )}
           </div>
 
           <div style={{ marginTop: 10 }}>

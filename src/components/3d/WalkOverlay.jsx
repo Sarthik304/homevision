@@ -3,10 +3,9 @@ import { radius } from '../../theme'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import WalkJoystick from './WalkJoystick'
 import WalkHud from './WalkHud'
-import useElementWidth from '../../hooks/useElementWidth'
 import useFullscreen from '../../hooks/useFullscreen'
 import { isDoubleTap, isTap } from '../../utils/walkSteering'
-import { hintPillStyle, solidButtonStyle } from '../ui/uiStyles'
+import { solidButtonStyle } from '../ui/uiStyles'
 
 // the on-screen half of walking: a layer over the canvas that turns dragging into looking, shows
 // the controls, offers an Exit button, and — on touch screens — a joystick for walking. Sitting
@@ -24,9 +23,8 @@ function hasTouchScreen() {
 const PINCH_ZOOM_PER_PX = 4
 
 // How wide the buttons at the top right are (Map, Full screen if the browser has it, Exit) with a mouse and on a touch screen, which
-// is what the room's name and the controls hint leave clear for them
+// is what the room's name leaves clear for them
 const TOOLS_WIDTH = { mouse: 280, mouseNoFullscreen: 152, touch: 160, touchNoFullscreen: 108 }
-const MIN_HINT_WIDTH = 300 // narrower than this and the hint drops to a row of its own, under the name and buttons
 
 // `door` is the doorway you are at, if any: { open, toggle } — offered as a button, which is how a touch screen (with no E key) opens it
 // `start` is where the walk began (and `entrance` what to call the door it began at, if it began at one); `rooms` and
@@ -42,14 +40,8 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
   const landscape = useIsLandscapePhone()
   const stickSize = landscape ? 112 : 128 // smaller sideways, so it leaves more of a short screen to look through
   const fullscreen = useFullscreen(fullscreenRef)
-  const rootRef = useRef(null)
-  const width = useElementWidth(rootRef)
-  // the top of the view: the room's name at the left, the buttons at the right and the hint between them — or, where the
-  // hint would be squeezed (a phone held upright, a narrow window), the hint on a row of its own under the other two
+  // the top of the view: the room's name at the left and the buttons at the right
   const toolsWidth = TOOLS_WIDTH[`${showStick ? 'touch' : 'mouse'}${fullscreen.supported ? '' : 'NoFullscreen'}`]
-  const side = toolsWidth + 24
-  const stacked = width < side * 2 + MIN_HINT_WIDTH
-  const topRow = showStick ? 44 : 36
 
   const gap = () => {
     const [a, b] = [...pointers.current.values()]
@@ -109,7 +101,6 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
 
   return (
     <div
-      ref={rootRef}
       onPointerDown={handleLookStart}
       onPointerMove={handleLookMove}
       onPointerUp={handleLookEnd}
@@ -122,7 +113,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
       <WalkHud
         {...{ rooms, segmentsByLevel, presenceRef, lookInputRef, offset, start, entrance, color, fullscreen, landscape, stickSize }}
         touch={showStick}
-        chipMaxWidth={stacked ? `calc(100% - ${toolsWidth + 32}px)` : side - 20}
+        chipMaxWidth={`calc(100% - ${toolsWidth + 32}px)`}
       >
         <button
           className="pixel-btn"
@@ -142,20 +133,6 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
           Exit
         </button>
       </WalkHud>
-
-      <div
-        style={{
-          ...hintPillStyle(color),
-          top: stacked ? 12 + topRow + 8 : 12,
-          borderRadius: radius.md,
-          maxWidth: stacked ? 'calc(100% - 24px)' : `calc(100% - ${side * 2}px)`,
-          textAlign: 'center',
-        }}
-      >
-        {showStick
-          ? 'Drag to look · Tap the floor to walk · Double-tap a wall or object to edit it · Pinch to zoom · Joystick to walk · Door button opens a door'
-          : `Drag to look · Click the floor to walk there · Double-click a wall or object to edit it · W A S D or arrow keys to walk · Shift to run · E to open or shut a door · Scroll to zoom · ${fullscreen.supported ? 'F for full screen · ' : ''}${fullscreen.active ? 'Esc to leave full screen' : 'Esc to exit'}`}
-      </div>
 
       {door && (
         <button

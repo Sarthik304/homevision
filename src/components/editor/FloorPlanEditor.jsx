@@ -45,7 +45,6 @@ import DimensionInput from '../ui/DimensionInput'
 import RoomLabels from './RoomLabels'
 import DimensionLines from './DimensionLines'
 import EmptyPlanCard from './EmptyPlanCard'
-import PlanHint from './PlanHint'
 import PlanKey from './PlanKey'
 import PlotBoundary, { PLOT_BOUNDARY, PLOT_LABEL } from './PlotBoundary'
 import PlanContextMenu from './PlanContextMenu'
@@ -2143,7 +2142,7 @@ export default function FloorPlanEditor() {
     const sheet = window.open('', '_blank') // opened first, while this is still the click that asked for it
     if (!sheet) {
       // (a toast, not an alert box: it says what to do, and what to use meanwhile)
-      useToastStore.getState().show('Your browser blocked the print window. Allow pop-ups for this site and try again, or use the arrow button to save the plan as a picture.')
+      useToastStore.getState().show('Your browser blocked the print window. Allow pop-ups for this site and try again.')
       return
     }
     const { picture, ctx, fit } = renderPlanPicture(96)
@@ -2217,7 +2216,7 @@ export default function FloorPlanEditor() {
       tabIndex={0}
       data-plan="true"
       role="group"
-      aria-label="Floor plan. Tab goes through the rooms, the arrow keys move the selected one, and the question mark lists the shortcuts."
+      aria-label="Floor plan. Tab goes through the rooms, the arrow keys move the selected one, and the question mark lists the shortcuts. Rooms can also be edited from the side panel."
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return
         if (e.key === 'Enter' || e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
@@ -2229,7 +2228,7 @@ export default function FloorPlanEditor() {
       <Stage
         ref={stageRef}
         role="img"
-        title={`Floor plan with ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}. Rooms can be chosen and edited from the list in the side panel.`}
+        title={`Floor plan with ${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'}`}
         width={stageSize.width}
         height={stageSize.height}
         scaleX={stageScale}
@@ -2610,7 +2609,7 @@ export default function FloorPlanEditor() {
         <ZoomButton title={roomLabels ? 'Hide room names and sizes' : 'Show room names and sizes'} onClick={toggleRoomLabels} color={color} pressed={roomLabels}>
           Aa
         </ZoomButton>
-        <ZoomButton title={dimensionLines ? 'Hide measurements' : 'Show measurements: the house, and the walls of the selected rooms'} onClick={toggleDimensionLines} color={color} pressed={dimensionLines}>
+        <ZoomButton title={dimensionLines ? 'Hide measurements' : 'Show measurements'} onClick={toggleDimensionLines} color={color} pressed={dimensionLines}>
           ↔
         </ZoomButton>
         <div style={{ position: 'relative', display: 'flex' }}>
@@ -2629,7 +2628,7 @@ export default function FloorPlanEditor() {
         <ZoomButton title="Save the plan as a picture" onClick={savePlanImage} color={color}>
           ⤓
         </ZoomButton>
-        <ZoomButton title="Print the plan with dimensions, or save it as a PDF" onClick={printPlanSheet} color={color}>
+        <ZoomButton title="Print the plan, or save it as a PDF" onClick={printPlanSheet} color={color}>
           ⎙
         </ZoomButton>
         {!touchScreen && (
@@ -2677,7 +2676,6 @@ export default function FloorPlanEditor() {
       )}
 
       <PlanKey color={color} unit={unit} zoom={stageScale} north={north} onNorth={setNorth} />
-      <PlanHint color={color} isMobile={isMobile} landscapePhone={landscapePhone} />
     </div>
   )
 }

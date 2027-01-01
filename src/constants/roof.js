@@ -7,9 +7,9 @@
 //   terrace  the same roof as a terrace you can use: a tiled floor and a tall wall round the edge
 // Wherever a room has another room above it, that room's floor is the roof; only the part left open to the sky gets a roof.
 export const ROOF_MODES = [
-  { key: 'off', label: 'Off', title: 'No roof: look into the house from above' },
-  { key: 'roof', label: 'Flat roof', title: 'A flat concrete roof with a low edge, over the top of the house' },
-  { key: 'terrace', label: 'Terrace', title: 'The roof as a terrace: a tiled floor and a tall wall all round the edge' },
+  { key: 'off', label: 'Off', title: 'No roof: see into the house' },
+  { key: 'roof', label: 'Flat roof', title: 'A flat concrete roof' },
+  { key: 'terrace', label: 'Terrace', title: 'A terrace with a tall edge wall' },
 ]
 
 export const DEFAULT_ROOF_MODE = 'off' // the house starts open, as it always has; the roof is one tap away
@@ -41,9 +41,9 @@ export function roofHiddenBy({ mode, lowered, someFloors, spread = false }) {
 }
 
 const NOTES = {
-  lowered: 'The roof is hidden while the walls are lowered. Slide Walls to the right to see it.',
-  floors: 'The roof is hidden while only some floors are shown. Choose All to see it.',
-  spread: 'The roof is hidden while the floors are spread apart. Slide Spread back to Together to see it.',
+  lowered: 'The roof is hidden while the walls are lowered.',
+  floors: 'The roof is hidden while only some floors are shown.',
+  spread: 'The roof is hidden while the floors are spread apart.',
 }
 
 // the words under the Roof control when it is on but not showing (null when it is showing, or off)

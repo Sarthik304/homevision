@@ -201,17 +201,16 @@ await step('a first visit asks where to begin; the blank plot starts empty and t
 })
 
 // ---- floor area: carpet and built-up for the home, and how they are worked out
-await step('the hint under the plan is one short line, and More tips opens the full list and closes again', async () => {
+await step('the plan has no hint line or tips list under it, and the keyboard list leads to the Help', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
-  const line = await page.getByText(/Scroll to zoom · Drag empty space to pan/).first().textContent()
-  const closed = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
-  await page.getByRole('button', { name: 'More tips' }).click(); await page.waitForTimeout(200)
-  const tips = await page.getByRole('list', { name: 'Tips for the plan' }).locator('li').count()
-  await page.getByRole('button', { name: 'Hide tips' }).click(); await page.waitForTimeout(200)
-  const shut = (await page.getByRole('list', { name: 'Tips for the plan' }).count()) === 0
-  return line.length < 120 && closed && tips >= 5 && shut ? `${tips} tips behind the button` : false
+  const bare = (await page.getByText(/Scroll to zoom/).count()) === 0 && (await page.getByRole('button', { name: /^(More tips|Hide tips)$/ }).count()) === 0
+  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click(); await page.waitForTimeout(200)
+  await page.getByRole('button', { name: /Search the help/ }).click(); await page.waitForTimeout(300)
+  const help = (await page.getByRole('dialog', { name: 'Help' }).count()) === 1
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+  return bare && help && (await page.getByRole('dialog', { name: 'Help' }).count()) === 0 ? 'no hint text; Help one click from the keyboard list' : false
 })
-await step('the first-run tour shows after a first choice, one short step at a time, never over the control it explains; Done ends it for good, Escape skips it, and More tips shows it again', async () => {
+await step('the first-run tour shows after a first choice, one short step at a time, never over the control it explains; Done ends it for good, Escape skips it, and the Help shows it again', async () => {
   const tourContext = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a fresh browser, with no "already seen" mark of any kind)
   const tour = await tourContext.newPage()
   const rectOf = (loc) => loc.evaluate((el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } })
@@ -232,13 +231,13 @@ await step('the first-run tour shows after a first choice, one short step at a t
   const ended = (await card.count()) === 0
   await tour.reload(); await tour.waitForTimeout(2000)
   const stays = (await card.count()) === 0 && (await tour.getByText('Welcome to HomeVision').count()) === 0
-  await tour.getByRole('button', { name: 'More tips' }).click(); await tour.getByRole('button', { name: 'Show the tour again' }).click(); await tour.waitForTimeout(1200)
+  await tour.getByRole('button', { name: 'Keyboard shortcuts' }).click(); await tour.getByRole('button', { name: /Search the help/ }).click(); await tour.getByRole('button', { name: 'Show the tour again' }).click(); await tour.waitForTimeout(1200)
   const again = (await tour.getByText('Step 1 of 5').count()) === 1
   await tour.keyboard.press('Escape'); await tour.waitForTimeout(300)
   const skipped = (await card.count()) === 0
   await tourContext.close()
   if (!(quiet && opened && steps === 5 && covered === 0 && ended && stays && again && skipped)) throw new Error(`quiet ${quiet}, opened ${opened}, steps ${steps}, covered ${covered}, ended ${ended}, stays gone ${stays}, again ${again}, skipped ${skipped}`) // (thrown: a returned line would count as a pass)
-  return `${steps} steps, none over what it explains; shown once, and again from More tips`
+  return `${steps} steps, none over what it explains; shown once, and again from the Help`
 })
 await step('furniture can be duplicated with Ctrl+D, and a piece dragged in front of a door is outlined in red and named in the room list', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
@@ -1351,7 +1350,7 @@ await step('the plan pack for an architect opens with the plan, the 3D picture, 
   await page.evaluate(() => { window.open = window.__realOpen })
   return `${seen.sections.length} sections, ${seen.pictures.length} pictures`
 })
-await step('Share just one room: folded away until asked, says it is only part of the plan, and its link opens with only that room; Help answers a typed question from More tips and opens the Share box for me', async () => {
+await step('Share just one room: folded away until asked, says it is only part of the plan, and its link opens with only that room; Help answers a typed question from the keyboard list and opens the Share box for me', async () => {
   const own = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own: the sample home, whatever the earlier steps did to the shared one)
   await own.route('**/env/*.hdr', (r) => r.abort())
   await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
@@ -1373,10 +1372,10 @@ await step('Share just one room: folded away until asked, says it is only part o
   const texts = await friend.evaluate(() => window.Konva.stages[0].find('Text').map((t) => t.text()))
   const named = (await friend.getByText(/Viewing "Part of .*: Kitchen Dining"/).count()) === 1
   await friend.close()
-  // Help, from More tips
+  // Help, from the keyboard list over the plan
   await p.keyboard.press('Escape')
-  await p.getByRole('button', { name: 'More tips' }).click()
-  await p.getByRole('button', { name: 'Help: how do I…?' }).click()
+  await p.getByRole('button', { name: 'Keyboard shortcuts' }).click()
+  await p.getByRole('button', { name: /Search the help/ }).click()
   const help = p.getByRole('dialog', { name: 'Help' })
   await help.getByRole('searchbox', { name: 'Search the help' }).fill('how do I send a link to my family')
   await help.getByRole('button', { name: 'Open it for me' }).click()
@@ -1554,7 +1553,7 @@ await step('3D: Views jump to the corner, top, front and side, keep an angle you
   if (new Set(Object.values(seen)).size < 3 || seen.Top === seen.Corner) throw new Error(`the views do not look different: ${JSON.stringify(seen)}`) // (front and side could match on a house that is the same all round)
   // keep the Top view under a name, go to the corner, and come back
   await panel.getByRole('button', { name: 'Top', exact: true }).click(); await page.waitForTimeout(2800)
-  await panel.getByLabel(/then save it/).fill('E2E angle'); await panel.getByRole('button', { name: 'Save angle' }).click()
+  await panel.getByLabel('Name this angle').fill('E2E angle'); await panel.getByRole('button', { name: 'Save angle' }).click()
   const listed = (await panel.getByRole('button', { name: 'E2E angle', exact: true }).count()) === 1
   await panel.getByRole('button', { name: 'Corner', exact: true }).click(); await page.waitForTimeout(2800)
   await panel.getByRole('button', { name: 'E2E angle', exact: true }).click()
@@ -1616,8 +1615,8 @@ await step('walkthrough starts, moves with W and turns with the arrow keys', asy
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight')
   await page.keyboard.press('KeyE'); await page.waitForTimeout(300) // (opens a door if one is in front of you; nothing happens, and nothing breaks, if not)
   const after = await snap()
-  const hintsAtDoors = (await page.getByText(/E to open or shut a door/).count()) > 0 // the walk tells you how doors open
-  return before !== after && hintsAtDoors && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
+  const hasMap = (await page.getByRole('button', { name: 'Map', exact: true }).count()) > 0 // (no line of instructions over the view: its buttons are there)
+  return before !== after && hasMap && (await page.getByRole('button', { name: 'Exit' }).count()) > 0
 })
 await step('walkthrough exits with Escape back to the orbit view', async () => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 }); return true })
 await step('walkthrough starts at the front door, names the room, has a map that takes you to a room, and full screen leaves with Escape before the walk does', async () => {
@@ -1906,7 +1905,7 @@ await step('3D: the Natural look switch is on to begin with, makes the 3D pictur
   const planBefore = await page.evaluate(() => localStorage.getItem('homevision:autosave'))
   let box = await sunPanel()
   const onByDefault = (await box.isChecked()) && (await stored()) === null
-  const told = (await page.getByText(/Adds slight variation, dirt and wear so surfaces look less flat/).count()) === 1
+  const told = (await page.getByRole('switch', { name: 'Natural look' }).count()) === 1 // (the switch is there; what it does is in the Help)
   await closePanel()
   const on = await picture(); const onAgain = await picture() // (a still picture is the same twice: so a difference below is the switch's)
   box = await sunPanel(); await box.click()

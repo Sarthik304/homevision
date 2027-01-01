@@ -78,7 +78,7 @@ describe('the sun', () => {
     const choices = within(screen.getByRole('group', { name: 'Time of day' }))
     expect(choices.getByRole('button', { name: 'Usual' })).toHaveAttribute('aria-pressed', 'true')
     expect(choices.getByRole('button', { name: 'Noon' })).toHaveAttribute('aria-pressed', 'false')
-    expect(sunLine()).toMatch(/usual one/)
+    expect(sunLine()).toMatch(/usual light/)
     expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', 'No time chosen: the usual light')
     expect(northNote()).toBeNull() // (nothing to say about north while the sun is not in use)
   })
@@ -117,8 +117,7 @@ describe('the sun', () => {
     show({ north: null })
     openIt()
     expect(northNote()).toMatch(/North is not set/)
-    expect(northNote()).toMatch(/only a guess/)
-    expect(northNote()).toMatch(/compass at the top left of the plan/)
+    expect(northNote()).toMatch(/a guess/)
     expect(sunLine()).toBe('8:00 am, morning.')
     expect(sunLine()).not.toMatch(/east|west|south|north/i)
   })
@@ -131,14 +130,14 @@ describe('the sun', () => {
     expect(sunLine()).toBe('12:00 pm, around noon. The sun is in the south, 70° up.')
   })
 
-  it('is described plainly as a simple guide', () => {
+  it('says in one short line that it is only a simple guide (how it works is in the Help)', () => {
     show()
     openIt()
-    expect(panel().textContent).toMatch(/A simple guide: the sun is taken to rise in the east/)
-    expect(panel().textContent).toMatch(/whatever the date or place/)
+    expect(panel().textContent).toMatch(/A simple guide: the same on any date or place\./)
+    expect(panel().textContent).not.toMatch(/rise in the east/)
   })
 
-  it('points to the roof when it is off, and to dark mode when that is on', () => {
+  it('says so when the roof is off, and when dark mode is on', () => {
     useLightStore.setState({ time: 8 * 60 })
     show({ roofOn: false, darkMode: true })
     openIt()
@@ -180,11 +179,11 @@ describe('shadows and the Night view', () => {
     openIt()
     const nightView = within(panel()).getByLabelText('Night view')
     expect(nightView).not.toBeChecked()
-    expect(panel().textContent).toMatch(/Room lights show when Night view is on/)
+    expect(panel().textContent).toMatch(/Room lights show in Night view\./)
     fireEvent.click(nightView)
     expect(useLightStore.getState().night).toBe(true)
     expect(screen.getByRole('button', { name: /Sun & lights/ }).textContent).toMatch(/🌙/)
-    expect(panel().textContent).not.toMatch(/Room lights show when Night view is on/)
+    expect(panel().textContent).not.toMatch(/Room lights show in Night view/)
     fireEvent.click(nightView)
     expect(useLightStore.getState().night).toBe(false)
   })
@@ -236,11 +235,6 @@ describe('the light in each room', () => {
     expect(within(panel()).getByRole('checkbox', { name: 'Light in Study (Level 1)' })).toBeInTheDocument()
   })
 
-  it('says the colour follows the Lighting menu', () => {
-    show()
-    openIt()
-    expect(panel().textContent).toMatch(/colour follows the Lighting menu \(Neutral, Warm or Cold\)/)
-  })
 })
 
 describe('on a touch screen', () => {

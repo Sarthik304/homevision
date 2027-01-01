@@ -108,14 +108,14 @@ describe('the ready-made views', () => {
 })
 
 describe('saving an angle', () => {
-  const type = (text) => fireEvent.change(within(panel()).getByLabelText(/then save it/), { target: { value: text } })
+  const type = (text) => fireEvent.change(within(panel()).getByLabelText('Name this angle'), { target: { value: text } })
   const save = () => fireEvent.click(within(panel()).getByRole('button', { name: 'Save angle' }))
 
   it('says there is nothing saved yet, and suggests a name', () => {
     show()
     openIt()
-    expect(within(panel()).getByText('You have not saved any angles yet.')).toBeInTheDocument()
-    expect(within(panel()).getByLabelText(/then save it/)).toHaveAttribute('placeholder', 'Angle 1')
+    expect(within(panel()).getByText('None saved yet.')).toBeInTheDocument()
+    expect(within(panel()).getByLabelText('Name this angle')).toHaveAttribute('placeholder', 'Angle 1')
   })
 
   it('keeps where the camera is under the name typed, lists it, tells the person, and keeps it in this browser for this design', () => {
@@ -125,7 +125,7 @@ describe('saving an angle', () => {
     save()
     expect(within(panel()).getByRole('button', { name: 'Kitchen from the garden' })).toBeInTheDocument()
     expect(within(panel()).getByRole('status')).toHaveTextContent('Saved “Kitchen from the garden”.')
-    expect(within(panel()).getByLabelText(/then save it/)).toHaveValue('')
+    expect(within(panel()).getByLabelText('Name this angle')).toHaveValue('')
     expect(readViews('d1').list).toMatchObject([{ name: 'Kitchen from the garden', position: [12.3, 9, 14.1], target: [0, 3, 0] }])
     expect(readViews('d2').list).toEqual([])
   })
@@ -133,7 +133,7 @@ describe('saving an angle', () => {
   it('uses the next "Angle n" when no name is typed, and saves with Enter', () => {
     show()
     openIt()
-    fireEvent.keyDown(within(panel()).getByLabelText(/then save it/), { key: 'Enter' })
+    fireEvent.keyDown(within(panel()).getByLabelText('Name this angle'), { key: 'Enter' })
     expect(within(panel()).getByRole('button', { name: 'Angle 1' })).toBeInTheDocument()
     save()
     expect(within(panel()).getByRole('button', { name: 'Angle 2' })).toBeInTheDocument()
@@ -166,7 +166,7 @@ describe('saving an angle', () => {
     expect(within(panel()).getByRole('button', { name: 'Kept' })).toBeInTheDocument()
     rerender(<ViewsControl cameraRef={cameraRef} house={HOUSE} room={null} scope="d2" color={color} />)
     expect(within(panel()).queryByRole('button', { name: 'Kept' })).toBeNull()
-    expect(within(panel()).getByText('You have not saved any angles yet.')).toBeInTheDocument()
+    expect(within(panel()).getByText('None saved yet.')).toBeInTheDocument()
   })
 
   it('stops at ten and says so, instead of failing quietly', () => {
@@ -191,7 +191,7 @@ describe('saving an angle', () => {
     type('Garden')
     save()
     expect(within(panel()).getByRole('button', { name: 'Garden' })).toBeInTheDocument()
-    expect(within(panel()).getByRole('status')).toHaveTextContent(/lasts only until you close the page/)
+    expect(within(panel()).getByRole('status')).toHaveTextContent(/lasts until the page closes/)
   })
 
   it('does nothing when the 3D view is not ready to say where the camera is', () => {

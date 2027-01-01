@@ -39,7 +39,6 @@ describe('the keyboard shortcuts panel', () => {
     act(() => useShortcutsHelp.getState().show())
     expect(screen.getByText('Move it 5 cm (one grid step)')).toBeInTheDocument()
     expect(screen.getByText('Move it further: 25 cm')).toBeInTheDocument()
-    expect(screen.getByText(/moves from one grid line to the next/)).toBeInTheDocument()
   })
 
   it('closes with Escape and with the ×', () => {

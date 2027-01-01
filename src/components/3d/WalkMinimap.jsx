@@ -59,7 +59,6 @@ export default function WalkMinimap({ rooms, level, currentRoomId, presenceRef, 
         onClick={go}
         style={{ width: layout.width, height: layout.height, display: 'block', cursor: 'pointer', touchAction: 'manipulation' }}
       />
-      <div style={{ fontSize: 10, lineHeight: '12px', color: color.muted, whiteSpace: 'nowrap', pointerEvents: 'none' }}>{touch ? 'Tap' : 'Click'} a room to go there</div>
     </div>
   )
 }

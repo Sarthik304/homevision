@@ -26,7 +26,7 @@ export default function FloorControls({ levels, viewUpTo, onViewUpTo, only, onOn
               key={level ?? 'all'}
               className="pixel-btn"
               aria-pressed={active}
-              title={level === null ? 'Show every floor' : only ? `Show just the ${levelName(level).toLowerCase()}` : `Show floors up to the ${levelName(level).toLowerCase()}, so you can see into the ones below`}
+              title={level === null ? 'Show every floor' : only ? `Show just the ${levelName(level).toLowerCase()}` : `Show floors up to the ${levelName(level).toLowerCase()}`}
               onClick={() => onViewUpTo(level)}
               style={chip(color, active)}
             >
@@ -38,7 +38,6 @@ export default function FloorControls({ levels, viewUpTo, onViewUpTo, only, onOn
           <button
             className="pixel-btn"
             aria-pressed={only}
-            title="Show only the floor you picked, with none of the floors below it"
             onClick={() => onOnly(!only)}
             style={{ ...chip(color, only), border: `1px solid ${only ? color.brand : color.border}` }}
           >
@@ -60,7 +59,7 @@ export default function FloorControls({ levels, viewUpTo, onViewUpTo, only, onOn
           disabled={!canSpread}
           onChange={(event) => onSpread(Number(event.target.value))}
           aria-valuetext={spreadWords(shown, formatLength(shown, unit))}
-          title={canSpread ? 'Lift the floors apart so you can see each one, with its name beside it. Slide back to the left to put them together.' : 'Show two or more floors to spread them apart'}
+          title={canSpread ? undefined : 'Needs two or more floors showing'}
           style={{ flex: '1 1 110px', width: 110, minWidth: 70, accentColor: color.brand, cursor: canSpread ? 'pointer' : 'default' }}
         />
         <span data-spread-words style={{ fontSize: 11, color: apart ? color.text : color.muted, fontWeight: apart ? 700 : 400, minWidth: 70, whiteSpace: 'nowrap' }}>

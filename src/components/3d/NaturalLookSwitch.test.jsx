@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import NaturalLookSwitch, { NATURAL_LOOK_HELP } from './NaturalLookSwitch'
+import NaturalLookSwitch from './NaturalLookSwitch'
 import LightControl from './LightControl'
 import useNaturalLookStore from '../../store/useNaturalLookStore'
 import { getColors } from '../../theme'
@@ -18,11 +18,10 @@ afterEach(() => {
 })
 
 describe('the Natural look switch', () => {
-  it('is on to begin with, with a line of plain words about it', () => {
-    render(<NaturalLookSwitch color={color} />)
+  it('is on to begin with, and is just the switch: what it does is in the Help', () => {
+    const { container } = render(<NaturalLookSwitch color={color} />)
     expect(screen.getByRole('switch', { name: 'Natural look' })).toBeChecked()
-    expect(screen.getByText('Adds slight variation, dirt and wear so surfaces look less flat. Turn it off to see exact paint colours.')).toBeInTheDocument()
-    expect(NATURAL_LOOK_HELP).toMatch(/exact paint colours/)
+    expect(container.textContent).toBe('Natural look')
   })
 
   it('switches off and on, and the store follows', () => {

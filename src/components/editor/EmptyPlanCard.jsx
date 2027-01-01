@@ -26,10 +26,7 @@ export default function EmptyPlanCard({ unit, color, onAdd, onUseSample }) {
         zIndex: 14,
       }}
     >
-      <div style={{ fontSize: 15, fontWeight: 700, color: color.text, marginBottom: 6 }}>Your plot is empty</div>
-      <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }}>
-        Add your first room to begin. You can rename, resize and move it afterwards, and add as many more as you like.
-      </p>
+      <div style={{ fontSize: 15, fontWeight: 700, color: color.text, marginBottom: 12 }}>Your plot is empty</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         {ROOM_KINDS.map((kind) => (
           <button

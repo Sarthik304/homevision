@@ -46,8 +46,8 @@ describe('the Walls slider', () => {
     expect(slider).toHaveAttribute('step', '0.05')
   })
 
-  it('explains itself on hover, in plain words', () => {
+  it('has no tooltip or note: the label and the height beside it say what it is', () => {
     const { slider } = show()
-    expect(slider.title).toMatch(/Lower the walls to see into the house/)
+    expect(slider.title).toBe('')
   })
 })

@@ -33,7 +33,7 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
 
   const keep = (next, said) => {
     setViews(next)
-    setNotice(writeViews(scope, next) ? said : `${said} This browser would not keep it, so it lasts only until you close the page.`)
+    setNotice(writeViews(scope, next) ? said : `${said} This browser would not keep it: it lasts until the page closes.`)
   }
   // on a phone the panel would hide the view it has just moved, so it folds away
   const moved = () => {
@@ -62,7 +62,6 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
       rootStyle={{ position: 'relative', marginLeft: 'auto', pointerEvents: 'auto' }}
       active={pop.open}
       label="🎥 Views"
-      buttonTitle="Look at the house from the top, front, side or a corner, or go back to an angle you saved"
       name="Camera views"
       heading="Views"
       under={UNDER_PANEL}
@@ -89,7 +88,6 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
         type="button"
         className="pixel-btn"
         disabled={!room}
-        title={room ? `Look at the ${room.name} from above` : 'Click a room in the 3D view first, then come back here to look at it'}
         onClick={() => {
           cameraRef.current?.goToBox(room.box, room.at)
           moved()
@@ -103,7 +101,7 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
 
       <div style={{ fontSize: 12, fontWeight: 700, color: color.text, marginBottom: 6 }}>Your angles</div>
       {views.list.length === 0 ? (
-        <p style={{ margin: '0 0 8px', fontSize: 11, lineHeight: 1.45, color: color.muted }}>You have not saved any angles yet.</p>
+        <p style={{ margin: '0 0 8px', fontSize: 11, lineHeight: 1.45, color: color.muted }}>None saved yet.</p>
       ) : (
         <>
           <ul style={{ listStyle: 'none', margin: '0 0 6px', padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -128,7 +126,7 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
                     className="pixel-btn"
                     aria-pressed={starred}
                     aria-label={`Use “${view.name}” for the 3D picture in the plan pack`}
-                    title={starred ? 'The plan pack draws its 3D picture from this angle. Tap to stop.' : 'Use this angle for the 3D picture in the plan pack'}
+                    title={starred ? 'Used for the plan pack picture' : 'Use for the plan pack picture'}
                     onClick={() => keep(togglePackView(views, view.id), starred ? 'The plan pack will use the view on screen.' : `The plan pack will draw its 3D picture from “${view.name}”.`)}
                     style={button(color, { padding: '8px 9px', color: starred ? color.brand : color.muted, borderColor: starred ? color.brand : color.border, background: starred ? color.brandTint : color.bg })}
                   >
@@ -148,14 +146,13 @@ export default function ViewsControl({ cameraRef, house, room, scope, color }) {
               )
             })}
           </ul>
-          <p style={{ margin: '0 0 8px', fontSize: 11, lineHeight: 1.45, color: color.muted }}>The star picks the angle the plan pack draws its 3D picture from.</p>
         </>
       )}
 
       <div style={{ height: 1, background: color.border, margin: '8px 0 10px' }} />
 
       <label htmlFor={nameId} style={{ display: 'block', fontSize: 11, color: color.muted, marginBottom: 4 }}>
-        Move the view where you like it, then save it
+        Name this angle
       </label>
       <div style={{ display: 'flex', gap: 6 }}>
         <input

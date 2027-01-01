@@ -28,9 +28,9 @@ describe('the floor chips', () => {
     expect(onViewUpTo).toHaveBeenLastCalledWith(null)
   })
 
-  it('explain themselves on hover, and say which way they work', () => {
+  it('name what they show on hover, in a few words', () => {
     show({ viewUpTo: 0 })
-    expect(screen.getByRole('button', { name: 'Level 1' }).title).toMatch(/up to the level 1, so you can see into the ones below/)
+    expect(screen.getByRole('button', { name: 'Level 1' }).title).toBe('Show floors up to the level 1')
   })
 
   it('are 44 px high on a touch screen', () => {
@@ -90,7 +90,7 @@ describe('the Spread slider', () => {
     const slider = screen.getByRole('slider', { name: 'Spread' })
     expect(slider).toBeDisabled()
     expect(slider).toHaveValue('0')
-    expect(slider.title).toBe('Show two or more floors to spread them apart')
+    expect(slider.title).toBe('Needs two or more floors showing')
     expect(screen.getByText('Together')).toBeInTheDocument()
   })
 

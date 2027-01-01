@@ -63,9 +63,6 @@ export default function ShortcutsHelp({ color }) {
           [['Shift', '+', 'arrow'], `Move it further: ${stepWords(big, unit)}`],
         ]}
       />
-      <p style={{ margin: '-6px 0 14px', fontSize: 12, color: color.muted, lineHeight: 1.45 }}>
-        {gridOn ? 'With the grid on, a room moves from one grid line to the next.' : 'Hold a key down to keep moving; letting go ends the move, so one Undo puts it all back.'} A locked room says so and stays put.
-      </p>
       <Section
         title="Pick things"
         color={color}
