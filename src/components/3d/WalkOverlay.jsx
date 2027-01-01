@@ -19,6 +19,18 @@ function hasTouchScreen() {
   }
 }
 
+// the round-ended buttons of a touch screen (Jump, Run): filled while switched on
+const touchButtonStyle = (color, on) => ({
+  padding: '12px 18px',
+  background: on ? color.accent : color.bg,
+  border: `1.5px solid ${on ? color.onAccent : color.text}`,
+  borderRadius: radius.pill,
+  color: on ? color.onAccent : color.text,
+  cursor: 'pointer',
+  fontSize: 13,
+  fontWeight: 700,
+})
+
 // how far the view zooms per pixel two fingers move apart or together (the wheel's units, see FirstPersonControls)
 const PINCH_ZOOM_PER_PX = 4
 
@@ -142,7 +154,7 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
           style={{
             ...solidButtonStyle(color),
             position: 'absolute',
-            // held upright on a touch screen there is no room between the joystick and Run for it (nor on the map's side): it goes on the right, above Run
+            // held upright on a touch screen there is no room between the joystick and Run for it (nor on the map's side): it goes on the right, above Run and Jump
             ...(showStick && !landscape
               ? { right: 'calc(16px + var(--safe-right))', bottom: 'calc(68px + var(--safe-bottom))' }
               : { left: '50%', bottom: showStick ? 'calc(24px + var(--safe-bottom))' : 'calc(40px + var(--safe-bottom))', transform: 'translateX(-50%)' }),
@@ -158,30 +170,31 @@ export default function WalkOverlay({ onExit, moveInputRef, lookInputRef, door =
       {showStick && <WalkJoystick moveInputRef={moveInputRef} size={stickSize} color={color} />}
 
       {showStick && (
-        <button
-          className="pixel-btn"
-          aria-pressed={running}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            moveInputRef.current.run = !running
-            setRunning(!running)
-          }}
-          style={{
-            position: 'absolute',
-            right: 'calc(16px + var(--safe-right))',
-            bottom: 'calc(16px + var(--safe-bottom))',
-            padding: '12px 18px',
-            background: running ? color.accent : color.bg,
-            border: `1.5px solid ${running ? color.onAccent : color.text}`,
-            borderRadius: radius.pill,
-            color: running ? color.onAccent : color.text,
-            cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 700,
-          }}
-        >
-          {running ? 'Running' : 'Run'}
-        </button>
+        // Jump and Run side by side at the bottom right (the map sits above them when the phone is held sideways)
+        <div style={{ position: 'absolute', right: 'calc(16px + var(--safe-right))', bottom: 'calc(16px + var(--safe-bottom))', display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+          <button
+            className="pixel-btn"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              moveInputRef.current.jump = true
+            }}
+            style={touchButtonStyle(color, false)}
+          >
+            Jump
+          </button>
+          <button
+            className="pixel-btn"
+            aria-pressed={running}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              moveInputRef.current.run = !running
+              setRunning(!running)
+            }}
+            style={touchButtonStyle(color, running)}
+          >
+            {running ? 'Running' : 'Run'}
+          </button>
+        </div>
       )}
     </div>
   )

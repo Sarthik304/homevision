@@ -16,6 +16,7 @@ export const PLAYER_RADIUS = 0.25 // meters, how close the player can get to a w
 export const EYE_HEIGHT = 1.6 // meters
 export const WALK_SPEED = 2 // m/s
 export const RUN_SPEED = 4 // m/s
+export const STEP_UP = 0.3 // metres: a piece of furniture this low (or lower, than your feet) is stepped onto, not walked into
 const EPS = 0.001
 const USUAL_THICKNESS = INTERIOR_WALL_THICKNESS * 2 // metres: the usual outside wall, which a doorway is made to be walked through
 const DEFAULT_WALLS = { top: true, bottom: true, left: true, right: true }
@@ -266,14 +267,14 @@ export function doorSpots(rooms) {
 // `doors` with their `hinge` set on the ones that are not hung as usual
 export const withHinges = (doors, hinges) => doors.map((door) => (hinges[door.id] ? { ...door, hinge: hinges[door.id] } : door))
 
-// a furniture item's 4 footprint edges (zero-thickness segments), honoring its own rotation
-function furnitureSegments(room, item) {
+// a furniture item's 4 footprint corners in house coordinates, honoring its own rotation
+export function furnitureCorners(room, item) {
   const cx = item.x + item.width / 2 - room.width / 2
   const cz = item.y + item.depth / 2 - room.height / 2
   const phi = -((item.rotation ?? 0) * Math.PI) / 180
   const hw = item.width / 2
   const hd = item.depth / 2
-  const corners = [
+  return [
     [-hw, -hd],
     [hw, -hd],
     [hw, hd],
@@ -282,10 +283,22 @@ function furnitureSegments(room, item) {
     const p = rotY(lx, lz, phi)
     return roomLocalToHouse(room, cx + p.x, cz + p.z)
   })
+}
+
+// its 4 footprint edges (zero-thickness segments). `top`, when given, is how high the piece reaches (metres above the
+// ground floor): someone whose feet are that high, or within a step of it, is standing on it, not walking into it.
+function furnitureSegments(room, item, top) {
+  const corners = furnitureCorners(room, item)
   return corners.map((from, i) => {
     const to = corners[(i + 1) % corners.length]
-    return { ax: from.x, az: from.z, bx: to.x, bz: to.z, r: 0 }
+    const segment = { ax: from.x, az: from.z, bx: to.x, bz: to.z, r: 0 }
+    return top === undefined ? segment : { ...segment, top }
   })
+}
+
+// how high a piece of furniture reaches above the ground floor (undefined for one with no height: it is always in the way)
+export function furnitureTop(room, item) {
+  return Number.isFinite(item.height) ? levelElevation(levelOf(room)) + item.height : undefined
 }
 
 // every solid thing you can bump into: boundary walls, interior walls (each minus its doors), furniture, and each door:
@@ -322,7 +335,7 @@ export function buildWalkSegments(rooms, level = null, { leaves = true, furnitur
 
     if (furniture) {
       ;(room.furniture ?? []).forEach((item) => {
-        if (blocksFloor(item.type)) segments.push(...furnitureSegments(room, item)) // (you walk under a fan and past a curtain or an AC)
+        if (blocksFloor(item.type)) segments.push(...furnitureSegments(room, item, furnitureTop(room, item))) // (you walk under a fan and past a curtain or an AC)
       })
       // a column stands from floor to ceiling, so it is always in the way (a round one is treated as the square round it: close enough to walk round)
       ;(room.columns ?? []).forEach((column) => {
@@ -369,12 +382,14 @@ export function buildLevelSegments(rooms, level, openDoors = null) {
 }
 
 // pushes a circle at `pos` out of every segment it overlaps; a few passes so being squeezed into a
-// corner between two walls settles instead of jittering
-export function resolveCollisions(pos, segments, radius = PLAYER_RADIUS) {
+// corner between two walls settles instead of jittering. With `feet` (the height of the walker's feet), a piece of furniture whose
+// top is no higher than a step above them is not in the way: they are standing on it, or going over it.
+export function resolveCollisions(pos, segments, radius = PLAYER_RADIUS, feet = null) {
   let { x, z } = pos
   for (let pass = 0; pass < 3; pass++) {
     let moved = false
     for (const s of segments) {
+      if (feet !== null && s.top !== undefined && s.top <= feet + STEP_UP) continue
       const dx = s.bx - s.ax
       const dz = s.bz - s.az
       const lengthSq = dx * dx + dz * dz

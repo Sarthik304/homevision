@@ -71,7 +71,7 @@ export const VIEW_TOPICS = [
     id: 'view-walk-extras',
     group: 'The 3D view',
     title: 'What else can I do while I walk: zoom, map, full screen, run?',
-    answer: 'Scroll (or pinch) to zoom. The top left names the room you are in. Press M, or the Map button, to show or hide the map of the floor, and tap or click a room on it to stand there. Press F, or Full screen, to fill the screen where your browser allows it: Esc leaves full screen first, and Esc again (or the Exit button) ends the walk. On a phone, the Run button switches running on and off, and a door button appears when you stand at a door.',
+    answer: 'Scroll (or pinch) to zoom. The top left names the room you are in. Press M, or the Map button, to show or hide the map of the floor, and tap or click a room on it to stand there. Press F, or Full screen, to fill the screen where your browser allows it: Esc leaves full screen first, and Esc again (or the Exit button) ends the walk. On a phone, the Run button switches running on and off, the Jump button jumps, and a door button appears when you stand at a door.',
     words: ['zoom', 'map', 'minimap', 'full screen', 'fullscreen', 'run', 'running', 'exit', 'leave', 'escape', 'esc', 'door button', 'room name', 'jump', 'teleport'],
   },
   {

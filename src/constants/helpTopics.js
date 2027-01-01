@@ -170,8 +170,8 @@ const LISTED = [
   {
     id: 'walk',
     title: 'How do I walk through the house?',
-    answer: 'In 3D press Walk through. Tap or click the floor to walk there, drag to look around, and use W A S D or the arrow keys to walk (Shift to run). On a phone use the on-screen joystick. Press E at a door to open or shut it. To change something while you walk, double-click (or double-tap) a wall, door, window or picture to open the wall panel, the floor to put furniture there, or a piece of furniture to resize it.',
-    words: ['first person', 'tour', 'inside', 'roam', 'explore', 'virtual', 'joystick', 'wasd', 'stand', 'eye'],
+    answer: 'In 3D press Walk through. Tap or click the floor to walk there, drag to look around, and use W A S D or the arrow keys to walk (Shift to run). Press Space to jump, and you can stand on furniture: hop onto a sofa, a bed or a table. On a phone use the on-screen joystick and the Jump button. Press E at a door to open or shut it. To change something while you walk, double-click (or double-tap) a wall, door, window or picture to open the wall panel, the floor to put furniture there, or a piece of furniture to resize it.',
+    words: ['first person', 'tour', 'inside', 'roam', 'explore', 'virtual', 'joystick', 'wasd', 'stand', 'eye', 'jump', 'hop', 'space'],
     actions: ['view-3d'],
   },
   {

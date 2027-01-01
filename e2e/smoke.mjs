@@ -1684,6 +1684,21 @@ await step('walkthrough: double-clicking a wall opens its panel over the view (a
   return `one click opened nothing; a double-click at ${wallAt.join(', ')} opened the wall panel in front of the view and Close shut it`
 })
 
+await step('walkthrough: the space bar is the walk\'s jump (kept from scrolling the page or pressing a button), and the walk carries on', async () => {
+  await page.getByRole('button', { name: /walk through/i }).click(); await page.waitForTimeout(3500)
+  const caught = await page.evaluate(() => {
+    const down = new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true })
+    const up = new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true, cancelable: true })
+    window.dispatchEvent(down); window.dispatchEvent(up)
+    return { down: down.defaultPrevented, up: up.defaultPrevented }
+  })
+  await page.keyboard.press('Space'); await page.waitForTimeout(1200) // (a real press: up and down again, with nothing thrown)
+  const still = (await page.getByRole('button', { name: 'Exit' }).count()) > 0
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 })
+  if (!(caught.down && caught.up && still)) throw new Error(JSON.stringify({ caught, still }))
+  return 'space is caught by the walk, and the walk was still going after a jump'
+})
+
 // ---- lighting: dark mode, warm and cold light, all from one button
 const lightingMenu = () => page.getByRole('button', { name: /^Lighting/ })
 const chooseLight = async (name) => { await lightingMenu().click(); await page.getByRole('button', { name }).click(); await page.keyboard.press('Escape'); await page.waitForTimeout(800) }
@@ -2141,7 +2156,10 @@ await step('phone: loads, opens the settings sheet, switches to 3D and into the 
     return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([fx, fy]) => at(fx, fy))
   })
   const noGear = (await mobile.getByRole('button', { name: 'Open room properties' }).count()) === 0
-  if (!(run && noGear)) throw new Error(JSON.stringify({ run, noGear }))
+  // the Jump button beside it works and leaves the walk going
+  await mobile.getByRole('button', { name: 'Jump', exact: true }).tap(); await mobile.waitForTimeout(1200)
+  const jumped = (await mobile.getByRole('application', { name: 'Walking joystick' }).count()) > 0
+  if (!(run && noGear && jumped)) throw new Error(JSON.stringify({ run, noGear, jumped }))
     return sheet && joystick
 })
 await finish()

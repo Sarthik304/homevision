@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Quaternion, Raycaster, Vector2 } from 'three'
-import { EYE_HEIGHT, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
+import { PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, resolveCollisions } from '../../utils/walkGeometry'
 import { ARRIVED_WITHIN, floorPointFromRay, steerToward } from '../../utils/walkSteering'
 import { levelElevation } from '../../constants/levels'
 import { groundHeightAt, levelAtHeight } from '../../utils/walkLevels'
+import { JUMP_BUFFER, ceilingOver, eyeHeightAt, platformTopAt, stepVertical } from '../../utils/walkJump'
 import { pickDoor } from '../../utils/doorInteraction'
 import { pickWalkTarget } from '../../utils/walkTapTarget'
 
@@ -39,7 +40,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const smoothstep = (t) => t * t * (3 - 2 * t)
 // frame-rate independent "move a fraction of the remaining distance" factor
 const catchUp = (rate, dt) => 1 - Math.exp(-rate * dt)
-const HANDLED_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
+const HANDLED_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
 // Mounted only while walking (HouseViewer keeps it mounted through the exit glide), so
 // mounting/unmounting is the whole enter/exit: it takes the camera over (eye height, wider FOV)
@@ -52,21 +53,22 @@ const LAMP_INTENSITY = 5
 const LAMP_REACH = 12 // metres
 const LAMP_HEIGHT = 0.4 // metres above the eyes: it lights the ceiling and walls, not just what is in front of you
 
-export default function FirstPersonControls({ start, segmentsByLevel, stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, doorSpots = [], onNearDoor, onToggleDoor, darkMode = false, lampColor = DEFAULT_LAMP_COLOR }) {
+export default function FirstPersonControls({ start, segmentsByLevel, platforms = [], stairs, offset, leaving, onLeft, moveInputRef, lookInputRef, presenceRef, doorSpots = [], onNearDoor, onToggleDoor, darkMode = false, lampColor = DEFAULT_LAMP_COLOR }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const scene = useThree((s) => s.scene)
   // look: `yaw`/`pitch` are where the drag says to face, `viewYaw`/`viewPitch` chase them each frame
-  const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, ground: levelElevation(start.level ?? 0), target: null, targetBest: Infinity, targetStalled: 0 })
+  const player = useRef({ x: start.x, z: start.z, yaw: start.yaw ?? 0, pitch: 0, viewYaw: start.yaw ?? 0, viewPitch: 0, vForward: 0, vStrafe: 0, hfov: WALK_HFOV, ground: levelElevation(start.level ?? 0), vy: 0, air: false, perch: false, target: null, targetBest: Infinity, targetStalled: 0 })
   const keys = useRef(new Set())
   const saved = useRef(null)
   const enterT = useRef(0)
   const exit = useRef(null)
   const scratch = useRef({ euler: new Euler(0, 0, 0, 'YXZ'), quat: new Quaternion() })
   const lamp = useRef(null)
-  const latest = useRef({ segmentsByLevel, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor })
-  latest.current = { segmentsByLevel, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor }
+  const latest = useRef({ segmentsByLevel, platforms, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor })
+  latest.current = { segmentsByLevel, platforms, stairs, offset, leaving, onLeft, doorSpots, onNearDoor, onToggleDoor }
   const nearDoor = useRef(null) // the id of the doorway E would open or shut right now
+  const jumpWish = useRef(0) // seconds left on a jump asked for and not yet taken (space, or the Jump button)
 
   // while developing, the walker's state and the scene are reachable from the browser console (and from
   // automated tests), so a test can read where you are, turn you to face something, and look at what you see.
@@ -109,9 +111,17 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
       }
       if (!HANDLED_KEYS.has(e.code)) return
       e.preventDefault()
+      if (e.code === 'Space') {
+        if (!e.repeat) jumpWish.current = JUMP_BUFFER
+        return
+      }
       keys.current.add(e.code)
     }
-    const onKeyUp = (e) => keys.current.delete(e.code)
+    const onKeyUp = (e) => {
+      // (a button left focused by the click that began the walk would otherwise be pressed by the space bar's release)
+      if (e.code === 'Space' && !isTyping(e.target)) e.preventDefault()
+      keys.current.delete(e.code)
+    }
     const clearKeys = () => keys.current.clear() // a key released while the tab is hidden never sends keyup
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -205,6 +215,9 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
       p.viewPitch = 0
       p.vForward = 0
       p.vStrafe = 0
+      p.vy = 0
+      p.air = false
+      p.perch = false
       p.target = null
     }
     // a double-tap: stop, and edit the wall or the thing under the finger (what a double-click does in the 3D view)
@@ -261,17 +274,40 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
       const floors = latest.current.segmentsByLevel
       const next = resolveCollisions(
         { x: p.x + (-sin * p.vForward + cos * p.vStrafe) * dt, z: p.z + (-cos * p.vForward - sin * p.vStrafe) * dt },
-        floors[levelAtHeight(p.ground, floors.length)]
+        floors[levelAtHeight(p.ground, floors.length)],
+        PLAYER_RADIUS,
+        p.ground
       )
       p.x = next.x
       p.z = next.z
     }
 
-    // the ground under you: the floor, or the flight of stairs you are on — eased, so climbing glides
+    // up and down: the ground under you (the floor, a flight of stairs, or a piece of furniture you are on) glides you along;
+    // space (or the Jump button) jumps, and walking off the edge of furniture is a fall
+    if (move.jump) {
+      move.jump = false
+      jumpWish.current = JUMP_BUFFER
+    }
+    jumpWish.current = Math.max(0, jumpWish.current - dt)
+    const wantJump = !entering && !p.air && jumpWish.current > 0
+    if (wantJump) jumpWish.current = 0
     const floorsCount = latest.current.segmentsByLevel.length
-    const groundTarget = groundHeightAt(latest.current.stairs, p.x, p.z, p.ground, floorsCount)
-    p.ground += (groundTarget - p.ground) * catchUp(GROUND_SMOOTHING, dt)
-    if (Math.abs(groundTarget - p.ground) < 0.001) p.ground = groundTarget
+    const floorTarget = groundHeightAt(latest.current.stairs, p.x, p.z, p.ground, floorsCount)
+    const ceiling = ceilingOver(levelAtHeight(p.ground, floorsCount))
+    const vertical = stepVertical({ y: p.ground, vy: p.vy, air: p.air, perch: p.perch }, {
+      floor: floorTarget,
+      platform: platformTopAt(latest.current.platforms, p.x, p.z, p.ground, ceiling),
+      ceiling,
+      dt,
+      ease: catchUp(GROUND_SMOOTHING, dt),
+      jump: wantJump,
+    })
+    p.ground = vertical.y
+    p.vy = vertical.vy
+    p.air = vertical.air
+    p.perch = vertical.perch
+    // (a flight of stairs goes up through the floor above, so there the eyes have no ceiling to duck under)
+    const onFlight = Math.abs(floorTarget - levelElevation(levelAtHeight(floorTarget, floorsCount))) > 0.01
 
     const [offsetX, offsetZ] = latest.current.offset
     euler.set(p.viewPitch, p.viewYaw, 0)
@@ -279,7 +315,7 @@ export default function FirstPersonControls({ start, segmentsByLevel, stairs, of
     const x = p.x + offsetX
     const z = p.z + offsetZ
     const walkFov = verticalFov(p.hfov, camera.aspect)
-    const eyeY = p.ground + EYE_HEIGHT // the ground under you, plus eye height
+    const eyeY = eyeHeightAt(p.ground, onFlight ? Infinity : ceiling) // the ground under you, plus eye height
     Object.assign(presenceRef.current, { active: true, x, y: p.ground, z, yaw: p.viewYaw })
 
     // the doorway E would work, so the screen can offer it (only reported when it changes)
