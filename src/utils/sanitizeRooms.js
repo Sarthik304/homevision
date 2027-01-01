@@ -7,6 +7,7 @@ import { DEFAULT_SILL, DOOR_PRESETS, WINDOW_PRESETS } from '../constants/opening
 import { cleanWallHeight } from './wallHeight'
 import { cleanColourNames } from './paintColours'
 import { cleanWallFinish } from '../constants/wallFinishes'
+import { cleanPaintFinish } from '../constants/paintFinishes'
 import { cleanBeams, cleanColumns, cleanLoadBearing } from './structure'
 import { EMBEDDED_IMAGE, cleanBoundaryPapers, cleanInteriorPapers, limitPapers } from './wallPapers'
 
@@ -178,6 +179,10 @@ function cleanRoom(room) {
   // wall finishes (inside, and outside) are kept only when they are one we have; anything else is plain paint, which is not written down
   ;['wallFinish', 'outerFinish'].forEach((key) => {
     if (cleanWallFinish(room[key]) === undefined) delete cleaned[key]
+  })
+  // the same for paint finishes (glossy, sand...): one we have, or nothing, which is matt paint
+  ;['wallPaint', 'outerPaint'].forEach((key) => {
+    if (cleanPaintFinish(room[key]) === undefined) delete cleaned[key]
   })
   // wallpapers: only on faces of walls this room has, only real photos embedded in the plan; the field is not there when there is none
   keep(cleaned, 'wallPapers', cleanBoundaryPapers(room.wallPapers, wallKeys))

@@ -104,7 +104,7 @@ export function faceLook(seed, { turn = true } = {}) {
 
 // seamless soft noise, `size` x `size`, summing smoothly interpolated random values on grids of `cells` cells (each grid wraps round, so the picture
 // repeats with no seam). `octaves` is [[cells, weight], ...]. Returns a Float32Array.
-function tileableNoise(size, octaves, random) {
+export function tileableNoise(size, octaves, random) {
   const out = new Float32Array(size * size)
   octaves.forEach(([cells, weight]) => {
     const lattice = Float32Array.from({ length: cells * cells }, () => random() * 2 - 1)

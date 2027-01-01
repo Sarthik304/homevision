@@ -36,6 +36,9 @@ import { createFloorTexture } from '../../utils/floorTextures'
 import { backColour, frontColour, insideColour, outsideColour } from '../../utils/wallFaces'
 import { wallFinishOf } from '../../constants/wallFinishes'
 import useWallTexture from './useWallTexture'
+import usePaintTexture from './usePaintTexture'
+import { paintFinishOf } from '../../constants/paintFinishes'
+import { paintMaterialProps } from '../../utils/paintMaterial'
 import NaturalMaterial from './NaturalMaterial'
 import { useFloorLay, useNaturalLook } from './useNaturalLook'
 import { doorTint, floorSpec, furnitureLook, roomTint, tintHex, wallSpec } from '../../utils/naturalLook'
@@ -654,7 +657,7 @@ function PictureFrame({ picture, length, thickness, insideSign, wallGroupRef, ro
 // One wall: its centre line sits at `position`/`rotation`, and it is built from `layers` — boxes spanning
 // `s0..s1` along the wall (0 = its start; may run past either end to close a corner) and `d0..d1` across
 // it (0 = the centre line). A wall with no plan (an interior wall) is one slab of `thickness`.
-function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, ground = true, selected = false, highlightColor, color, exteriorColor, finish = null, outerFinish = null, paper = null, outerPaper = null, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
+function WallWithOpenings({ length, position, rotation, layers: plannedLayers, stepped = false, loadBearing = false, thickness, topTrim = 0, cut: viewCut = null, wallHeight = WALL_HEIGHT, ground = true, selected = false, highlightColor, color, exteriorColor, finish = null, outerFinish = null, paintLook = null, outerPaintLook = null, paper = null, outerPaper = null, glassColor, windowGlow = null, trimColor, doorColor, leafDoors = [], hinges = {}, glassIds = null, farDepthAt = null, roomId, wallKind, wallKey, onClick, onSelectWall, onWallDoubleClick, pickMode, onWallColorPick, doors, windows, pictures, onPictureDragChange }) {
   const wallGroupRef = useRef(null)
   // a wall set lower than the rest is, to everything fitted to it (doors, windows, trim, pictures), a wall cut down to its height; the 3D
   // view's cut lowers it further only where the cut is lower than the wall
@@ -671,6 +674,15 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   const outsideFinish = wallFinishOf(outerFinish)
   const insideTexture = useWallTexture(insideFinish?.key)
   const outsideTexture = useWallTexture(outsideFinish?.key)
+  // the paint finish (matt, satin, glossy, textured...: constants/paintFinishes.js) of a face with paint: a wall finish takes its place, and a textured one
+  // has its shared bumps texture
+  const insidePaint = insideFinish ? null : paintFinishOf(paintLook)
+  const outsidePaint = outsideFinish ? null : paintFinishOf(outerPaintLook)
+  const insideBumps = usePaintTexture(insidePaint?.bump)
+  const outsideBumps = usePaintTexture(outsidePaint?.bump)
+  // (what the picture's coordinates are laid out from, in metres: the wall finish's size, or the bumps'; matt and the shiny paints have none to set)
+  const insideKind = insideFinish ?? (insidePaint?.bump ? insidePaint : null)
+  const outsideKind = outsideFinish ?? (outsidePaint?.bump ? outsidePaint : null)
   // a wallpaper (see utils/wallPapers.js) on the face that looks into the room and on the one that looks out: its photo's texture once that is read
   // (until then the face shows its paint), and what the geometry is built from
   const insideLook = usePaperTexture(paper?.src)
@@ -682,7 +694,7 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   // with a separate outside colour, finish or wallpaper, each box is cut at the wall's centre so the two faces can differ (a wall inside a room has its
   // front on +z, and its back, the far face, is what `exteriorColor`, `outerFinish` and `outerPaper` cover)
   const faceColor = exteriorColor ?? color
-  const splitFaces = faceColor !== color || insideFinish !== outsideFinish || Boolean(paper) || Boolean(outerPaper)
+  const splitFaces = faceColor !== color || insideFinish !== outsideFinish || insidePaint !== outsidePaint || Boolean(paper) || Boolean(outerPaper)
   const frontSign = wallKind === 'interior' ? 1 : insideSign
   const faces = useMemo(() => (splitFaces ? splitByFace(layers, frontSign) : layers.map((layer) => ({ ...layer, outside: false }))), [layers, frontSign, splitFaces])
   // where the wall ends: its full height, or the cut height when the 3D view is cut away like a dollhouse
@@ -771,9 +783,9 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
       all.dispose()
       return { paint: rest, papered: face && paperUVs(face, { ...spec, height: wallHeight }) }
     }
-    const [one, other] = [made(inside, insideFinish, insideSpec, frontSign), made(outside, outsideFinish, outsideSpec, -frontSign)]
+    const [one, other] = [made(inside, insideKind, insideSpec, frontSign), made(outside, outsideKind, outsideSpec, -frontSign)]
     return { inside: one.paint, outside: other.paint, insidePaper: one.papered, outsidePaper: other.papered }
-  }, [builtLayers, length, wallHeight, frontSign, insideFinish, outsideFinish, insideSpec, outsideSpec])
+  }, [builtLayers, length, wallHeight, frontSign, insideKind, outsideKind, insideSpec, outsideSpec])
   const trimGeometry = useMemo(
     () => boxesToGeometry(trims.map((piece) => ({ x: piece.x + piece.w / 2 - length / 2, y: piece.y + piece.h / 2, z: piece.sign * (piece.depth + piece.proud / 2), w: piece.w, h: piece.h, d: piece.proud }))),
     [trims, length]
@@ -845,13 +857,13 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
         </mesh>
       )}
       {[
-        [wallGeometries.inside, color, insideFinish, insideTexture],
-        [wallGeometries.outside, faceColor, outsideFinish, outsideTexture],
+        [wallGeometries.inside, color, insideFinish, insideTexture, insidePaint, insideBumps],
+        [wallGeometries.outside, faceColor, outsideFinish, outsideTexture, outsidePaint, outsideBumps],
       ].map(
-        ([geometry, fill, kind, texture], i) =>
+        ([geometry, fill, kind, texture, paint, bumps], i) =>
           geometry && (
             <mesh key={`mass-${i}`} geometry={geometry} castShadow receiveShadow onClick={handleClick}>
-              {kind && texture ? <NaturalMaterial key={kind.key} spec={faceSpec(i, kind)} color={faceTint(fill, i)} map={texture} roughness={kind.roughness} /> : <NaturalMaterial spec={faceSpec(i, null)} color={faceTint(fill, i)} />}
+              {kind && texture ? <NaturalMaterial key={kind.key} spec={faceSpec(i, kind)} color={faceTint(fill, i)} map={texture} roughness={kind.roughness} /> : <NaturalMaterial key={paint?.key} spec={faceSpec(i, null)} color={faceTint(fill, i)} {...paintMaterialProps(paint, faceTint(fill, i), bumps)} />}
             </mesh>
           )
       )}
@@ -1036,6 +1048,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
     roomId: room.id,
     ground: levelOf(room) === 0, // (the rain splashes only the walls that stand on the ground)
     finish: room.wallFinish,
+    paintLook: room.wallPaint,
     onClick,
     onSelectWall,
     onWallDoubleClick,
@@ -1109,6 +1122,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             selected={pickedSide === w.key}
             exteriorColor={outsideColour(room, w.key)}
             outerFinish={room.outerFinish}
+            outerPaintLook={room.outerPaint}
             paper={boundaryPaper(room, w.key, 'inside')}
             outerPaper={boundaryPaper(room, w.key, 'outside')}
             color={insideColour(room, w.key)}
@@ -1148,6 +1162,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             color={frontColour(room, wall)}
             exteriorColor={backColour(room, wall)}
             outerFinish={room.wallFinish}
+            outerPaintLook={room.wallPaint}
             paper={interiorPaper(wall, 'front')}
             outerPaper={interiorPaper(wall, 'back')}
             wallKind="interior"

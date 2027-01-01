@@ -1759,6 +1759,44 @@ await step('a wall finish shows in the 3D view only: brick on every room changes
     await fresh.close()
   }
 })
+await step('a paint finish shows in the 3D view only: Stipple on every room changes the 3D picture and is kept in the saved plan, the 2D plan stays as it was, and Matt brings the original back', async () => {
+  const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
+  await fresh.route('**/env/*.hdr', (r) => r.abort())
+  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  const p = await fresh.newPage()
+  p.setDefaultTimeout(90000)
+  try {
+    await p.goto(BASE); await p.waitForTimeout(2500)
+    const fills = () => p.evaluate(() => window.Konva.stages[0].find('Rect').map((n) => n.fill()).join())
+    const saved = () => p.evaluate(() => [...new Set(JSON.parse(localStorage.getItem('homevision:autosave') ?? '{"rooms":[]}').rooms.map((r) => `${r.wallPaint ?? 'matt'}/${r.outerPaint ?? 'matt'}`))].join(', '))
+    const inThree = async () => { await p.getByRole('button', { name: '3D View' }).click(); await p.waitForTimeout(6000); const size = (await p.screenshot()).length; await p.getByRole('button', { name: '2D Plan' }).click(); await p.waitForTimeout(800); return size }
+    const putOnEveryRoom = async (name) => {
+      await p.locator('text=/Living Room/').first().click(); await p.waitForTimeout(500)
+      await p.getByRole('button', { name: /^Wall finish/ }).click()
+      await p.getByRole('combobox', { name: 'Put it on' }).selectOption('house')
+      await p.getByRole('group', { name: /^Paint finishes for/ }).getByRole('button', { name }).click(); await p.waitForTimeout(800)
+      await p.getByRole('button', { name: 'Done editing this room' }).click(); await p.waitForTimeout(500)
+    }
+    const plan2d = await fills()
+    await putOnEveryRoom('Matt, inside') // (changes nothing, but leaves the panels as the later pictures will have them)
+    const original = await inThree()
+    await putOnEveryRoom('Stipple, inside')
+    const kept = await saved()
+    const plan2dWith = await fills()
+    const stipple = await inThree()
+    await putOnEveryRoom('Matt, inside')
+    const matt = await saved()
+    const back = await inThree()
+    const changed = Math.abs(stipple - original) > original * 0.03
+    const restored = Math.abs(back - original) < original * 0.02
+    if (!(kept === 'stipple/matt' && matt === 'matt/matt' && plan2dWith === plan2d && changed && restored)) {
+      throw new Error(JSON.stringify({ kept, matt, same2d: plan2dWith === plan2d, original, stipple, back }))
+    }
+    return `${original} / ${stipple} / ${back} bytes`
+  } finally {
+    await fresh.close()
+  }
+})
 await step('the worn wall finishes and the outdoor floors are offered, go on, show in 3D and are kept: lap siding, weathered plaster, roughcast and bare concrete walls, then a lawn floor; the 2D plan stays as it was', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())

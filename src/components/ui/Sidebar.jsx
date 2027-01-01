@@ -505,7 +505,7 @@ export default function Sidebar() {
     duplicateRoom, setRoomLocked, setActiveLevel, addLevel, removeLevel, addStairs, addStairsOutside, updateStairs, removeStairs, tidyUp, toggleWall,
     addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow, addInteriorWall, updateInteriorWall,
     removeInteriorWall, addFurniture, duplicateFurniture, removeFurniture, setWallThickness, setRoomWallThickness, setPlot,
-    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish, applyWallFinish,
+    selectBoundaryWall, setWallHeight, setInteriorWallHeight, setWallLoadBearing, setInteriorLoadBearing, setColourNote, copyColourToRooms, applyFloorFinish, applyWallFinish, applyPaintFinish,
   } = useHouseStore.getState()
   const interiorWallActions = { updateInteriorWall, setInteriorWallHeight, setInteriorLoadBearing, setColourNote, removeInteriorWall, addDoor, updateDoor, removeDoor, addWindow, updateWindow, removeWindow }
 
@@ -992,7 +992,7 @@ export default function Sidebar() {
             )}
           </div>
 
-          <WallFinishLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyWallFinish} onColour={copyColourToRooms} />
+          <WallFinishLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyWallFinish} onPaint={applyPaintFinish} onColour={copyColourToRooms} />
 
           <MaterialLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyFloorFinish} />
 

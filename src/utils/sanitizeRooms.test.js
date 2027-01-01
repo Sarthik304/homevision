@@ -256,3 +256,34 @@ describe('sanitizeRooms: wall finishes', () => {
     expect('outerFinish' in plain).toBe(false)
   })
 })
+
+describe('sanitizeRooms: paint finishes', () => {
+  it('keeps the paint finish of a room\'s inside and outside walls when it is one we have', () => {
+    ;['satin', 'gloss', 'metallic', 'velvet', 'sand', 'peel', 'stipple'].forEach((key) => {
+      const [room] = sanitizeRooms([bare({ wallPaint: key, outerPaint: key })])
+      expect(room).toMatchObject({ wallPaint: key, outerPaint: key })
+    })
+  })
+
+  it('leaves out a finish that is not one we have (matt, a wall finish, a made-up name, another kind of value), so the paint is matt', () => {
+    ;['matt', 'plain', 'brick', 'chrome', 'Gloss', '', 5, null, true, {}, ['gloss']].forEach((value) => {
+      const [room] = sanitizeRooms([bare({ wallPaint: value, outerPaint: value })])
+      expect('wallPaint' in room).toBe(false)
+      expect('outerPaint' in room).toBe(false)
+    })
+  })
+
+  it('keeps one side\'s finish when the other side\'s is bad, and writes nothing for a room that has none', () => {
+    const [room] = sanitizeRooms([bare({ wallPaint: 'sand', outerPaint: 'chrome' })])
+    expect(room.wallPaint).toBe('sand')
+    expect('outerPaint' in room).toBe(false)
+    const [plain] = sanitizeRooms([bare()])
+    expect('wallPaint' in plain).toBe(false)
+    expect('outerPaint' in plain).toBe(false)
+  })
+
+  it('does not take a paint finish for a wall finish, or the other way round', () => {
+    const [room] = sanitizeRooms([bare({ wallFinish: 'gloss', outerFinish: 'gloss', wallPaint: 'brick', outerPaint: 'brick' })])
+    ;['wallFinish', 'outerFinish', 'wallPaint', 'outerPaint'].forEach((key) => expect(key in room).toBe(false))
+  })
+})

@@ -31,6 +31,7 @@ import { doorFields, windowFields } from '../constants/openings'
 import { MAX_LEVELS, levelCount, levelOf, roomsOnLevel, sameLevel } from '../constants/levels'
 import { FLOOR_MATERIAL_KEYS } from '../constants/floors'
 import { cleanWallFinish } from '../constants/wallFinishes'
+import { cleanPaintFinish } from '../constants/paintFinishes'
 import { paintBoundary } from '../utils/wallFaces'
 import { limitPapers, patchPaper, setPaper } from '../utils/wallPapers'
 import { planCopy, planFlip } from '../utils/copyFlipPlan'
@@ -772,14 +773,30 @@ const useHouseStore = create((set, get) => ({
 
   // a wall finish (see constants/wallFinishes.js) put on these rooms' walls, on the `side` that looks into the room ('inside', which is also every face of a
   // wall drawn inside the room) or out of it ('outside'). A key we do not have, or null, is plain paint, which is not written down: the room has no field then.
-  // The wall colour is not touched: it tints the pattern.
+  // The wall colour is not touched: it tints the pattern. A finish takes the place of a paint finish (glossy, sand...) on that side, so a side has one or the other.
   applyWallFinish: (roomIds, side, key) => {
-    const field = side === 'outside' ? 'outerFinish' : 'wallFinish'
+    const [field, paintField] = side === 'outside' ? ['outerFinish', 'outerPaint'] : ['wallFinish', 'wallPaint']
     const kept = cleanWallFinish(key)
     set((state) => ({
       rooms: state.rooms.map((room) => {
         if (!roomIds.includes(room.id)) return room
         const { [field]: _unused, ...rest } = room // eslint-disable-line no-unused-vars
+        if (!kept) return rest
+        const { [paintField]: _paint, ...unpainted } = rest // eslint-disable-line no-unused-vars
+        return { ...unpainted, [field]: kept }
+      }),
+    }))
+  },
+
+  // a paint finish (see constants/paintFinishes.js: satin, glossy, metallic, velvet, sand, orange peel, stipple) put on the same sides, in the same way. Matt
+  // (null, or a key we do not have) is the usual paint and is not written down. It takes the place of a wall finish (brick, tiles...) on that side, as paint.
+  applyPaintFinish: (roomIds, side, key) => {
+    const [field, finishField] = side === 'outside' ? ['outerPaint', 'outerFinish'] : ['wallPaint', 'wallFinish']
+    const kept = cleanPaintFinish(key)
+    set((state) => ({
+      rooms: state.rooms.map((room) => {
+        if (!roomIds.includes(room.id)) return room
+        const { [field]: _unused, [finishField]: _finish, ...rest } = room // eslint-disable-line no-unused-vars
         return kept ? { ...rest, [field]: kept } : rest
       }),
     }))

@@ -582,3 +582,32 @@ describe('wall finishes (brick, tiles...) shown in 3D', () => {
     expect(inside.detail).not.toContain('Stone cladding (Hall, Study)')
   })
 })
+
+describe('paint finishes (glossy, sand...) shown in 3D', () => {
+  it('leave every figure and every line of the lists as they were for a room with none, matt, or one we do not have', () => {
+    const plain = planQuantities([room()], 'm')
+    expect(planQuantities([room({ wallPaint: 'matt', outerPaint: 'chrome' })], 'm')).toEqual(plain)
+    expect(rowsOf(plain, 'paint').every((r) => !/finish/i.test(r.detail))).toBe(true)
+  })
+
+  it('add a short note to the paint line of the side they are on, with no change to any figure and no price', () => {
+    const plain = planQuantities([room()], 'm')
+    const bill = planQuantities([room({ wallPaint: 'gloss', outerPaint: 'sand' })], 'm')
+    expect(bill.totals).toEqual(plain.totals)
+    const inside = rowsOf(bill, 'paint').find((r) => r.item === 'Inside walls')
+    const outside = rowsOf(bill, 'paint').find((r) => r.item === 'Outside walls')
+    expect(inside.detail).toContain('Paint finish shown in 3D: Glossy (Hall). Ask your supplier for that finish.')
+    expect(inside.detail).not.toContain('Sand')
+    expect(outside.detail).toContain('Paint finish shown in 3D: Sand (Hall)')
+    expect(inside.qty).toBe(rowsOf(plain, 'paint').find((r) => r.item === 'Inside walls').qty)
+    expect(JSON.stringify(bill)).not.toMatch(/price\s*[:=]\s*\d/i)
+  })
+
+  it('name the rooms that have it, and say nothing for a side that has a wall finish instead', () => {
+    const rooms = [room({ id: 1, name: 'Hall', wallPaint: 'velvet' }), room({ id: 2, name: 'Study', x: 6 }), room({ id: 3, name: 'Den', x: 12, wallPaint: 'peel', wallFinish: 'brick' })]
+    const [inside] = rowsOf(planQuantities(rooms, 'm'), 'paint').filter((r) => r.item === 'Inside walls')
+    expect(inside.detail).toContain('Velvet (Hall)')
+    expect(inside.detail).not.toContain('Orange peel')
+    expect(inside.detail).toContain('Wall finish shown in 3D: Brick (Den)')
+  })
+})

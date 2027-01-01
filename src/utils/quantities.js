@@ -27,6 +27,7 @@ import { boundaryHeight, interiorHeight, isLowered } from './wallHeight'
 import { beamDepth, beamLength, beamWidth, columnSize, isRoundColumn } from './structure'
 import { noteInRooms, noteText } from './paintColours'
 import { roomFinish } from '../constants/wallFinishes'
+import { roomPaint } from '../constants/paintFinishes'
 import { boundaryPaper, interiorPaper } from './wallPapers'
 import { outerThickness, partitionThickness, thicknessBoth } from './wallThickness'
 
@@ -448,6 +449,14 @@ function finishNote(list, side, rooms) {
   return ` \u00b7 Wall finish shown in 3D: ${where}. Not paint: the area is the same, but ask your supplier for the real material.`
 }
 
+// the same for the paint finish (glossy, sand...): it is still paint, so no figure changes, but the tin is not the usual one. '' when none of these rooms has one.
+function paintFinishNote(list, side, rooms) {
+  const names = [...new Set(list.filter((room) => !roomFinish(room, side)).map((room) => roomPaint(room, side)?.name).filter(Boolean))]
+  if (names.length === 0) return ''
+  const where = names.map((name) => `${name} (${whereText(list.filter((room) => !roomFinish(room, side) && roomPaint(room, side)?.name === name), rooms)})`).join(', ')
+  return ` \u00b7 Paint finish shown in 3D: ${where}. Ask your supplier for that finish.`
+}
+
 // what the paint list says about the wall faces that have a wallpaper in 3D: they are left out, and no price or amount of wallpaper is worked out. '' when none has one.
 function paperNote({ faces, area }, unit) {
   if (faces === 0) return ''
@@ -459,7 +468,7 @@ function paintRows(figures, unit, rooms, title, side) {
     .sort((a, b) => b[1].area - a[1].area)
     .map(([colour, entry]) => {
       const named = noteText(noteInRooms(entry.rooms, colour)) // (the name and code written for this colour, if any)
-      return row('area', entry.area, unit, { item: title, colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(entry.rooms, rooms)}${finishNote(entry.rooms, side, rooms)}` })
+      return row('area', entry.area, unit, { item: title, colour, detail: `${named ? `${named} \u00b7 ` : ''}${whereText(entry.rooms, rooms)}${finishNote(entry.rooms, side, rooms)}${paintFinishNote(entry.rooms, side, rooms)}` })
     })
 }
 
