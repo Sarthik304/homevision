@@ -7,6 +7,8 @@
 //   words    other words someone might type for the same thing (the title and the answer are searched too)
 //   actions  buttons that do the first step for the person: keys of HELP_ACTIONS in utils/helpActions.js (only ones that
 //            just open something and change nothing)
+import { MOVED_TOPICS } from './helpMoved'
+
 // the topics, each under the group heading (a string) before it
 const LISTED = [
   'Getting started',
@@ -224,8 +226,12 @@ const LISTED = [
 
 const isHeading = (item) => typeof item === 'string'
 
-export const HELP_GROUPS = LISTED.filter(isHeading)
-
-export const HELP_TOPICS = LISTED.flatMap((item, i) =>
+const LISTED_TOPICS = LISTED.flatMap((item, i) =>
   isHeading(item) ? [] : [{ id: item.id, group: LISTED.slice(0, i).filter(isHeading).pop(), ...item }]
 )
+
+// the headings in the order they were first met: the ones above, then any new one a moved topic brings (see helpMoved/)
+export const HELP_GROUPS = [...new Set([...LISTED.filter(isHeading), ...MOVED_TOPICS.map((t) => t.group)])]
+
+// each group's topics together, the ones that were here first leading
+export const HELP_TOPICS = HELP_GROUPS.flatMap((group) => [...LISTED_TOPICS, ...MOVED_TOPICS].filter((t) => t.group === group))

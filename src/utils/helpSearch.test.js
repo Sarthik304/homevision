@@ -7,9 +7,9 @@ const first = (query) => searchHelp(HELP_TOPICS, query)[0]?.id
 const ids = (query) => searchHelp(HELP_TOPICS, query).map((t) => t.id)
 
 describe('the topics', () => {
-  it('are 25 to 35, each with a title, an answer, a known group and a name of its own', () => {
+  it('are 25 to 200, each with a title, an answer, a known group and a name of its own', () => {
     expect(HELP_TOPICS.length).toBeGreaterThanOrEqual(25)
-    expect(HELP_TOPICS.length).toBeLessThanOrEqual(35)
+    expect(HELP_TOPICS.length).toBeLessThanOrEqual(200)
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length)
     HELP_TOPICS.forEach((topic) => {
       expect(topic.title.trim().length).toBeGreaterThan(8)
