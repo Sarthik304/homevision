@@ -76,7 +76,7 @@ export function scopeSummary(state, scope) {
   if (scope === 'selected') return n === 1 ? `"${picked.rooms[0].name}" is picked.` : `${n} rooms are picked.`
   const levels = levelCount(state.rooms)
   if (scope === 'floor') return `${plural(n, 'room', 'rooms')} on the ${lowerName(state.activeLevel ?? 0)}.`
-  return `${plural(n, 'room', 'rooms')} on ${plural(levels, 'floor', 'floors')}. Flipping the whole plan flips its plot and north arrow too.`
+  return `${plural(n, 'room', 'rooms')} on ${plural(levels, 'floor', 'floors')}.`
 }
 
 // whether the rooms of a scope can be mirrored at all: { ok, why } (every room can, an L-shaped one too; only an L that has lost the size of its corner

@@ -63,7 +63,7 @@ describe('the Copy and flip card', () => {
       renderCard()
       open()
       fireEvent.click(screen.getByRole('button', { name: 'Whole plan' }))
-      expect(screen.getByText('2 rooms on 1 floor. Flipping the whole plan flips its plot and north arrow too.')).toBeInTheDocument()
+      expect(screen.getByText('2 rooms on 1 floor.')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'This floor' }))
       expect(screen.getByText('2 rooms on the ground floor.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'This floor' })).toHaveAttribute('aria-pressed', 'true')

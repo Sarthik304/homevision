@@ -39,7 +39,7 @@ describe('scopeSummary', () => {
     expect(scopeSummary(stateOf(rooms, { selectedRoomIds: ['a', 'b'] }), 'selected')).toBe('2 rooms are picked.')
     expect(scopeSummary(stateOf(rooms), 'floor')).toBe('2 rooms on the ground floor.')
     expect(scopeSummary(stateOf(rooms, { activeLevel: 1 }), 'floor')).toBe('1 room on the level 1.')
-    expect(scopeSummary(stateOf(rooms), 'plan')).toBe('3 rooms on 2 floors. Flipping the whole plan flips its plot and north arrow too.')
+    expect(scopeSummary(stateOf(rooms), 'plan')).toBe('3 rooms on 2 floors.')
     expect(scopeSummary(stateOf(rooms), 'selected')).toMatch(/^Pick a room first/)
   })
 })
