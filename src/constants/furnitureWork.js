@@ -5,6 +5,7 @@
 // worktop overhanging at +z (for stools) and its cupboard doors on the other side.
 
 import { entry, fitting } from './furnitureFittings'
+import { softKit } from './furnitureSoft'
 
 // ---- study and office
 
@@ -63,15 +64,20 @@ const OFFICE_CHAIR = fitting(
     p.rect(0.1, 0.05, 0.4, 0.07, 'dark'), // the back, behind it
     ...p.rects([0.04, 0.51], [0.2], 0.05, 0.26, 'dark'), // an arm each side
   ],
-  (m) => [
-    ...CHAIR_ARMS.map((degrees) => chairArm(m, degrees)), // the five-star base
-    m.cyl([-0.03, 0.03], [0.08, 0.44], [-0.03, 0.03], 'metal'), // the gas lift
-    m.box([-0.22, 0.22], [0.44, 0.5], [-0.2, 0.22]), // the seat
-    m.box([-0.2, 0.2], [0.54, 1.0], [-0.26, -0.21]), // the back
-    m.box([-0.025, 0.025], [0.5, 0.6], [-0.22, -0.19], 'dark'), // what the back stands on
-    ...m.grid([[-0.255, -0.225], [0.225, 0.255]], [0.5, 0.62], [[0, 0.04]], 'dark'), // the arms: a post and a pad each side
-    ...m.grid([[-0.265, -0.205], [0.205, 0.265]], [0.62, 0.65], [[-0.1, 0.14]], 'dark'),
-  ]
+  (m) => {
+    // a padded seat and a padded back in cloth on the five-star base, with a soft pad on each arm
+    const { cushion } = softKit(m)
+    return [
+      ...CHAIR_ARMS.map((degrees) => chairArm(m, degrees)), // the five-star base
+      m.cyl([-0.03, 0.03], [0.08, 0.44], [-0.03, 0.03], 'metal'), // the gas lift
+      cushion([-0.235, 0.235], [0.42, 0.53], [-0.21, 0.25], 'body', { r: 0.045, k: 0.014 }), // the seat
+      cushion([-0.215, 0.215], [0.54, 1.0], [-0.28, -0.19], 'body', { r: 0.04, k: 0.016 }), // the back
+      m.box([-0.025, 0.025], [0.5, 0.6], [-0.22, -0.19], 'dark'), // what the back stands on
+      ...m.grid([[-0.255, -0.225], [0.225, 0.255]], [0.5, 0.62], [[0, 0.04]], 'dark'), // the arms: a post and a pad each side
+      cushion([-0.27, -0.2], [0.61, 0.66], [-0.1, 0.14], 'dark', { r: 0.02, k: 0.006 }),
+      cushion([0.2, 0.27], [0.61, 0.66], [-0.1, 0.14], 'dark', { r: 0.02, k: 0.006 }),
+    ]
+  }
 )
 
 const DRAWER_UNIT = fitting(

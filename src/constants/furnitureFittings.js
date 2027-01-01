@@ -144,11 +144,22 @@ const CURTAIN = fitting(
     ['curtains', 'drapes', 'drapery', 'parda', 'window', 'blinds', 'bedroom', 'living room', 'पर्दा'], { mount: 'wall', elevation: 0.1 }),
   (p) => [p.line(Array.from({ length: 17 }, (_, i) => [(2.0 * i) / 16, i % 2 ? 0.13 : 0.02]).flat())], // the folds, seen from above
   (m) => [
+    // soft folds in woven cloth: every other fold is in front, the rest behind (darker), each wide enough to overlap its neighbours, so the
+    // drop ripples like a real curtain
     ...Array.from({ length: CURTAIN_PLEATS }, (_, i) => {
-      const left = -1 + (2.0 / CURTAIN_PLEATS) * i
-      return m.box([left, left + 2.0 / CURTAIN_PLEATS], [0, 2.52], i % 2 ? [-0.02, 0.075] : [-0.075, 0.02], i % 2 ? 'dim' : 'body')
+      const width = 2.0 / CURTAIN_PLEATS
+      const middle = -1 + width * (i + 0.5)
+      const front = i % 2
+      const puff = 0.022
+      // where the fold reaches, inside the 2 m and the 15 cm: the part itself is drawn `puff` smaller all round, as the cloth puffs out by that much
+      const left = Math.max(-1, middle - 0.16)
+      const right = Math.min(1, middle + 0.16)
+      return m.pad([left + puff, right - puff], [puff, 2.5 - puff], front ? [-0.035 + puff, 0.075 - puff] : [-0.075 + puff, 0.035 - puff], 'body', { mat: 'fabric', r: 0.02, k: puff })
     }),
-    m.box([-1, 1], [2.52, 2.6], [-0.07, 0.07], 'dark'), // the rod
+    m.pad([-0.988, 0.988], [2.412, 2.538], [-0.038, 0.038], 'dim', { mat: 'fabric', r: 0.03, k: 0.012 }), // the gathered heading along the top
+    m.box([-0.98, 0.98], [2.56, 2.6], [-0.02, 0.02], 'dark'), // the rod, with a round end each side
+    m.sph([0.94, 1.0], [2.54, 2.6], [-0.035, 0.035], 'gold'),
+    m.sph([-1.0, -0.94], [2.54, 2.6], [-0.035, 0.035], 'gold'),
   ]
 )
 
