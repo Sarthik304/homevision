@@ -4,6 +4,7 @@ import useHouseStore from '../../store/useHouseStore'
 import useTourStore from '../../store/useTourStore'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import Modal from './Modal'
+import InstallApp from './InstallApp'
 import { getColors, radius } from '../../theme'
 import { textInputStyle } from './uiStyles'
 import { HELP_GROUPS, HELP_TOPICS } from '../../constants/helpTopics'
@@ -56,7 +57,7 @@ function Topic({ topic, open, onToggle, onAction, color }) {
 }
 
 // Quick answers to "how do I…", searched on this device from a written list (utils/helpSearch.js, constants/helpTopics.js): no
-// account, no network, no AI. Opens from ⋯ (or More tips) and from the keyboard shortcuts box.
+// account, no network, no AI. Opens from the Help button in the top bar (⋯ on a phone) and from the keyboard shortcuts box.
 function HelpContent({ onClose, color }) {
   const [query, setQuery] = useState('')
   const [choice, setChoice] = useState({ query: '', id: null }) // the topic the person opened (or closed) for this search
@@ -161,6 +162,7 @@ function HelpContent({ onClose, color }) {
         <a href="/how-it-works/" target="_blank" rel="noopener" style={{ ...link, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
           How HomeVision works (new tab)
         </a>
+        <InstallApp color={color} style={link} />
       </div>
     </Modal>
   )

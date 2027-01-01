@@ -226,7 +226,7 @@ const LISTED = [
   {
     id: 'offline-install',
     title: 'Can I use HomeVision with no internet, or install it as an app?',
-    answer: 'After one visit it opens with no connection, and your plan is kept on the device. Saving to your account waits until you are back online. To install it: where your browser offers it, press Install the app (under More tips below the plan, or in the ⋯ menu). On an iPhone tap the Share button in Safari, then Add to Home Screen.',
+    answer: 'After one visit it opens with no connection, and your plan is kept on the device. Saving to your account waits until you are back online. To install it: where your browser offers it, press Install the app (at the bottom of this Help window, or in the ⋯ menu). On an iPhone tap the Share button in Safari, then Add to Home Screen.',
     words: ['offline', 'internet', 'connection', 'wifi', 'install', 'app', 'home screen', 'phone', 'iphone', 'android', 'pwa', 'travel', 'site visit'],
   },
   {
