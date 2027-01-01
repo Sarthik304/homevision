@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FURNITURE_CATEGORIES, FURNITURE_PRESETS, furnitureKind } from './furniture'
 import { PART_COLOR_KEYS } from './furnitureFittings'
+import { SOFT_MATERIAL_KEYS } from '../utils/softMaterials'
 import { WALL_HEIGHT } from './levels'
 import { INITIAL_ROOMS } from './initialLayout'
 import { TEMPLATES, buildTemplate } from './templates'
@@ -81,7 +82,12 @@ describe('the furniture catalogue', () => {
       expect(preset.model.length).toBeGreaterThan(0)
       expect(preset.model.length).toBeLessThanOrEqual(16) // (cheap to draw)
       preset.model.forEach((part) => {
-        expect(['box', 'cyl', 'cone', 'sph']).toContain(part.s)
+        expect(['box', 'cyl', 'cone', 'sph', 'pad']).toContain(part.s)
+        if (part.s === 'pad') {
+          expect(SOFT_MATERIAL_KEYS).toContain(part.mat)
+          expect(part.r).toBeGreaterThan(0)
+          expect(part.k).toBeGreaterThanOrEqual(0)
+        }
         expect(PART_COLOR_KEYS).toContain(part.c)
         ;['w', 'h', 'd'].forEach((key) => expect(part[key]).toBeGreaterThan(0))
         expect(Math.abs(part.x) + part.w / 2).toBeLessThanOrEqual(0.5 + 0.03)

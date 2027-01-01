@@ -3,6 +3,8 @@ import { EXTRAS } from './furnitureExtras'
 import { LIVING } from './furnitureLiving'
 import { BED_STORAGE } from './furnitureBedStorage'
 import { WORK_KITCHEN_BATH } from './furnitureWork'
+import { BED_MODEL } from './furnitureBasicBed'
+import { SOFA_MODEL } from './furnitureBasicSofa'
 
 // The furniture catalogue: each preset is what the sidebar and the 3D view's "add furniture" picker offer.
 //   type, label, width, depth, height, color  what a placed piece is made from (metres)
@@ -22,9 +24,9 @@ export const FURNITURE_CATEGORIES = ['Your own', 'Living & dining', 'Bedroom', '
 
 // the first pieces: plain coloured boxes, just enough to preview room layout/scale (the sample home and the ready-made homes use these)
 const BASIC = [
-  { type: 'bed', label: 'Bed', width: 1.6, depth: 2.0, height: 0.6, color: '#8ecae6', category: 'Bedroom', keywords: ['cot', 'palang', 'mattress', 'double bed', 'bedroom'], plan: 'plain', model: 'box' },
+  { type: 'bed', label: 'Bed', width: 1.6, depth: 2.0, height: 0.6, color: '#8ecae6', category: 'Bedroom', keywords: ['cot', 'palang', 'mattress', 'double bed', 'bedroom'], plan: 'plain', model: BED_MODEL },
   { type: 'lego-bed', label: 'Red Bed', width: 1.6, depth: 2.0, height: 0.6, color: '#C4131C', category: 'Bedroom', keywords: ['toy', 'brick', 'lego', 'cot', 'bedroom'], plan: 'plain', model: 'lego-bed' },
-  { type: 'sofa', label: 'Sofa', width: 2.0, depth: 0.9, height: 0.8, color: '#c77dff', category: 'Living & dining', keywords: ['couch', 'settee', 'seating', 'living room', 'hall'], plan: 'plain', model: 'sofa' },
+  { type: 'sofa', label: 'Sofa', width: 2.0, depth: 0.9, height: 0.8, color: '#c77dff', category: 'Living & dining', keywords: ['couch', 'settee', 'seating', 'living room', 'hall'], plan: 'plain', model: SOFA_MODEL },
   { type: 'lego-sofa', label: 'Red Sofa', width: 2.0, depth: 1.0, height: 0.6, color: '#c91a09', category: 'Living & dining', keywords: ['couch', 'toy', 'brick', 'lego', 'settee', 'living room'], plan: 'plain', model: 'sofa' },
   { type: 'table', label: 'Table', width: 1.2, depth: 0.8, height: 0.75, color: '#dda15e', category: 'Living & dining', keywords: ['dining table', 'coffee table', 'desk', 'study table', 'living room'], plan: 'plain', model: 'box' },
   { type: 'chair', label: 'Chair', width: 0.5, depth: 0.5, height: 0.9, color: '#606c38', category: 'Living & dining', keywords: ['seat', 'stool', 'dining chair'], plan: 'plain', model: 'box' },

@@ -8,8 +8,11 @@
 //   `fill` is 'light' or 'dark' (a see-through white or black); without one the shape is just an outline.
 // 3D: `model` is a list of simple boxes, cylinders, cones and spheres, again as fractions: x and z from -0.5 to 0.5 across the
 //   footprint (z towards the front), y from 0 (the piece's underside) to 1 (its top), each part given by its centre and size:
-//   { s: 'box' | 'cyl' | 'cone' | 'sph', x, y, z, w, h, d, c, ry? }  (a cylinder or cone stands upright, a cylinder lies along z when `ax`
+//   { s: 'box' | 'cyl' | 'cone' | 'sph' | 'pad', x, y, z, w, h, d, c, ry? }  (a cylinder or cone stands upright, a cylinder lies along z when `ax`
 //   is 'z', a sphere is stretched to fit its box; `ry` turns it, in degrees)
+//   A 'pad' is a soft part, for a cushion, a mattress, a pillow or a padded arm: a box with rounded edges and a puffed surface, in a cloth.
+//   It also has `mat` (its cloth: a key of SOFT_MATERIALS in utils/softMaterials.js), `r` (how round its edges are, metres) and `k` (how far its
+//   faces puff out, metres, most in the middle), all three in real metres rather than fractions of the piece.
 //   `c` is 'body' (the piece's own colour), 'dim' (a shade darker), 'pale' (lighter), 'glow' (a lit surface) or a key of PART_COLORS.
 // The helpers below let each piece be written in metres, from its default size (`entry` for its fields, `m.grid`, `m.doors` and `m.shelves`
 // and `p.rects` and `p.circles` for legs, door pairs, boards and corner posts that repeat).
@@ -55,6 +58,8 @@ function modeler(w, h, d) {
     cyl,
     cone: (x, y, z, c = 'body') => part('cone', x, y, z, c, {}),
     sph: (x, y, z, c = 'body') => part('sph', x, y, z, c, {}),
+    // a soft part: `mat` its cloth ('fabric', 'velvet', 'cotton', 'quilt' or 'pile'), `r` the rounding of its edges and `k` the puff of its faces, in metres
+    pad: (x, y, z, c = 'body', { mat = 'fabric', r = 0.04, k = 0, ry = 0 } = {}) => part('pad', x, y, z, c, { mat, r, k, ...(ry ? { ry } : {}) }),
     // one box (or `make`, e.g. m.cyl, with its extra arguments) at each of the `xs` and `zs` ranges, a row of z at a time (a table's four legs, a pair of sides)
     grid: (xs, y, zs, c, make = box, ...rest) => zs.flatMap((z) => xs.map((x) => make(x, y, z, c, ...rest))),
     // a stack of boards: the one `x` and `z` range, a board `thick` thick starting at each of the `bottoms`
@@ -94,6 +99,9 @@ function planner(w, d) {
 // the fields of a catalogue entry: `size` is [width, depth, height] in metres, `more` the optional ones (mount, elevation, round, blocks)
 export const entry = (type, label, [width, depth, height], color, category, keywords, more) =>
   ({ type, label, width, depth, height, color, category, keywords, ...more })
+
+// a 3D model written in metres for a piece that is not built with `fitting` (the first pieces, whose 2D drawing is plain): `fields` gives its size
+export const model3d = ({ width, height, depth }, build) => build(modeler(width, height, depth))
 
 // one catalogue entry: its sizes, and the 2D drawing and 3D model written from them
 export function fitting(fields, plan, model) {

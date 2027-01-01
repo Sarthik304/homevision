@@ -3,6 +3,7 @@ import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry } fr
 import { PART_COLORS } from '../../constants/furnitureFittings'
 import { naturalExtras, naturalPaint } from '../../utils/naturalParts'
 import NaturalMaterial from './NaturalMaterial'
+import SoftPart from './SoftPart'
 
 // A catalogue piece built from its list of simple parts (boxes, cylinders, cones and spheres, see constants/furnitureFittings.js):
 // every part is one of a few shared unit shapes, moved and stretched to place, so a piece costs a handful of cheap meshes
@@ -46,6 +47,22 @@ export default function FurnitureParts({ parts, width, height, depth, color, cas
         const lyingDown = part.ax === 'z' // (a cylinder along z: the round face is to the front, like a washing machine's door)
         const size = lyingDown ? [part.w * width, part.d * depth, part.h * height] : [part.w * width, part.h * height, part.d * depth]
         const { spec, scale } = extras[i]
+        if (part.s === 'pad') {
+          // a cushion, a mattress, a pillow: soft, rounded and in cloth (it takes the piece's colour, and the Natural look's tint of it, not its shine)
+          return (
+            <SoftPart
+              key={i}
+              size={size}
+              radius={part.r}
+              puff={part.k}
+              mat={part.mat}
+              color={painted[i].color}
+              castShadow={castShadow}
+              position={[part.x * width, part.y * height, part.z * depth]}
+              rotation={[0, ((part.ry ?? 0) * Math.PI) / 180, 0]}
+            />
+          )
+        }
         return (
           <mesh
             key={i}
