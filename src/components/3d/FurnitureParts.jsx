@@ -55,6 +55,7 @@ export default function FurnitureParts({ parts, width, height, depth, color, cas
               size={size}
               radius={part.r}
               puff={part.k}
+              round={part.rd === true}
               mat={part.mat}
               color={painted[i].color}
               castShadow={castShadow}

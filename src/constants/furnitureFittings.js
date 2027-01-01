@@ -12,7 +12,8 @@
 //   is 'z', a sphere is stretched to fit its box; `ry` turns it, in degrees)
 //   A 'pad' is a soft part, for a cushion, a mattress, a pillow or a padded arm: a box with rounded edges and a puffed surface, in a cloth.
 //   It also has `mat` (its cloth: a key of SOFT_MATERIALS in utils/softMaterials.js), `r` (how round its edges are, metres) and `k` (how far its
-//   faces puff out, metres, most in the middle), all three in real metres rather than fractions of the piece.
+//   faces puff out, metres, most in the middle), all three in real metres rather than fractions of the piece. With `rd: true` it is a round
+//   drum (an oval if the piece is wider than deep) with a rounded rim, for a pouf, a round rug or a stool's seat.
 //   `c` is 'body' (the piece's own colour), 'dim' (a shade darker), 'pale' (lighter), 'glow' (a lit surface) or a key of PART_COLORS.
 // The helpers below let each piece be written in metres, from its default size (`entry` for its fields, `m.grid`, `m.doors` and `m.shelves`
 // and `p.rects` and `p.circles` for legs, door pairs, boards and corner posts that repeat).
@@ -58,8 +59,8 @@ function modeler(w, h, d) {
     cyl,
     cone: (x, y, z, c = 'body') => part('cone', x, y, z, c, {}),
     sph: (x, y, z, c = 'body') => part('sph', x, y, z, c, {}),
-    // a soft part: `mat` its cloth ('fabric', 'velvet', 'cotton', 'quilt' or 'pile'), `r` the rounding of its edges and `k` the puff of its faces, in metres
-    pad: (x, y, z, c = 'body', { mat = 'fabric', r = 0.04, k = 0, ry = 0 } = {}) => part('pad', x, y, z, c, { mat, r, k, ...(ry ? { ry } : {}) }),
+    // a soft part: `mat` its cloth ('fabric', 'velvet', 'cotton', 'quilt' or 'pile'), `r` the rounding of its edges and `k` the puff of its faces, in metres; `round` makes it a drum
+    pad: (x, y, z, c = 'body', { mat = 'fabric', r = 0.04, k = 0, ry = 0, round = false } = {}) => part('pad', x, y, z, c, { mat, r, k, ...(ry ? { ry } : {}), ...(round ? { rd: true } : {}) }),
     // one box (or `make`, e.g. m.cyl, with its extra arguments) at each of the `xs` and `zs` ranges, a row of z at a time (a table's four legs, a pair of sides)
     grid: (xs, y, zs, c, make = box, ...rest) => zs.flatMap((z) => xs.map((x) => make(x, y, z, c, ...rest))),
     // a stack of boards: the one `x` and `z` range, a board `thick` thick starting at each of the `bottoms`

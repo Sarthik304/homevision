@@ -59,9 +59,100 @@ function surfacePoint(p, half, radius, puff) {
   return { point: out, normal }
 }
 
+// ---- a round one: a drum (a pouf, a round rug, a stool's seat) with a rounded rim, oval if its width and depth differ
+
+const DRUM_AROUND = 40 // segments round the rim
+const DRUM_ARC = 6 // segments on each quarter turn of the rounded rim
+
+// The drum's outline from its top's middle out to the rim, down the side and in across the bottom to its middle: [{ rho (0..R metres from
+// the axis), y, group }] where group 0 is the top (and the upper half of the rim's curve), 1 the side, 2 the bottom. `puff` bulges the top and bottom
+// (y) and the side (x).
+function drumProfile(R, hy, r, puffY, puffSide) {
+  const points = []
+  const bulgeY = (rho) => puffY * (1 - (rho / R) ** 2)
+  const flat = Math.max(3, Math.ceil(((R - r) * 2) * 5))
+  for (let i = 0; i <= flat; i++) {
+    const rho = ((R - r) * i) / flat
+    points.push({ rho, y: hy + bulgeY(rho), group: 0 })
+  }
+  for (let k = 1; k <= DRUM_ARC; k++) {
+    const a = (Math.PI / 2) * (1 - k / DRUM_ARC)
+    const rho = R - r + r * Math.cos(a)
+    points.push({ rho, y: hy - r + r * Math.sin(a) + (k < DRUM_ARC ? bulgeY(rho) : 0), group: k <= DRUM_ARC / 2 ? 0 : 1 })
+  }
+  const sideSteps = Math.max(2, Math.ceil((hy - r) * 2 * 6))
+  for (let i = 1; i < sideSteps; i++) {
+    const y = hy - r - ((2 * (hy - r)) * i) / sideSteps
+    points.push({ rho: R + puffSide * (1 - (y / hy) ** 2), y, group: 1 })
+  }
+  for (let k = 0; k <= DRUM_ARC; k++) {
+    const a = -(Math.PI / 2) * (k / DRUM_ARC)
+    const rho = R - r + r * Math.cos(a)
+    points.push({ rho, y: -hy + r + r * Math.sin(a) - (k > 0 && k < DRUM_ARC ? bulgeY(rho) : 0), group: k >= DRUM_ARC / 2 ? 2 : 1 })
+  }
+  points.push({ rho: 0, y: -hy - bulgeY(0), group: 2 }) // (the underside is never seen: one step across it)
+  return points
+}
+
+function softDrumData(size, { radius, puff, tile }) {
+  const half = size.map((v) => Math.max(v, 0.01) / 2)
+  const [hx, hy, hz] = half
+  const R = Math.min(hx, hz)
+  const r = clamp(radius, 0, Math.min(R, hy) * 0.98)
+  const bulge = Array.isArray(puff) ? puff : [puff, puff, puff]
+  const points = drumProfile(R, hy, r, Math.max(bulge[1], 0), Math.max(bulge[0], bulge[2], 0))
+  const sx = hx / R
+  const sz = hz / R
+  const positions = []
+  const normals = []
+  const uvs = []
+  const indices = []
+  // a strip of the outline, from point `from` to `to`, turned all the way round (the seam is repeated, so its picture can wrap)
+  for (let group = 0; group <= 2; group++) {
+    const ids = points.map((p, i) => (p.group === group || (i > 0 && points[i - 1].group === group) ? i : -1)).filter((i) => i >= 0) // (a group includes the point after it, so the strips meet)
+    const base = positions.length / 3
+    for (let j = 0; j <= DRUM_AROUND; j++) {
+      const theta = (j / DRUM_AROUND) * Math.PI * 2
+      const cos = Math.cos(theta)
+      const sin = Math.sin(theta)
+      ids.forEach((i) => {
+        const p = points[i]
+        const before = points[Math.max(0, i - 1)]
+        const after = points[Math.min(points.length - 1, i + 1)]
+        const tangent = [after.rho - before.rho, after.y - before.y]
+        const length = Math.hypot(...tangent) || 1
+        const nRho = -tangent[1] / length // outward, up on the top, out on the side, down underneath
+        const nY = tangent[0] / length
+        const nx = (nRho * cos) / sx
+        const nz = (nRho * sin) / sz
+        const nl = Math.hypot(nx, nY, nz) || 1
+        const x = p.rho * cos * sx
+        const z = p.rho * sin * sz
+        positions.push(x, p.y, z)
+        normals.push(nx / nl, nY / nl, nz / nl)
+        // the picture: flat on the top and bottom (metres across), round the side (metres round the rim and up it)
+        if (group === 1) uvs.push((theta * (hx + hz)) / 2 / tile, p.y / tile)
+        else uvs.push(x / tile, z / tile)
+      })
+    }
+    const per = ids.length
+    for (let j = 0; j < DRUM_AROUND; j++) {
+      for (let k = 0; k < per - 1; k++) {
+        const a0 = base + j * per + k
+        const a1 = a0 + 1
+        const a2 = a0 + per
+        const a3 = a2 + 1
+        indices.push(a0, a2, a1, a1, a2, a3)
+      }
+    }
+  }
+  return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs), indices: new Uint32Array(indices) }
+}
+
 // The geometry's arrays: { positions, normals, uvs, indices }. `size` is [width, height, depth] in metres. The shape is centred on the
 // origin. `radius` is clamped so it never exceeds half the thinnest side.
-export function softBoxData(size, { radius = 0.04, puff = [0, 0, 0], tile = 0.3 } = {}) {
+export function softBoxData(size, { radius = 0.04, puff = [0, 0, 0], tile = 0.3, round = false } = {}) {
+  if (round) return softDrumData(size, { radius, puff, tile })
   const half = size.map((s) => Math.max(s, 0.01) / 2)
   const r = clamp(radius, 0, Math.min(...half) * 0.98)
   const bulge = Array.isArray(puff) ? puff : [puff, puff, puff]
@@ -144,9 +235,9 @@ export function softBoxGeometry(size, options) {
 // ---- shared, counted geometries: a piece resized a hair at a time would otherwise leave one behind at every step
 
 const shared = new Map() // key -> { geometry, holders }
-const keyOf = (size, { radius = 0.04, puff = [0, 0, 0], tile = 0.3 } = {}) => {
+const keyOf = (size, { radius = 0.04, puff = [0, 0, 0], tile = 0.3, round = false } = {}) => {
   const p = Array.isArray(puff) ? puff : [puff, puff, puff]
-  return [...size, radius, ...p, tile].map((v) => Math.round(v * 1000) / 1000).join('|')
+  return [...size, radius, ...p, tile].map((v) => Math.round(v * 1000) / 1000).join('|') + (round ? '|round' : '')
 }
 
 // the geometry for this shape (made the first time it is asked for, then shared by every part with the same numbers) and its key

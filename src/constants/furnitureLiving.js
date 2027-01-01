@@ -73,13 +73,11 @@ const POUF = fitting(
     ['ottoman', 'footstool', 'foot stool', 'puff', 'floor seat', 'cushion seat', 'living room'], { round: true }),
   (p) => [p.circle(0.25, 0.25, 0.2), p.circle(0.25, 0.25, 0.03, 'dark')], // the seam, and the button on top
   (m) => {
-    // a plump velvet drum: three soft bodies, each turned a sixth of a turn from the last, make it round; a lighter top and a button
+    // a plump velvet drum with a bead round its middle and a button in its top
     const { cushion } = softKit(m)
-    const velvet = { mat: 'velvet', r: 0.085, k: 0.025 }
     return [
-      cushion([-0.21, 0.21], [0, 0.4], [-0.21, 0.21], 'body', velvet),
-      cushion([-0.21, 0.21], [0, 0.396], [-0.21, 0.21], 'body', { ...velvet, ry: 30 }),
-      cushion([-0.21, 0.21], [0, 0.392], [-0.21, 0.21], 'body', { ...velvet, ry: 60 }),
+      cushion([-0.25, 0.25], [0, 0.4], [-0.25, 0.25], 'body', { mat: 'velvet', r: 0.09, k: 0.028, round: true }),
+      m.cyl([-0.251, 0.251], [0.185, 0.2], [-0.251, 0.251], 'dim'), // the seam
       m.cyl([-0.025, 0.025], [0.385, 0.4], [-0.025, 0.025], 'dim'), // the button
     ]
   }
@@ -190,7 +188,7 @@ const BAR_STOOL = fitting(
       m.box([-0.13, 0.13], [0.27, 0.3], [-0.01, 0.01], 'metal'), // two rails across, to rest the feet on
       m.box([-0.01, 0.01], [0.27, 0.3], [-0.13, 0.13], 'metal'),
       m.cyl([-0.17, 0.17], [0.66, 0.68], [-0.17, 0.17], 'metal'), // the plate the seat is fixed to
-      cushion([-0.18, 0.18], [0.66, 0.75], [-0.18, 0.18], 'body', { r: 0.045, k: 0.014 }), // the padded seat
+      cushion([-0.18, 0.18], [0.66, 0.75], [-0.18, 0.18], 'body', { r: 0.045, k: 0.014, round: true }), // the padded seat
     ]
   }
 )
@@ -235,13 +233,14 @@ const ROUND_RUG = fitting(
   entry('round-rug', 'Round rug', [1.6, 1.6, 0.02], '#8f9e8b', 'Pooja & decor',
     ['circular carpet', 'circle rug', 'mat', 'floor mat', 'living room', 'bedroom'], { blocks: false, round: true }),
   (p) => [p.circle(0.8, 0.8, 0.72), p.circle(0.8, 0.8, 0.42, 'light')],
-  (m) => [
-    m.cyl([-0.8, 0.8], [0, 0.012], [-0.8, 0.8], 'dim'), // a border, then rings of the field, each a hair higher (a soft pad cannot be round)
-    m.cyl([-0.76, 0.76], [0.012, 0.014], [-0.76, 0.76]),
-    m.cyl([-0.6, 0.6], [0.014, 0.016], [-0.6, 0.6], 'pale'),
-    m.cyl([-0.5, 0.5], [0.016, 0.018], [-0.5, 0.5]),
-    m.cyl([-0.3, 0.3], [0.018, 0.02], [-0.3, 0.3], 'dim'),
-  ]
+  (m) => {
+    // a tufted pile: a border, and the field inside it a hair higher (each a round soft pad)
+    const { cushion } = softKit(m)
+    return [
+      cushion([-0.8, 0.8], [0, 0.016], [-0.8, 0.8], 'dim', { mat: 'pile', r: 0.007, k: 0.003, round: true }),
+      cushion([-0.7, 0.7], [0.008, 0.02], [-0.7, 0.7], 'body', { mat: 'pile', r: 0.006, k: 0.003, round: true }),
+    ]
+  }
 )
 
 const INDOOR_PLANT = fitting(

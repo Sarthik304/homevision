@@ -68,6 +68,40 @@ describe('softBoxData', () => {
   })
 })
 
+describe('a round soft part', () => {
+  const round = (size, extra = {}) => softBoxData(size, { radius: 0.06, round: true, ...extra })
+  it('fills its round footprint and its height', () => {
+    const { lo, hi } = bounds(round([0.5, 0.4, 0.5], { puff: 0 }))
+    expect(hi[0]).toBeCloseTo(0.25, 2)
+    expect(lo[0]).toBeCloseTo(-0.25, 2)
+    expect(hi[1]).toBeCloseTo(0.2, 3)
+    expect(lo[1]).toBeCloseTo(-0.2, 3)
+  })
+  it('is an oval when the piece is wider than deep', () => {
+    const { hi } = bounds(round([0.8, 0.2, 0.5]))
+    expect(hi[0]).toBeCloseTo(0.4, 2)
+    expect(hi[2]).toBeCloseTo(0.25, 2)
+  })
+  it('has unit normals, and faces outward', () => {
+    const data = round([0.5, 0.4, 0.5], { puff: 0.02 })
+    let wrong = 0
+    for (let i = 0; i < data.normals.length / 3; i++) expect(Math.hypot(data.normals[i * 3], data.normals[i * 3 + 1], data.normals[i * 3 + 2])).toBeCloseTo(1, 5)
+    for (let t = 0; t < data.indices.length; t += 3) {
+      const [a, b, c] = [data.indices[t], data.indices[t + 1], data.indices[t + 2]].map((i) => vertex(data, i))
+      const u = b.map((v, k) => v - a[k])
+      const w = c.map((v, k) => v - a[k])
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+      if (Math.hypot(...n) < 1e-12) continue
+      const id = data.indices[t]
+      if (n[0] * data.normals[id * 3] + n[1] * data.normals[id * 3 + 1] + n[2] * data.normals[id * 3 + 2] <= 0) wrong++
+    }
+    expect(wrong).toBe(0)
+  })
+  it('stays light', () => {
+    expect(round([0.5, 0.4, 0.5]).indices.length / 3).toBeLessThan(4000)
+  })
+})
+
 describe('softBoxGeometry and the shared shapes', () => {
   it('is a three.js geometry with its bounds worked out', () => {
     const geometry = softBoxGeometry([0.5, 0.2, 0.5], { radius: 0.04 })

@@ -9,9 +9,9 @@ import { SOFT_MATERIALS } from '../../utils/softMaterials'
 // catches light at the edges the way fibres do, which is most of what makes cloth look soft. `size` is in metres.
 const WHITE = new Color('#ffffff')
 
-export default function SoftPart({ size, radius, puff, mat = 'fabric', color, castShadow = true, ...placement }) {
+export default function SoftPart({ size, radius, puff, round = false, mat = 'fabric', color, castShadow = true, ...placement }) {
   const spec = SOFT_MATERIALS[mat] ?? SOFT_MATERIALS.fabric
-  const options = useMemo(() => ({ radius, puff, tile: spec.tile }), [radius, puff, spec.tile])
+  const options = useMemo(() => ({ radius, puff, round, tile: spec.tile }), [radius, puff, round, spec.tile])
   const sizeKey = size.join('|')
   const { key, geometry } = useMemo(() => sharedSoftGeometry(size, options), [sizeKey, options]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => holdSoftGeometry(key, geometry), [key, geometry])
