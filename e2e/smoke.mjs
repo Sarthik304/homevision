@@ -2133,7 +2133,7 @@ await step('phone: loads, opens the settings sheet, switches to 3D and into the 
   await mobile.touchscreen.tap(195, 120); await mobile.waitForTimeout(400)
   await mobile.getByRole('button', { name: '3D', exact: true }).tap(); await mobile.waitForTimeout(5000)
   await mobile.getByRole('button', { name: /walk through/i }).tap(); await mobile.waitForTimeout(3000)
-  const joystick = (await mobile.getByText(/joystick/i).count()) > 0
+  const joystick = (await mobile.getByRole('application', { name: 'Walking joystick' }).count()) > 0
   // the Run button is reachable: nothing (the ⚙ button used to) sits on top of it, and the ⚙ is gone while walking
   const run = await mobile.getByRole('button', { name: 'Run' }).evaluate((el) => {
     const r = el.getBoundingClientRect()
