@@ -283,6 +283,7 @@ await step('the furniture list is one button that opens to the rooms: a room lis
   const bedroom = page.getByRole('group', { name: 'Bedroom', exact: true })
   const pieces = await bedroom.locator('[data-furniture-card]').count()
   const pictures = await bedroom.locator('[data-picker-preview]').evaluateAll((b) => b.filter((x) => x.getBoundingClientRect().width >= 40 && x.getBoundingClientRect().height >= 30).length)
+  const made = await page.waitForSelector('[data-furniture-picture="ready"]', { timeout: 30000 }).then(() => true, () => false) // (a real 3D picture arrives, not just the colour swatch)
   const hasBed = (await bedroom.getByRole('button', { name: /^Add .*bed$/i }).count()) >= 1
   await page.getByRole('button', { name: 'Back to the rooms' }).click(); await page.waitForTimeout(250)
   const backToRooms = (await rooms.count()) === 1
@@ -305,9 +306,9 @@ await step('the furniture list is one button that opens to the rooms: a room lis
   await page.waitForTimeout(800) // (past the autosave's delay, so what was just changed is written before it is wiped)
   await page.evaluate(() => localStorage.removeItem('homevision:autosave'))
   await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
-  const state = { closed, opened, here, roomRows: roomRows.length, pieces, pictures, hasBed, backToRooms, found, foundPicture, drawn, folded, again, empty, back, escaped }
-  if (!(closed && opened && here && roomRows.length >= 8 && pieces > 5 && pictures === pieces && hasBed && backToRooms && found.length === 1 && found[0] === 'Add Ceiling fan' && foundPicture && drawn && folded && again && empty && back && escaped)) throw new Error(JSON.stringify(state))
-  return `one button; it opens to ${roomRows.length} rooms, Bedroom lists ${pieces} pieces with a picture each; "fan" finds only the ceiling fan, drawn dashed, and adding folds the list away; "xyz" says nothing matches and Show everything goes back to the rooms`
+  const state = { closed, opened, here, roomRows: roomRows.length, pieces, pictures, made, hasBed, backToRooms, found, foundPicture, drawn, folded, again, empty, back, escaped }
+  if (!(closed && opened && here && roomRows.length >= 8 && pieces > 5 && pictures === pieces && made && hasBed && backToRooms && found.length === 1 && found[0] === 'Add Ceiling fan' && foundPicture && drawn && folded && again && empty && back && escaped)) throw new Error(JSON.stringify(state))
+  return `one button; it opens to ${roomRows.length} rooms, Bedroom lists ${pieces} pieces with a picture each, and a real 3D picture is drawn; "fan" finds only the ceiling fan, drawn dashed, and adding folds the list away; "xyz" says nothing matches and Show everything goes back to the rooms`
 })
 await step('Auto-furnish fills an empty room in one step: the dialog shows a plan and how many pieces, Add puts in exactly that many inside the room and says how to take them back, and one Ctrl+Z takes them all back', async () => {
   await page.goto(BASE); await page.waitForTimeout(2500)
