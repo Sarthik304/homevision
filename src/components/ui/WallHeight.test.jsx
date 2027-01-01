@@ -79,12 +79,12 @@ describe('the Walls card: which wall', () => {
     return spies
   }
 
-  it('asks for a wall first, with the way to pick one, and lists the walls the room has', () => {
+  it('asks for a wall first, with no note on how to pick one, and lists the walls the room has', () => {
     show()
     const choice = screen.getByRole('combobox')
     expect(choice).toHaveValue('')
     expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a wall…', 'Top wall', 'Bottom wall', 'Left wall', 'Right wall'])
-    expect(screen.getByText(/or click one in the plan or the 3D view/)).toBeInTheDocument()
+    expect(screen.queryByText(/or click one in the plan or the 3D view/)).toBeNull() // (said in the Help)
     expect(screen.queryByRole('group', { name: /usual heights/ })).toBeNull()
   })
 
@@ -109,12 +109,12 @@ describe('the Walls card: which wall', () => {
     expect(screen.getByRole('option', { name: 'Top wall · 1.2m' })).toBeInTheDocument()
   })
 
-  it('leaves out a wall that is switched off, and explains when there are none', () => {
+  it('leaves out a wall that is switched off, and says in a few words when there are none', () => {
     const open = { ...room(), walls: { top: true, bottom: false, left: false, right: false } }
     show({ room: open })
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a wall…', 'Top wall'])
     const none = { ...room(), walls: { top: false, bottom: false, left: false, right: false } }
     const { container } = render(<RoomWallHeights room={none} unit="m" color={color} selectedKey={null} partnersOf={() => []} onPick={() => {}} onSet={() => {}} />)
-    expect(container).toHaveTextContent('This room has no walls yet. Switch a side on above')
+    expect(container).toHaveTextContent('No walls yet.')
   })
 })

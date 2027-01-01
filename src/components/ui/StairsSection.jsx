@@ -23,8 +23,8 @@ const SHAPES = [
 // The stairs of one room: add a stair (inside the room, or outside the house against one of its walls: `onAddOutside(side)` answers
 // { ok, message }), say which way it climbs, whether it is straight or turns at a landing, how wide and long it is, and how it looks
 // (material, railing, open or solid steps) — drag it in the 2D plan to move it, anywhere — or take it out. A stair climbs to the
-// floor above, where a stair inside the house leaves an opening. It belongs to this room: it moves with it.
-export default function StairsSection({ room, onAdd, onAddOutside, onUpdate, onRemove, hasFloorAbove, color, unit, sectionHeader, fieldLabel, inputStyle, secondaryButton }) {
+// floor above, where a stair inside the house leaves an opening. It belongs to this room: it moves with it. (Help: panel-stairs-move.)
+export default function StairsSection({ room, onAdd, onAddOutside, onUpdate, onRemove, color, unit, sectionHeader, fieldLabel, inputStyle, secondaryButton }) {
   const stairs = room.stairs ?? []
 
   return (
@@ -111,16 +111,6 @@ export default function StairsSection({ room, onAdd, onAddOutside, onUpdate, onR
 
       {onAddOutside && <StairsOutsideControl key={room.id} onAdd={onAddOutside} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} secondaryButton={secondaryButton} />}
 
-      <div style={{ fontSize: 11, color: color.muted, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span>
-          Drag the stairs in the 2D view to move them — into another room, or outside the house, where they settle against the wall. They stay with this room: they move with it, and go if it is removed.
-        </span>
-        <span>
-          {hasFloorAbove
-            ? 'Stairs inside the house climb to the floor above, which gets an opening wherever they come up through it.'
-            : 'Stairs climb to the floor above — add a floor above to see where they lead.'}
-        </span>
-      </div>
     </div>
   )
 }

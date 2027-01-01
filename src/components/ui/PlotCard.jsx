@@ -23,9 +23,9 @@ import DimensionInput from './DimensionInput'
 
 const UNIT_NAME = { m: 'metres', yd: 'yards', ft: 'feet', in: 'inches' }
 
-// The Plot card: the land the house stands on. With none marked, it explains what a plot is for and offers one (a size to type, put
-// round the house); with one, the size and where it sits next to the house can be changed, and it says in plain words when a room
-// sticks out past its edge. The plot is drawn on the plan and in 3D, and the Area card gives the open space left outside the house.
+// The Plot card: the land the house stands on. With none marked, it offers one (a size to type, put round the house); with one, the
+// size and where it sits next to the house can be changed, and it says in plain words when a room sticks out past its edge. The plot is
+// drawn on the plan and in 3D, and the Area card gives the open space left outside the house. What a plot is for: Help (panel-plot).
 // `onChange` takes the new plot (see utils/plot.js) or null to take it away.
 export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onChange }) {
   const suggestion = suggestPlot(rooms, unit)
@@ -54,10 +54,6 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
     return (
       <div data-roomy style={{ marginTop: 20 }}>
         <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>
-        <p style={note}>
-          Mark the land your house stands on. Its edge shows as a dashed line on the plan and in 3D, and the Area card then tells you how much
-          open land is left over for parking or a garden.
-        </p>
         {!asking ? (
           <button className="pixel-btn" aria-expanded={false} onClick={() => setAsking(true)} style={button}>
             Add a plot
@@ -82,7 +78,6 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
                 Cancel
               </button>
             </div>
-            <p style={{ ...note, marginTop: 6 }}>{house ? 'It goes round your house, with the house in the middle. You can move it afterwards.' : 'It goes in the middle of the view.'}</p>
           </>
         )}
       </div>
@@ -97,7 +92,7 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
     <div data-roomy style={{ marginTop: 20 }}>
       <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>
       <p style={note}>
-        {plotSizeText(plot, unit)}, {areaText(plotArea(plot), unit)}. Shown as a dashed line on the plan and in 3D.
+        {plotSizeText(plot, unit)}, {areaText(plotArea(plot), unit)}.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
         <label>
@@ -112,7 +107,7 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
 
       {gaps && (
         <>
-          <div style={{ ...label, marginBottom: 4 }}>Where the plot sits: space between the house and the plot's edge</div>
+          <div style={{ ...label, marginBottom: 4 }}>Space between the house and the plot's edge</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 6 }}>
             <label>
               <span style={label}>To the left ({unit})</span>
@@ -135,7 +130,6 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
             {warning}
           </p>
         ))}
-        {warnings.length > 0 && <p style={note}>Move the plot (the spaces above) or make it bigger, or move the room back inside.</p>}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

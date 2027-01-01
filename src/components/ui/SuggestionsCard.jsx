@@ -12,7 +12,7 @@ export default function SuggestionsCard({ room, unit, color }) {
         <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.5 }}>Nothing to suggest for this room right now.</div>
       ) : (
         <>
-          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.5 }}>Ideas to think about, not rules. Nothing is changed unless you change it.</div>
+          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.5 }}>Ideas, not rules.</div>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {ideas.map((idea) => (
               <li key={`${idea.code}-${idea.pieceId ?? ''}`} style={{ fontSize: 12, color: color.text, lineHeight: 1.5, background: color.surface, borderRadius: radius.sm, padding: '6px 8px' }}>

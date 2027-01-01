@@ -11,13 +11,13 @@ const CHOICES = [
 
 // What the hints about light and the optional Vastu checks say when north has not been set: they need it, so they ask, and never guess
 // it. The four buttons set it the way the compass on the plan does (see PlanKey.jsx); the compass also has any other angle. Whatever
-// the person picks is north from then on, saved with the plan like the compass's.
-export default function SetNorthPrompt({ color, why }) {
+// the person picks is north from then on, saved with the plan like the compass's. (Why it is asked for: the Help topic panel-set-north.)
+export default function SetNorthPrompt({ color }) {
   const setNorth = useHouseStore((s) => s.setNorth)
   return (
     <div role="group" aria-label="Set which way north points" style={{ padding: 10, border: `1px solid ${color.border}`, borderRadius: radius.md, background: color.surface, margin: '0 0 12px' }}>
       <p style={{ margin: '0 0 8px', fontSize: 13, color: color.text, lineHeight: 1.5 }}>
-        <strong>Set north first.</strong> {why}
+        <strong>Set north first.</strong>
       </p>
       <div style={{ fontSize: 12, color: color.muted, margin: '0 0 6px' }}>On your plan, north points…</div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
@@ -27,7 +27,6 @@ export default function SetNorthPrompt({ color, why }) {
           </button>
         ))}
       </div>
-      <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.4 }}>For another angle, use the compass at the top left of the plan (in the 2D view).</div>
     </div>
   )
 }

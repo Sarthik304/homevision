@@ -16,7 +16,7 @@ describe('SuggestionsCard', () => {
     const r = room()
     render(<SuggestionsCard room={r} unit="m" color={color} />)
     const group = screen.getByRole('group', { name: 'Suggestions for this room' })
-    expect(within(group).getByText(/Ideas to think about, not rules/)).toBeInTheDocument()
+    expect(within(group).getByText('Ideas, not rules.')).toBeInTheDocument()
     expect(within(group).getAllByRole('listitem').length).toBeGreaterThan(0)
     expect(r.furniture).toEqual([])
     expect(within(group).queryByRole('button')).toBeNull() // (nothing to press: nothing is applied for the person)

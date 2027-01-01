@@ -21,7 +21,7 @@ function Preview({ finish, size = 44 }) {
 
 // The floor materials: named finishes (wood shades, tiles, stone, carpet, and outdoor ones: concrete, flagstone, gravel, lawn) with a picture of each, put on this room's floor, or on every room of this
 // floor or of the house at once. A finish is a pattern and a colour (constants/materials.js); the room keeps them as its floor finish and floor colour,
-// with the finish's name written next to the colour, so the floor can still be changed with those afterwards.
+// with the finish's name written next to the colour, so the floor can still be changed with those afterwards. (Help: panel-finishes.)
 //   room       the room being edited
 //   rooms      every room of the plan (for "every room on this floor" and "in the house")
 //   onApply    (roomIds, finish) => the finish is put on those floors
@@ -47,7 +47,7 @@ export default function MaterialLibrary({ room, rooms, color, onApply }) {
     onApply(targets.map((r) => r.id), finish)
     const where = targets.length === 1 ? targets[0].name : `${targets.length} rooms`
     const label = FLOOR_MATERIALS.find((m) => m.key === finish.material)?.label.toLowerCase() ?? finish.material
-    setMessage(`${finish.name} (${label}) put on the floor of ${where}. Its pattern and colour are the Floor finish and Floor colour below, if you want to change them.`)
+    setMessage(`${finish.name} (${label}) put on the floor of ${where}.`)
   }
 
   return (
@@ -64,9 +64,6 @@ export default function MaterialLibrary({ room, rooms, color, onApply }) {
       </button>
       {open && (
         <div id={`${id}-gallery`} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-            Everyday names for common materials, with a picture of each. They are not a maker&rsquo;s catalogue.
-          </div>
           {offered.length > 1 && (
             <div>
               <label htmlFor={`${id}-scope`} style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 4 }}>

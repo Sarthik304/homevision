@@ -3,14 +3,13 @@ import Modal from './Modal'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { MAX_MEASURED, groupedItems, measureItems, readChecks, writeChecks } from '../../utils/measureList'
-import { LOAD_BEARING_NOTE } from '../../utils/structure'
 import { checklistScope, openChecklist, whyNotOpened } from '../../utils/planPack'
 import { DialogButton, DialogFooter } from './DialogFooter'
 import { dialogButtonStyles, textInputStyle } from './uiStyles'
 
 // The things to measure on site, each with a box to tick and a place to write what was found. Ticks and notes are kept in this browser
 // with the plan (they are for a site visit on this device, not part of the design), and they go into the printed checklist and the
-// plan pack. Print it to take on paper, or tick it on a phone while standing in the room.
+// plan pack. Print it to take on paper, or tick it on a phone while standing in the room. (What it is for: Help, panel-measure-checklist.)
 export default function MeasureChecklist({ onClose, color }) {
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
@@ -45,12 +44,9 @@ export default function MeasureChecklist({ onClose, color }) {
   return (
     <Modal title="Measuring checklist" onClose={onClose} color={color} width={560}>
       {items.length === 0 ? (
-        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>There is nothing to measure yet. Add a room to the plan first.</p>
+        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>Nothing to measure yet.</p>
       ) : (
         <>
-          <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }}>
-            Take this to the site. Measure each thing, tick it off and write down what you find. Where it is not what the plan says, tell your architect before anything is built or bought. Your ticks are kept in this browser, and they go into the printed checklist and the plan pack.
-          </p>
           {groups.map(({ group, title, items: inGroup }) => (
             <section key={group} aria-labelledby={`measure-${group}`} style={{ margin: '0 0 14px' }}>
               <h3 id={`measure-${group}`} style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: color.muted, margin: '0 0 6px' }}>
@@ -81,7 +77,7 @@ export default function MeasureChecklist({ onClose, color }) {
                   )
                 })}
               </ul>
-              {group === 'structure' && <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '6px 0 0' }}>{LOAD_BEARING_NOTE}</p>}
+              {group === 'structure' && <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '6px 0 0' }}>Only a note, not an engineering check.</p>}
             </section>
           ))}
         </>
@@ -89,7 +85,7 @@ export default function MeasureChecklist({ onClose, color }) {
 
       <DialogFooter color={color}>
         <span role="status" style={{ flex: '1 1 130px', fontSize: 12, color: message || !kept ? color.danger : color.muted, lineHeight: 1.4 }}>
-          {message ?? (!kept ? "Your browser wouldn't keep these: they last until you close the page." : items.length > 0 ? `${done} of ${items.length} checked` : '')}
+          {message ?? (!kept ? 'Not saved: these last until you close the page.' : items.length > 0 ? `${done} of ${items.length} checked` : '')}
         </span>
         {items.length > 0 &&
           (confirmClear ? (

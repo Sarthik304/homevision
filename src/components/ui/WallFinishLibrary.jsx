@@ -26,7 +26,7 @@ const SIDES = [
 // The wall finishes (brick, stone cladding, wood panelling, small tiles, plaster texture, lap siding, weathered plaster, roughcast, bare concrete): a pattern for the walls of this room, or every room of
 // this floor or of the house, for the side that looks into the room or the side that looks out. They show in the 3D view only (the 2D plan keeps
 // the wall colour), and the wall's colour tints the pattern, so the colours above still change how a finish looks. They are drawn patterns, not
-// photographs. Plain paint is the usual wall and takes the finish away.
+// photographs. Plain paint is the usual wall and takes the finish away. (All of that is said in the Help: panel-finishes.)
 //   room       the room being edited
 //   rooms      every room of the plan (for "every room on this floor" and "in the house")
 //   onApply    (roomIds, 'inside' | 'outside', finishKey | null) => the finish is put on those rooms' walls
@@ -78,9 +78,6 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onColou
       </button>
       {open && (
         <div id={`${id}-gallery`} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-            Brick, stone, wood, tiles, plaster, siding, roughcast or concrete on the walls, in the 3D view only: the 2D plan keeps showing the wall colour. These are drawn patterns, not photographs. The wall colour tints them, so change the colour to change how a finish looks.
-          </div>
           <div>
             <div id={`${id}-side`} style={{ fontSize: 12, color: color.muted, marginBottom: 4 }}>
               Which side
@@ -91,9 +88,6 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onColou
                   {s.label}
                 </button>
               ))}
-            </div>
-            <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 4 }}>
-              {side === 'inside' ? 'The faces that look into the room, and both faces of a wall drawn inside it.' : 'The faces that look away from the room: to the garden, or to a neighbouring room on a wall this room builds. Where two rooms share a wall, the room that builds it decides.'}
             </div>
           </div>
           {offered.length > 1 && (
@@ -140,7 +134,7 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onColou
       <div aria-live="polite" style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: done ? 6 : 0 }}>
         {done &&
           (done.finish
-            ? `${done.finish.name} put on ${doneSide.where} of ${done.where}, in the 3D view. It takes the wall colour, so change the colour above to change how it looks.`
+            ? `${done.finish.name} put on ${doneSide.where} of ${done.where}, in the 3D view.`
             : `Plain paint put on ${doneSide.where} of ${done.where}.`)}
       </div>
       {done?.finish?.suggest && (

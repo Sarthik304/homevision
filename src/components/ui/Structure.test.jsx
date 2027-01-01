@@ -25,14 +25,13 @@ describe('the tick on one wall', () => {
     return { onChange }
   }
 
-  it('says "Load-bearing — do not move" by the wall it is for, and that it is only a note', () => {
+  it('says "Load-bearing — do not move" by the wall it is for, and in one line that it is only a note', () => {
     show()
     const tick = screen.getByRole('checkbox', { name: 'Top wall: Load-bearing — do not move' })
     expect(tick).not.toBeChecked()
     expect(screen.getByText('Load-bearing — do not move')).toBeInTheDocument()
     const note = document.getElementById(tick.getAttribute('aria-describedby'))
-    expect(note.textContent).toMatch(/only a note you make on the plan, not an engineering check/)
-    expect(note.textContent).toMatch(/architect or structural engineer must confirm/)
+    expect(note.textContent).toBe('Only a note, not an engineering check.')
   })
 
   it('tells what it does when ticked and unticked, and shows it ticked when the wall is marked', () => {
@@ -46,10 +45,10 @@ describe('the tick on one wall', () => {
     expect(again.onChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('has a shorter line in the narrow 3D popup, and room for a note about a neighbour', () => {
+  it('keeps the same short line in the narrow 3D popup, with room for a note about a neighbour', () => {
     show({ compact: true, note: 'This wall is shared with Bedroom, so it is marked there too.' })
     const note = document.getElementById(screen.getByRole('checkbox').getAttribute('aria-describedby'))
-    expect(note.textContent).toMatch(/^Only a note you make, not an engineering check/)
+    expect(note.textContent).toMatch(/^Only a note, not an engineering check\./)
     expect(note.textContent).toMatch(/shared with Bedroom/)
   })
 
@@ -115,12 +114,12 @@ describe('the Structure part of the room editor', () => {
     return view
   }
 
-  it('says what a column is, and has an Add a column button and no columns yet', () => {
+  it('has an Add a column button and no columns yet, and no long note on what a column is', () => {
     show()
     expect(screen.getByRole('button', { name: '+ Add a column' })).toBeEnabled()
-    expect(screen.getByText(/A column is a post that holds up the floor above/)).toBeInTheDocument()
+    expect(screen.queryByText(/A column is a post that holds up the floor above/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByText(/Column 1/)).not.toBeInTheDocument()
-    expect(screen.getByText(/No wall in this room is marked load-bearing/)).toBeInTheDocument()
+    expect(screen.getByText(/No wall marked load-bearing/)).toBeInTheDocument()
   })
 
   it('adds a column at a free spot, picks it, and says so', () => {
@@ -128,7 +127,7 @@ describe('the Structure part of the room editor', () => {
     expect(getRoom(1).columns).toHaveLength(1)
     expect(useColumnStore.getState().selectedColumnId).toBe(getRoom(1).columns[0].id)
     expect(screen.getByRole('button', { name: /Column 1, 30 cm square, picked/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/Column 1 added and picked/)).toBeInTheDocument()
+    expect(screen.getByText('Column 1 added.')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Column 1: usual sizes' })).toBeInTheDocument()
   })
 
@@ -196,11 +195,11 @@ describe('the Structure part of the room editor', () => {
     expect(screen.queryByRole('group', { name: 'Column 2: usual sizes' })).not.toBeInTheDocument()
   })
 
-  it('lists the walls marked load-bearing with the plain note', () => {
+  it('lists the walls marked load-bearing with the short note', () => {
     act(() => store().setWallLoadBearing(1, 'top', true))
     show()
-    expect(screen.getByText(/Marked load-bearing in this room: Top wall\./)).toBeInTheDocument()
-    expect(screen.getByText(/not an engineering check/, { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/Marked load-bearing: Top wall\./)).toBeInTheDocument()
+    expect(screen.getByText(/Only a note, not an engineering check/, { exact: false })).toBeInTheDocument()
   })
 
   it('is made big enough to touch', () => {

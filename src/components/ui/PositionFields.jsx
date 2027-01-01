@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useHouseStore from '../../store/useHouseStore'
 import useGridStore from '../../store/useGridStore'
 import { MAX_COORD } from '../../utils/sanitizeRooms'
-import { isOutside, pieceRange } from '../../utils/furnitureOutside'
+import { pieceRange } from '../../utils/furnitureOutside'
 import { gridStepMetres } from '../../utils/snapGrid'
 import { nudgeSteps } from '../../utils/nudge'
 import { parseTypedLength, showPosition } from '../../utils/typedLength'
@@ -127,7 +127,7 @@ export function PositionGrid({ fields, unit, disabled, stacked = false, onCommit
 }
 
 // where a room sits on the plan: its top-left corner, measured from the plan's own top-left. Typing a new place moves the room
-// (and its doorways with it, as dragging does); a locked room says so and keeps still.
+// (and its doorways with it, as dragging does); a locked room says so and keeps still. (What the boxes mean: Help, panel-position-boxes.)
 export function RoomPositionFields({ room, unit, color, fieldLabel, inputStyle }) {
   const { moveRoomsTo } = useHouseStore.getState()
   return (
@@ -147,11 +147,7 @@ export function RoomPositionFields({ room, unit, color, fieldLabel, inputStyle }
         fieldLabel={fieldLabel}
         inputStyle={inputStyle}
       />
-      <div style={{ fontSize: 11, color: color.muted, marginTop: 6, lineHeight: 1.4 }}>
-        {room.locked
-          ? 'Locked: unlock this room to move it.'
-          : 'Where the room’s top-left corner sits on the plan. Type a number and press Enter, or use the arrow keys on the plan.'}
-      </div>
+      {room.locked && <div style={{ fontSize: 11, color: color.muted, marginTop: 6, lineHeight: 1.4 }}>Locked: unlock this room to move it.</div>}
     </div>
   )
 }
@@ -173,9 +169,6 @@ export function FurniturePositionFields({ item, room, unit, color, fieldLabel, i
         fieldLabel={fieldLabel}
         inputStyle={inputStyle}
       />
-      <div style={{ fontSize: 11, color: color.muted, marginTop: 4, lineHeight: 1.35 }}>
-        {isOutside(item.type) ? 'Can stand outside the room: a number below zero is past its wall.' : 'Kept inside the room.'}
-      </div>
     </div>
   )
 }

@@ -39,13 +39,13 @@ describe('the wall finish gallery', () => {
     expect(screen.getByRole('button', { name: 'Wall finish: Wood panelling outside' })).toBeInTheDocument()
   })
 
-  it('lists plain paint and every finish with its name, says they are drawn patterns and only in 3D', () => {
+  it('lists plain paint and every finish with its name, with no long note over them', () => {
     show([room(1, 'Hall')])
     open()
     const names = within(screen.getByRole('group', { name: /^Wall finishes for/ })).getAllByRole('button').map((b) => b.textContent)
     expect(names).toEqual(['Plain paint', ...WALL_FINISHES.map((f) => f.name)])
-    expect(screen.getByText(/drawn patterns, not photographs/)).toBeInTheDocument()
-    expect(screen.getByText(/3D view only: the 2D plan keeps showing the wall colour/)).toBeInTheDocument()
+    expect(screen.queryByText(/drawn patterns, not photographs/)).toBeNull() // (said in the Help)
+    expect(screen.queryByText(/3D view only: the 2D plan keeps showing the wall colour/)).toBeNull()
   })
 
   it('marks the finish the chosen side has, and plain paint when it has none', () => {
@@ -58,13 +58,13 @@ describe('the wall finish gallery', () => {
     expect(tiles().getByRole('button', { name: 'Plain paint, outside' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('puts a finish on the inside of this room, and says where and what tints it', () => {
+  it('puts a finish on the inside of this room, and says where', () => {
     const { onApply } = show([room(1, 'Hall'), room(2, 'Kitchen')])
     open()
     fireEvent.click(tiles().getByRole('button', { name: 'Brick, inside' }))
     expect(onApply).toHaveBeenCalledWith([1], 'inside', 'brick')
     expect(screen.getByText(/Brick put on the inside of the walls of Hall, in the 3D view\./)).toBeInTheDocument()
-    expect(screen.getByText(/It takes the wall colour/)).toBeInTheDocument()
+    expect(screen.queryByText(/It takes the wall colour/)).toBeNull()
   })
 
   it('puts a finish on the outside when that side is chosen, and takes it away with plain paint', () => {

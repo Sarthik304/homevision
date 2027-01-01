@@ -10,8 +10,9 @@ const EXAMPLE = { m: '0.23', yd: '0.25', ft: '0.75', in: '9' } // a usual wall (
 const UNIT_NAME = { m: 'metres', yd: 'yards', ft: 'feet', in: 'inches' }
 
 // One thickness to choose: the usual sizes as buttons and an exact one to type, in the unit the plan is shown in. `meters` is the thickness
-// now, or null where the walls differ ("Mixed"). `onPick` gets the new one in metres, kept to what a wall can be built to.
-function ThicknessPicker({ name, subject = name, note, meters, unit, color, onPick }) {
+// now, or null where the walls differ ("Mixed"). `note` is something to tell about these walls (only where they differ). `onPick` gets the
+// new one in metres, kept to what a wall can be built to.
+function ThicknessPicker({ name, subject = name, note = '', meters, unit, color, onPick }) {
   const [draft, setDraft] = useState(null) // what is being typed, until it is set
   const [message, setMessage] = useState(null)
   const mixed = meters === null
@@ -36,7 +37,7 @@ function ThicknessPicker({ name, subject = name, note, meters, unit, color, onPi
     const typed = parseFloat(draft.replace(',', '.'))
     if (!Number.isFinite(typed) || typed <= 0) {
       setDraft(null)
-      setMessage(`Type a thickness as a number, like ${EXAMPLE[unit]}. Walls can be ${limits} thick.`)
+      setMessage(`Type a number, like ${EXAMPLE[unit]}. Walls can be ${limits} thick.`)
       return
     }
     pick(fromDisplayLength(typed, unit))
@@ -51,8 +52,8 @@ function ThicknessPicker({ name, subject = name, note, meters, unit, color, onPi
           {mixed ? 'Mixed' : thicknessBoth(meters)}
         </span>
       </div>
-      <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, margin: '2px 0 6px' }}>{note}</div>
-      <div role="group" aria-label={`${name}: usual sizes`} style={{ display: 'grid', gridTemplateColumns: `repeat(${presets.length}, 1fr)`, gap: 6 }}>
+      {note && <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, margin: '2px 0 0' }}>{note}</div>}
+      <div role="group" aria-label={`${name}: usual sizes`} style={{ display: 'grid', gridTemplateColumns: `repeat(${presets.length}, 1fr)`, gap: 6, marginTop: note ? 4 : 6 }}>
         {presets.map(({ meters: size, label }) => {
           const active = !mixed && sameThickness(size, meters)
           return (
@@ -99,7 +100,7 @@ function ThicknessPicker({ name, subject = name, note, meters, unit, color, onPi
 }
 
 // The plan's walls: how thick the outside ones are and how thick the inner ones are (the walls between rooms and the ones drawn
-// inside a room), for every room on every floor. Thicker walls take more floor, so the Area card below follows.
+// inside a room), for every room on every floor. Thicker walls take more floor, so the Area card below follows. (Help: panel-wall-thickness.)
 export default function WallThickness({ rooms, unit, color, sectionHeader, onChange }) {
   if (rooms.length === 0) return null
   const { outer, inner } = planThickness(rooms)
@@ -108,7 +109,6 @@ export default function WallThickness({ rooms, unit, color, sectionHeader, onCha
       <div style={{ ...sectionHeader, marginBottom: 2 }}>Walls</div>
       <ThicknessPicker
         name="Outer walls"
-        note="The walls that face outdoors."
         meters={outer}
         unit={unit}
         color={color}
@@ -116,16 +116,11 @@ export default function WallThickness({ rooms, unit, color, sectionHeader, onCha
       />
       <ThicknessPicker
         name="Inner walls"
-        note="The walls between rooms, and the ones drawn inside a room."
         meters={inner}
         unit={unit}
         color={color}
         onPick={(meters) => onChange({ inner: meters })}
       />
-      <p style={{ fontSize: 11, color: color.muted, lineHeight: 1.5, margin: '10px 0 0' }}>
-        This sets every room on every floor. To change just one room, select it and use its own wall thickness. A room that is turned or has four free corners
-        is built with its outer thickness all round.
-      </p>
     </div>
   )
 }
@@ -139,7 +134,7 @@ export function RoomWallThickness({ room, unit, color, onChange }) {
       <ThicknessPicker
         name="Wall thickness"
         subject="This room's walls"
-        note={`All the walls of ${room.name || 'this room'}.${sameThickness(outer, shared) ? '' : ` Now ${thicknessText(outer, unit)} outside and ${thicknessText(shared, unit)} where it shares a wall.`}`}
+        note={sameThickness(outer, shared) ? '' : `Now ${thicknessText(outer, unit)} outside and ${thicknessText(shared, unit)} where it shares a wall.`}
         meters={sameThickness(outer, shared) ? outer : null}
         unit={unit}
         color={color}

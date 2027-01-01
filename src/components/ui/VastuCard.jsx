@@ -14,9 +14,9 @@ function VastuChecks({ color }) {
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }
 
   if (result.state === 'needs-north') {
-    return <SetNorthPrompt color={color} why="Vastu is about compass directions, so these checks need to know which way north points on your plan." />
+    return <SetNorthPrompt color={color} />
   }
-  if (result.state === 'empty') return <p style={note}>Add some rooms to the plan first, and the checks appear here.</p>
+  if (result.state === 'empty') return <p style={note}>No rooms yet.</p>
 
   // neutral on purpose: a difference is not a fault, so it is not red (and the word is there as well as the style)
   const badge = (state) => ({
@@ -49,23 +49,18 @@ function VastuChecks({ color }) {
           </li>
         ))}
       </ul>
-      <p style={note}>
-        Where a room is comes from its middle, with the house cut into nine equal parts lined up with north. Nothing on your plan is blocked or changed, and none of this is saved with it, printed or exported.
-      </p>
     </div>
   )
 }
 
 // The sidebar's optional Vastu section. It starts closed and does nothing until it is turned on (that choice is not kept: it is closed again
-// next time). It says what Vastu is here: a traditional guideline, a belief rather than a building rule, on which opinions differ.
+// next time). It says in one line that Vastu is a tradition, not a building rule; the rest is in the Help (panel-vastu).
 export default function VastuCard({ color, sectionHeader }) {
   const [on, setOn] = useState(false)
   return (
     <div data-roomy style={{ marginTop: 20 }}>
       <div style={{ ...sectionHeader, marginBottom: 6 }}>Vastu (optional)</div>
-      <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>
-        Off unless you turn it on. Vastu is a traditional guideline that some families like to follow. It is not a building rule, and opinions differ on it.
-      </div>
+      <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>A tradition, not a building rule.</div>
       <button
         className="pixel-btn"
         aria-expanded={on}

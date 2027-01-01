@@ -38,13 +38,13 @@ describe('the floor materials', () => {
     expect(screen.getByRole('button', { name: 'Walnut, wood planks' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('list wood shades, tiles, stone and carpet, each with its name, and say they are not a maker\'s range', () => {
+  it('list wood shades, tiles, stone and carpet, each with its name', () => {
     show([room(1, 'Hall')])
     open()
     ;[['Wood floors', 'Light oak, wood planks'], ['Tiles floors', 'White tiles, tiles'], ['Stone floors', 'White marble, marble'], ['Stone floors', 'Kota stone, kota stone'], ['Stone floors', 'Grey granite, granite'], ['Carpet floors', 'Beige carpet, carpet']].forEach(([group, name]) => {
       expect(within(screen.getByRole('group', { name: group })).getByRole('button', { name })).toBeInTheDocument()
     })
-    expect(screen.getByText(/not a maker.s catalogue/)).toBeInTheDocument()
+    expect(screen.queryByText(/not a maker.s catalogue/)).toBeNull() // (said in the Help)
   })
 
   it('list the outdoor floors too (concrete, flagstone, gravel, lawn), each with its name and its usual colour', () => {
@@ -57,13 +57,13 @@ describe('the floor materials', () => {
     expect(FLOOR_FINISHES.find((f) => f.key === 'green-lawn')).toMatchObject({ material: 'grass', colour: '#7ea653' })
   })
 
-  it('put a finish on this room, and say where, with how to change it afterwards', () => {
+  it('put a finish on this room, and say where', () => {
     const { onApply } = show([room(1, 'Hall'), room(2, 'Kitchen')])
     open()
     fireEvent.click(screen.getByRole('button', { name: 'White marble, marble' }))
     expect(onApply).toHaveBeenCalledWith([1], FLOOR_FINISHES.find((f) => f.key === 'white-marble'))
     expect(screen.getByText(/White marble \(marble\) put on the floor of Hall\./)).toBeInTheDocument()
-    expect(screen.getByText(/Floor finish and Floor colour below/)).toBeInTheDocument()
+    expect(screen.queryByText(/Floor finish and Floor colour below/)).toBeNull()
   })
 
   it('put a finish on every room of the floor, or of the house, when asked', () => {

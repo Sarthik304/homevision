@@ -72,8 +72,6 @@ export default function CopyFlipCard({ color, sectionHeader }) {
   return (
     <div data-roomy style={{ marginTop: 20 }}>
       <CollapsibleSection id="copy-flip" title="Copy and flip" defaultOpen={false} color={color} sectionHeader={sectionHeader} gap={14}>
-        <p style={note}>Flip rooms like a mirror, or copy them side by side or onto another floor: from one flat to a whole floor of flats.</p>
-
         <div>
           <span style={label}>What to work on</span>
           <div role="group" aria-label="What to work on" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
@@ -89,10 +87,10 @@ export default function CopyFlipCard({ color, sectionHeader }) {
         <div>
           <span style={label}>Flip</span>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
-            <button className="pixel-btn" disabled={!picked.ok} onClick={() => flip('x')} title="Mirror left to right, about the middle of these rooms" style={{ ...choice(false), ...dimmed(!picked.ok) }}>
+            <button className="pixel-btn" disabled={!picked.ok} onClick={() => flip('x')} style={{ ...choice(false), ...dimmed(!picked.ok) }}>
               Flip left-right
             </button>
-            <button className="pixel-btn" disabled={!picked.ok} onClick={() => flip('y')} title="Mirror top to bottom, about the middle of these rooms" style={{ ...choice(false), ...dimmed(!picked.ok) }}>
+            <button className="pixel-btn" disabled={!picked.ok} onClick={() => flip('y')} style={{ ...choice(false), ...dimmed(!picked.ok) }}>
               Flip top-bottom
             </button>
           </div>

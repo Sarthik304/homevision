@@ -38,11 +38,11 @@ async function choosePhoto(name = 'Choose a photo') {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Add photo', () => {
-  it('starts with a button to choose a photo, and says there is no wallpaper yet', () => {
+  it('starts with just a button to choose a photo, with no note about wallpaper', () => {
     show()
     expect(screen.getByText('Add photo')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Choose photo' })).toBeInTheDocument()
-    expect(screen.getByText(/No wallpaper on the inside yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/No wallpaper on/)).not.toBeInTheDocument()
     expect(screen.queryByText('How should it go on the wall?')).not.toBeInTheDocument()
   })
 
@@ -54,8 +54,9 @@ describe('Add photo', () => {
     expect(screen.getByAltText('The photo you chose')).toHaveAttribute('src', PHOTO)
     const choices = within(screen.getByRole('group', { name: 'How the photo goes on the wall' }))
     expect(choices.getByRole('button', { name: /Photo frame/ })).toBeInTheDocument()
-    expect(choices.getByRole('button', { name: /Wallpaper.*Stretched to fill the whole wall/ })).toBeInTheDocument()
-    expect(choices.getByRole('button', { name: /Pattern.*Repeated like tiles/ })).toBeInTheDocument()
+    expect(choices.getByRole('button', { name: 'Wallpaper' })).toBeInTheDocument()
+    expect(choices.getByRole('button', { name: 'Pattern' })).toBeInTheDocument()
+    expect(screen.queryByText(/Stretched to fill the whole wall/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByRole('button', { name: '+ Choose photo' })).not.toBeInTheDocument() // (one photo at a time)
   })
 
@@ -72,7 +73,7 @@ describe('Add photo', () => {
   it('Wallpaper stretches one copy over the face that is picked', async () => {
     const { onPaper, onFrame } = show()
     await choosePhoto()
-    fireEvent.click(screen.getByRole('button', { name: /Wallpaper.*Stretched/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wallpaper' }))
     expect(onPaper).toHaveBeenCalledWith(['inside'], { src: PHOTO, mode: 'fill', size: DEFAULT_PAPER_SIZE })
     expect(onFrame).not.toHaveBeenCalled()
     expect(screen.queryByText('How should it go on the wall?')).not.toBeInTheDocument()
@@ -81,14 +82,14 @@ describe('Add photo', () => {
   it('Pattern repeats it, at the usual size to start with', async () => {
     const { onPaper } = show({ face: 'outside' })
     await choosePhoto()
-    fireEvent.click(screen.getByRole('button', { name: /Pattern.*Repeated/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pattern' }))
     expect(onPaper).toHaveBeenCalledWith(['outside'], { src: PHOTO, mode: 'tile', size: DEFAULT_PAPER_SIZE })
   })
 
   it('goes on both faces when "Both" is picked, and says which side it will go on before it does', async () => {
     const { onPaper } = show({ face: 'both' })
     await choosePhoto()
-    expect(screen.getByText(/goes on the inside and outside\. Change that under Paint which side\./)).toBeInTheDocument()
+    expect(screen.getByText(/goes on the inside and outside\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Wallpaper/ }))
     expect(onPaper).toHaveBeenCalledWith(['inside', 'outside'], expect.objectContaining({ mode: 'fill' }))
   })
@@ -141,7 +142,7 @@ describe('the wallpaper that is on a face', () => {
     expect(card.getByText('Inside: Wallpaper')).toBeInTheDocument()
     expect(card.getByRole('radio', { name: 'Wallpaper' })).toBeChecked()
     expect(card.getByRole('radio', { name: 'Pattern' })).not.toBeChecked()
-    expect(screen.getByText(/painting this side does not take the wallpaper off/)).toBeInTheDocument()
+    expect(screen.queryByText(/painting this side does not take the wallpaper off/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByText(/No wallpaper on/)).not.toBeInTheDocument()
   })
 
@@ -190,8 +191,8 @@ describe('the wallpaper that is on a face', () => {
 
   it('names the other side when it has one and is not the one picked', () => {
     show({ face: 'inside', papers: { outside: paper({ mode: 'tile' }) } })
-    expect(screen.getByText(/The outside has a pattern too: choose Outside above to change it\./)).toBeInTheDocument()
-    expect(screen.getByText(/No wallpaper on the inside yet/)).toBeInTheDocument()
+    expect(screen.getByText('The outside has a pattern too.')).toBeInTheDocument()
+    expect(screen.queryByText(/No wallpaper on the inside yet/)).not.toBeInTheDocument()
   })
 })
 

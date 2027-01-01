@@ -8,7 +8,6 @@ import {
   BEAM_PRESETS,
   COLUMN_PRESETS,
   LOAD_BEARING_LABEL,
-  LOAD_BEARING_NOTE,
   MAX_BEAMS,
   MAX_BEAM_DEPTH,
   MAX_BEAM_WIDTH,
@@ -17,7 +16,6 @@ import {
   MIN_BEAM_DEPTH,
   MIN_BEAM_WIDTH,
   MIN_COLUMN_SIZE,
-  SHORT_LOAD_BEARING_NOTE,
   beamDepth,
   beamLength,
   beamPresetLabel,
@@ -41,9 +39,11 @@ import { choiceButtonStyle } from './uiStyles'
 
 const boxStyle = { width: 20, height: 20, margin: 0, flexShrink: 0 }
 
-// The "Load-bearing — do not move" tick of one wall, with a line saying what it is (a note, not an engineering check). `name` is what a screen
-// reader calls the wall ("Top wall"); `note` is anything more to say about this wall (that a neighbour's wall is marked with it). `compact`, for
-// the narrow popup in the 3D view, uses a shorter line.
+// the one line that stays wherever a mark is shown (a note, not an engineering check); the long form is in the Help (panel-load-bearing)
+const NOTE_ONLY = 'Only a note, not an engineering check.'
+// The "Load-bearing — do not move" tick of one wall, with a line saying it is only a note, not an engineering check. `name` is what a screen
+// reader calls the wall ("Top wall"); `note` is anything more to say about this wall (that a neighbour's wall is marked with it). `compact`,
+// for the narrow popup in the 3D view, uses smaller type.
 export function LoadBearingToggle({ name, marked, onChange, color, note = '', compact = false }) {
   const id = useId()
   const noteId = useId()
@@ -54,7 +54,7 @@ export function LoadBearingToggle({ name, marked, onChange, color, note = '', co
         {LOAD_BEARING_LABEL}
       </label>
       <div id={noteId} style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-        {compact ? SHORT_LOAD_BEARING_NOTE : LOAD_BEARING_NOTE}
+        {NOTE_ONLY}
         {note ? ` ${note}` : ''}
       </div>
     </div>
@@ -83,7 +83,7 @@ export function RoomLoadBearing({ room, color, onChange, partnersOf }) {
         })}
       </div>
       <div id={noteId} style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 6 }}>
-        {LOAD_BEARING_NOTE}
+        {NOTE_ONLY}
         {shared.map((key) => ` ${boundaryWallName(key)}: ${sharedNote(partnersOf(key))}`).join('')}
       </div>
     </div>
@@ -176,7 +176,6 @@ function ColumnCard({ room, column, number, selected, unit, color, fieldLabel, i
             fieldLabel={fieldLabel}
             inputStyle={inputStyle}
           />
-          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>Measured to the middle of the column and kept inside the room. You can also drag it on the plan.</div>
         </>
       )}
     </div>
@@ -252,7 +251,6 @@ function BeamCard({ room, beam, number, selected, unit, color, fieldLabel, input
             fieldLabel={fieldLabel}
             inputStyle={inputStyle}
           />
-          <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>Width across, depth down from the ceiling. Both ends are measured to the middle of the beam and kept inside the room.</div>
         </>
       )}
     </div>
@@ -260,7 +258,7 @@ function BeamCard({ room, beam, number, selected, unit, color, fieldLabel, input
 }
 
 // The room's "Structure" part: columns and beams (add one, pick it, size it, say where it stands or runs, copy it, delete it) and a line about the walls
-// marked load-bearing. Everything is kept with the room, so it goes wherever the plan goes.
+// marked load-bearing. Everything is kept with the room, so it goes wherever the plan goes. (What they are: Help, panel-columns-beams.)
 export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secondaryButton }) {
   const selectedColumnId = useColumnStore((s) => s.selectedColumnId)
   const selectedBeamId = useColumnStore((s) => s.selectedBeamId)
@@ -277,8 +275,8 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
 
   // columns and beams are added, copied and deleted the same way: the one made is picked, and a line under the list says what was done
   const kinds = {
-    column: { label: 'Column', pick: select, picked: selectedColumnId, list: 'columns', add: 'addColumn', copy: 'duplicateColumn', remove: 'removeColumn', added: 'added and picked. Drag it on the plan, or type where it stands.' },
-    beam: { label: 'Beam', pick: selectBeam, picked: selectedBeamId, list: 'beams', add: 'addBeam', copy: 'duplicateBeam', remove: 'removeBeam', added: 'added across the room and picked. Type where it starts and ends, or pick another size.' },
+    column: { label: 'Column', pick: select, picked: selectedColumnId, list: 'columns', add: 'addColumn', copy: 'duplicateColumn', remove: 'removeColumn', added: 'added.' },
+    beam: { label: 'Beam', pick: selectBeam, picked: selectedBeamId, list: 'beams', add: 'addBeam', copy: 'duplicateBeam', remove: 'removeBeam', added: 'added across the room.' },
   }
   const add = (kind) => {
     const { label, pick, list, added } = kinds[kind]
@@ -309,10 +307,6 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
 
   return (
     <div data-room-structure style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-        A column is a post that holds up the floor above. It is drawn on the plan and built in 3D up to the ceiling. A beam is a bar under the ceiling between two points in the room: it is drawn dashed on the plan (it is above you) and built in 3D just under the ceiling. To note that a wall holds the building up, tick “{LOAD_BEARING_LABEL}” on the wall.
-      </div>
-
       <button type="button" className="pixel-btn" data-roomy disabled={full} onClick={() => add('column')} style={{ ...secondaryButton, ...(full ? { opacity: 0.5, cursor: 'default' } : null) }}>
         + Add a column
       </button>
@@ -364,8 +358,8 @@ export function RoomStructure({ room, unit, color, fieldLabel, inputStyle, secon
       </div>
 
       <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-        {marked.length > 0 ? `Marked load-bearing in this room: ${marked.map((wall) => wall.name).join(', ')}. ` : 'No wall in this room is marked load-bearing. '}
-        {LOAD_BEARING_NOTE}
+        {marked.length > 0 ? `Marked load-bearing: ${marked.map((wall) => wall.name).join(', ')}. ` : 'No wall marked load-bearing. '}
+        {NOTE_ONLY}
       </div>
     </div>
   )

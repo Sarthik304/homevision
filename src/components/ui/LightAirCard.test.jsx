@@ -21,11 +21,13 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('LightAirCard', () => {
-  it('says what it is for, and calls its hints rules of thumb, before anything is opened', () => {
+  it('is just a heading and a button before anything is opened, and calls its hints rules of thumb once it is', () => {
     render(<LightAirCard color={color} sectionHeader={{ fontSize: 12 }} />)
     expect(screen.getByText('Light and air')).toBeInTheDocument()
-    expect(screen.getByText(/Rules of thumb, not building rules/)).toBeInTheDocument()
-    expect(screen.queryByText(/Hints to think about/)).toBeNull()
+    expect(screen.queryByText(/Rules of thumb/)).toBeNull()
+    expect(screen.queryByText(/Which way each room/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Light and air hints' }))
+    expect(screen.getByText('Rules of thumb, not building rules.')).toBeInTheDocument()
   })
 
   it('cannot be opened for an empty plan', () => {
@@ -36,12 +38,12 @@ describe('LightAirCard', () => {
 
   it('lists the rooms with a hint for each that needs one, and says plainly when there is none', () => {
     open()
-    expect(screen.getByText(/not building rules and not a verdict/)).toBeInTheDocument()
+    expect(screen.getByText('Rules of thumb, not building rules.')).toBeInTheDocument()
     expect(within(roomItem('Bedroom 1')).getByText('Nothing to point out.')).toBeInTheDocument()
     expect(within(roomItem('Bedroom 2')).getByText(/Windows on one side only: cross-ventilation is poor/)).toBeInTheDocument()
     expect(within(roomItem('Co. Toilet 3')).getByText(/stays fresher with a window or an exhaust fan/)).toBeInTheDocument()
     expect(within(roomItem('Kitchen Dining')).getByText(/borrow light and air/)).toBeInTheDocument()
-    expect(screen.getByText(/The rules of thumb:/)).toBeInTheDocument()
+    expect(screen.queryByText(/The rules of thumb:/)).toBeNull() // (said in the Help)
   })
 
   it('asks for north when it is not set, and shows no direction until it is', () => {
@@ -71,18 +73,19 @@ describe('LightAirCard', () => {
     expect(JSON.stringify(useHouseStore.getState().rooms)).toBe(before)
   })
 
-  it('names rooms it cannot read, and says how to get hints for them', () => {
+  it('names rooms it cannot read, and says why they are left out', () => {
     useHouseStore.setState({ rooms: [{ ...INITIAL_ROOMS[0] }, { ...INITIAL_ROOMS[1], name: 'Zorg' }, { ...INITIAL_ROOMS[2], name: '' }] })
     open()
-    expect(screen.getByText(/Left out, because we cannot tell from the name what the room is for: Zorg/)).toBeInTheDocument()
+    expect(screen.getByText('Left out, as the name does not say what the room is for: Zorg.')).toBeInTheDocument()
   })
 
   it('does not dead-end when no room has a name it knows', () => {
     useHouseStore.setState({ rooms: [{ ...INITIAL_ROOMS[0], name: 'Zorg' }] })
     open()
-    expect(screen.getByText(/There are no rooms to look at yet/)).toBeInTheDocument()
+    expect(screen.getByText('No rooms yet.')).toBeInTheDocument()
+    expect(screen.getByText(/Left out, as the name does not say/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByText(/Hints to think about/)).toBeNull()
+    expect(screen.queryByText('No rooms yet.')).toBeNull()
   })
 
   it('groups rooms by floor in a house with more than one', () => {
@@ -95,7 +98,7 @@ describe('LightAirCard', () => {
   it.each(TEMPLATES.map((t) => [t.title, t.key]))('opens on the %s template without a problem', (_, key) => {
     useHouseStore.setState({ rooms: buildTemplate(key), north: 30 })
     open()
-    expect(screen.getByText(/Hints to think about/)).toBeInTheDocument()
+    expect(screen.getByText('Rules of thumb, not building rules.')).toBeInTheDocument()
     expect(screen.getAllByText('Bedroom', { exact: false }).length).toBeGreaterThan(0)
   })
 })

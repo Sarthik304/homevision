@@ -29,20 +29,15 @@ function LightAirDialog({ color, onClose }) {
 
   return (
     <Modal title="Light and air" onClose={onClose} color={color} width={520}>
-      <p style={note}>
-        Hints to think about, worked out from where the windows are. They are common rules of thumb, not building rules and not a verdict on your plan. Nothing is changed, and none of this is saved, printed or exported.
-      </p>
-
+      <p style={note}>Rules of thumb, not building rules.</p>
       {north === null ? (
-        <SetNorthPrompt color={color} why="Then each room can say which way its windows face and where the sun comes in. The other hints work without it." />
+        <SetNorthPrompt color={color} />
       ) : (
-        <p style={{ ...note, color: color.text }}>North: {northText(north)}. You can change it with the compass on the plan.</p>
+        <p style={{ ...note, color: color.text }}>North: {northText(north)}.</p>
       )}
 
       {result.rooms.length === 0 ? (
-        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: '0 0 12px' }}>
-          There are no rooms to look at yet. Add rooms with names like Bedroom, Living Room, Kitchen or Toilet, and the hints appear here.
-        </p>
+        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: '0 0 12px' }}>No rooms yet.</p>
       ) : (
         floors.map((level) => (
           <section key={level} aria-label={several ? levelName(level) : 'Rooms'} style={{ margin: '0 0 12px' }}>
@@ -76,14 +71,8 @@ function LightAirDialog({ color, onClose }) {
       )}
 
       {result.notSure.length > 0 && (
-        <p style={note}>
-          Left out, because we cannot tell from the name what the room is for: {result.notSure.join(', ')}. Name a room Bedroom, Kitchen, Toilet and so on to get hints for it.
-        </p>
+        <p style={note}>Left out, as the name does not say what the room is for: {result.notSure.join(', ')}.</p>
       )}
-
-      <p style={note}>
-        The rules of thumb: windows of about a tenth of the floor area or more; windows on more than one side (opposite sides are best) so air can cross; an outside window, or else an exhaust fan, in a kitchen, toilet or bathroom; sun from the west is hot in the afternoon and sun from the east is gentle. The sun notes suit the northern half of the world, India for one.
-      </p>
 
       {/* the button stays in reach however short the screen is: the list scrolls under it */}
       <div style={{ position: 'sticky', bottom: -20, margin: '0 -20px -20px', padding: '10px 20px', background: color.bg, borderTop: `1px solid ${color.border}`, display: 'flex', justifyContent: 'flex-end' }}>
@@ -95,17 +84,14 @@ function LightAirDialog({ color, onClose }) {
   )
 }
 
-// The sidebar's section for light and air: what it is for, and a button for the hints (they are not worked out until it is pressed, so
-// dragging a room is not slowed by it).
+// The sidebar's section for light and air: a button for the hints (they are not worked out until it is pressed, so dragging a room is not
+// slowed by it). What they are for, and the rules of thumb they use, are in the Help (panel-light-air-rules).
 export default function LightAirCard({ color, sectionHeader }) {
   const hasRooms = useHouseStore((s) => s.rooms.length > 0)
   const [open, setOpen] = useState(false)
   return (
     <div data-roomy style={{ marginTop: 20 }}>
       <div style={{ ...sectionHeader, marginBottom: 6 }}>Light and air</div>
-      <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>
-        Which way each room’s windows face, and where a room may be short of daylight or fresh air. Rules of thumb, not building rules.
-      </div>
       <button
         className="pixel-btn"
         onClick={() => setOpen(true)}

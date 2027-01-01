@@ -156,14 +156,14 @@ describe('locking a room', () => {
     useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
   })
 
-  it('"Lock this room" locks it, says what that means, marks it in the list, and "Unlock this room" undoes it', () => {
+  it('"Lock this room" locks it, marks it in the list, and "Unlock this room" undoes it', () => {
     render(<Sidebar />)
-    expect(screen.getByText(/Lock it to stop it being moved or resized by accident/)).toBeInTheDocument()
+    expect(screen.queryByText(/Lock it to stop it being moved or resized by accident/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByRole('img', { name: 'locked' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lock this room' }))
     expect(getRoom(LIVING_ROOM_ID).locked).toBe(true)
-    expect(screen.getByText(/dragging will not move, resize or turn it. Its furniture, doors and windows can still be edited/)).toBeInTheDocument()
+    expect(screen.queryByText(/dragging will not move, resize or turn it/)).not.toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /^Living Room/ })).getByRole('img', { name: 'locked' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Unlock this room' }))
@@ -395,8 +395,8 @@ describe('a room with no walls at all', () => {
   it('says why a doorway or window cannot go in yet, and offers a way to give it a wall, never just a refusal', () => {
     render(<Sidebar />)
     expect(screen.queryByText(/No walls to place one on/)).not.toBeInTheDocument()
-    expect(screen.getByText(/no wall for a doorway yet/)).toBeInTheDocument()
-    expect(screen.getByText(/no wall for a window yet/)).toBeInTheDocument()
+    expect(screen.getByText('No wall for a doorway yet.')).toBeInTheDocument()
+    expect(screen.getByText('No wall for a window yet.')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Switch on the top wall' })).toHaveLength(2) // once under doorways, once under windows
     expect(screen.getAllByRole('button', { name: 'Add a partial wall inside the room' })).toHaveLength(2)
   })
@@ -405,18 +405,18 @@ describe('a room with no walls at all', () => {
     render(<Sidebar />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Switch on the left wall' })[0])
     expect(getRoom(LIVING_ROOM_ID).walls.left).toBe(true)
-    expect(screen.queryByText(/no wall for a doorway yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText('No wall for a doorway yet.')).not.toBeInTheDocument()
     const doorways = within(screen.getByText('Doorways').parentElement)
     fireEvent.click(doorways.getByRole('button', { name: '+ Add' }))
     expect(getRoom(LIVING_ROOM_ID).doors[0]).toMatchObject({ wall: 'left' })
   })
 
-  it('adds a partial wall inside the room, and points to it as the place for the doorway', () => {
+  it('adds a partial wall inside the room, which has its own card with its own doors and windows', () => {
     render(<Sidebar />)
     expect(getRoom(LIVING_ROOM_ID).interiorWalls).toHaveLength(0)
     fireEvent.click(screen.getAllByRole('button', { name: 'Add a partial wall inside the room' })[0])
     expect(getRoom(LIVING_ROOM_ID).interiorWalls).toHaveLength(1)
-    expect(screen.getAllByText(/already: a doorway can go on it/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/already: a doorway can go on it/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.getByRole('button', { name: '+ Add door' })).toBeInTheDocument() // on the partial wall's own card
   })
 })
@@ -584,10 +584,10 @@ describe('Stairs', () => {
     shapes.forEach((option) => expect(option).not.toBeDisabled())
   })
 
-  it('says stairs can be dragged outside the house, and stay with their room', () => {
+  it('puts no explaining under the stairs: that is in the Help', () => {
     addStairsTo('Bedroom')
-    expect(screen.getByText(/outside the house/)).toBeInTheDocument()
-    expect(screen.getByText(/They stay with this room/)).toBeInTheDocument()
+    expect(screen.queryByText(/outside the house/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/They stay with this room/)).not.toBeInTheDocument()
   })
 })
 
@@ -709,12 +709,12 @@ describe('furniture in the room list', () => {
 })
 
 describe('empty states', () => {
-  it('says what to do when the plan has no rooms, and the panel below does not tell you to click one', () => {
+  it('says in a few words that the plan has no rooms, and the panel below does not tell you to click one', () => {
     useHouseStore.setState({ rooms: [] })
     render(<Sidebar />)
-    expect(screen.getByRole('status')).toHaveTextContent('No rooms on the plan yet. Pick a shape and press + Add room below.')
+    expect(screen.getByRole('status')).toHaveTextContent('No rooms on the plan yet.')
     expect(screen.getByText('Nothing to edit yet')).toBeInTheDocument()
-    expect(screen.getByText(/Add a room first\./)).toBeInTheDocument()
+    expect(screen.queryByText(/Add a room first\./)).not.toBeInTheDocument()
     expect(screen.queryByText('Click a room to edit it')).not.toBeInTheDocument()
   })
 
@@ -728,19 +728,20 @@ describe('empty states', () => {
     expect(screen.queryByText(/No rooms on this floor yet/)).not.toBeInTheDocument()
   })
 
-  it('keeps the usual hints when there are rooms and none is picked', () => {
+  it('keeps just the short heading when there are rooms and none is picked, with no list of tips under it', () => {
     render(<Sidebar />)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByText('Click a room to edit it')).toBeInTheDocument()
+    expect(screen.queryByText(/double-click the floor to drop in furniture/)).not.toBeInTheDocument()
   })
 
-  it('says a room has no furniture yet and how to add some, then goes back to the dragging hint once it has some', () => {
+  it('puts no hint under the furniture, with or without a piece in the room', () => {
     useHouseStore.getState().selectRoom(LIVING_ROOM_ID)
     render(<Sidebar />)
-    expect(screen.getByText(/No furniture in this room yet\. Pick a piece above to add it/)).toBeInTheDocument()
-    act(() => useHouseStore.getState().addFurniture(LIVING_ROOM_ID, { type: 'table', label: 'Coffee table', width: 1, depth: 0.6, height: 0.4, color: '#a86' }))
     expect(screen.queryByText(/No furniture in this room yet/)).not.toBeInTheDocument()
-    expect(screen.getByText('Drag furniture in the 2D view to position it.')).toBeInTheDocument()
+    act(() => useHouseStore.getState().addFurniture(LIVING_ROOM_ID, { type: 'table', label: 'Coffee table', width: 1, depth: 0.6, height: 0.4, color: '#a86' }))
+    expect(screen.getByRole('button', { name: 'Remove Coffee table' })).toBeInTheDocument()
+    expect(screen.queryByText('Drag furniture in the 2D view to position it.')).not.toBeInTheDocument()
   })
 })
 

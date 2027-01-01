@@ -2,14 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 import useColourStore from '../../store/useColourStore'
 import { PAINT_RANGES } from '../../constants/paintColours'
-import { MAX_CODE_LENGTH, MAX_NAME_LENGTH, hexToRgb, normalizeHex, noteText, rgbToHex } from '../../utils/paintColours'
+import { MAX_CODE_LENGTH, MAX_NAME_LENGTH, hexToRgb, normalizeHex, rgbToHex } from '../../utils/paintColours'
 import { radius } from '../../theme'
 import { choiceButtonStyle } from './uiStyles'
 
 // The colour picker used for every wall, floor and outside colour: the picker you drag, the colour as a hex and as three numbers, a name and a
 // code to write down for it ("Warm beige", "7841"), everyday colour names to choose from, the colours you used lately and the ones you keep,
 // and a way to use the colour in other rooms. The colour is always saved as its hex; a name and a code are notes beside it (see
-// utils/paintColours.js), and a colour with none just shows its hex.
+// utils/paintColours.js), and a colour with none just shows its hex. (What each part is for: Help, panel-colour-picker.)
 //   value        the colour now ("#d8c3a0")
 //   onChange     (hex) => the colour was changed
 //   note         { name?, code? } written for this colour, or null; onNote(note) saves what was typed (null: nothing left)
@@ -55,7 +55,7 @@ export default function ColourPicker({ value, onChange, note = null, onNote, oth
       onChange(typed)
       setMessage('')
     } else {
-      setMessage('That is not a colour. Type six letters or numbers, like d8c3a0, or pick one above.')
+      setMessage('Not a colour. Type six letters or numbers, like d8c3a0.')
     }
   }
 
@@ -64,7 +64,7 @@ export default function ColourPicker({ value, onChange, note = null, onNote, oth
     if (text.trim() === '') return
     const n = Number(text)
     if (!Number.isFinite(n)) return
-    setMessage(n < 0 || n > 255 ? 'Colour numbers run from 0 to 255, so that one was kept to the nearest.' : '')
+    setMessage(n < 0 || n > 255 ? 'Colour numbers run from 0 to 255: that one was kept to the nearest.' : '')
     onChange(rgbToHex({ ...rgb, [name]: n }))
   }
 
@@ -93,7 +93,7 @@ export default function ColourPicker({ value, onChange, note = null, onNote, oth
     }
     onCopy(targets)
     const names = others.filter((o) => targets.includes(o.id)).map((o) => o.name)
-    setMessage(`${copyLabel[0].toUpperCase()}${copyLabel.slice(1)} used in ${names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} other ${names.length === 2 ? 'room' : 'rooms'}`}. A wall with a colour of its own keeps it.`)
+    setMessage(`${copyLabel[0].toUpperCase()}${copyLabel.slice(1)} used in ${names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} other ${names.length === 2 ? 'room' : 'rooms'}`}.`)
     setTargets([])
     setCopying(false)
   }
@@ -220,29 +220,17 @@ export default function ColourPicker({ value, onChange, note = null, onNote, oth
           </div>
         </div>
       )}
-      {onNote && (
-        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-          {noteText(note) ? `Written next to this colour: ${noteText(note)}. ` : ''}A name and code are notes for you and your painter, shown next to the colour and on the shopping list. The colour is saved as {hex}.
-        </div>
-      )}
-
       <div style={{ display: 'flex', gap: 6 }}>
         {listButton('names', 'Colour names', PAINT_RANGES.reduce((sum, range) => sum + range.colours.length, 0))}
         {listButton('recent', 'Recent', recent.length)}
         {listButton('favourites', 'Favourites', favourites.length)}
       </div>
 
-      {shown === 'names' &&
-        PAINT_RANGES.map((range) => (
-          <div key={range.key}>
-            <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>{range.note}</div>
-            {swatchGrid(range.colours, range.label)}
-          </div>
-        ))}
+      {shown === 'names' && PAINT_RANGES.map((range) => <div key={range.key}>{swatchGrid(range.colours, range.label)}</div>)}
       {shown === 'recent' &&
-        (recent.length > 0 ? swatchGrid(recent, 'Recent colours') : <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>Colours you use will be listed here, so you can come back to them. They are kept in this browser.</div>)}
+        (recent.length > 0 ? swatchGrid(recent, 'Recent colours') : <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>No recent colours yet.</div>)}
       {shown === 'favourites' &&
-        (favourites.length > 0 ? swatchGrid(favourites, 'Favourite colours') : <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>Press &ldquo;Keep this colour&rdquo; to put a colour here. Favourites are kept in this browser, not with the design.</div>)}
+        (favourites.length > 0 ? swatchGrid(favourites, 'Favourite colours') : <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>No favourites yet.</div>)}
 
       <button
         type="button"

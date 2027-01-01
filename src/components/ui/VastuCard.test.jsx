@@ -21,12 +21,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('VastuCard', () => {
-  it('is off by default and says what Vastu is here: a tradition, not a building rule', () => {
+  it('is off by default and says in one line what Vastu is here: a tradition, not a building rule', () => {
     render(<VastuCard color={color} sectionHeader={{ fontSize: 12 }} />)
     expect(screen.getByText('Vastu (optional)')).toBeInTheDocument()
-    expect(screen.getByText(/Off unless you turn it on/)).toBeInTheDocument()
-    expect(screen.getByText(/traditional guideline/)).toBeInTheDocument()
-    expect(screen.getByText(/not a building rule, and opinions differ/)).toBeInTheDocument()
+    expect(screen.getByText('A tradition, not a building rule.')).toBeInTheDocument()
+    expect(screen.queryByText(/opinions differ/)).toBeNull() // (said in the Help)
     expect(screen.getByRole('button', { name: 'Show Vastu checks' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Kitchen')).toBeNull()
     expect(screen.queryByText('Matches')).toBeNull()
@@ -79,11 +78,11 @@ describe('VastuCard', () => {
     expect(within(checkItem('Master bedroom')).getByText(/Give one that name to check this/)).toBeInTheDocument()
   })
 
-  it('says it blocks and changes nothing, and does not save', () => {
+  it('blocks and changes nothing in the plan', () => {
     useHouseStore.setState({ north: 0 })
     const before = JSON.stringify(useHouseStore.getState().rooms)
     show()
-    expect(screen.getByText(/Nothing on your plan is blocked or changed/)).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing on your plan is blocked or changed/)).toBeNull() // (said in the Help)
     expect(JSON.stringify(useHouseStore.getState().rooms)).toBe(before)
   })
 
@@ -101,7 +100,7 @@ describe('VastuCard', () => {
   it('has a gentle word for an empty plan', () => {
     useHouseStore.setState({ rooms: [], north: 0 })
     show()
-    expect(screen.getByText(/Add some rooms to the plan first/)).toBeInTheDocument()
+    expect(screen.getByText('No rooms yet.')).toBeInTheDocument()
   })
 
   it('never uses red for a difference', () => {

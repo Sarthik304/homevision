@@ -19,9 +19,9 @@ afterEach(() => {
 })
 
 describe('BriefCard', () => {
-  it('invites you to write the brief, then says how much of it is answered', () => {
+  it('offers to write the brief, then says how much of it is answered', () => {
     const { unmount } = open()
-    expect(screen.getByText(/Write down what you want from the home/)).toBeInTheDocument()
+    expect(screen.queryByText(/questions answered/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Write the brief' })).toBeInTheDocument()
     unmount()
     useHouseStore.setState({ brief: { adults: 2, mustHave: 'Parking', budget: '40 lakh' } })
@@ -37,7 +37,7 @@ describe('BriefCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByLabelText('Must-haves')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Measuring checklist' }))
-    expect(screen.getByText(/Take this to the site/)).toBeInTheDocument()
+    expect(screen.getByText(/\d+ of \d+ checked/)).toBeInTheDocument()
   })
 
   it('opens the shopping list and quantities, counted from the plan', () => {

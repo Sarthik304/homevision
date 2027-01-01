@@ -31,9 +31,9 @@ export default function BriefCard({ color, sectionHeader }) {
   return (
     <div data-roomy style={{ marginTop: 20 }}>
       <div style={{ ...sectionHeader, marginBottom: 6 }}>For your architect</div>
-      <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>
-        {answered === 0 ? 'Write down what you want from the home, then print the plan with it.' : `Brief: ${answered} of ${BRIEF_QUESTIONS} questions answered.`}
-      </div>
+      {answered > 0 && (
+        <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>{`Brief: ${answered} of ${BRIEF_QUESTIONS} questions answered.`}</div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <button className="pixel-btn" onClick={() => setOpen('brief')} style={button}>
           {answered === 0 ? 'Write the brief' : 'Edit the brief'}
@@ -41,13 +41,13 @@ export default function BriefCard({ color, sectionHeader }) {
         <button className="pixel-btn" onClick={() => setOpen('checklist')} style={button}>
           Measuring checklist
         </button>
-        <button className="pixel-btn" onClick={() => setOpen('quantities')} disabled={!hasRooms} title="What the plan needs: floor, walls, paint, doors, windows and every piece of furniture, to print or open in a spreadsheet" style={{ ...button, opacity: hasRooms ? 1 : 0.5 }}>
+        <button className="pixel-btn" onClick={() => setOpen('quantities')} disabled={!hasRooms} style={{ ...button, opacity: hasRooms ? 1 : 0.5 }}>
           Shopping list and quantities
         </button>
-        <button className="pixel-btn" onClick={() => setOpen('cost')} disabled={!hasRooms} title="A rough cost range, room by room, from rates you type in: indicative only, not a quote" style={{ ...button, opacity: hasRooms ? 1 : 0.5 }}>
+        <button className="pixel-btn" onClick={() => setOpen('cost')} disabled={!hasRooms} style={{ ...button, opacity: hasRooms ? 1 : 0.5 }}>
           Cost estimate
         </button>
-        <button className="pixel-btn" onClick={makePack} disabled={making || !hasRooms} title="The plan, the brief and the checklist on pages to print, or save as a PDF" style={{ ...button, borderColor: color.brand, background: color.brandTint, color: color.brand, opacity: hasRooms ? 1 : 0.5 }}>
+        <button className="pixel-btn" onClick={makePack} disabled={making || !hasRooms} style={{ ...button, borderColor: color.brand, background: color.brandTint, color: color.brand, opacity: hasRooms ? 1 : 0.5 }}>
           {making ? 'Making your pack…' : 'Plan pack for my architect'}
         </button>
       </div>

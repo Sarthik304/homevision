@@ -6,7 +6,7 @@ import { choiceButtonStyle, flexRow, smallSolidButtonStyle } from './uiStyles'
 import { DEFAULT_PAPER_SIZE, MAX_PAPER_SIZE, MAX_WALL_PAPERS, MIN_PAPER_SIZE, PAPER_MODES, paperFaces } from '../../utils/wallPapers'
 import { prepareWallPhoto } from '../../utils/wallPhotoFile'
 
-// "Add photo", in the 3D view's wall popup: choose a photo, then say how it goes on the wall: as a framed picture (it hangs on the wall), as a wallpaper
+// "Add photo", in the 3D view's wall popup (Help: panel-wallpaper): choose a photo, then say how it goes on the wall: as a framed picture (it hangs on the wall), as a wallpaper
 // (stretched over the whole face) or as a pattern (repeated like tiles over the whole face). A wallpaper or pattern goes on the side picked in "Paint which
 // side" (one wallpaper for each face), and the faces that have one are listed here, each with a way to change it or take it off.
 //   kind      'boundary' (a room's own wall) or 'interior' (a wall drawn inside a room)
@@ -98,13 +98,12 @@ export default function WallPhotos({ color, unit, kind, face, faces, papers, pic
     }
     const result = onPaper(covered, { src: photo, mode: how, size: DEFAULT_PAPER_SIZE })
     if (result.ok) setPhoto(null)
-    else setProblem(result.reason === 'limit' ? `A plan can hold up to ${MAX_WALL_PAPERS} wallpapers (one for each side of a wall). Take one off first.` : 'That could not be put on the wall.')
+    else setProblem(result.reason === 'limit' ? `A plan can hold up to ${MAX_WALL_PAPERS} wallpapers. Take one off first.` : 'That could not be put on the wall.')
   }
 
-  const way = (key, title, text, how) => (
-    <button key={key} type="button" className="pixel-btn" onClick={() => choose(how)} style={{ ...choiceButtonStyle(color, false, '6px 8px'), ...tap, display: 'flex', flexDirection: 'column', gap: 1, textAlign: 'left', color: color.text }}>
-      <span style={{ fontSize: 12, fontWeight: 700 }}>{title}</span>
-      <span style={{ ...SMALL, color: color.muted, fontWeight: 400 }}>{text}</span>
+  const way = (key, title, how) => (
+    <button key={key} type="button" className="pixel-btn" onClick={() => choose(how)} style={{ ...choiceButtonStyle(color, false, '6px 8px'), ...tap, textAlign: 'left', color: color.text, fontSize: 12, fontWeight: 700 }}>
+      {title}
     </button>
   )
 
@@ -129,20 +128,16 @@ export default function WallPhotos({ color, unit, kind, face, faces, papers, pic
             <img src={photo} alt="The photo you chose" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: radius.sm, border: `1px solid ${color.border}`, flexShrink: 0 }} />
             <span style={{ ...TITLE, color: color.text }}>How should it go on the wall?</span>
           </div>
-          {way('frame', 'Photo frame', 'Hangs on the wall in a frame, which you can move and resize', 'frame')}
-          {way('fill', 'Wallpaper', 'Stretched to fill the whole wall', 'fill')}
-          {way('tile', 'Pattern', 'Repeated like tiles to fill the whole wall', 'tile')}
+          {way('frame', 'Photo frame', 'frame')}
+          {way('fill', 'Wallpaper', 'fill')}
+          {way('tile', 'Pattern', 'tile')}
           <div style={{ ...SMALL, color: color.muted }}>
-            A wallpaper or pattern goes on {coveredText}. Change that under Paint which side.{papered.length > 0 ? ' It takes the place of the wallpaper there now.' : ''}
+            A wallpaper or pattern goes on {coveredText}.{papered.length > 0 ? ' It takes the place of the wallpaper there now.' : ''}
           </div>
           <button type="button" className="pixel-btn" onClick={() => { setPhoto(null); setProblem('') }} style={{ ...choiceButtonStyle(color, false, '5px 8px'), ...tap }}>
             Cancel
           </button>
         </div>
-      )}
-
-      {!photo && papered.length === 0 && (
-        <div style={{ ...SMALL, color: color.muted, marginBottom: 8 }}>No wallpaper on {coveredText} yet. Choose a photo to put it on the wall as a frame, a wallpaper or a pattern.</div>
       )}
 
       {papered.length > 0 && (
@@ -182,13 +177,12 @@ export default function WallPhotos({ color, unit, kind, face, faces, papers, pic
               </div>
             )
           })}
-          <div style={{ ...SMALL, color: color.muted }}>The paint colour is still there under a wallpaper: painting this side does not take the wallpaper off, and taking it off shows the paint.</div>
         </div>
       )}
 
       {elsewhere.map((f) => (
         <div key={f.key} style={{ ...SMALL, color: color.muted, marginBottom: 4 }}>
-          The {side(f.key)} has a {PAPER_MODES.find((m) => m.key === papers[f.key].mode)?.label.toLowerCase()} too: choose {f.label} above to change it.
+          The {side(f.key)} has a {PAPER_MODES.find((m) => m.key === papers[f.key].mode)?.label.toLowerCase()} too.
         </div>
       ))}
 

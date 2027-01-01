@@ -37,10 +37,10 @@ describe('beams in the Structure part of the room editor', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
   }
 
-  it('says what a beam is, and has an Add a beam button and no beams yet', () => {
+  it('has an Add a beam button and no beams yet, and no long note on what a beam is', () => {
     show()
     expect(screen.getByRole('button', { name: '+ Add a beam' })).toBeEnabled()
-    expect(screen.getByText(/A beam is a bar under the ceiling between two points in the room/)).toBeInTheDocument()
+    expect(screen.queryByText(/A beam is a bar under the ceiling between two points in the room/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByText(/Beam 1/)).not.toBeInTheDocument()
   })
 
@@ -49,7 +49,7 @@ describe('beams in the Structure part of the room editor', () => {
     expect(getRoom(1).beams).toHaveLength(1)
     expect(useColumnStore.getState().selectedBeamId).toBe(getRoom(1).beams[0].id)
     expect(screen.getByRole('button', { name: /Beam 1, 23 × 30 cm, 12\.0m long, picked/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/Beam 1 added across the room and picked/)).toBeInTheDocument()
+    expect(screen.getByText('Beam 1 added across the room.')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Beam 1: usual sizes' })).toBeInTheDocument()
   })
 
@@ -148,9 +148,9 @@ describe('beams in the Structure part of the room editor', () => {
     expect(screen.getByText(`This room has ${MAX_BEAMS} beams, the most one room can hold.`)).toBeInTheDocument()
   })
 
-  it('keeps the plain note that it is only a note, naming beams, and makes the button big enough to touch', () => {
+  it('keeps the one short note that a mark is only a note, and makes the button big enough to touch', () => {
     show()
-    expect(screen.getByText(/architect or structural engineer must confirm which walls, columns and beams hold the building up/)).toBeInTheDocument()
+    expect(screen.getByText(/Only a note, not an engineering check/, { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Add a beam' })).toHaveAttribute('data-roomy')
   })
 })

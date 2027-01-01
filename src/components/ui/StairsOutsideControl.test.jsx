@@ -9,11 +9,11 @@ const show = (onAdd) => render(<StairsOutsideControl onAdd={onAdd} color={color}
 const side = () => screen.getByLabelText('Side of the room for stairs outside')
 
 describe('the Add stairs outside control', () => {
-  it('has a button, a choice of the four sides in the words of the plan, and says what an outside stair needs', () => {
+  it('has a button, a choice of the four sides in the words of the plan, and no long note', () => {
     show(() => ({ ok: true, message: '' }))
     expect(screen.getByRole('button', { name: '+ Add stairs outside' })).toBeInTheDocument()
     expect(Array.from(side().options).map((o) => o.textContent)).toEqual(['Top of the plan', 'Right of the plan', 'Bottom of the plan', 'Left of the plan'])
-    expect(screen.getByText(/A stair outside climbs to the floor above along the wall\. Add a door on that wall upstairs, or an open area \(terrace\) on that floor, for it to arrive at\./)).toBeInTheDocument()
+    expect(screen.queryByText(/A stair outside climbs to the floor above/)).not.toBeInTheDocument() // (said in the Help)
   })
 
   it('adds on the side that is chosen', () => {

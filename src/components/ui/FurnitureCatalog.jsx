@@ -13,7 +13,6 @@ import { popupInputStyle } from './uiStyles'
 // one the pieces are listed by group (living room, bedroom, kitchen…).
 
 const MOUNT_NOTE = { wall: 'On the wall', ceiling: 'On the ceiling' }
-const GROUP_NOTE = { Outside: 'They stand on the ground, beyond the walls.', 'People for scale': 'To judge how big a room or a door is.' }
 const SHOWN_QUERY = 30 // characters of what was typed that the "nothing matches" note repeats
 
 function Card({ preset, onAdd, color, unit }) {
@@ -183,7 +182,6 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit, room = n
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: 10, borderRadius: radius.md, border: `1px dashed ${color.border}`, background: color.surface }}
         >
           <div style={{ fontSize: 12, fontWeight: 700, color: color.text, overflowWrap: 'anywhere' }}>Nothing matches “{typed}”.</div>
-          <div style={{ fontSize: 11, color: color.muted }}>Try a shorter word, like “fan” or “sofa”.</div>
           <button
             className="pixel-btn"
             type="button"
@@ -212,7 +210,6 @@ export default function FurnitureCatalog({ presets, onAdd, color, unit, room = n
         groups.map(({ category, items }) => (
           <div key={category} role="group" aria-label={category} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: color.muted, letterSpacing: 0.3 }}>{category}</div>
-            {GROUP_NOTE[category] && <div style={{ fontSize: 11, color: color.muted, marginTop: -2 }}>{GROUP_NOTE[category]}</div>}
             {category === 'People for scale' && <PeopleSwitch color={color} />}
             <div style={grid}>
               {items.map((preset) => (

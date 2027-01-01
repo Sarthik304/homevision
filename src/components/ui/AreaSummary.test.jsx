@@ -31,22 +31,29 @@ describe('AreaSummary', () => {
     expect(screen.getByRole('row', { name: /Whole home/ })).toBeInTheDocument()
   })
 
-  it('keeps how it is worked out, and the room-by-room carpet, behind one button', () => {
+  it('keeps the room-by-room carpet behind one button, and says in one line that it is an estimate', () => {
     show(INITIAL_ROOMS)
-    expect(screen.queryByText(/is the floor you can walk on/)).not.toBeInTheDocument()
-    const toggle = screen.getByRole('button', { name: /How these are worked out/ })
+    expect(screen.getByText(/not a legal figure/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Carpet area by room' })).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: /Carpet area by room/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/is the floor you can walk on/)).toBeInTheDocument()
-    expect(screen.getByText(/the carpet area plus all the walls/)).toBeInTheDocument()
-    expect(screen.getByText(/not a legal figure/)).toBeInTheDocument()
-    expect(screen.getByText('Living Room')).toBeInTheDocument() // the breakdown by room
+    const byRoom = screen.getByRole('table', { name: 'Carpet area by room' })
+    expect(within(byRoom).getByText('Living Room')).toBeInTheDocument() // the breakdown by room
+    expect(within(byRoom).getByRole('row', { name: /Rooms total/ })).toBeInTheDocument()
+  })
+
+  it('no longer explains the sums on the screen: that is in the Help', () => {
+    show(INITIAL_ROOMS)
+    fireEvent.click(screen.getByRole('button', { name: /Carpet area by room/ }))
+    expect(screen.queryByText(/is the floor you can walk on/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/the carpet area plus all the walls/)).not.toBeInTheDocument()
   })
 
   it('has a button big enough to press', () => {
     show([room()])
-    expect(screen.getByRole('button', { name: /How these are worked out/ }).style.minHeight).toBe('44px')
+    expect(screen.getByRole('button', { name: /Carpet area by room/ }).style.minHeight).toBe('44px')
   })
 
   describe('with a plot', () => {
@@ -87,18 +94,13 @@ describe('AreaSummary', () => {
       expect(row).toHaveTextContent('None')
     })
 
-    it('explains each figure under the "how these are worked out" button, and says what happens when a room sticks out', () => {
+    it('says, without opening anything, when a room sticks out past the plot and only the inside is counted', () => {
       show([room({ x: 8 })], { plot })
-      fireEvent.click(screen.getByRole('button', { name: /How these are worked out/ }))
-      expect(screen.getByText(/is the size of the land you marked/)).toBeInTheDocument()
-      expect(screen.getByText(/Upper floors stand on top of it/)).toBeInTheDocument()
-      expect(screen.getByText(/the land left over for parking, a garden or a path/)).toBeInTheDocument()
-      expect(screen.getByText(/Part of the house is outside the plot/)).toBeInTheDocument()
+      expect(screen.getByText(/Part of the house is outside the plot: only what is inside is counted/)).toBeInTheDocument()
     })
 
     it('leaves out the sticking-out note when nothing sticks out', () => {
       show([room()], { plot })
-      fireEvent.click(screen.getByRole('button', { name: /How these are worked out/ }))
       expect(screen.queryByText(/Part of the house is outside the plot/)).not.toBeInTheDocument()
     })
   })

@@ -122,11 +122,11 @@ await step('Dining has no walls, and says how to give it one instead of just ref
   const open = await openContext.newPage()
   await open.goto(BASE); await open.waitForTimeout(2500)
   await open.locator('text=/^Dining$/').first().click(); await open.waitForTimeout(500)
-  const told = (await open.getByText(/no wall for a doorway yet/).count()) === 1 && (await open.getByText(/No walls to place one on/).count()) === 0
+  const told = (await open.getByText(/No wall for a doorway yet/).count()) === 1 && (await open.getByText(/No walls to place one on/).count()) === 0
   await open.getByRole('button', { name: 'Add a partial wall inside the room' }).first().click(); await open.waitForTimeout(400)
-  const pointed = (await open.getByText(/already: a doorway can go on it/).count()) >= 1 && (await open.getByRole('button', { name: '+ Add door' }).count()) === 1
+  const pointed = (await open.getByRole('button', { name: '+ Add door' }).count()) === 1
   await open.getByRole('button', { name: 'Switch on the top wall' }).first().click(); await open.waitForTimeout(400)
-  const wallOn = (await open.getByRole('combobox', { name: 'Kind of door to add' }).count()) === 1 && (await open.getByText(/no wall for a doorway yet/).count()) === 0
+  const wallOn = (await open.getByRole('combobox', { name: 'Kind of door to add' }).count()) === 1 && (await open.getByText(/No wall for a doorway yet/).count()) === 0
   await openContext.close()
   return told && pointed && wallOn ? 'the message offers walls and a partial wall; both work' : `${told}/${pointed}/${wallOn}`
 })
@@ -368,9 +368,9 @@ await step('a custom item is added by name and size and written on the plan, a c
 await step('the Area card gives carpet and built-up for the sample home, and says how they are worked out', async () => {
   const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' ')
   const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10))
-  await page.getByRole('button', { name: /How these are worked out/ }).click()
-  const explained = (await page.getByText(/is the floor you can walk on/).count()) === 1 && (await page.getByText('Living Room', { exact: true }).count()) >= 1
-  await page.getByRole('button', { name: /Hide how these/ }).click()
+  await page.getByRole('button', { name: /Carpet area by room/ }).click()
+  const explained = (await page.getByText('Rooms total (all floors)').count()) === 1 && (await page.getByText('Living Room', { exact: true }).count()) >= 1
+  await page.getByRole('button', { name: /Hide carpet area by room/ }).click()
   return text.includes('Whole home') && carpet > 500 && builtUp > carpet && explained ? `${carpet} carpet, ${builtUp} built-up sq ft` : `${text} / ${explained}`
 })
 await step('picking a room scrolls the panel to its settings, under a heading that stays at the top with a Done button, and a big desktop screen gets a plan that fills its canvas', async () => {
@@ -481,12 +481,12 @@ await step('the Light and air hints open as rules of thumb and change nothing, a
   const before = await saved()
   await page.getByRole('button', { name: 'Light and air hints' }).click(); await page.waitForTimeout(500)
   const dialog = page.locator('[data-modal="true"]')
-  const opened = (await dialog.getByText(/not building rules and not a verdict/).count()) === 1 && (await dialog.getByText(/The rules of thumb:/).count()) === 1
+  const opened = (await dialog.getByText(/Rules of thumb, not building rules/).count()) === 1
   const listed = (await dialog.getByRole('listitem').count()) > 0 // (a plan can have any rooms by now: only that there is something to read)
   await dialog.getByRole('button', { name: 'Done' }).click(); await page.waitForTimeout(300)
   const closed = (await page.locator('[data-modal="true"]').count()) === 0
   const vastu = page.getByRole('button', { name: 'Show Vastu checks' })
-  const off = (await vastu.getAttribute('aria-expanded')) === 'false' && (await page.getByText(/Often suggested|Set north first/).count()) === 0 && (await page.getByText(/opinions differ on it/).count()) === 1
+  const off = (await vastu.getAttribute('aria-expanded')) === 'false' && (await page.getByText(/Often suggested|Set north first/).count()) === 0 && (await page.getByText(/A tradition, not a building rule/).count()) === 1
   await vastu.click(); await page.waitForTimeout(300)
   const asked = (await page.getByText(/Set north first|Often suggested/).count()) > 0 // (north may or may not be set by now: either way it is asked for or used, never guessed)
   const lines = (await page.getByText('Often suggested', { exact: false }).count()) === (await page.getByText(/^(Matches|Differs|Not checked)$/).count())
@@ -1834,7 +1834,7 @@ await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add ph
     await p.getByText('How should it go on the wall?').waitFor()
     const ways = await p.getByRole('group', { name: 'How the photo goes on the wall' }).getByRole('button').allInnerTexts()
     if (!(/Photo frame/.test(ways[0]) && /Wallpaper/.test(ways[1]) && /Pattern/.test(ways[2]))) throw new Error('the three ways are not offered: ' + JSON.stringify(ways))
-    await p.getByRole('button', { name: /Wallpaper.*Stretched/ }).click(); await p.waitForTimeout(2500)
+    await p.getByRole('button', { name: 'Wallpaper', exact: true }).click(); await p.waitForTimeout(2500)
     const put = await papers()
     await p.getByRole('button', { name: 'Close colour picker' }).click()
     await p.mouse.click(canvas.x + 5, canvas.y + canvas.height - 5); await p.waitForTimeout(6000) // (the empty corner: nothing is picked, so no wall is outlined)

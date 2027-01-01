@@ -29,11 +29,10 @@ beforeEach(() => {
 })
 
 describe('the Plot card with no plot', () => {
-  it('explains what a plot is for, and offers to add one, with no form in the way until it is asked for', () => {
+  it('offers to add one, with no explaining and no form in the way until it is asked for', () => {
     show()
     expect(screen.getByText('Plot')).toBeInTheDocument()
-    expect(screen.getByText(/Mark the land your house stands on/)).toBeInTheDocument()
-    expect(screen.getByText(/open land is left over for parking or a garden/)).toBeInTheDocument()
+    expect(screen.queryByText(/Mark the land your house stands on/)).not.toBeInTheDocument() // (said in the Help)
     expect(screen.queryByLabelText(/Plot width/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add a plot' })).toHaveAttribute('aria-expanded', 'false')
   })
@@ -43,7 +42,7 @@ describe('the Plot card with no plot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a plot' }))
     expect(screen.getByLabelText('Plot width in metres')).toHaveValue(6) // 4 m of house, 1 m clear each side, whole metres
     expect(screen.getByLabelText('Plot depth in metres')).toHaveValue(5)
-    expect(screen.getByText(/the house in the middle/)).toBeInTheDocument()
+    expect(screen.queryByText(/the house in the middle/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByLabelText('Plot width in metres')).not.toBeInTheDocument()
   })
@@ -82,7 +81,7 @@ describe('the Plot card with no plot', () => {
   it('puts the plot in the middle of the view when there is no house yet', () => {
     const { onChange } = show({ rooms: [] })
     fireEvent.click(screen.getByRole('button', { name: 'Add a plot' }))
-    expect(screen.getByText('It goes in the middle of the view.')).toBeInTheDocument()
+    expect(screen.queryByText('It goes in the middle of the view.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Add the plot' }))
     const [made] = onChange.mock.calls[0]
     expect(made.x + made.width / 2).toBeCloseTo(5, 3)
@@ -170,10 +169,10 @@ describe('the Plot card with a plot', () => {
     expect(screen.queryByText(/is outside the plot/)).not.toBeInTheDocument()
   })
 
-  it('warns, in plain words, about a room that sticks out past the plot, and what to do about it', () => {
+  it('warns, in plain words, about a room that sticks out past the plot', () => {
     show({ plot: { x: 0, y: 0, width: 7.4, height: 3 }, rooms: [room(), room({ id: 2, name: 'Bedroom 2', x: 3.7 })] })
     expect(screen.getByText('Bedroom 2 is outside the plot by 0.3 m.')).toBeInTheDocument()
-    expect(screen.getByText(/Move the plot .* or move the room back inside/)).toBeInTheDocument()
+    expect(screen.queryByText(/Move the plot .* or move the room back inside/)).not.toBeInTheDocument() // (said in the Help)
   })
 
   it('shows the warning in feet on a plan in feet, and for every room that is out', () => {

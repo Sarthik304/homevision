@@ -69,7 +69,7 @@ describe('the custom item form', () => {
     const onAdd = vi.fn()
     show({ onAdd, room: { width: 3, height: 2.5 } })
     fill('Big sofa', '4', '1', '1')
-    expect(screen.getByRole('status')).toHaveTextContent(/bigger than the room/)
+    expect(screen.getByRole('status')).toHaveTextContent(/bigger than the room: it will stick out of a wall/i)
     add()
     expect(onAdd).toHaveBeenCalledTimes(1)
   })

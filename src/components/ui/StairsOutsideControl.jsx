@@ -20,9 +20,6 @@ export default function StairsOutsideControl({ onAdd, color, fieldLabel, inputSt
       <button className="pixel-btn" onClick={() => setAnswer(onAdd(side))} style={secondaryButton}>
         + Add stairs outside
       </button>
-      <div style={{ fontSize: 11, color: color.muted }}>
-        A stair outside climbs to the floor above along the wall. Add a door on that wall upstairs, or an open area (terrace) on that floor, for it to arrive at.
-      </div>
       {answer && (
         <div role="status" style={{ fontSize: 12, color: answer.ok ? color.text : color.danger }}>
           {answer.message}

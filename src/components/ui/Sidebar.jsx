@@ -117,10 +117,6 @@ function WallToggles({ room, toggleWall, color }) {
           )
         })}
       </div>
-      <div style={{ fontSize: 11, color: color.muted, marginTop: 6 }}>
-        Toggle a side to add or remove a wall wherever the floor is present. In the 2D view,
-        double-click a wall to type its exact length.
-      </div>
     </div>
   )
 }
@@ -201,14 +197,12 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
 }
 
 // What a room with no wall at all (an open-plan room) offers in place of a dead end: a doorway or window needs a wall, so
-// give it one — switch a side back on, or put a partial wall inside the room (doors and windows go on those too)
+// give it one — switch a side back on, or put a partial wall inside the room (doors and windows go on those too; Help: panel-no-walls)
 function NoWallsHelp({ noun, help, color }) {
   const reach = { minHeight: 44, borderRadius: radius.sm, border: `1px solid ${color.border}`, background: color.bg, color: color.text, cursor: 'pointer', fontSize: 12, padding: '6px 8px' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 12, color: color.text, lineHeight: 1.4 }}>
-        This room is open on every side, so there is no wall for {noun} yet. Give it one:
-      </div>
+      <div style={{ fontSize: 12, color: color.text, lineHeight: 1.4 }}>No wall for {noun} yet.</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         {help.wallKeys.map((key) => (
           <button key={key} className="pixel-btn" onClick={() => help.turnOn(key)} style={reach}>
@@ -219,11 +213,6 @@ function NoWallsHelp({ noun, help, color }) {
       <button className="pixel-btn" onClick={help.addPartialWall} style={reach}>
         Add a partial wall inside the room
       </button>
-      {help.hasPartialWall && (
-        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-          This room has a partial wall already: {noun} can go on it, under Interior walls below.
-        </div>
-      )}
     </div>
   )
 }
@@ -634,7 +623,6 @@ export default function Sidebar() {
   const availableWalls = selectedRoom ? getWallKeys(selectedRoom).filter((key) => selectedRoom.walls[key]) : []
   const noWallsHelp = selectedRoom && {
     wallKeys: getWallKeys(selectedRoom),
-    hasPartialWall: (selectedRoom.interiorWalls ?? []).length > 0,
     turnOn: (key) => toggleWall(selectedRoom.id, key),
     addPartialWall: () => addInteriorWall(selectedRoom.id),
   }
@@ -797,7 +785,6 @@ export default function Sidebar() {
           {levels < MAX_LEVELS && (
             <button
               className="pixel-btn"
-              title="Add a floor above the top one, starting from the outline of the floor below"
               onClick={addLevel}
               style={{ ...secondaryButton, padding: '7px' }}
             >
@@ -807,7 +794,6 @@ export default function Sidebar() {
           {levels > 1 && (
             <button
               className="pixel-btn"
-              title="Remove this floor and everything on it"
               onClick={() => {
                 if (window.confirm(`Remove the ${levelName(activeLevel).toLowerCase()} and all its rooms? This can't be undone.`)) removeLevel(activeLevel)
               }}
@@ -822,7 +808,7 @@ export default function Sidebar() {
 
         {levelRooms.length === 0 && (
           <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, padding: '2px 12px 6px' }}>
-            No rooms on {levels > 1 ? 'this floor' : 'the plan'} yet. Pick a shape and press + Add room below.
+            No rooms on {levels > 1 ? 'this floor' : 'the plan'} yet.
           </div>
         )}
 
@@ -881,7 +867,7 @@ export default function Sidebar() {
               />
               {room.name}
               {room.locked && (
-                <span role="img" aria-label="locked" title="Locked: it won't move or resize when dragged" style={{ marginLeft: 'auto', fontSize: 12 }}>
+                <span role="img" aria-label="locked" title="Locked" style={{ marginLeft: 'auto', fontSize: 12 }}>
                   🔒
                 </span>
               )}
@@ -921,7 +907,6 @@ export default function Sidebar() {
           </button>
           <button
             className="pixel-btn"
-            title="Nudge rooms that are a few centimetres off into line, so neighbours sit flush"
             onClick={() => {
               const moved = tidyUp()
               setTidyMessage(moved === 0 ? 'Everything is already lined up.' : `Lined up ${moved} room${moved === 1 ? '' : 's'}.`)
@@ -962,7 +947,6 @@ export default function Sidebar() {
             <button
               className="pixel-btn"
               aria-label="Done editing this room"
-              title="Done: stop editing this room and show the list again"
               onClick={() => {
                 selectRoom(null)
                 setColorTarget(null)
@@ -977,11 +961,6 @@ export default function Sidebar() {
             <button className="pixel-btn" onClick={() => setRoomLocked(selectedRoom.id, !selectedRoom.locked)} style={selectedRoom.locked ? { ...secondaryButton, borderColor: color.brand, color: color.brand } : secondaryButton}>
               {selectedRoom.locked ? 'Unlock this room' : 'Lock this room'}
             </button>
-            <div style={{ fontSize: 11, color: color.muted, marginTop: 6, lineHeight: 1.4 }}>
-              {selectedRoom.locked
-                ? 'Locked: dragging will not move, resize or turn it. Its furniture, doors and windows can still be edited.'
-                : 'Lock it to stop it being moved or resized by accident while you work on the rooms around it.'}
-            </div>
           </div>
 
           <RoomJoinSplit key={selectedRoom.id} room={selectedRoom} onResult={showResult} />
@@ -1089,12 +1068,6 @@ export default function Sidebar() {
               >
                 Reset to rectangle
               </button>
-              <div style={{ fontSize: 11, color: color.muted, marginTop: 6 }}>
-                Drag a corner in the 2D view to reshape this room — inward for a rhombus, kite,
-                trapezoid, or parallelogram, or pull it outward past the box for a dart or arrow
-                point. It snaps to an edge's midpoint or the center along the way. Or double-click
-                a wall to type its exact length — its far corner slides to match.
-              </div>
             </div>
           )}
 
@@ -1112,9 +1085,6 @@ export default function Sidebar() {
               }}
               style={inputStyle}
             />
-            <div style={{ fontSize: 11, color: color.muted, marginTop: 6 }}>
-              Or drag the handle above a selected room in the 2D view — it clicks into 45° steps.
-            </div>
           </div>
           </CollapsibleSection>
 
@@ -1216,9 +1186,6 @@ export default function Sidebar() {
               + Add interior wall
             </button>
 
-            <div style={{ fontSize: 11, color: color.muted }}>
-              Drag a wall or its endpoints in the 2D view to position and resize it.
-            </div>
           </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
@@ -1236,7 +1203,6 @@ export default function Sidebar() {
             onAddOutside={(side) => addStairsOutside(selectedRoom.id, side)}
             onUpdate={(stairId, updates) => updateStairs(selectedRoom.id, stairId, updates)}
             onRemove={(stairId) => removeStairs(selectedRoom.id, stairId)}
-            hasFloorAbove={selectedRoom && (selectedRoom.level ?? 0) + 1 < levels}
             color={color}
             unit={unit}
             sectionHeader={null}
@@ -1274,12 +1240,6 @@ export default function Sidebar() {
                 ))}
               </div>
             )}
-
-            <div style={{ fontSize: 11, color: color.muted }}>
-              {(selectedRoom.furniture ?? []).length === 0
-                ? 'No furniture in this room yet. Pick a piece above to add it, then drag it into place in the 2D view.'
-                : 'Drag furniture in the 2D view to position it.'}
-            </div>
 
             <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
           </CollapsibleSection>
@@ -1332,22 +1292,12 @@ export default function Sidebar() {
           {levelRooms.length === 0 ? (
             <>
               <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>Nothing to edit yet</div>
-              <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.6, textAlign: 'center' }}>
-                Add a room first. Then click it to change its name, size, doors, windows and furniture.
-              </div>
             </>
           ) : (
             <>
               <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
                 Click a room to edit it
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11, color: color.muted, lineHeight: 1.6 }}>
-                <li>Drag a room in 2D to move it, or its edge handles to resize it</li>
-                <li>In 3D, double-click a wall to add doors, windows or pictures</li>
-                <li>In 3D, double-click the floor to drop in furniture</li>
-                <li>Select anything and press Backspace to delete it</li>
-                <li>Ctrl/Cmd + Z undoes, Shift + Z redoes, D duplicates the selected furniture or room</li>
-              </ul>
             </>
           )}
         </div>

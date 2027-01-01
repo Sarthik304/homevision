@@ -22,7 +22,8 @@ describe('joining a neighbour', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join a neighbour' }))
     // one neighbour: it is already picked
     expect(screen.getByRole('combobox', { name: /Join Living Room with/ })).toHaveValue('2')
-    expect(screen.getByText('Together they make one 22 × 10 m room.', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Makes one 22 × 10 m room.', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/The wall between them, and its doors, windows and pictures, will go/)).toBeInTheDocument()
     expect(screen.getByLabelText('Name of the joined room')).toHaveValue('Living Room and Bedroom')
 
     fireEvent.change(screen.getByLabelText('Name of the joined room'), { target: { value: 'Open living' } })

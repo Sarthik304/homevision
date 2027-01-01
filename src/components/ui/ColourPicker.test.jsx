@@ -43,7 +43,7 @@ describe('typing a colour', () => {
     fireEvent.change(hex, { target: { value: 'blueish' } })
     fireEvent.blur(hex)
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByText(/That is not a colour\. Type six letters or numbers/)).toBeInTheDocument()
+    expect(screen.getByText(/Not a colour\. Type six letters or numbers/)).toBeInTheDocument()
     expect(hex).toHaveValue('#d8c3a0')
   })
 
@@ -68,10 +68,11 @@ describe('a name and a code for the colour', () => {
     expect(onNote).toHaveBeenCalledWith({ name: 'Warm beige', code: 'AP 7841' }, '#d8c3a0') // (and says which colour it is for)
   })
 
-  it('says the colour is saved as its hex, whatever is written next to it', () => {
+  it('shows the name written for the colour in its box, and keeps the hex whatever is written', () => {
     show({ note: { name: 'Warm beige' } })
-    expect(screen.getByText(/Written next to this colour: Warm beige\./)).toBeInTheDocument()
-    expect(screen.getByText(/The colour is saved as #d8c3a0/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Colour name')).toHaveValue('Warm beige')
+    expect(screen.getByRole('textbox', { name: 'Colour as a hex code' })).toHaveValue('#d8c3a0')
+    expect(screen.queryByText(/notes for you and your painter/)).toBeNull()
   })
 
   it('is left out where there is nowhere to write it down', () => {
@@ -83,12 +84,12 @@ describe('a name and a code for the colour', () => {
 describe('the everyday names', () => {
   const open = () => fireEvent.click(screen.getByRole('button', { name: /^Colour names/ }))
 
-  it('are listed on request, plainly said not to be a maker\'s range', () => {
+  it('are listed on request, with no long note over them', () => {
     show()
     expect(screen.queryByRole('group', { name: 'Everyday names' })).toBeNull()
     open()
     expect(screen.getByRole('group', { name: 'Everyday names' })).toBeInTheDocument()
-    expect(screen.getByText(/not a paint maker/)).toBeInTheDocument()
+    expect(screen.queryByText(/not a paint maker/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Sage green, #a3b59a' })).toBeInTheDocument()
   })
 
@@ -110,12 +111,12 @@ describe('the everyday names', () => {
 })
 
 describe('recent and favourite colours', () => {
-  it('tell where to begin while there are none', () => {
+  it('say so in a few words while there are none', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: /^Recent/ }))
-    expect(screen.getByText(/Colours you use will be listed here/)).toBeInTheDocument()
+    expect(screen.getByText('No recent colours yet.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^Favourites/ }))
-    expect(screen.getByText(/Favourites are kept in this browser, not with the design/)).toBeInTheDocument()
+    expect(screen.getByText('No favourites yet.')).toBeInTheDocument()
   })
 
   it('keep a colour as a favourite, say so, and offer it again', () => {
@@ -168,7 +169,7 @@ describe('using the colour in other rooms', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }))
     fireEvent.click(screen.getByRole('button', { name: 'Use it there' }))
     expect(onCopy).toHaveBeenCalledWith([2, 4])
-    expect(screen.getByText('Wall colour used in Kitchen and 1 other room. A wall with a colour of its own keeps it.')).toBeInTheDocument()
+    expect(screen.getByText('Wall colour used in Kitchen and 1 other room.')).toBeInTheDocument()
   })
 
   it('names the room when it is only one', () => {

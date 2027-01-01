@@ -51,7 +51,6 @@ export default function CustomItemForm({ unit, color, onAdd, onCancel, room = nu
     <form onSubmit={submit} noValidate aria-label="Custom item" data-roomy style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div>
         <div style={{ fontSize: 12, fontWeight: 700, color: color.text }}>Custom item</div>
-        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.35 }}>Type the name and size of something you already have, like a sofa or a cot, to see if it fits.</div>
       </div>
 
       <div>
@@ -82,7 +81,7 @@ export default function CustomItemForm({ unit, color, onAdd, onCancel, room = nu
 
       {result.ok && room && tooBigForRoom(result.item, room) && (
         <div role="status" style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-          This is bigger than the room, so it will stick out of a wall. You can still add it and see.
+          Bigger than the room: it will stick out of a wall.
         </div>
       )}
 

@@ -74,6 +74,7 @@ export function WallHeightControl({ name, meters, unit, color, onChange, note = 
 
 // The Walls card's "Wall height": pick one side of the room and set how high it is. Picking a side here picks it in the plan and the 3D view too
 // (it is tinted there), and so does clicking one there: the choice follows. A wall drawn inside the room has its height on its own card.
+// (How to use it, for a half wall or a counter wall: Help, panel-wall-height.)
 // `partnersOf(key)` says which other rooms share a side of this room.
 export function RoomWallHeights({ room, unit, color, selectedKey, onPick, onSet, partnersOf }) {
   const sides = getWallKeys(room).filter((key) => room.walls[key])
@@ -86,7 +87,7 @@ export function RoomWallHeights({ room, unit, color, selectedKey, onPick, onSet,
         Wall height
       </label>
       {sides.length === 0 ? (
-        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>This room has no walls yet. Switch a side on above to give it one, and you can set how high it is.</div>
+        <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>No walls yet.</div>
       ) : (
         <>
           <select
@@ -118,11 +119,7 @@ export function RoomWallHeights({ room, unit, color, selectedKey, onPick, onSet,
                 partnersOf(side)
               )}
             />
-          ) : (
-            <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4 }}>
-              Pick a wall here, or click one in the plan or the 3D view, then lower it for a half wall or a counter wall. It is tinted in both views while it is picked.
-            </div>
-          )}
+          ) : null}
           {lowered.length > 0 && (
             <div style={{ fontSize: 11, color: color.muted, lineHeight: 1.4, marginTop: 8 }}>
               Lowered in this room: {lowered.map((key) => `${boundaryWallName(key)} ${formatLength(boundaryHeight(room, key), unit)}`).join(', ')}.

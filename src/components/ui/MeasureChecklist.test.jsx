@@ -30,8 +30,15 @@ describe('MeasureChecklist', () => {
     expect(screen.getByText('Living Room: width × depth')).toBeInTheDocument()
     expect(screen.getByText('The plan says: 17.00ft × 13.25ft')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('0 of 36 checked')
+    expect(screen.queryByText(/Take this to the site/)).toBeNull() // (said in the Help)
   })
 
+  it('keeps one short line under the structure items: a mark is only a note, not an engineering check', () => {
+    useHouseStore.setState({ rooms: [{ ...INITIAL_ROOMS[0], loadBearing: { top: true } }] })
+    open()
+    expect(screen.getByRole('heading', { name: /structural notes/i })).toBeInTheDocument()
+    expect(screen.getByText('Only a note, not an engineering check.')).toBeInTheDocument()
+  })
   it('ticks things off and keeps what was measured, for this design, in this browser', () => {
     open()
     fireEvent.click(screen.getAllByRole('checkbox')[0])
@@ -70,7 +77,7 @@ describe('MeasureChecklist', () => {
   it('says there is nothing to measure for an empty plan', () => {
     useHouseStore.setState({ rooms: [] })
     open()
-    expect(screen.getByText(/There is nothing to measure yet/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing to measure yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Print the checklist' })).toBeNull()
   })
 
@@ -81,6 +88,6 @@ describe('MeasureChecklist', () => {
     open()
     fireEvent.click(screen.getAllByRole('checkbox')[0])
     expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
-    expect(screen.getByRole('status')).toHaveTextContent("wouldn't keep these")
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved: these last until you close the page.')
   })
 })

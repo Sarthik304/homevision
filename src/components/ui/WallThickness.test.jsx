@@ -85,7 +85,7 @@ describe('the Walls card', () => {
     fireEvent.change(field('Inner walls', 'feet'), { target: { value: 'wide' } })
     fireEvent.keyDown(field('Inner walls', 'feet'), { key: 'Enter' })
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByText(/Type a thickness as a number, like 0.75\. Walls can be 2 in to 23.6 in thick\./)).toBeInTheDocument()
+    expect(screen.getByText(/Type a number, like 0.75\. Walls can be 2 in to 23.6 in thick\./)).toBeInTheDocument()
     expect(field('Inner walls', 'feet')).toHaveValue('0.755') // (back to what it was)
   })
 
@@ -101,9 +101,10 @@ describe('the Walls card', () => {
     expect(field('Outer walls', 'inches')).toHaveValue('9.06')
   })
 
-  it('explains that it sets every room, and where to set one', () => {
+  it('puts no explaining under the two thicknesses: that is in the Help', () => {
     show()
-    expect(screen.getByText(/every room on every floor/)).toBeInTheDocument()
+    expect(screen.queryByText(/every room on every floor/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The walls that face outdoors/)).not.toBeInTheDocument()
   })
 })
 

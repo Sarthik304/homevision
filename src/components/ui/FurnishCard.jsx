@@ -13,7 +13,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 // "Side table, Chair": what was left out of a set, and why
 const leftOut = (skipped) => skipped.map((s) => `${s.label} (${s.why})`).join(', ')
 
-// The dialog for putting a set of furniture in a room. It shows where the set would go, and nothing is added until the button is pressed.
+// The dialog for putting a set of furniture in a room. It shows where the set would go, and nothing is added until the button is pressed
+// (what it does and how the pieces are placed: Help, panel-furnish).
 //   mode 'auto'  starts from the set that suits what the room is for, and falls back to a smaller one when that will not fit
 //   mode 'sets'  starts with nothing chosen (or the room's own set), and a set picked by hand is tried as it is
 function FurnishDialog({ room, mode, color, onClose }) {
@@ -41,7 +42,7 @@ function FurnishDialog({ room, mode, color, onClose }) {
   const add = () => {
     const { ok } = useHouseStore.getState().addFurnitureSet(room.id, pieces)
     if (ok) onClose()
-    else setError('Nothing was added. The room may have been locked or taken away in the meantime.')
+    else setError('Nothing was added: the room is locked or gone.')
   }
 
   const label = { fontSize: 12, color: color.muted, display: 'block', marginBottom: 4 }
@@ -51,15 +52,9 @@ function FurnishDialog({ room, mode, color, onClose }) {
 
   return (
     <Modal title={`Furnish ${room.name}`} onClose={onClose} color={color} width={520}>
-      <p style={note}>
-        {mode === 'auto'
-          ? 'A set of furniture suited to this room, placed with its back to a wall and with doors, windows and walkways kept clear. Nothing is added until you press the button, and one Undo takes it all back.'
-          : 'Pick a ready-made set of furniture. It is placed with its back to a wall and with doors, windows and walkways kept clear. Nothing is added until you press the button, and one Undo takes it all back.'}
-      </p>
-
       {already > 0 && (
         <p role="status" style={{ ...note, color: color.text, background: color.surface, border: `1px solid ${color.border}`, borderRadius: radius.sm, padding: '8px 10px' }}>
-          This room already has {plural(already, 'piece', 'pieces')}. The new ones are fitted around them. Nothing you placed is moved or taken out.
+          This room already has {plural(already, 'piece', 'pieces')}. The new ones fit around them; nothing is moved.
         </p>
       )}
 
@@ -92,19 +87,17 @@ function FurnishDialog({ room, mode, color, onClose }) {
         </div>
       </div>
 
-      {!setKey && <p style={note}>Choose a set above to see where it would go in this room.</p>}
-
       {result && !result.ok && (
         <div role="status" style={{ ...note, color: color.text, background: color.surface, border: `1px dashed ${color.border}`, borderRadius: radius.sm, padding: '10px 12px' }}>
-          {result.text} {result.why === 'noroom' && (picked && used?.smaller ? 'Try a smaller set from the list, or add pieces one at a time from the furniture list.' : 'Add pieces one at a time from the furniture list instead.')}
+          {result.text} {result.why === 'noroom' && picked && used?.smaller ? 'Try a smaller set.' : ''}
         </div>
       )}
 
       {result?.ok && (
         <>
           <p style={{ ...note, color: color.text, marginBottom: 6 }}>
-            <strong>{used.title}.</strong> {used.contains}.
-            {result.fellBack && ' This room is too small for the usual set, so this is a smaller one.'}
+            <strong>{used.title}.</strong>
+            {result.fellBack && ' Too small for the usual set: this is a smaller one.'}
           </p>
           <FurnishPreview
             room={room}
@@ -190,7 +183,7 @@ export default function FurnishCard({ room, color }) {
         <div id="furnish-why" style={{ fontSize: 11, color: color.muted, lineHeight: 1.5 }}>
           {use === 'service'
             ? 'Nothing is suggested for a store, passage or utility room.'
-            : 'Name the room Bedroom, Living Room, Kitchen and so on, and Auto-furnish can suggest what goes in it.'}
+            : 'Needs a name like Bedroom or Kitchen.'}
         </div>
       )}
       <button className="pixel-btn" onClick={() => setOpen('sets')} style={button(color, true)}>

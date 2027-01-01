@@ -16,11 +16,11 @@ beforeEach(() => {
 })
 
 describe('stairs outside, in the side panel', () => {
-  it('has an Add stairs outside button beside Add stairs, with the explanation under it', () => {
+  it('has an Add stairs outside button beside Add stairs, with no explanation under it', () => {
     render(<Sidebar />)
     expect(screen.getByRole('button', { name: '+ Add stairs' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Add stairs outside' })).toBeInTheDocument()
-    expect(screen.getByText(/A stair outside climbs to the floor above along the wall/)).toBeInTheDocument()
+    expect(screen.queryByText(/A stair outside climbs to the floor above along the wall/)).not.toBeInTheDocument()
   })
 
   it('adds a stair outside on the side picked, climbing toward the house, and lists it as outside', () => {

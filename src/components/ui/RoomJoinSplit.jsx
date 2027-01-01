@@ -77,7 +77,7 @@ function JoinPanel({ room, fixedOther = null, onDone }) {
   const other = fixedOther ?? candidates.find((c) => String(c.room.id) === pickedId)?.room ?? null
 
   if (!fixedOther && candidates.length === 0) {
-    return <p style={note(color)}>No other room on this floor touches this one. Drag a room so that it sits against this one, then join them.</p>
+    return <p style={note(color)}>No other room on this floor touches this one.</p>
   }
 
   const [keep, absorb] = swapped ? [other, room] : [room, other]
@@ -125,9 +125,9 @@ function JoinPanel({ room, fixedOther = null, onDone }) {
         <>
           <p style={note(color)}>
             {check.plan.shape === 'L'
-              ? `Together they make an L-shaped room that fits in a ${sizeText(check.plan.width, check.plan.height, unit)} box.`
-              : `Together they make one ${sizeText(check.plan.width, check.plan.height, unit)} room.`}{' '}
-            The wall between them, and any doors, windows or pictures on it, will go. Furniture stays where it is.
+              ? `Makes an L-shaped room in a ${sizeText(check.plan.width, check.plan.height, unit)} box.`
+              : `Makes one ${sizeText(check.plan.width, check.plan.height, unit)} room.`}{' '}
+            The wall between them, and its doors, windows and pictures, will go.
           </p>
           <div>
             <label htmlFor={`join-name-${room.id}`} style={label(color)}>Name of the joined room</label>
@@ -239,9 +239,6 @@ function SplitPanel({ room, onDone }) {
             </button>
           ))}
         </div>
-        <p style={{ ...note(color), marginTop: 6 }}>
-          {axis === 'down' ? 'A wall running down the room, from the top wall to the bottom wall: a room on the left and a room on the right.' : 'A wall running across the room, from the left wall to the right wall: a room above and a room below.'}
-        </p>
       </div>
 
       <SplitDiagram room={room} axis={axis} at={at} color={color} />
@@ -265,7 +262,7 @@ function SplitPanel({ room, onDone }) {
       </div>
 
       <p style={note(color)}>
-        {firstSide[0].toUpperCase() + firstSide.slice(1)}: {sizeText(sizes[0][0], sizes[0][1], unit)} · {secondSide[0].toUpperCase() + secondSide.slice(1)}: {sizeText(sizes[1][0], sizes[1][1], unit)}. Doors and windows go to the room whose wall they are on, and furniture to the room it stands in.
+        {firstSide[0].toUpperCase() + firstSide.slice(1)}: {sizeText(sizes[0][0], sizes[0][1], unit)} · {secondSide[0].toUpperCase() + secondSide.slice(1)}: {sizeText(sizes[1][0], sizes[1][1], unit)}.
       </p>
 
       {!check.ok && (
