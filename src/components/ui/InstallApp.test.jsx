@@ -52,7 +52,7 @@ describe('InstallApp', () => {
     expect(useToastStore.getState().toast?.message).toMatch(/installed/)
   })
 
-  it('on an iPhone explains Add to Home Screen in words', () => {
+  it('on an iPhone says Add to Home Screen in one short line', () => {
     setAgent(IPHONE)
     render(<InstallApp color={color} />)
     const button = screen.getByRole('button', { name: 'Add to Home Screen' })
@@ -60,7 +60,7 @@ describe('InstallApp', () => {
     expect(screen.queryByRole('note')).toBeNull()
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('note')).toHaveTextContent(/Share button.*Add to Home Screen/)
+    expect(screen.getByRole('note')).toHaveTextContent('Tap Share in Safari, then Add to Home Screen.')
   })
 
   it('shows nothing when it is already open as an app', () => {

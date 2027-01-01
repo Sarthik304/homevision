@@ -47,7 +47,7 @@ export default function DesignGrid({ user, color, onClose, onShare, onSaveHere }
     return (
       <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
         <p style={{ ...note, color: color.danger }}>We couldn’t load your designs. {designsError}</p>
-        <p style={note}>Check your connection, then try again. Nothing has been lost.</p>
+        <p style={note}>Nothing has been lost.</p>
         <button className="pixel-btn" onClick={() => fetchDesigns(user.id)} style={smallSolidButtonStyle(color, '6px 14px')}>
           Try again
         </button>
@@ -59,7 +59,6 @@ export default function DesignGrid({ user, color, onClose, onShare, onSaveHere }
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
         <p style={{ ...note, color: color.text, fontWeight: 700 }}>You have no saved designs yet.</p>
-        <p style={note}>Save the plan you are working on and it will show up here with a picture, its area and when you last changed it. You can then open it, rename it, copy it or share it from this page.</p>
         <button className="pixel-btn" onClick={onSaveHere} disabled={savingDesign} style={{ ...smallSolidButtonStyle(color, '6px 14px'), opacity: savingDesign ? 0.7 : 1 }}>
           {savingDesign ? 'Saving…' : 'Save the plan on screen'}
         </button>

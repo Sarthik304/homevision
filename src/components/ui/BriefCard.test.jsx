@@ -43,19 +43,19 @@ describe('BriefCard', () => {
   it('opens the shopping list and quantities, counted from the plan', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Shopping list and quantities' }))
-    expect(screen.getByText(/Counted from your plan, so check each figure on site/)).toBeInTheDocument()
+    expect(screen.getByText(/Counted from the plan\. Check on site before you buy/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByText(/Counted from your plan, so check each figure on site/)).toBeNull()
+    expect(screen.queryByText(/Counted from the plan\. Check on site before you buy/)).toBeNull()
   })
 
-  it('opens the cost estimate, beside the shopping list, which asks for your own rates', () => {
+  it('opens the cost estimate, beside the shopping list, which says no rates are typed yet', () => {
     open()
     const names = screen.getAllByRole('button').map((b) => b.textContent)
     expect(names.indexOf('Cost estimate')).toBe(names.indexOf('Shopping list and quantities') + 1)
     fireEvent.click(screen.getByRole('button', { name: 'Cost estimate' }))
-    expect(screen.getByText(/Type your own rates \(from a quote or your contractor\) to see a cost range/)).toBeInTheDocument()
+    expect(screen.getByText('No rates typed yet.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByText(/Type your own rates/)).toBeNull()
+    expect(screen.queryByText('No rates typed yet.')).toBeNull()
   })
 
   it('cannot make the pack or the lists for an empty plan', () => {

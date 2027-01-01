@@ -3,16 +3,23 @@ import Modal from './Modal'
 import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { designTitle, openQuantities, whyNotOpened } from '../../utils/planPack'
-import { planQuantities, unitsSentence } from '../../utils/quantities'
+import { planQuantities } from '../../utils/quantities'
 import { downloadQuantitiesCsv } from '../../utils/quantitiesFile'
 import { DialogButton, DialogFooter } from './DialogFooter'
 import { dialogButtonStyles } from './uiStyles'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
+// "There are no doors on the plan yet. Select a room and add one…" -> "There are no doors on the plan yet." (what is true now, not how to fix it)
+const firstSentence = (text) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text
+
+// parts whose figures are counted by size, and what they carry is for an engineer
+const ENGINEER_SECTIONS = ['columns', 'beams']
+
 // The shopping list and the quantities of the plan, counted from it: the floor, walls, paint, doors, windows, stairs, and every piece of furniture
 // and fittings placed. It has no prices (they differ from place to place): print it or save it as a PDF, or download it as a spreadsheet,
 // and fill in the Price column there. It works the same signed in or out, and nothing is kept: it is counted again from the plan each time.
+// The dialog holds one short disclaimer and the figures; how each part is counted is in the Help (the printed list keeps its notes).
 export default function QuantitiesDialog({ onClose, color }) {
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
@@ -26,7 +33,7 @@ export default function QuantitiesDialog({ onClose, color }) {
   }
   const download = () => {
     const result = downloadQuantitiesCsv({ name: designTitle(), bill })
-    setMessage(result.ok ? { ok: true, text: `Saved as ${result.name}. Open it in Excel or Google Sheets.` } : { ok: false, text: result.reason === 'empty' ? whyNotOpened('empty') : "Couldn't make the file. Try again." })
+    setMessage(result.ok ? { ok: true, text: `Saved as ${result.name}.` } : { ok: false, text: result.reason === 'empty' ? whyNotOpened('empty') : "Couldn't make the file. Try again." })
   }
 
   const buttons = dialogButtonStyles(color, true)
@@ -35,12 +42,10 @@ export default function QuantitiesDialog({ onClose, color }) {
   return (
     <Modal title="Shopping list and quantities" onClose={onClose} color={color} width={600}>
       {bill.empty ? (
-        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>There is nothing to count yet. Add a room to the plan first, then furnish it: everything you place is listed here.</p>
+        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>There is nothing to count yet.</p>
       ) : (
         <>
-          <p style={note}>
-            Counted from your plan, so check each figure on site before you buy or ask for a price. There are no prices: print the list or download it as a spreadsheet, and fill in the Price column there.
-          </p>
+          <p style={note}>Counted from the plan. Check on site before you buy.</p>
           <p style={{ ...note, color: color.text, fontWeight: 600 }}>
             {plural(bill.totals.doors, 'door', 'doors')}, {plural(bill.totals.windows, 'window', 'windows')}, {plural(bill.totals.furniture, 'piece of furniture', 'pieces of furniture')}
             {bill.totals.stairs > 0 ? `, ${plural(bill.totals.stairs, 'staircase', 'staircases')}` : ''}
@@ -51,9 +56,14 @@ export default function QuantitiesDialog({ onClose, color }) {
               <h3 id={`quantities-${section.key}`} style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: color.muted, margin: '0 0 4px' }}>
                 {section.title}
               </h3>
-              <p style={{ ...note, margin: '0 0 6px' }}>{section.note}</p>
+              {section.wallpaper > 0 && (
+                <p style={{ ...note, margin: '0 0 6px' }}>
+                  {section.wallpaper === 1 ? 'One wall face has a wallpaper' : `${section.wallpaper} wall faces have a wallpaper`}: not counted as paint.
+                </p>
+              )}
+              {ENGINEER_SECTIONS.includes(section.key) && <p style={{ ...note, margin: '0 0 6px' }}>What it is made of and carries: ask your engineer.</p>}
               {section.rows.length === 0 ? (
-                <p style={{ ...note, color: color.text }}>{section.empty}</p>
+                <p style={{ ...note, color: color.text }}>{firstSentence(section.empty)}</p>
               ) : (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {section.rows.map((r, i) => (
@@ -77,16 +87,6 @@ export default function QuantitiesDialog({ onClose, color }) {
               )}
             </section>
           ))}
-
-          <div style={{ borderTop: `1px solid ${color.border}`, paddingTop: 10 }}>
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {[...bill.notes, unitsSentence(bill.unit)].map((text) => (
-                <li key={text} style={{ ...note, margin: '0 0 4px' }}>
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
         </>
       )}
 

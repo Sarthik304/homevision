@@ -6,13 +6,13 @@ import useOnline from '../../hooks/useOnline'
 import useIsLandscapePhone from '../../hooks/useIsLandscapePhone'
 import { getColors } from '../../theme'
 
-// A strip under the top bar while there is no connection, saying what that means for the work: the plan is kept on this
-// device, and what needs the internet waits. (The app itself opens offline after a first visit: see sw/service-worker.template.js.)
+// A strip under the top bar while there is no connection, in one short line: the plan is kept on this device, and what needs
+// the internet waits. (The app itself opens offline after a first visit: see sw/service-worker.template.js.)
 export default function OfflineNote() {
   const online = useOnline()
   const viewingShared = useDesignsStore((s) => Boolean(s.sharedDesign))
   const darkMode = useHouseStore((s) => s.darkMode)
-  const slim = useIsLandscapePhone() // (a phone held sideways has no height to spare: one short line)
+  const slim = useIsLandscapePhone() // (a phone held sideways has no height to spare)
   const color = getColors(darkMode)
 
   const wasOffline = useRef(false)
@@ -27,13 +27,7 @@ export default function OfflineNote() {
   if (online) return null
 
   // (what follows the bold "Offline.")
-  const text = viewingShared
-    ? slim
-      ? "You can still look around this plan. Saving a copy waits until you're back online."
-      : "You can still look around this plan. Saving a copy to your account waits until you're back online."
-    : slim
-      ? "Your plan is kept on this device. Saving to your account waits until you're back online."
-      : "Your plan is kept on this device while you work. Saving to your account, and sending a link by message, wait until you're back online."
+  const text = viewingShared ? "You can still look around. Saving a copy waits until you're back online." : "Your plan is kept on this device. Saving waits until you're back online."
 
   return (
     <div

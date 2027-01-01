@@ -1,6 +1,6 @@
 // Putting HomeVision on a home screen or desktop so it opens like an app. Which way to offer that depends on the browser:
 //   'prompt'  the browser has said the app can be installed, and one button asks it to (Chrome, Edge, Android)
-//   'iphone'  an iPhone or iPad has no such button: the person does it from the Share button, so it is explained in words
+//   'iphone'  an iPhone or iPad has no such button: the person does it from the Share button, so it is said in one line (the fuller steps are in the Help)
 //   null      nothing to offer: it is installed already (open as an app), or this browser has no way to install
 // Framework-free, for testing.
 
@@ -20,4 +20,4 @@ export function installChoice({ canPrompt, installed, iphone }) {
   return iphone ? 'iphone' : null
 }
 
-export const IPHONE_STEPS = 'Tap the Share button in Safari (the square with an arrow, at the bottom or top of the screen), then choose Add to Home Screen.'
+export const IPHONE_STEPS = 'Tap Share in Safari, then Add to Home Screen.'

@@ -159,10 +159,11 @@ describe('the link controls of a shared design', () => {
     expect(setShareExpiry).toHaveBeenCalledWith('user-1', 'd1', null)
   })
 
-  it('says until when a link works, and how often it has been opened, and that nobody is named', () => {
+  it('says until when a link works, and how often it has been opened', () => {
     show({ ...CONTROLLED, share_expires_at: '2099-01-08T12:00:00Z', share_open_count: 4, share_last_opened_at: '2026-12-30T09:00:00Z' })
     expect(screen.getByText(/This link works until .*2099/)).toBeInTheDocument()
-    expect(screen.getByText(/Opened 4 times, last on .*2026.* Opens are only counted, not named/)).toBeInTheDocument()
+    expect(screen.getByText(/Opened 4 times, last on .*2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/only counted, not named/)).not.toBeInTheDocument() // (that is in the Help)
   })
 
   it('says a link has expired, and offers to switch it back on', () => {
@@ -174,10 +175,10 @@ describe('the link controls of a shared design', () => {
     expect(setShareExpiry).toHaveBeenCalled()
   })
 
-  it('on a database without the link controls, offers no choice it could not keep and says what to do', () => {
+  it('on a database without the link controls, offers no choice it could not keep and says why', () => {
     show(PUBLIC)
     expect(screen.queryByLabelText('Link works for')).not.toBeInTheDocument()
-    expect(screen.getByText(/run supabase\/schema\.sql again/)).toBeInTheDocument()
+    expect(screen.getByText('Link expiry and open counts need the latest database setup.')).toBeInTheDocument()
   })
 })
 

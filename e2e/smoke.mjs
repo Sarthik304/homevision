@@ -15,7 +15,7 @@ const ENGINE = process.env.E2E_BROWSER ?? 'chromium'
 const browser = ENGINE === 'chromium'
   ? await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   : await { firefox, webkit }[ENGINE].launch({ headless: true })
-const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1350px, below that it folds into a menu)
+const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a laptop: the whole header shows from 1366px, below that it folds into a menu)
 await context.route('**/env/*.hdr', (r) => r.abort())
 const page = await context.newPage()
 page.setDefaultTimeout(90000) // drawing in 3D without a graphics card can be slow: wait for things rather than guess how long they take
@@ -165,7 +165,7 @@ await step('Start over says what will be lost and offers a link first, lists rea
   const homes = await homesContext.newPage()
   await homes.goto(BASE); await homes.waitForTimeout(2500)
   await homes.getByRole('button', { name: 'Start over' }).click()
-  const costed = (await homes.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser/).count()) === 1 && (await homes.getByRole('button', { name: /Copy a link to this plan first/ }).count()) === 1
+  const costed = (await homes.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is only in this browser/).count()) === 1 && (await homes.getByRole('button', { name: /Copy a link to this plan first/ }).count()) === 1
   await homes.getByRole('button', { name: /A ready-made home/ }).click(); await homes.waitForTimeout(300)
   const cards = await homes.getByRole('button', { name: /^Plan of the home/ }).allTextContents()
   const listed = cards.length === 4 && /2 BHK.*30 × 40 ft plot.*1,200 sq ft · 10 rooms/.test(cards[1]) && /4 BHK.*40 × 60 ft plot.*2,400 sq ft · 17 rooms/.test(cards[3])
@@ -1364,7 +1364,7 @@ await step('Share just one room: folded away until asked, says it is only part o
   await sheet.getByRole('button', { name: /Share just one room or floor/ }).click()
   const partLink = sheet.getByLabel('Link for just this part')
   await partLink.waitFor()
-  const said = (await sheet.getByText(/This is only part of the plan/).count()) === 1 && (await sheet.getByText(/This shares just "Kitchen Dining"/).count()) === 1
+  const said = (await sheet.getByText(/This shares just "Kitchen Dining"/).count()) === 1
   const link = await partLink.inputValue()
   const whole = await sheet.getByLabel('Share link', { exact: true }).inputValue()
   const friend = await own.newPage()
@@ -1389,7 +1389,7 @@ await step('Share just one room: folded away until asked, says it is only part o
 await step('the shopping list and quantities open from the side panel, agree with the Area card, download as a spreadsheet with an empty Price column, and print on a page of their own', async () => {
   await page.getByRole('button', { name: 'Shopping list and quantities', exact: true }).click()
   const dialog = page.locator('[data-modal="true"]')
-  await dialog.getByText(/Counted from your plan, so check each figure on site/).waitFor({ timeout: 8000 })
+  await dialog.getByText(/Counted from the plan\. Check on site before you buy/).waitFor({ timeout: 8000 })
   const parts = await dialog.evaluate((el) => ({
     headings: [...el.querySelectorAll('h3')].map((h) => h.textContent),
     lines: el.querySelectorAll('section li').length,
@@ -1441,7 +1441,7 @@ await step('the cost estimate opens beside the shopping list, asks for your own 
   const empty = await dialog.innerText()
   const facts = {
     indicative: /Indicative only \u2014 not a quote\./.test(empty),
-    asksForRates: /Type your own rates \(from a quote or your contractor\) to see a cost range\./.test(empty),
+    asksForRates: /No rates typed yet\./.test(empty),
     noPrices: !/\u20B9\s?\d/.test(empty) && (await dialog.locator('[data-range]').count()) === 0,
     quantitiesShown: (await dialog.getByRole('table', { name: 'Cost by room, low and high' }).locator('tbody th[scope="row"] button').count()) > 0,
   }
@@ -1495,7 +1495,7 @@ await step('the cost estimate opens beside the shopping list, asks for your own 
   // clearing asks first, then leaves no rates
   await dialog.getByRole('button', { name: 'Clear all rates' }).click()
   await dialog.getByRole('button', { name: 'Yes, clear them' }).click()
-  facts.cleared = (await dialog.locator('[data-range]').count()) === 0 && /Type your own rates/.test(await dialog.innerText())
+  facts.cleared = (await dialog.locator('[data-range]').count()) === 0 && /No rates typed yet/.test(await dialog.innerText())
   await dialog.getByRole('button', { name: 'Done' }).click()
   await page.evaluate(() => localStorage.removeItem('homevision:rates')) // (leave the browser as it was found)
   facts.closed = (await page.locator('[data-modal="true"]').count()) === 0

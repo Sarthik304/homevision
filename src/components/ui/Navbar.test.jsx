@@ -6,6 +6,7 @@ import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
 import useToastStore from '../../store/useToastStore'
+import useHelpStore from '../../store/useHelpStore'
 import { INITIAL_ROOMS } from '../../constants/initialLayout'
 
 const USER = { id: 'user-1', email: 'a@b.com' }
@@ -314,5 +315,34 @@ describe('Navbar Account button', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account…' }))
     expect(screen.getByText('Signed in as')).toBeInTheDocument()
     expect(screen.queryByText('Saved designs')).not.toBeInTheDocument() // (My designs closed)
+  })
+})
+
+describe('Navbar Help button', () => {
+  const originalMatchMedia = window.matchMedia
+  beforeEach(() => useHelpStore.setState({ open: false }))
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it('is in the wide bar for everyone, and opens the Help', () => {
+    render(<Navbar />)
+    fireEvent.click(screen.getByRole('button', { name: 'Help', exact: true }))
+    expect(useHelpStore.getState().open).toBe(true)
+  })
+
+  it('is in the ⋯ menu on a phone too, and the menu closes when it is chosen', () => {
+    window.matchMedia = (query) => ({ matches: query === '(max-width: 760px), (pointer: coarse) and (max-height: 500px)', media: query, addEventListener: () => {}, removeEventListener: () => {} })
+    render(<Navbar />)
+    expect(screen.queryByRole('button', { name: 'Help', exact: true })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Help', exact: true }))
+    expect(useHelpStore.getState().open).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Help', exact: true })).not.toBeInTheDocument()
+  })
+
+  it('leaves no tips or explaining line in the bar: the Help has them', () => {
+    const { container } = render(<Navbar />)
+    expect(container.textContent).not.toMatch(/Click a room|drag|Tip/i)
   })
 })

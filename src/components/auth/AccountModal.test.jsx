@@ -82,19 +82,20 @@ describe('Account', () => {
     expect(screen.queryByText(/all 0 saved/)).not.toBeInTheDocument()
   })
 
-  it('suggests downloading before deleting', () => {
+  it('leaves the advice about downloading first to the Help, and keeps the confirmation', () => {
     render(<AccountModal onClose={() => {}} color={color} />)
-    expect(screen.getByText(/Download them first/)).toBeInTheDocument()
+    expect(screen.queryByText(/Download them first/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Delete my account'))
+    expect(screen.getByText(/It can't be undone/)).toBeInTheDocument()
   })
 })
 
 describe('Download all my designs', () => {
-  it('says what is in the file before anything is downloaded', () => {
+  it('says how many designs are saved, and leaves what is in the file to the Help', () => {
     render(<AccountModal onClose={() => {}} color={color} />)
     expect(screen.getByText(/You have 2 saved designs/)).toBeInTheDocument()
-    expect(screen.getByText(/name, rooms, doors, windows, furniture/)).toBeInTheDocument()
-    expect(screen.getByText(/which way north points, how high the walls are cut in 3D, and when you last edited it/)).toBeInTheDocument()
-    expect(screen.getByText(/A plan you have open but have not saved is not in it/)).toBeInTheDocument()
+    expect(screen.queryByText(/which way north points/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/have not saved is not in it/)).not.toBeInTheDocument()
   })
 
   it('reads the designs with progress, then hands the browser one file, and says what it holds', async () => {
@@ -117,7 +118,7 @@ describe('Download all my designs', () => {
     expect(readAllDesigns).toHaveBeenCalledWith('user-1', expect.any(Object))
 
     finish()
-    expect(await screen.findByText(/2 designs are in homevision-designs-/)).toBeInTheDocument()
+    expect(await screen.findByText(/Saved 2 designs to homevision-designs-/)).toBeInTheDocument()
     expect(saved.name).toMatch(/^homevision-designs-\d{4}-\d{2}-\d{2}\.json$/)
     const { blob } = URL.createObjectURL.mock.results[0].value
     const file = JSON.parse(await blob.text())
@@ -137,14 +138,14 @@ describe('Download all my designs', () => {
 
     readAllDesigns.mockResolvedValueOnce({ ok: true, designs: [design('d1', 'One')] })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/1 design is in homevision-designs-/)).toBeInTheDocument()
+    expect(await screen.findByText(/Saved 1 design to homevision-designs-/)).toBeInTheDocument()
     expect(saved).not.toBeNull()
   })
 
   it('says so, and offers nothing to download, when nothing is saved', () => {
     useDesignsStore.setState({ designs: [] })
     render(<AccountModal onClose={() => {}} color={color} />)
-    expect(screen.getByText(/not saved any designs yet, so there is nothing to download/)).toBeInTheDocument()
+    expect(screen.getByText('No saved designs to download.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download all my designs' })).toBeDisabled()
   })
 
@@ -172,7 +173,7 @@ describe('Change my password', () => {
     fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: 'brand-new-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save new password' }))
 
-    expect(await screen.findByText('Your password is changed. You are still signed in.')).toBeInTheDocument()
+    expect(await screen.findByText('Your password is changed.')).toBeInTheDocument()
     expect(mockAuth.updateUser).toHaveBeenCalledWith({ password: 'brand-new-1' })
     expect(useAuthStore.getState().user).toEqual(USER)
   })

@@ -14,7 +14,7 @@ export default function ChangePasswordSection({ color }) {
       <div style={{ fontSize: 11, fontWeight: 700, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Password</div>
       {changed && (
         <div role="status" style={{ fontSize: 12, color: color.text, marginBottom: 8, lineHeight: 1.5 }}>
-          Your password is changed. You are still signed in.
+          Your password is changed.
         </div>
       )}
       {open ? (

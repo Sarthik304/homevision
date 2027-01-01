@@ -54,8 +54,8 @@ export default function SharedDesignBanner() {
         <span style={{ flex: 1 }}>
           {sharedDesignError ||
             (savedName
-              ? `Saved "${savedName}" to your designs — it's yours to edit freely now.`
-              : `Viewing "${sharedDesign.name}" — shared with you. Changes here won't affect the original.`)}
+              ? `Saved "${savedName}" to your designs.`
+              : `Viewing "${sharedDesign.name}", shared with you. Changes won't affect the original.`)}
           {sharedDesign && !savedName && !sharedDesignError && (
             <span style={{ display: 'block', color: color.muted, fontSize: 11, marginTop: 2 }}>{DISCLAIMER_SHORT}</span>
           )}

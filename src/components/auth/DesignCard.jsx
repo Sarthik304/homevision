@@ -146,7 +146,7 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
     if (id) {
       refocus.current = 'copy'
       setMode(null)
-      useToastStore.getState().show(`Made “${name}”. It is in your list of saved designs.`)
+      useToastStore.getState().show(`Made “${name}”.`)
     } else {
       setError(`Couldn’t make the copy. ${useDesignsStore.getState().designsError ?? ''}`.trim())
     }
@@ -260,7 +260,7 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
       {mode === 'copy' && (
         <div className="design-panel" data-own-escape onKeyDown={cancelOnEscape}>
           <CopyForm label={`Name for the copy of ${design.name}`} initialName={copyName(design.name, takenNames)} busy={busy === 'copy'} color={color} onCancel={cancel} onConfirm={copy} />
-          {active && <span style={{ fontSize: 11, color: color.muted }}>Copies what was last saved: changes you have not saved yet are not in it.</span>}
+          {active && <span style={{ fontSize: 11, color: color.muted }}>Unsaved changes are not in the copy.</span>}
           {errorLine}
         </div>
       )}
@@ -268,7 +268,7 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
       {mode === 'replace' && (
         <div className="design-panel" role="group" aria-label={`Replace your plan with ${design.name}?`} data-own-escape onKeyDown={cancelOnEscape}>
           <p>
-            The plan on your screen has changes that are not saved to your account. Opening “{design.name}” replaces it.
+            Your plan on screen isn’t saved. Opening “{design.name}” replaces it.
           </p>
           <div className="design-buttons">
             <button type="button" className="pixel-btn" autoFocus onClick={saveThenOpen} disabled={busy === 'open'} style={{ ...smallSolidButtonStyle(color, '5px 12px'), opacity: busy === 'open' ? 0.7 : 1 }}>
@@ -289,7 +289,7 @@ export default function DesignCard({ design, color, unit, now, userId, active, m
         <div className="design-panel" role="group" aria-label={`Delete ${design.name}?`} data-own-escape onKeyDown={cancelOnEscape}>
           <p>
             Delete “{design.name}”? This can’t be undone.
-            {active && ' It is the plan you have open: it stays on the screen, but it will no longer be saved in your list.'}
+            {active && ' It stays on screen, but won’t be in your list.'}
           </p>
           <div className="design-buttons">
             <button type="button" className="pixel-btn" autoFocus onClick={cancel} disabled={busy === 'delete'} style={buttonStyle}>

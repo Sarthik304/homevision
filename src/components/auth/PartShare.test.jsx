@@ -30,18 +30,17 @@ describe('PartShare', () => {
     expect(screen.queryByRole('button', { name: /Download just this part/ })).toBeNull()
   })
 
-  it('says what to do when nothing is picked on a one-floor plan', () => {
+  it('says nothing is picked on a one-floor plan, and offers nothing to share', () => {
     open()
     toggle()
-    expect(screen.getByText(/Nothing is picked yet/)).toHaveTextContent('click a room on the plan')
+    expect(screen.getByText('Nothing is picked yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Download just this part/ })).toBeNull()
   })
 
-  it('makes a link with just the picked room, called "Part of …", with no plot and no brief, and says it is only part', async () => {
+  it('makes a link with just the picked room, called "Part of …", with no plot and no brief', async () => {
     useHouseStore.setState({ selectedRoomIds: [KITCHEN.id], selectedRoomId: KITCHEN.id })
     open()
     toggle()
-    expect(screen.getByText(/This is only part of the plan/)).toBeInTheDocument()
     expect(screen.getByText(/This shares just "Kitchen Dining" \(1 room\)/)).toBeInTheDocument()
     const field = await screen.findByLabelText('Link for just this part')
     const plan = await unpackPlan(packedPlanIn(field.value))
@@ -51,12 +50,12 @@ describe('PartShare', () => {
     expect(plan.brief).toBeNull()
   })
 
-  it('tells how many doors and windows into left-out rooms stay as plain openings', async () => {
+  it('tells how many doors and windows into left-out rooms become plain openings', async () => {
     useHouseStore.setState({ selectedRoomIds: [KITCHEN.id], selectedRoomId: KITCHEN.id })
     open()
     toggle()
     await screen.findByLabelText('Link for just this part')
-    expect(screen.getByText(/into rooms that are left out stay as plain openings/)).toBeInTheDocument()
+    expect(screen.getByText(/into left-out rooms become plain openings/)).toBeInTheDocument()
   })
 
   it('saves the part as a file with the same wording, and says what it was saved as', async () => {
@@ -68,7 +67,7 @@ describe('PartShare', () => {
     open()
     toggle()
     fireEvent.click(screen.getByRole('button', { name: 'Download just this part as a file' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Saved as part-of-beach-house-kitchen-dining.homevision.json. It holds only this part of the plan.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved as part-of-beach-house-kitchen-dining.homevision.json.')
     const file = JSON.parse(await blob.text())
     expect(file.rooms).toHaveLength(1)
     expect(file.plot).toBeNull()
@@ -104,7 +103,7 @@ describe('PartShare', () => {
     useHouseStore.setState({ rooms: INITIAL_ROOMS.map((room) => (room.id === KITCHEN.id ? { ...room, name: noise } : room)), selectedRoomIds: [KITCHEN.id], selectedRoomId: KITCHEN.id })
     open()
     toggle()
-    expect(await screen.findByText(/too big to fit in a link/)).toBeInTheDocument()
+    expect(await screen.findByText(/Too big for a link/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download just this part as a file' })).toBeInTheDocument()
   })
 })

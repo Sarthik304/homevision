@@ -71,11 +71,12 @@ describe('a link that does not open', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
   }
 
-  it('says what a link looks like, once, for text that is not a link', async () => {
+  it('says once, in one line, that text that is not a link is not one', async () => {
     render(<OpenDesignModal onClose={() => {}} color={color} />)
     paste('not a link at all')
-    expect(await screen.findByText(/doesn't look like a HomeVision link/)).toBeInTheDocument()
-    expect(screen.getAllByText(/doesn't look like a HomeVision link/)).toHaveLength(1)
+    expect(await screen.findByText(/isn't a HomeVision link/)).toBeInTheDocument()
+    expect(screen.getAllByText(/isn't a HomeVision link/)).toHaveLength(1)
+    expect(screen.queryByText(/#plan=/)).toBeNull() // (what a link looks like is in the Help)
     expect(useDesignsStore.getState().sharedDesignError).toBeNull()
   })
 

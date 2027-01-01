@@ -26,8 +26,8 @@ export function RateField({ label, side, measure, stored, unit, per, onChange, c
   }
   return (
     <label htmlFor={id} style={{ display: 'block', flex: '0 0 96px', width: 96 }}>
-      <span aria-hidden="true" style={{ display: 'block', fontSize: 11, color: color.muted, marginBottom: 2 }}>
-        {side === 'low' ? 'Low' : 'High'}
+      <span aria-hidden="true" style={{ display: 'block', fontSize: 11, color: color.muted, marginBottom: 2, whiteSpace: 'nowrap' }}>
+        {side === 'low' ? 'Low' : 'High'} {per}
       </span>
       <input
         id={id}

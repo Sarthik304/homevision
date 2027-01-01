@@ -4,7 +4,7 @@
 // the part after "?"). Supabase's own code reads the good one and signs the person in; this reads it too, only to know what
 // the link was for, so the screen can ask for a new password, or say the link no longer works.
 
-export const LINK_PROBLEM_MESSAGE = 'This link has expired, or it has already been used. Each link works only once, and only for a short while.'
+export const LINK_PROBLEM_MESSAGE = 'This link has expired, or it has already been used.'
 
 function paramsIn({ hash = '', search = '' }) {
   const params = {}

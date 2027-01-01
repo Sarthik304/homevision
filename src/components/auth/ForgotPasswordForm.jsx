@@ -6,7 +6,7 @@ import { choiceButtonStyle, solidButtonStyle, textInputStyle } from '../ui/uiSty
 
 // "Forgot your password?": asks for an email address and has the link sent. Once it has been, the answer is the same for every
 // address, whether or not it has an account. `onBack` goes back to where the person came from (the sign-in form).
-export default function ForgotPasswordForm({ color, initialEmail = '', onBack, backLabel = 'Back to sign in', intro }) {
+export default function ForgotPasswordForm({ color, initialEmail = '', onBack, backLabel = 'Back to sign in' }) {
   const { requestPasswordReset, authLoading, authError, clearAuthError } = useAuthStore(
     usePicked('requestPasswordReset', 'authLoading', 'authError', 'clearAuthError')
   )
@@ -48,9 +48,6 @@ export default function ForgotPasswordForm({ color, initialEmail = '', onBack, b
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
     >
-      <p style={{ fontSize: 13, color: color.muted, lineHeight: 1.55, margin: 0 }}>
-        {intro ?? "Type the email address you signed up with. We'll send you a link to choose a new password."}
-      </p>
       <div>
         <label htmlFor="forgot-email" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>
           Email

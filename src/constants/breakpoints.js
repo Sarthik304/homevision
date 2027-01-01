@@ -16,7 +16,7 @@
 //                                            and Save always in sight.
 //   laptop            from BAR_FITS_FROM      Everything across the top bar. The panel is 280 until 1200, 360 from there.
 //   desktop           from 1600              The panel splits in two columns (rooms on the left, the selected room's settings beside them).
-//   big desktop       from 1700              The top bar also carries a one-line hint about the plan, and says where the plan is kept.
+//   big desktop       from 1700              The top bar also says, beside Save, where the plan is kept.
 //
 // Not here: touch-only rules (a 44 px target, 16 px fields) are the CSS `(pointer: coarse)` blocks in index.css, and the sticky
 // dialog button is its `(pointer: coarse) and (max-height: 500px)` block; the My designs grid has its own `(max-width: 600px), (max-height: 500px)`
@@ -29,7 +29,7 @@ export const PANEL_WIDE_FROM = 1200
 export const PANEL_TWO_COLUMNS_FROM = 1600
 export const BAR_HINT_FROM = 1700
 // from what width everything fits across the top bar: signed out, signed in, and signed in with a public design open (which adds a button)
-export const BAR_FITS_FROM = { signedOut: 1350, signedIn: 1496, signedInPublic: 1616 }
+export const BAR_FITS_FROM = { signedOut: 1366, signedIn: 1512, signedInPublic: 1632 }
 
 export const QUERY = {
   touch: '(pointer: coarse)',

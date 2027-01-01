@@ -51,12 +51,12 @@ const comeIn = (intent) => act(() => usePlanPromptStore.getState().ask(intent))
 const keepButton = () => screen.getByRole('button', { name: 'Keep working on this plan and save it to your account' })
 
 describe('someone has signed in with a plan on screen (they only signed in)', () => {
-  it('says the plan is still there and nothing was replaced, and makes saving it the main choice', () => {
+  it('says the plan is still on screen, and makes saving it the main choice', () => {
     render(<KeepPlanPrompt />)
     expect(screen.queryByRole('button', { name: /Keep working/ })).not.toBeInTheDocument()
     comeIn('ask')
     expect(screen.getByText('Your plan is still here')).toBeInTheDocument()
-    expect(screen.getByText(/Your plan \(2 rooms\) is still on your screen, just as you left it\. Nothing has been replaced\./)).toBeInTheDocument()
+    expect(screen.getByText(/Your plan \(2 rooms\) is still on screen\./)).toBeInTheDocument()
     expect(screen.getByText('me@example.com')).toBeInTheDocument()
     expect(keepButton()).toHaveFocus()
     expect(saveCurrentDesign).not.toHaveBeenCalled()
@@ -75,7 +75,7 @@ describe('someone has signed in with a plan on screen (they only signed in)', ()
     fireEvent.click(keepButton())
     await waitFor(() => expect(screen.queryByText('Your plan is still here')).not.toBeInTheDocument())
     expect(saveCurrentDesign).toHaveBeenCalledWith('user-1')
-    expect(useToastStore.getState().toast.message).toBe('Saved to your account as “Untitled design”. You can rename it in My designs.')
+    expect(useToastStore.getState().toast.message).toBe('Saved to your account as “Untitled design”.')
     expect(useHouseStore.getState().rooms).toBe(mine)
   })
 
@@ -96,7 +96,7 @@ describe('someone has signed in with a plan on screen (they only signed in)', ()
     fireEvent.click(keepButton())
 
     expect(await screen.findByText('Your plan is not saved yet')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t save it just now. Your plan is safe: it is still on your screen and kept in this browser.')
+    expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t save it. Your plan is still on screen and in this browser.')
     expect(screen.getByRole('alert')).toHaveTextContent('Details: Failed to fetch')
     expect(useHouseStore.getState().rooms).toBe(mine)
     expect(useToastStore.getState().toast).toBeNull()
@@ -112,7 +112,7 @@ describe('someone has signed in with a plan on screen (they only signed in)', ()
     render(<KeepPlanPrompt />)
     comeIn('ask')
     fireEvent.click(keepButton())
-    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t save it just now')
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t save it')
     expect(useHouseStore.getState().rooms).toBe(mine)
   })
 
@@ -136,7 +136,7 @@ describe('someone with saved designs', () => {
     render(<KeepPlanPrompt />)
     comeIn('ask')
     expect(screen.getByRole('button', { name: 'Open a saved design instead' })).toBeInTheDocument()
-    expect(screen.getByText(/You have 2 saved designs\. Opening one replaces the plan on your screen, which isn’t saved yet\. You will be asked again first\./)).toBeInTheDocument()
+    expect(screen.getByText(/Opening one of your 2 saved designs replaces this plan, which isn’t saved yet\./)).toBeInTheDocument()
     expect(useHouseStore.getState().rooms).toBe(mine) // (offering is not replacing)
   })
 
@@ -158,7 +158,7 @@ describe('someone with saved designs', () => {
     useDesignsStore.setState({ designs: [SAVED] })
     render(<KeepPlanPrompt />)
     comeIn('ask')
-    expect(screen.getByText(/You have 1 saved design\. /)).toBeInTheDocument()
+    expect(screen.getByText(/Opening one of your 1 saved design replaces this plan/)).toBeInTheDocument()
   })
 })
 
@@ -167,7 +167,7 @@ describe('someone who came in through Save or Share', () => {
     render(<KeepPlanPrompt />)
     comeIn('save')
     await waitFor(() => expect(saveCurrentDesign).toHaveBeenCalledWith('user-1'))
-    expect(useToastStore.getState().toast.message).toBe('Saved to your account as “Untitled design”. You can rename it in My designs.')
+    expect(useToastStore.getState().toast.message).toBe('Saved to your account as “Untitled design”.')
     expect(screen.queryByText('Your plan is still here')).not.toBeInTheDocument()
   })
 

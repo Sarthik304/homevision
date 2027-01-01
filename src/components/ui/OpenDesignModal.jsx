@@ -9,8 +9,8 @@ import { solidButtonStyle, textInputStyle } from './uiStyles'
 
 const DESIGN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// what to say to something that is not a link at all: what a link that opens looks like
-export const NOT_A_LINK = "That doesn't look like a HomeVision link. A link that opens looks like https://…/?design=… (the share link of a saved design), or is a long one with #plan=… in it (from Share at the top). Copy the whole link and paste it here."
+// what to say to something that is not a link at all
+export const NOT_A_LINK = "That isn't a HomeVision link. Paste the whole link."
 
 // accepts a plan link (#plan=…), a full share link (?design=<uuid>) or a bare design id
 function extractDesignId(input) {
@@ -66,7 +66,7 @@ export default function OpenDesignModal({ onClose, color }) {
     }
     // The store keeps the reason for the banner at the top of the page too. It is told here, in the dialog, where the link was
     // pasted, so the banner is cleared: one message, not two. (A shared design already open stays open.)
-    setError(useDesignsStore.getState().sharedDesignError ?? "This design isn't available — its link may have expired, been turned off, or the design been deleted.")
+    setError(useDesignsStore.getState().sharedDesignError ?? "This design isn't available: it was unshared or deleted, or its link expired.")
     useDesignsStore.setState({ sharedDesignError: null })
   }
 
@@ -100,7 +100,7 @@ export default function OpenDesignModal({ onClose, color }) {
       </form>
 
       <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${color.border}`, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontSize: 12, color: color.muted }}>Or open a plan you saved as a file. It replaces the plan you have open.</span>
+        <span style={{ fontSize: 12, color: color.muted }}>It replaces the plan you have open.</span>
         <input ref={fileInput} type="file" accept=".json,application/json" aria-label="Plan file" onChange={handleFile} style={{ display: 'none' }} />
         <button
           type="button"

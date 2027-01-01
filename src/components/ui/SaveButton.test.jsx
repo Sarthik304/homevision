@@ -32,19 +32,19 @@ describe('SaveButton signed out', () => {
     expect(saveCurrentDesign).not.toHaveBeenCalled()
   })
 
-  it('says just Save on a phone, and says in its tooltip that the plan is already kept in the browser', () => {
+  it('says just Save on a phone, and says in its tooltip that the plan is on this device only', () => {
     render(<SaveButton color={color} compact onNeedAccount={() => {}} />)
     const button = screen.getByRole('button', { name: 'Save free — create account' })
     expect(button).toHaveTextContent(/^Save$/)
-    expect(button.title).toMatch(/already kept in this browser/)
+    expect(button.title).toBe('Saved on this device only. A free account keeps it online.')
   })
 })
 
 describe('SaveButton signed out: where the plan is kept', () => {
-  it('says "Saved on this device" beside the button when the bar has room, and what clearing the browser does in the tooltip', () => {
+  it('says "Saved on this device" beside the button when the bar has room, and the same in one short tooltip', () => {
     render(<SaveButton color={color} note onNeedAccount={() => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('Saved on this device')
-    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/Clearing the browser's data/)
+    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/Saved on this device only/)
   })
 
   it('says nothing beside the button when the bar has no room for it', () => {
@@ -56,7 +56,7 @@ describe('SaveButton signed out: where the plan is kept', () => {
     useAutosaveStatus.setState({ kept: false })
     render(<SaveButton color={color} note onNeedAccount={() => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('Not saved on this device')
-    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/not keeping your plan/)
+    expect(screen.getByRole('button', { name: 'Save free — create account' }).title).toMatch(/closing this page would lose the plan/)
   })
 })
 

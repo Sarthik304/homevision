@@ -19,20 +19,20 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('StartOverModal', () => {
-  it('offers a blank plan and the sample home, and says saved designs are safe', () => {
+  it('offers a blank plan and the sample home, with no paragraph under them (saved designs being safe is in the Help)', () => {
     show()
     expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /The sample home/ })).toBeInTheDocument()
-    expect(screen.getByText(/Designs saved to your account are not touched/)).toBeInTheDocument()
+    expect(screen.queryByText(/Designs saved to your account are not touched/)).not.toBeInTheDocument()
   })
 
   it('says the blank plan comes with a plot of the usual size, in the unit of the plan', () => {
     show()
-    expect(screen.getByText(/An empty plot, 30 × 40 ft to start with/)).toBeInTheDocument()
+    expect(screen.getByText(/An empty plot, 30 × 40 ft/)).toBeInTheDocument()
     cleanup()
     useHouseStore.setState({ unit: 'm' })
     show()
-    expect(screen.getByText(/An empty plot, 9 × 12 m to start with/)).toBeInTheDocument()
+    expect(screen.getByText(/An empty plot, 9 × 12 m/)).toBeInTheDocument()
   })
 
   it('counts the plot as part of what is saved: a plot set since the last save is lost by starting over', () => {
@@ -66,7 +66,7 @@ describe('StartOverModal', () => {
 describe('StartOverModal: what will be lost', () => {
   it('names the plan that goes, and says a signed-out plan is only in this browser', () => {
     show()
-    expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is kept only in this browser, so it will be gone\. A free account keeps it safe\./)).toBeInTheDocument()
+    expect(screen.getByText(/This replaces your plan \(14 rooms\) and clears undo\. It is only in this browser, so it will be gone\./)).toBeInTheDocument()
   })
 
   it('counts floors when there is more than one, and one room as a room', () => {
@@ -102,12 +102,12 @@ describe('StartOverModal: what will be lost', () => {
 })
 
 describe('StartOverModal: a link to the plan first', () => {
-  it('copies a link that carries the plan, and says how to bring the plan back', async () => {
+  it('copies a link that carries the plan, and says it is copied', async () => {
     const writeText = vi.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     show()
     fireEvent.click(screen.getByRole('button', { name: /Copy a link to this plan first/ }))
-    await waitFor(() => expect(screen.getByText(/Link copied\. To bring this plan back, paste it into Open design\./)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Link copied\./)).toBeInTheDocument())
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(writeText.mock.calls[0][0]).toMatch(/#plan=1\./)
   })
@@ -156,7 +156,7 @@ describe('StartOverModal: a plan of your own that no account has', () => {
     useDesignsStore.setState({ saveCurrentDesign })
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Save it to my account first' }))
-    expect(await screen.findByText('Saved to your account. You can open it again from My designs.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved to your account.')).toBeInTheDocument()
     expect(saveCurrentDesign).toHaveBeenCalledWith('u1')
     expect(screen.queryByRole('button', { name: 'Save it to my account first' })).not.toBeInTheDocument()
   })
@@ -166,7 +166,7 @@ describe('StartOverModal: a plan of your own that no account has', () => {
     useDesignsStore.setState({ saveCurrentDesign: vi.fn().mockResolvedValue(false) })
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Save it to my account first' }))
-    expect(await screen.findByText(/Couldn’t save it just now\. Your plan is still here\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Couldn’t save it\. Your plan is still here\./)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /A blank plan/ })).toBeInTheDocument()
   })
 })

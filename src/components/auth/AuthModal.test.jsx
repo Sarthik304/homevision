@@ -142,7 +142,7 @@ describe('coming in', () => {
   it('after sign-up that needs an email, says the plan stays safe meanwhile, and stays open', async () => {
     mockAuth.signUp.mockResolvedValue({ data: { session: null }, error: null })
     const { onSignedIn, onClose } = comeIn({ initialMode: 'sign-up' })
-    expect(await screen.findByText(/Your plan stays safe in this browser meanwhile, and when you are back you can save it to your account\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Your plan stays safe in this browser meanwhile\./)).toBeInTheDocument()
     expect(onSignedIn).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })

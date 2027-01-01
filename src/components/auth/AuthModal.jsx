@@ -39,15 +39,7 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
   if (!supabase) {
     return (
       <Modal title="Accounts aren't set up yet" onClose={onClose} color={color}>
-        <p style={{ fontSize: 13, color: color.muted, lineHeight: 1.6, margin: 0 }}>
-          Create a free project at{' '}
-          <a href="https://supabase.com" target="_blank" rel="noreferrer" style={{ color: color.brand }}>
-            supabase.com
-          </a>
-          , run <code>supabase/schema.sql</code> in its SQL editor, then set{' '}
-          <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in{' '}
-          <code>.env.local</code> and restart the dev server. See the README for details.
-        </p>
+        <p style={{ fontSize: 13, color: color.muted, lineHeight: 1.6, margin: 0 }}>Set the Supabase keys to turn on accounts (see the README).</p>
       </Modal>
     )
   }
@@ -72,7 +64,7 @@ export default function AuthModal({ onClose, color, initialMode = 'sign-in', onS
       const { ok, needsConfirmation } = await signUp(email, password)
       submitting.current = false
       if (ok && needsConfirmation) {
-        setNotice('Check your email and follow the link to confirm your account. Your plan stays safe in this browser meanwhile, and when you are back you can save it to your account.')
+        setNotice('Check your email to confirm your account. Your plan stays safe in this browser meanwhile.')
       } else if (ok) {
         finish()
       }

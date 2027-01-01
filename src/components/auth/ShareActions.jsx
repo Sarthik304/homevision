@@ -24,7 +24,7 @@ export default function ShareActions({ link, name, color, label = 'Share link' }
       say('Link copied')
     } catch {
       linkField.current?.select() // no clipboard here (or it said no): leave the link selected, ready to copy by hand
-      say("Couldn't copy by itself — the link is selected, press Ctrl+C (or hold and tap Copy)")
+      say("Couldn't copy by itself. The link is selected: copy it.")
     }
   }
 

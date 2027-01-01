@@ -40,12 +40,7 @@ export default function AccountModal({ onClose, color }) {
           <ChangePasswordSection color={color} />
         </div>
 
-        <DeleteAccountSection
-          savedDesignCount={countKnown ? designs.length : null}
-          onDeleted={onClose}
-          color={color}
-          note="Deleting your account also deletes every design saved to it. Download them first if you want a copy."
-        />
+        <DeleteAccountSection savedDesignCount={countKnown ? designs.length : null} onDeleted={onClose} color={color} />
       </div>
     </Modal>
   )

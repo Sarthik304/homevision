@@ -621,7 +621,8 @@ export const QUANTITY_NOTES = [
   'Not counted: foundations and the roof, plumbing and wiring, plaster, ceilings, skirting, door and window frames, and anything the plan does not show.',
 ]
 
-// -> { unit, empty, sections: [{ key, title, note, empty, rows }], totals, notes } for the plan, with quantities in `unit`.
+// -> { unit, empty, sections: [{ key, title, note, empty, rows }], totals, notes } for the plan, with quantities in `unit` (the paint section also has
+// `wallpaper`, the number of wall faces left out of it because they have a wallpaper).
 // `totals` are the figures the lists add up to, in metres and square metres (for checking them against the Area card).
 export function planQuantities(rooms, unit = 'ft') {
   if (rooms.length === 0) return { unit, empty: true, sections: [], totals: null, notes: QUANTITY_NOTES }
@@ -641,7 +642,7 @@ export function planQuantities(rooms, unit = 'ft') {
   const insidePaint = paintRows(inside, unit, rooms, 'Inside walls', 'inside')
   const outsidePaint = paintRows(outside, unit, rooms, 'Outside walls', 'outside')
 
-  const section = (key, note, empty, rows) => ({ key, title: SECTION_TITLES[key], note, empty, rows })
+  const section = (key, note, empty, rows, extra = {}) => ({ key, title: SECTION_TITLES[key], note, empty, rows, ...extra })
   const sections = [
     section(
       'floors',
@@ -655,7 +656,8 @@ export function planQuantities(rooms, unit = 'ft') {
       'There are no walls on the plan: every room is open.',
       wallRowsList
     ),
-    section('paint', `The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.${paperNote(papered, unit)}`, 'There is no wall to paint yet.', [...insidePaint, ...outsidePaint]),
+    // (`wallpaper`: how many wall faces have one in 3D and so are left out of the paint, for the dialog's one short line about it)
+    section('paint', `The wall you can see, with the doors and windows taken out, for each colour the rooms are set to. Ceilings are not included.${paperNote(papered, unit)}`, 'There is no wall to paint yet.', [...insidePaint, ...outsidePaint], { wallpaper: papered.faces }),
     section(
       'doors',
       `How many of each. Every door is ${dim(STANDARD_DOOR_HEIGHT, unit)} ${LENGTH_UNIT[unit]} high, because the plan has no door height of its own.`,

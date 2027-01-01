@@ -6,7 +6,7 @@ import { downloadDesignsFile } from '../../utils/designsFile'
 import { radius } from '../../theme'
 import { solidButtonStyle } from '../ui/uiStyles'
 
-// "Download all my designs": one file with every design saved to the account, with what is in it said first, progress while the
+// "Download all my designs": one file with every design saved to the account (what is in it is in the Help), progress while the
 // designs are read, and a plain message if they cannot be (then nothing is downloaded: a file with some missing would pass for all).
 export default function DownloadDesignsSection({ user, color }) {
   const { designs, loadingDesigns, designsLoadFailed, readAllDesigns } = useDesignsStore(
@@ -37,19 +37,12 @@ export default function DownloadDesignsSection({ user, color }) {
   return (
     <div>
       <div style={{ fontSize: 11, fontWeight: 700, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Your designs</div>
-      <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.55, margin: '0 0 10px' }}>
-        {known && !nothingSaved && (
-          <>
-            You have {designs.length} saved {designs.length === 1 ? 'design' : 'designs'}.{' '}
-          </>
-        )}
-        The download is one file with every design saved to your account: each one's name, rooms, doors, windows, furniture, stairs and
-        wall pictures, its units, which way north points, how high the walls are cut in 3D, and when you last edited it. It also has your email address. A
-        plan you have open but have not saved is not in it, so save it first.
-      </p>
-      {nothingSaved && (
-        <p style={{ fontSize: 12, color: color.text, margin: '0 0 10px' }}>You have not saved any designs yet, so there is nothing to download.</p>
+      {known && !nothingSaved && (
+        <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.55, margin: '0 0 10px' }}>
+          You have {designs.length} saved {designs.length === 1 ? 'design' : 'designs'}.
+        </p>
       )}
+      {nothingSaved && <p style={{ fontSize: 12, color: color.text, margin: '0 0 10px' }}>No saved designs to download.</p>}
       <button
         className="pixel-btn"
         type="button"
@@ -78,13 +71,12 @@ export default function DownloadDesignsSection({ user, color }) {
       )}
       {phase === 'failed' && (
         <div role="alert" style={{ fontSize: 12, color: color.danger, marginTop: 8, lineHeight: 1.5 }}>
-          We could not read all of your designs, so nothing was downloaded. Check your connection and try again. Your designs are safe.
+          Couldn't read all your designs, so nothing was downloaded. Your designs are safe.
         </div>
       )}
       {phase === 'done' && outcome && (
         <div role="status" style={{ fontSize: 12, color: color.text, marginTop: 8, lineHeight: 1.5 }}>
-          Done. {outcome.count} {outcome.count === 1 ? 'design is' : 'designs are'} in {outcome.fileName}, which your browser has saved (look in your
-          Downloads).
+          Saved {outcome.count} {outcome.count === 1 ? 'design' : 'designs'} to {outcome.fileName}.
           {outcome.unreadable > 0 && (
             <>
               {' '}

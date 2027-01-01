@@ -24,7 +24,7 @@ async function saveToAccount(userId, { setBusy, setFailure, setView }) {
   setBusy(false)
   if (ok) {
     const name = useDesignsStore.getState().activeDesignName
-    useToastStore.getState().show(`Saved to your account${name ? ` as “${name}”` : ''}. You can rename it in My designs.`)
+    useToastStore.getState().show(`Saved to your account${name ? ` as “${name}”` : ''}.`)
     setView(null)
   } else {
     setFailure({ detail: useDesignsStore.getState().saveError })
@@ -72,12 +72,12 @@ export default function KeepPlanPrompt() {
     <Modal title={failure ? 'Your plan is not saved yet' : 'Your plan is still here'} onClose={notNow} color={color} width={400}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <p style={{ ...note, color: color.text, fontSize: 13 }}>
-          You are signed in as <strong style={{ overflowWrap: 'anywhere' }}>{user.email}</strong>. Your plan ({planSizeText(rooms)}) is still on your screen, just as you left it. Nothing has been replaced.
+          Signed in as <strong style={{ overflowWrap: 'anywhere' }}>{user.email}</strong>. Your plan ({planSizeText(rooms)}) is still on screen.
         </p>
 
         {failure && (
           <div role="alert" style={{ fontSize: 12, color: color.danger, lineHeight: 1.5 }}>
-            We couldn’t save it just now. Your plan is safe: it is still on your screen and kept in this browser. Check your connection and try again.
+            We couldn’t save it. Your plan is still on screen and in this browser.
             {failure.detail && <span style={{ display: 'block', color: color.muted, overflowWrap: 'anywhere' }}>Details: {failure.detail}</span>}
           </div>
         )}
@@ -92,17 +92,14 @@ export default function KeepPlanPrompt() {
               Open a saved design instead
             </button>
             <p style={note}>
-              You have {designCount} saved design{designCount === 1 ? '' : 's'}. Opening one replaces the plan on your screen, which isn’t saved yet. You will be asked again first.
+              Opening one of your {designCount} saved design{designCount === 1 ? '' : 's'} replaces this plan, which isn’t saved yet.
             </p>
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <button className="pixel-btn" onClick={notNow} style={{ ...buttonBase, border: 'none', background: 'transparent', color: color.muted, fontWeight: 600 }}>
-            Not now
-          </button>
-          <p style={{ ...note, textAlign: 'center' }}>It stays in this browser. Use Save at the top any time.</p>
-        </div>
+        <button className="pixel-btn" onClick={notNow} style={{ ...buttonBase, border: 'none', background: 'transparent', color: color.muted, fontWeight: 600 }}>
+          Not now
+        </button>
       </div>
     </Modal>
   )

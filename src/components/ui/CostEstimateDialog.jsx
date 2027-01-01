@@ -5,7 +5,7 @@ import useDesignsStore from '../../store/useDesignsStore'
 import useHouseStore from '../../store/useHouseStore'
 import { radius } from '../../theme'
 import { AREA_UNIT } from '../../utils/areas'
-import { NOT_COVERED, coverage, leftSentence, priceEstimate } from '../../utils/costEstimate'
+import { priceEstimate } from '../../utils/costEstimate'
 import { downloadCostCsv } from '../../utils/costFile'
 import { formatRange } from '../../utils/costMoney'
 import { openCostEstimate } from '../../utils/costPrint'
@@ -19,9 +19,10 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 // The cost estimate: what the plan is made of, room by room, times RATES THE PERSON TYPES IN (from a quote, or their contractor). HomeVision
 // has no prices of its own and shows none: with no rates it only counts. For each kind of thing there is a low and a high rate (one alone is
-// both). The result is a low and a high figure for the home, a table of the rooms, what the figures cover and leave out, and a page to print
-// or a spreadsheet to download. The rates, the currency symbol and the notes are kept in THIS BROWSER only (utils/costRates.js), never in the
-// plan, its link or a saved design, so it works the same signed in or out. Counting is in utils/roomQuantities.js, sums in costEstimate.js.
+// both). The result is a low and a high figure for the home, a table of the rooms, and a page to print or a spreadsheet to download (the
+// page lists what the figures cover and leave out; the dialog holds one short disclaimer, the rest is in the Help). The rates, the currency
+// symbol and the notes are kept in THIS BROWSER only (utils/costRates.js), never in the plan, its link or a saved design, so it works the
+// same signed in or out. Counting is in utils/roomQuantities.js, sums in costEstimate.js.
 export default function CostEstimateDialog({ onClose, color }) {
   const rooms = useHouseStore((s) => s.rooms)
   const unit = useHouseStore((s) => s.unit)
@@ -33,10 +34,9 @@ export default function CostEstimateDialog({ onClose, color }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const settings = useMemo(() => cleanRates(typed), [typed])
   const estimate = useMemo(() => priceEstimate(counts, settings, unit), [counts, settings, unit])
-  const cover = useMemo(() => coverage(estimate), [estimate])
   const groups = GROUPS.filter((g) => counts.categories.some((c) => c.group === g.key))
   const [openGroups, setOpenGroups] = useState(() => new Set(rateCount(typed) === 0 && groups.length > 0 ? [groups[0].key] : []))
-  const ids = { symbol: useId(), name: useId(), note: useId() }
+  const ids = { symbol: useId(), name: useId() }
 
   const update = (next) => {
     setTyped(next)
@@ -57,7 +57,7 @@ export default function CostEstimateDialog({ onClose, color }) {
   }
   const download = () => {
     const result = downloadCostCsv({ name: designTitle(), estimate, settings })
-    setMessage(result.ok ? { ok: true, text: `Saved as ${result.name}. Open it in Excel or Google Sheets.` } : { ok: false, text: result.reason === 'empty' ? whyNotOpened('empty') : "Couldn't make the file. Try again." })
+    setMessage(result.ok ? { ok: true, text: `Saved as ${result.name}.` } : { ok: false, text: result.reason === 'empty' ? whyNotOpened('empty') : "Couldn't make the file. Try again." })
   }
 
   const unitName = AREA_UNIT[rateUnit(unit)]
@@ -70,14 +70,11 @@ export default function CostEstimateDialog({ onClose, color }) {
   return (
     <Modal title="Cost estimate" onClose={onClose} color={color} width={640}>
       {estimate.empty ? (
-        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>There is nothing to estimate yet. Add a room to the plan first, then furnish it: everything in it is counted here.</p>
+        <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: 0 }}>There is nothing to estimate yet.</p>
       ) : (
         <>
           <p data-indicative style={{ margin: '0 0 10px', padding: '8px 10px', border: `1.5px solid ${color.text}`, borderRadius: radius.sm, fontSize: 13, lineHeight: 1.5, color: color.text }}>
-            <strong>Indicative only {'\u2014'} not a quote.</strong> A rough guide for planning a budget, not a price from a builder or a supplier.
-          </p>
-          <p style={note}>
-            HomeVision has no prices of its own. You type your own rates (from a quote or your contractor), and each is multiplied by what is counted in your plan, room by room.
+            <strong>Indicative only {'\u2014'} not a quote.</strong>
           </p>
 
           <section aria-labelledby="cost-result" style={section}>
@@ -87,16 +84,15 @@ export default function CostEstimateDialog({ onClose, color }) {
             {estimate.any ? (
               <>
                 <div data-range style={{ fontSize: 20, fontWeight: 800, color: color.text, lineHeight: 1.3, margin: '2px 0 4px' }}>{formatRange(estimate.low, estimate.high, estimate.symbol)}</div>
-                <p style={note}>{leftSentence(estimate)}</p>
                 {estimate.left.length > 0 && (
                   <p style={note}>
-                    No rate yet: {estimate.left.slice(0, 6).map((c) => c.label).join(', ')}
-                    {estimate.left.length > 6 ? ` and ${estimate.left.length - 6} more` : ''}.
+                    Not in the figure, no rate yet: {estimate.left.slice(0, 3).map((c) => c.label).join(', ')}
+                    {estimate.left.length > 3 ? ` and ${estimate.left.length - 3} more` : ''}.
                   </p>
                 )}
               </>
             ) : (
-              <p style={{ ...note, color: color.text, fontWeight: 600 }}>Type your own rates (from a quote or your contractor) to see a cost range.</p>
+              <p style={{ ...note, color: color.text, fontWeight: 600 }}>No rates typed yet.</p>
             )}
           </section>
 
@@ -124,17 +120,12 @@ export default function CostEstimateDialog({ onClose, color }) {
                 <input id={ids.name} type="text" value={typed.name} maxLength={MAX_NAME} placeholder="The city, or your contractor" onChange={(e) => update({ ...typed, name: e.target.value })} style={textInputStyle(color)} />
               </div>
             </div>
-            <p style={{ ...note, margin: '6px 0 0' }}>The symbol is only written beside the numbers: nothing is converted. {'\u20B9'} groups digits the Indian way (12,34,567). The rate set name is printed on the page.</p>
           </section>
 
           <section aria-labelledby="cost-rates" style={section}>
             <h3 id="cost-rates" style={heading}>
               Your rates
             </h3>
-            <p style={note}>
-              For each kind of thing, type a low and a high rate. If you only have one, type it in either box. Area rates are per {unitName}
-              {unit === 'in' ? ' (your plan is in inches, but nobody prices a floor per square inch)' : ''}; the rest are per piece. A wall's rate is for one face (length times height). Only what is in your plan is listed, and rates you type are kept for next time.
-            </p>
             {groups.map((group) => {
               const rows = estimate.categories.filter((c) => c.group === group.key && c.key !== OTHER_FURNITURE)
               const own = rows.filter((c) => settings.rates[c.key]).length + (group.key === 'furniture' && settings.rates[OTHER_FURNITURE] ? 1 : 0)
@@ -144,7 +135,7 @@ export default function CostEstimateDialog({ onClose, color }) {
               )
               return (
                 <Fold key={group.key} title={group.title} summary={`${own} of ${total} typed`} open={openGroups.has(group.key)} onToggle={() => toggleGroup(group.key)} color={color}>
-                  {group.key === 'furniture' && row(OTHER_FURNITURE, 'All other furniture', 'Used for any piece below that has no rate of its own', 'count')}
+                  {group.key === 'furniture' && row(OTHER_FURNITURE, 'All other furniture', null, 'count')}
                   {rows.map((c) => row(c.key, c.label, `${c.shown} in your plan`, c.measure))}
                 </Fold>
               )
@@ -155,59 +146,26 @@ export default function CostEstimateDialog({ onClose, color }) {
             <h3 id="cost-rooms" style={heading}>
               Cost by room
             </h3>
-            <p style={note}>
-              A wall between two rooms is split half and half between them. An outside wall goes with the room inside it, and a wall drawn inside a room is that room's own. Paint on the outside goes with the room that built that wall. Each line is worked out from the exact amount and rounded to a whole number, so the figures add up.
-            </p>
             <RoomTable estimate={estimate} color={color} />
           </section>
 
-          <section aria-labelledby="cost-covers" style={section}>
-            <h3 id="cost-covers" style={heading}>
-              Inclusions and exclusions
+          <section aria-labelledby="cost-note" style={section}>
+            <h3 id="cost-note" style={heading}>
+              Your note
             </h3>
-            <p style={{ ...note, color: color.text, fontWeight: 600, margin: '0 0 2px' }}>What the figure covers</p>
-            {cover.covered.length > 0 ? (
-              <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
-                {cover.covered.map((c) => (
-                  <li key={c.group} style={{ ...note, margin: '0 0 3px' }}>
-                    <strong style={{ color: color.text }}>{c.title}:</strong> {c.text}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p style={note}>Nothing yet: no rate is typed, so nothing is priced.</p>
-            )}
-            {cover.left.length > 0 && (
-              <>
-                <p style={{ ...note, color: color.text, fontWeight: 600, margin: '0 0 2px' }}>Counted, but with no rate, so not in the figure</p>
-                <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
-                  {cover.left.map((c) => (
-                    <li key={c.group} style={{ ...note, margin: '0 0 3px' }}>
-                      <strong style={{ color: color.text }}>{c.title}:</strong> {c.text}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <p style={{ ...note, color: color.text, fontWeight: 600, margin: '0 0 2px' }}>What it does not cover</p>
-            <ul style={{ margin: '0 0 10px', paddingLeft: 18 }}>
-              {NOT_COVERED.map((text) => (
-                <li key={text} style={{ ...note, margin: '0 0 3px' }}>
-                  {text}
-                </li>
-              ))}
-            </ul>
-            <label htmlFor={ids.note} style={fieldLabel}>
-              Your own note (printed with the inclusions and exclusions)
-            </label>
-            <textarea id={ids.note} value={typed.note} maxLength={MAX_NOTE} rows={3} placeholder="For example: rates are from the contractor's quote of March, labour included" onChange={(e) => update({ ...typed, note: e.target.value })} style={{ ...textInputStyle(color), resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.4 }} />
+            <textarea
+              aria-label="Your own note, printed with the estimate"
+              value={typed.note}
+              maxLength={MAX_NOTE}
+              rows={3}
+              placeholder="For example: rates from the March quote"
+              onChange={(e) => update({ ...typed, note: e.target.value })}
+              style={{ ...textInputStyle(color), resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.4 }}
+            />
           </section>
 
           <div style={{ borderTop: `1px solid ${color.border}`, paddingTop: 10 }}>
-            <p style={note}>
-              Your rates, symbol and notes are kept in this browser only, signed in or not. They are not part of your plan, your plan link or your saved designs, so nobody you share the plan with sees them.
-              {!kept && <strong style={{ color: color.danger }}> This browser would not keep them: they work until you close this page.</strong>}
-            </p>
+            {!kept && <p style={{ ...note, color: color.danger, fontWeight: 600 }}>This browser would not keep them: they work until you close this page.</p>}
             {rateCount(settings) > 0 &&
               (confirmClear ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>

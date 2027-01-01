@@ -12,8 +12,8 @@ import { blankPlot, plotSizeText, samePlot } from '../../utils/plot'
 import { sameBrief } from '../../utils/brief'
 import { planOnlyHere, planSizeText as planText } from '../../utils/planAtRisk'
 
-// Start again from an empty plot, the sample home or a ready-made home. Says what that will cost (what is in the plan now and
-// whether it is kept anywhere), and offers a link to the plan to keep first. (Designs saved to an account are never touched.)
+// Start again from an empty plot, the sample home or a ready-made home. Says in one line what that will cost (what is in the plan
+// now and whether it is kept anywhere), and offers a link to the plan to keep first. (Designs saved to an account are never touched.)
 export default function StartOverModal({ onClose, onSample, onBlank, onTemplate, onNeedAccount, color }) {
   const [view, setView] = useState('choices') // 'choices' | 'homes'
   const rooms = useHouseStore((s) => s.rooms)
@@ -33,7 +33,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
     if (kept?.url) linkField.current?.select()
   }, [kept])
 
-  const choice = startChoiceStyle(color)
+  const choice = { ...startChoiceStyle(color), justifyContent: 'center' } // (a title with no line under it sits in the middle)
   const textButton = { minHeight: 44, width: '100%', marginTop: 6, background: 'transparent', border: 'none', color: color.muted, fontSize: 12, fontWeight: 600, cursor: 'pointer' }
   const note = { fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 12px' }
   const keepButton = { minHeight: 44, width: '100%', padding: '0 12px', borderRadius: radius.sm, border: `1px solid ${color.brand}`, fontSize: 13, fontWeight: 700, cursor: 'pointer' }
@@ -46,7 +46,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
       : [
           `This replaces your plan (${planText(rooms)}) and clears undo.`,
           !user
-            ? 'It is kept only in this browser, so it will be gone. A free account keeps it safe.'
+            ? 'It is only in this browser, so it will be gone.'
             : savedRooms === rooms && savedNorth === north && savedCutHeight === cutHeight && samePlot(savedPlot, plot) && sameBrief(savedBrief, brief)
               ? `It is saved in your account${activeDesignName ? ` as “${activeDesignName}”` : ''}, so you can open it again.`
               : activeDesignId
@@ -88,7 +88,6 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
   if (view === 'homes') {
     return (
       <Modal title="Ready-made homes" onClose={onClose} color={color} width={420}>
-        <p style={note}>Furnished starting points, one for each size of home. Pick one to replace the plan you have open now, then change anything in it.</p>
         <HomesList color={color} onPick={onTemplate} />
         <button className="pixel-btn" onClick={() => setView('choices')} style={textButton}>
           ← Back
@@ -99,7 +98,7 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
 
   return (
     <Modal title="Start over" onClose={onClose} color={color} width={360}>
-      <p style={note}>{loss} Designs saved to your account are not touched.</p>
+      <p style={note}>{loss}</p>
       {rooms.length > 0 && (
         <div style={{ margin: '0 0 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {!user && onNeedAccount && atRisk && (
@@ -114,19 +113,19 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
           )}
           {(saved === 'done' || saved === 'failed') && (
             <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: saved === 'failed' ? color.danger : color.muted }}>
-              {saved === 'done' ? 'Saved to your account. You can open it again from My designs.' : 'Couldn’t save it just now. Your plan is still here. Try again, or copy a link to it instead.'}
+              {saved === 'done' ? 'Saved to your account.' : 'Couldn’t save it. Your plan is still here.'}
             </div>
           )}
           <button className="pixel-btn" onClick={keepALink} disabled={kept === 'busy'} style={{ ...keepButton, background: color.brandTint, color: color.brand }}>
             Copy a link to this plan first
           </button>
           <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, marginTop: -2 }}>
-            {kept === 'copied' && 'Link copied. To bring this plan back, paste it into Open design.'}
-            {kept === 'toobig' && 'This plan is too big for a link. Save it to your account first, with Save.'}
-            {kept === 'failed' && "Couldn't make the link. Try again, or save the plan to your account first."}
+            {kept === 'copied' && 'Link copied.'}
+            {kept === 'toobig' && 'Too big for a link. Save it to your account instead.'}
+            {kept === 'failed' && "Couldn't make the link. Try again."}
             {kept?.url && (
               <>
-                Couldn't copy by itself. The link is selected: press Ctrl+C (or hold and tap Copy).
+                Couldn't copy by itself. The link is selected: copy it.
                 <input ref={linkField} readOnly aria-label="Link to this plan" value={kept.url} style={{ ...textInputStyle(color), marginTop: 6 }} onFocus={(e) => e.target.select()} />
               </>
             )}
@@ -136,15 +135,13 @@ export default function StartOverModal({ onClose, onSample, onBlank, onTemplate,
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button className="pixel-btn" onClick={onBlank} style={choice}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>A blank plan</span>
-          <span style={{ fontSize: 12, color: color.muted }}>An empty plot, {plotSizeText(blankPlot(unit), unit)} to start with (you can change it): add your own rooms one by one.</span>
+          <span style={{ fontSize: 12, color: color.muted }}>An empty plot, {plotSizeText(blankPlot(unit), unit)}</span>
         </button>
         <button className="pixel-btn" onClick={() => setView('homes')} style={choice}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>A ready-made home</span>
-          <span style={{ fontSize: 12, color: color.muted }}>A furnished 1, 2, 3 or 4 BHK on a plot of a usual size.</span>
         </button>
         <button className="pixel-btn" onClick={onSample} style={choice}>
           <span style={{ fontSize: 13, fontWeight: 700 }}>The sample home</span>
-          <span style={{ fontSize: 12, color: color.muted }}>A three-bedroom home to change as you like.</span>
         </button>
       </div>
       <button className="pixel-btn" onClick={onClose} style={textButton}>

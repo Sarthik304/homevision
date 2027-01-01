@@ -90,13 +90,13 @@ export default function Navbar() {
   const [modal, setModal] = useState(null) // null | 'auth' | 'designs' | 'account' | 'share' | 'start-over' | 'open-design' | 'import-photo'
   const [authFromSave, setAuthFromSave] = useState(false) // the account dialog was opened by Save: once someone is in, the plan is saved
   const isMobile = useIsMobile()
-  // Everything fits across the bar from 1350px signed out, 1496px signed in (a public design's "Open share link" button
+  // Everything fits across the bar from 1366px signed out, 1512px signed in (a public design's "Open share link" button
   // needs 120px more); narrower than that — a small laptop, a tablet — the controls fold into the ⋯ menu as on a phone,
-  // with Save always in sight.
+  // with Save always in sight. (Help is one of the buttons across the bar, so it is always one click away.)
   const activeDesignIsPublic = designs.find((d) => d.id === activeDesignId)?.is_public ?? false
   const narrowDesktop = useMediaQuery(QUERY.barFolded(user ? (activeDesignIsPublic ? BAR_FITS_FROM.signedInPublic : BAR_FITS_FROM.signedIn) : BAR_FITS_FROM.signedOut))
   const collapsed = isMobile || narrowDesktop
-  const roomyDesktop = useMediaQuery(QUERY.barHint) // wide enough for a hint about the plan in the bar too
+  const roomyDesktop = useMediaQuery(QUERY.barHint) // wide enough for the note beside Save in the bar too
   const tinyScreen = useMediaQuery(QUERY.tinyPhone) // the smallest phones: the logo gives its room to the buttons
   const slimBar = useIsLandscapePhone() // every pixel of a sideways phone's height goes to the plan, not the bar
   const keptHere = useAutosaveStatus((s) => s.kept)
@@ -175,9 +175,7 @@ export default function Navbar() {
     <>
       {collapsed && !user && !initializing && ( // (across the bar the Save button's tooltip says the same)
         <span role="status" style={{ fontSize: 12, lineHeight: 1.4, color: keptHere ? color.muted : color.danger }}>
-          {keptHere
-            ? 'Your plan is saved on this device only (clearing the browser’s data would lose it). A free account keeps it online.'
-            : 'This browser is not keeping your plan on this device, so closing the page would lose it. A free account keeps it online.'}
+          {keptHere ? 'Saved on this device only.' : 'Not saved: closing this page would lose the plan.'}
         </span>
       )}
       <div style={{ position: 'relative' }}>
@@ -221,7 +219,7 @@ export default function Navbar() {
             setUnitMenuOpen(false)
             setLightMenuOpen((o) => !o)
           }}
-          title={`Lighting: ${activeTone.label}${darkMode ? ', dark mode' : ''} — warm or cold light, dark mode`}
+          title={`Lighting: ${activeTone.label}${darkMode ? ', dark mode' : ''}`}
           aria-haspopup="true"
           aria-expanded={lightMenuOpen}
           style={{ ...secondaryBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }}
@@ -232,7 +230,6 @@ export default function Navbar() {
 
         {lightMenuOpen && (
           <MenuPanel color={color} inFlow={collapsed} minWidth={190}>
-            <div style={{ fontSize: 11, color: color.muted, padding: '2px 10px 4px' }}>Colour of the light in 3D</div>
             {LIGHT_TONES.map((tone) => {
               const active = tone.key === lightTone
               return (
@@ -245,7 +242,6 @@ export default function Navbar() {
                 >
                   <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: tone.swatch, border: `1px solid ${color.text}`, flexShrink: 0 }} />
                   <span>{tone.label}</span>
-                  <span style={{ marginLeft: 'auto', paddingLeft: 10, fontSize: 11, fontWeight: 400, color: color.muted }}>{tone.hint}</span>
                 </button>
               )
             })}
@@ -258,21 +254,23 @@ export default function Navbar() {
       </div>
 
       {[
-        ['share', 'Share', 'Send this plan to someone as a link — no account needed'],
-        ['open-design', 'Open design', 'Open a design from its shared link'],
-        ['start-over', 'Start over', 'Replace the current layout with a blank plan or the sample home'],
-        ['import-photo', 'Import from photo', 'Generate a layout from a floor plan photo'],
+        ['share', 'Share', 'Send this plan as a link'],
+        ['open-design', 'Open design', 'Open a shared design'],
+        ['start-over', 'Start over', 'Start a new plan'],
+        ['import-photo', 'Import from photo', 'Coming soon'],
       ].map(([name, label, title]) => (
         <button key={name} className="pixel-btn" data-tour={name === 'share' ? 'share' : undefined} onClick={() => openModalFromMenu(name)} title={title} style={secondaryBtn}>
           {label}
         </button>
       ))}
 
-      {collapsed && // (across the bar there is no room for these: the tour is under More tips below the plan)
-        [
-          ['Show the tour again', 'A short tour of the plan, 3D, Save and Share', () => useTourStore.getState().replay()],
-          ['Help', "Short answers to 'how do I…', searched on this device", () => useHelpStore.getState().show()],
-        ].map(([label, title, run]) => (
+      {/* (the tour is only in the folded menu: across the bar it is under More tips below the plan; Help is always one click away) */}
+      {[
+        collapsed && ['Show the tour again', () => useTourStore.getState().replay()],
+        ['Help', () => useHelpStore.getState().show()],
+      ]
+        .filter(Boolean)
+        .map(([label, run]) => (
           <button
             key={label}
             className="pixel-btn"
@@ -280,7 +278,6 @@ export default function Navbar() {
               setMenuOpen(false)
               run()
             }}
-            title={title}
             style={secondaryBtn}
           >
             {label}
@@ -321,7 +318,7 @@ export default function Navbar() {
                     setMenuOpen(false)
                     window.open(shareLinkFor(activeDesignId), '_blank', 'noopener')
                   }}
-                  title="Open this design's shareable link in a new tab"
+                  title="Opens in a new tab"
                   style={secondaryBtn}
                 >
                   🔗 Open share link
@@ -387,7 +384,7 @@ export default function Navbar() {
           display: 'flex',
           alignItems: 'center',
           padding: isMobile ? '0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left))' : '0 calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left))',
-          gap: isMobile ? 10 : 12,
+          gap: isMobile ? 10 : 8,
         }}
       >
         <div
@@ -477,16 +474,7 @@ export default function Navbar() {
           />
         )}
 
-        {!collapsed &&
-          (roomyDesktop ? (
-            <div style={{ fontSize: 12, color: color.muted, marginLeft: 'auto' }}>
-              {activeView === '3d'
-                ? 'Drag to rotate · Scroll to zoom · Right-click to pan'
-                : 'Click a room to select · Drag to reposition'}
-            </div>
-          ) : (
-            <div style={{ flex: 1 }} /> // (pushes the controls to the right)
-          ))}
+        {!collapsed && <div style={{ flex: 1 }} /> /* (pushes the controls to the right) */}
 
         {collapsed ? (
           <button
@@ -564,9 +552,7 @@ export default function Navbar() {
           ./ImportPhotoModal.jsx, backed by api/analyze-layout.js) once it's ready */}
       {modal === 'import-photo' && (
         <Modal title="Import from photo" onClose={() => setModal(null)} color={color} width={320}>
-          <p style={{ fontSize: 13, color: color.muted, margin: 0, textAlign: 'center' }}>
-            Work in progress — coming soon.
-          </p>
+          <p style={{ fontSize: 13, color: color.muted, margin: 0, textAlign: 'center' }}>Coming soon.</p>
         </Modal>
       )}
     </div>

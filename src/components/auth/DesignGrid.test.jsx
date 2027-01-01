@@ -366,7 +366,7 @@ describe('opening a design while the plan on screen is only in this browser', ()
     fireEvent.click(screen.getByRole('button', { name: 'Open Beach house' }))
 
     const question = within(card('Beach house')).getByRole('group', { name: 'Replace your plan with Beach house?' })
-    expect(question).toHaveTextContent('has changes that are not saved to your account')
+    expect(question).toHaveTextContent('Your plan on screen isn’t saved')
     expect(question).toHaveTextContent('Opening “Beach house” replaces it')
     expect(loadDesign).not.toHaveBeenCalled()
     expect(useHouseStore.getState().rooms).toBe(mine)
@@ -627,13 +627,13 @@ describe('deleting a design', () => {
   it('warns that the plan on screen stays but is no longer saved, when it is the design that is open', () => {
     renderPanel({ activeDesignId: 'd1', activeDesignName: 'First floor' })
     start()
-    expect(screen.getByRole('group', { name: 'Delete First floor?' })).toHaveTextContent('It is the plan you have open: it stays on the screen')
+    expect(screen.getByRole('group', { name: 'Delete First floor?' })).toHaveTextContent('It stays on screen, but won’t be in your list')
   })
 
   it('does not warn about that for a design that is not open', () => {
     renderPanel({ activeDesignId: 'd2', activeDesignName: 'Beach house' })
     start()
-    expect(screen.getByRole('group', { name: 'Delete First floor?' })).not.toHaveTextContent('plan you have open')
+    expect(screen.getByRole('group', { name: 'Delete First floor?' })).not.toHaveTextContent('stays on screen')
   })
 
   it('still has "Delete all", which asks in the browser as it always did', () => {

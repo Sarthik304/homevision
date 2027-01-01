@@ -12,7 +12,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 // Inside the Share sheet: send just a room (or the rooms picked on the plan), or just the floor on screen, as a link or a file,
 // for a quick opinion without sending the whole house. It is built from the same rooms as the whole plan (see utils/planPart.js);
-// the plot and the brief are left out. Folded away until asked for, so the sheet is as it was.
+// the plot and the brief are left out (the Help says so). Folded away until asked for, so the sheet is as it was.
 //   name   what the whole plan is called in the sheet
 export default function PartShare({ name, color }) {
   const { rooms, selectedRoomIds, activeLevel, unit, north, cutHeight } = useHouseStore(
@@ -64,12 +64,9 @@ export default function PartShare({ name, color }) {
       {open && (
         <div style={{ marginTop: 12 }}>
           {!choice ? (
-            <p style={{ ...note, color: color.text }}>
-              Nothing is picked yet. Close this, click a room on the plan (Shift-click to pick several), then open Share again. With more than one floor you can also share just the floor you are looking at.
-            </p>
+            <p style={{ ...note, color: color.text }}>Nothing is picked yet.</p>
           ) : (
             <>
-              <p style={note}>For a quick opinion, without sending the whole house. This is only part of the plan: the other rooms, your plot and your brief are left out.</p>
               {choices.length > 1 && (
                 <div style={{ margin: '0 0 12px' }}>
                   <label htmlFor="plan-part-choice" style={{ fontSize: 12, color: color.muted, display: 'block', marginBottom: 6 }}>
@@ -94,16 +91,16 @@ export default function PartShare({ name, color }) {
               )}
               <p style={{ ...note, color: color.text }}>
                 This shares {choice.what} ({plural(part.length, 'room', 'rooms')}).
-                {left > 0 ? ` ${plural(left, 'door or window', 'doors and windows')} into rooms that are left out stay as plain openings in the wall.` : ''}
+                {left > 0 ? ` ${plural(left, 'door or window', 'doors and windows')} into left-out rooms become plain openings.` : ''}
               </p>
 
               {link?.url && (
                 <>
                   <ShareActions link={link.url} name={title} color={color} label="Link for just this part" />
-                  {link.withoutPictures && <p style={note}>The pictures and wallpapers on the walls are left out: they would make the link too long to send.</p>}
+                  {link.withoutPictures && <p style={note}>Wall pictures and wallpapers are left out: the link would be too long.</p>}
                 </>
               )}
-              {link?.tooBig && <p style={{ ...note, color: color.danger }}>This part is too big to fit in a link. Download it as a file below and send that instead.</p>}
+              {link?.tooBig && <p style={{ ...note, color: color.danger }}>Too big for a link. Download it as a file instead.</p>}
               {link?.failed && <p style={{ ...note, color: color.danger }}>Couldn't make the link. Close this and try again.</p>}
               {!link && <p style={{ ...note, minHeight: 40 }}>Making your link…</p>}
 
@@ -116,7 +113,7 @@ export default function PartShare({ name, color }) {
               </button>
               {filed && (
                 <p role="status" style={{ ...note, margin: '8px 0 0' }}>
-                  Saved as {filed}. It holds only this part of the plan.
+                  Saved as {filed}.
                 </p>
               )}
             </>

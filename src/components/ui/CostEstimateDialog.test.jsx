@@ -24,10 +24,10 @@ afterEach(() => {
 })
 
 describe('with no rates typed', () => {
-  it('says plainly to type your own rates, and still shows what is counted in each room', () => {
+  it('says no rates are typed, and still shows what is counted in each room', () => {
     open()
     expect(screen.getByText('Cost estimate')).toBeInTheDocument()
-    expect(screen.getByText('Type your own rates (from a quote or your contractor) to see a cost range.')).toBeInTheDocument()
+    expect(screen.getByText('No rates typed yet.')).toBeInTheDocument()
     expect(range()).toBeNull()
     const rooms = screen.getByRole('table', { name: 'Cost by room, low and high' })
     expect(within(rooms).getByText('Living Room')).toBeInTheDocument()
@@ -36,11 +36,12 @@ describe('with no rates typed', () => {
     expect(document.body.textContent).not.toMatch(/\u20B9\d/)
   })
 
-  it('says it is indicative only and that there are no built-in prices, in plain words', () => {
+  it('says in one short line that it is indicative only, and leaves the rest of the explaining to the Help', () => {
     open()
-    expect(screen.getByText(/Indicative only/)).toBeInTheDocument()
-    expect(screen.getByText(/not a quote/)).toBeInTheDocument()
-    expect(screen.getByText(/HomeVision has no prices of its own\. You type your own rates/)).toBeInTheDocument()
+    const line = document.querySelector('[data-indicative]')
+    expect(line).toHaveTextContent('Indicative only \u2014 not a quote.')
+    expect(line.textContent.length).toBeLessThan(60)
+    expect(screen.queryByText(/HomeVision has no prices of its own/)).toBeNull()
   })
 
   it('opens the first group of rates, with the other groups folded, and every field labelled', () => {
@@ -61,12 +62,11 @@ describe('with no rates typed', () => {
     expect(screen.queryByRole('button', { name: /^Stairs/ })).toBeNull()
   })
 
-  it('lists what it counted but could not price, and what it never covers', () => {
+  it('keeps the lists of what it covers and leaves out to the printed page and the Help', () => {
     open()
-    expect(screen.getByText('Counted, but with no rate, so not in the figure')).toBeInTheDocument()
-    expect(screen.getByText('Nothing yet: no rate is typed, so nothing is priced.')).toBeInTheDocument()
-    expect(screen.getByText('Land, and what it costs to buy it.')).toBeInTheDocument()
-    expect(screen.getByText(/Tax \(such as GST\)/)).toBeInTheDocument()
+    expect(screen.queryByText('Counted, but with no rate, so not in the figure')).toBeNull()
+    expect(screen.queryByText('Land, and what it costs to buy it.')).toBeNull()
+    expect(screen.queryByText(/Tax \(such as GST\)/)).toBeNull()
   })
 
   it('writes nothing to the browser until a rate is typed', () => {
@@ -81,7 +81,7 @@ describe('with one rate typed', () => {
     type('Wood planks floor, low rate per sq ft', '1000')
     expect(range()).toMatch(/^\u20B9[\d,]+$/)
     expect(range()).toMatch(/^\u20B94[,\d]{9,}$|^\u20B9[0-9]{1},[0-9]{2},[0-9]{3}$/) // (45.3 m2 of wood, 1000 a sq ft: about 4.9 lakh)
-    expect(screen.getByText(/It covers only what has a rate: \d+ kinds of thing counted in the plan have no rate/)).toBeInTheDocument()
+    expect(screen.getByText(/Not in the figure, no rate yet: /)).toBeInTheDocument()
   })
 
   it('does the same with the one rate in the high box', () => {
@@ -141,7 +141,7 @@ describe('with a low and a high rate typed', () => {
     expect(range()).toBe('\u20B90')
     type('Wood planks floor, low rate per sq ft', '')
     expect(range()).toBeNull()
-    expect(screen.getByText('Type your own rates (from a quote or your contractor) to see a cost range.')).toBeInTheDocument()
+    expect(screen.getByText('No rates typed yet.')).toBeInTheDocument()
   })
 
   it('does not fight typing: a decimal point, an empty field and commas are left as typed until the field is left', () => {
@@ -201,8 +201,7 @@ describe('keeping the rates', () => {
     fireEvent.change(screen.getByLabelText(/Your own note/), { target: { value: 'March quote' } })
     expect(Object.keys(localStorage)).toEqual(['homevision:rates'])
     expect(readRates()).toMatchObject({ symbol: '\u00A3', name: 'Pune', note: 'March quote' })
-    expect(screen.getByText(/kept in this browser only, signed in or not/)).toBeInTheDocument()
-    expect(screen.getByText(/not part of your plan, your plan link or your saved designs/)).toBeInTheDocument()
+    expect(screen.queryByText(/kept in this browser only, signed in or not/)).toBeNull() // (that is in the Help)
   })
 
   it('comes back as it was left when the dialog is opened again', () => {
@@ -226,7 +225,7 @@ describe('keeping the rates', () => {
     localStorage.setItem(RATES_KEY, JSON.stringify({ symbol: 'x', rates: { 'floor:wood': { low: '100', high: -5 }, paintIn: { low: 1e300 } } }))
     open()
     expect(range()).toBeNull()
-    expect(screen.getByText('Type your own rates (from a quote or your contractor) to see a cost range.')).toBeInTheDocument()
+    expect(screen.getByText('No rates typed yet.')).toBeInTheDocument()
   })
 
   it('says so when this browser will not keep them, and they still work', () => {
@@ -292,20 +291,20 @@ describe('furniture', () => {
     const all = range()
     type('Bed, low rate each', '5000')
     expect(range()).not.toBe(all)
-    expect(screen.getByText('Used for any piece below that has no rate of its own')).toBeInTheDocument()
+    expect(screen.queryByText('Used for any piece below that has no rate of its own')).toBeNull() // (that is in the Help)
   })
 })
 
-describe('inclusions and exclusions', () => {
-  it('say what the figure covers once a rate is typed, from what was counted', () => {
+describe('the person\'s own note', () => {
+  it('names what has no rate once a rate is typed, and keeps the lists of coverage off the screen', () => {
     open()
     type('Wood planks floor, low rate per sq ft', '100')
-    expect(screen.getByText(/Wood planks floor \(\d[\d,.]* sq ft\)/)).toBeInTheDocument()
-    expect(screen.getByText('What the figure covers')).toBeInTheDocument()
-    expect(screen.getByText('What it does not cover')).toBeInTheDocument()
+    expect(screen.getByText(/Not in the figure, no rate yet: /)).not.toHaveTextContent('Wood planks floor') // (it has a rate now)
+    expect(screen.queryByText('What the figure covers')).toBeNull()
+    expect(screen.queryByText('What it does not cover')).toBeNull()
   })
 
-  it('keeps the person\'s own note, in the box under them', () => {
+  it('keeps the person\'s own note, in the box at the end', () => {
     open()
     const box = screen.getByLabelText(/Your own note/)
     expect(box).toHaveAttribute('maxLength', '600')
@@ -341,7 +340,7 @@ describe('print and spreadsheet', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Download as a spreadsheet' }))
     expect(name).toBe('my-floor-plan-cost-estimate.csv')
-    expect(screen.getByRole('status')).toHaveTextContent('Saved as my-floor-plan-cost-estimate.csv. Open it in Excel or Google Sheets.')
+    expect(screen.getByRole('status')).toHaveTextContent('Saved as my-floor-plan-cost-estimate.csv.')
   })
 
   it('says so when the file could not be made', () => {

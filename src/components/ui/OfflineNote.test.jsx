@@ -31,7 +31,7 @@ describe('OfflineNote', () => {
     const note = screen.getByRole('status')
     expect(note).toHaveTextContent('Offline.')
     expect(note).toHaveTextContent('Your plan is kept on this device')
-    expect(note).toHaveTextContent('Saving to your account')
+    expect(note).toHaveTextContent('Saving waits until')
   })
 
   it('does not claim a plan someone sent is kept on this device', () => {
@@ -39,7 +39,7 @@ describe('OfflineNote', () => {
     render(<OfflineNote />)
     setOnline(false)
     expect(screen.getByRole('status')).not.toHaveTextContent('kept on this device')
-    expect(screen.getByRole('status')).toHaveTextContent('look around this plan')
+    expect(screen.getByRole('status')).toHaveTextContent('look around')
   })
 
   it('takes the note away and says so when the connection comes back', () => {

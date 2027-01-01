@@ -19,37 +19,47 @@ afterEach(() => {
 })
 
 describe('QuantitiesDialog', () => {
-  it('lists what the plan needs in groups, in the unit of the plan, and says to check it on site', () => {
+  it('lists what the plan needs in groups, in the unit of the plan, and says in one line to check it on site', () => {
     open()
     expect(screen.getByText('Shopping list and quantities')).toBeInTheDocument()
     ;['Floors', 'Walls', 'Paint', 'Doors', 'Windows', 'Stairs', 'Furniture and fittings'].forEach((name) => expect(screen.getByRole('heading', { name })).toBeInTheDocument())
-    expect(screen.getByText(/Counted from your plan, so check each figure on site/)).toBeInTheDocument()
-    expect(screen.getByText(/Lengths are in ft, areas in sq ft and volumes in cu ft\./)).toBeInTheDocument()
+    expect(screen.getByText('Counted from the plan. Check on site before you buy.')).toBeInTheDocument()
     expect(screen.getAllByText(/ sq ft$/).length).toBeGreaterThan(3)
     expect(screen.getByText('Sofa')).toBeInTheDocument()
     expect(screen.getByText('6 × 2.6 × 2.6 ft')).toBeInTheDocument()
   })
 
-  it('says there are no prices, and what to do about it', () => {
+  it('leaves the notes about prices, waste and what is not counted to the Help and the printed list', () => {
     open()
-    expect(screen.getByText(/There are no prices: print the list or download it as a spreadsheet, and fill in the Price column there/)).toBeInTheDocument()
-    expect(screen.getByText(/nothing added for waste/)).toBeInTheDocument()
+    expect(screen.queryByText(/There are no prices/)).toBeNull()
+    expect(screen.queryByText(/nothing added for waste/)).toBeNull()
+    expect(screen.queryByText(/Lengths are in/)).toBeNull()
+  })
+
+  it('says, in one short line, when a wallpaper keeps a wall face out of the paint', () => {
+    const paper = { src: 'data:image/png;base64,iVBORw0KGgo=', mode: 'fill', size: 0.6 }
+    open()
+    expect(screen.queryByText(/not counted as paint/)).toBeNull()
+    cleanup()
+    useHouseStore.setState({ rooms: INITIAL_ROOMS.map((r, i) => (i === 0 ? { ...r, wallPapers: { 'top:inside': paper } } : r)) })
+    open()
+    expect(screen.getByText('One wall face has a wallpaper: not counted as paint.')).toBeInTheDocument()
   })
 
   it('follows the unit of the plan', () => {
     useHouseStore.setState({ unit: 'm' })
     open()
-    expect(screen.getByText(/Lengths are in m, areas in m² and volumes in m³\./)).toBeInTheDocument()
     expect(screen.getAllByText(/ m²$/).length).toBeGreaterThan(3)
   })
 
-  it('says what is missing, and where to add it, when a list is empty', () => {
+  it('says what is missing, and not how to add it, when a list is empty', () => {
     open()
     expect(screen.getByText('There are no stairs on the plan.')).toBeInTheDocument()
     cleanup()
     useHouseStore.setState({ rooms: INITIAL_ROOMS.map((r) => ({ ...r, furniture: [] })) })
     open()
-    expect(screen.getByText(/No furniture is placed yet\. Select a room and add pieces/)).toBeInTheDocument()
+    expect(screen.getByText('No furniture is placed yet.')).toBeInTheDocument()
+    expect(screen.queryByText(/Select a room and add pieces/)).toBeNull()
   })
 
   it('says there is nothing to count, with no print or download, for an empty plan', () => {
@@ -70,7 +80,7 @@ describe('QuantitiesDialog', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Download as a spreadsheet' }))
     expect(name).toBe('my-floor-plan-quantities.csv')
-    expect(screen.getByRole('status')).toHaveTextContent('Saved as my-floor-plan-quantities.csv. Open it in Excel or Google Sheets.')
+    expect(screen.getByRole('status')).toHaveTextContent('Saved as my-floor-plan-quantities.csv.')
   })
 
   it('says so when the file could not be made', () => {

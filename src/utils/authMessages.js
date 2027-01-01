@@ -6,8 +6,7 @@ import { MIN_PASSWORD_LENGTH } from './passwordRules'
 // shown for every address once the request has gone through. Supabase sends no email, and says nothing different, for an
 // address with no account; this says no more than it does.
 export const RESET_SENT_TITLE = 'Check your email'
-export const resetSentText = (email) =>
-  `If there is an account for ${email}, we have sent it a link to choose a new password. It can take a minute or two to arrive, so look in your spam folder too. The link works once, and only for a short while.`
+export const resetSentText = (email) => `If there is an account for ${email}, we have sent it a link to choose a new password.`
 
 const text = (error) => `${error?.message ?? ''}`.toLowerCase()
 const isOffline = (error) => error?.status === 0 || error?.name === 'AuthRetryableFetchError' || /failed to fetch|network|load failed/.test(text(error))

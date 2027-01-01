@@ -1,21 +1,19 @@
 import { useState } from 'react'
 import Modal from './Modal'
-import useAuthStore from '../../store/useAuthStore'
 import useHouseStore from '../../store/useHouseStore'
 import { BRIEF_MAX_CHARS, COUNT_FIELDS, MAX_COUNT, TEXT_FIELDS, briefFromForm, briefLength, formFromBrief, roomFor } from '../../utils/brief'
 import { DialogButton, DialogFooter } from './DialogFooter'
 import { dialogButtonStyles, textInputStyle } from './uiStyles'
 
 const FIELD_LABEL = (color) => ({ display: 'block', fontSize: 13, fontWeight: 700, color: color.text, marginBottom: 2 })
-const HINT = (color) => ({ fontSize: 11, color: color.muted, lineHeight: 1.4, margin: '0 0 6px' })
 
 // The brief for the architect: a short form, in plain words, saved with the plan as it is typed (there is no Save button to forget).
+// The boxes carry their names only: what to write in each is in the Help (constants/helpMoved/dialogs.js).
 // The answers are kept in the house store (see utils/brief.js), so they go wherever the plan goes: this browser, the account's saved
 // design, a plan file, a plan link and the plan pack.
 export default function BriefDialog({ onClose, color }) {
   const brief = useHouseStore((s) => s.brief)
   const setBrief = useHouseStore((s) => s.setBrief)
-  const signedIn = useAuthStore((s) => Boolean(s.user))
   const [form, setForm] = useState(() => formFromBrief(brief)) // what is in the boxes (the store keeps the tidied version)
   const [confirmClear, setConfirmClear] = useState(false)
 
@@ -59,10 +57,7 @@ export default function BriefDialog({ onClose, color }) {
 
   return (
     <Modal title="Brief for your architect" onClose={onClose} color={color} width={520}>
-      <p style={{ fontSize: 13, color: color.text, lineHeight: 1.5, margin: '0 0 6px' }}>Say what you want from the home, in your own words. Answer only what you like: your architect reads it with the plan.</p>
-      <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 14px' }}>
-        {signedIn ? 'It is saved with this design when you press Save.' : 'It is kept with your plan in this browser. Create a free account to keep it online.'} It also goes into a plan file, a share link (you can leave it out) and the plan pack, so write only what you would tell the people you send those to.
-      </p>
+      <p style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 14px' }}>It goes into any plan file, link or plan pack you send.</p>
 
       <fieldset style={{ border: 'none', padding: 0, margin: '0 0 14px' }}>
         <legend style={FIELD_LABEL(color)}>Who will live here</legend>
@@ -74,23 +69,19 @@ export default function BriefDialog({ onClose, color }) {
         <div style={{ display: 'flex', gap: 10 }}>{counts('rooms').map(countBox)}</div>
       </fieldset>
 
-      {TEXT_FIELDS.map(({ key, label, hint, rows }) => (
+      {TEXT_FIELDS.map(({ key, label, rows }) => (
         <div key={key} style={{ margin: '0 0 14px' }}>
-          <label htmlFor={`brief-${key}`} style={FIELD_LABEL(color)}>
+          <label htmlFor={`brief-${key}`} style={{ ...FIELD_LABEL(color), marginBottom: 6 }}>
             {label}
           </label>
-          <p id={`brief-${key}-hint`} style={HINT(color)}>
-            {hint}
-          </p>
           {rows === 1 ? (
-            <input id={`brief-${key}`} type="text" value={form[key]} maxLength={roomFor(key, form)} aria-describedby={`brief-${key}-hint`} onChange={(e) => change(key, e.target.value)} style={textInput} />
+            <input id={`brief-${key}`} type="text" value={form[key]} maxLength={roomFor(key, form)} onChange={(e) => change(key, e.target.value)} style={textInput} />
           ) : (
             <textarea
               id={`brief-${key}`}
               value={form[key]}
               rows={rows}
               maxLength={roomFor(key, form)}
-              aria-describedby={`brief-${key}-hint`}
               onChange={(e) => change(key, e.target.value)}
               style={{ ...textInput, resize: 'vertical', lineHeight: 1.4, fontFamily: 'inherit' }}
             />
@@ -100,7 +91,7 @@ export default function BriefDialog({ onClose, color }) {
 
       <DialogFooter color={color}>
         <span role="status" style={{ flex: '1 1 140px', fontSize: 12, color: full ? color.danger : color.muted, lineHeight: 1.4 }}>
-          {full ? `That is the most there is room for (${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters). Shorten an answer to write more.` : `${used.toLocaleString('en-US')} of ${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters used`}
+          {full ? `That is the most there is room for (${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters).` : `${used.toLocaleString('en-US')} of ${BRIEF_MAX_CHARS.toLocaleString('en-US')} letters used`}
         </span>
         {confirmClear ? (
           <>

@@ -34,7 +34,7 @@ export default function AuthLinkHandler() {
         {changed ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <p role="status" style={{ fontSize: 13, color: color.text, lineHeight: 1.55, margin: 0, overflowWrap: 'anywhere' }}>
-              Your new password is saved, and you are signed in as <strong>{user.email}</strong>.
+              Password changed. You are signed in as <strong>{user.email}</strong>.
             </p>
             <button className="pixel-btn" type="button" onClick={dismissRecovery} style={solidButtonStyle(color)}>
               Continue
@@ -43,15 +43,12 @@ export default function AuthLinkHandler() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <p style={{ fontSize: 13, color: color.muted, lineHeight: 1.55, margin: 0, overflowWrap: 'anywhere' }}>
-              The link worked. Choose a new password for <strong style={{ color: color.text }}>{user.email}</strong>.
+              New password for <strong style={{ color: color.text }}>{user.email}</strong>.
             </p>
             <NewPasswordForm color={color} submitLabel="Save new password" onDone={() => setChanged(true)} onExpired={linkExpired} />
             <button className="pixel-btn" type="button" onClick={dismissRecovery} style={choiceButtonStyle(color, false, '9px 0')}>
               Not now
             </button>
-            <p style={{ fontSize: 11, color: color.muted, lineHeight: 1.5, margin: 0 }}>
-              You are signed in either way. You can change your password later in Account.
-            </p>
           </div>
         )}
       </Modal>
@@ -63,12 +60,7 @@ export default function AuthLinkHandler() {
   return (
     <Modal title="This link doesn't work" onClose={dismissRecovery} color={color}>
       <p style={{ fontSize: 13, color: color.text, lineHeight: 1.55, margin: '0 0 12px' }}>{LINK_PROBLEM_MESSAGE}</p>
-      <ForgotPasswordForm
-        color={color}
-        onBack={() => setSigningIn(true)}
-        backLabel="Sign in instead"
-        intro="To get a new link, type your email address."
-      />
+      <ForgotPasswordForm color={color} onBack={() => setSigningIn(true)} backLabel="Sign in instead" />
     </Modal>
   )
 }

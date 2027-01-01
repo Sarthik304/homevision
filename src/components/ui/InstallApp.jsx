@@ -25,7 +25,6 @@ export default function InstallApp({ color, style }) {
         className="pixel-btn"
         onClick={onClick}
         aria-expanded={choice === 'iphone' ? steps : undefined}
-        title="Open HomeVision like an app, with its own icon. It works with no connection too."
         style={style}
       >
         {choice === 'prompt' ? 'Install the app' : 'Add to Home Screen'}

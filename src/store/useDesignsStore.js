@@ -261,7 +261,7 @@ const useDesignsStore = create((set, get) => ({
     }
     const plan = error ? null : fromStoredPlan(data?.rooms)
     if (!plan) {
-      set({ sharedDesignError: "This design isn't available — its link may have expired, been turned off, or the design been deleted." })
+      set({ sharedDesignError: "This design isn't available: it was unshared or deleted, or its link expired." })
       return false
     }
     useHouseStore.getState().loadRooms(plan.rooms, plan.north, plan.cutHeight, plan.plot, plan.brief)

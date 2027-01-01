@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import PlanLinkSheet from './PlanLinkSheet'
 import useAuthStore from '../../store/useAuthStore'
 import useDesignsStore from '../../store/useDesignsStore'
@@ -59,11 +59,11 @@ describe('PlanLinkSheet', () => {
     expect(await screen.findByText('Link copied')).toBeInTheDocument()
   })
 
-  it('says plainly what a link like this cannot do', async () => {
+  it('says in one line that a link like this cannot be switched off (the rest is in the Help)', async () => {
     open()
     await screen.findByLabelText('Share link')
-    expect(screen.getByText(/Changes you make later aren't in it/)).toBeInTheDocument()
-    expect(screen.getByText(/can't be switched off once it's out/)).toBeInTheDocument()
+    expect(screen.getByText("This link can't be switched off once it's out.")).toBeInTheDocument()
+    expect(screen.queryByText(/Changes you make later aren't in it/)).not.toBeInTheDocument()
   })
 
   it('offers an account only for keeping the plan and managing sharing later', async () => {
@@ -74,12 +74,12 @@ describe('PlanLinkSheet', () => {
     expect(onNeedAccount).toHaveBeenCalled()
   })
 
-  it('does not ask a signed-in person to create an account, but points to My designs', async () => {
+  it('does not ask a signed-in person to create an account', async () => {
     useAuthStore.setState({ user: { id: 'u', email: 'a@b.com' } })
     open()
     await screen.findByLabelText('Share link')
     expect(screen.queryByRole('button', { name: 'Create a free account' })).not.toBeInTheDocument()
-    expect(screen.getByText(/use Share in My designs/)).toBeInTheDocument()
+    expect(screen.queryByText(/use Share in My designs/)).not.toBeInTheDocument()
   })
 
   it('has nothing to share for a plan with no rooms', () => {
@@ -93,7 +93,7 @@ describe('PlanLinkSheet', () => {
     const noise = Array.from({ length: 6000 }, () => Math.random().toString(36).slice(2)).join('')
     useHouseStore.setState({ rooms: INITIAL_ROOMS.map((room, i) => (i === 0 ? { ...room, name: noise } : room)) })
     open()
-    expect(await screen.findByText(/too big to fit in a link/)).toBeInTheDocument()
+    expect(await screen.findByText(/Too big for a link/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Share link')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument()
   })
@@ -157,16 +157,6 @@ describe('saving the plan as a drawing', () => {
     expect(screen.getByText('Switch to the 2D plan to save it as a drawing.')).toBeInTheDocument()
   })
 
-  it('says it has the floor being looked at only when the house has more than one', async () => {
-    open()
-    await screen.findByLabelText('Share link')
-    expect(screen.queryByText(/It has the floor you are looking at/)).not.toBeInTheDocument()
-    cleanup()
-    useHouseStore.setState({ rooms: [...INITIAL_ROOMS, { ...INITIAL_ROOMS[0], id: 999, level: 1 }] })
-    open()
-    expect(await screen.findByText(/It has the floor you are looking at/)).toBeInTheDocument()
-  })
-
   it('is not offered when there is nothing in the plan', () => {
     useHouseStore.setState({ rooms: [] })
     open()
@@ -205,12 +195,12 @@ describe('saving the plan for CAD', () => {
     expect(text.trimEnd().endsWith('EOF')).toBe(true)
   })
 
-  it('says in a sentence what it is, and sits right below the SVG button', async () => {
+  it('sits right below the SVG button, with no paragraph of explaining (that is in the Help)', async () => {
     open()
     const svg = await screen.findByRole('button', { name: 'Download as a drawing (SVG)' })
     const cad = screen.getByRole('button', { name: 'Download for CAD (DXF)' })
     expect(svg.compareDocumentPosition(cad) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText(/a file for CAD programs such as AutoCAD/)).toBeInTheDocument()
+    expect(screen.queryByText(/a file for CAD programs such as AutoCAD/)).not.toBeInTheDocument()
     expect(cad.style.minHeight).toBe('44px') // (a touch target)
   })
 
@@ -292,11 +282,11 @@ describe('the brief for the architect', () => {
   it('offers to put the brief in the link only when there is one, and puts it in by default', async () => {
     const { unmount } = open()
     await screen.findByLabelText('Share link')
-    expect(screen.queryByLabelText(/Put my brief for the architect in the link/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Put my brief in the link/)).not.toBeInTheDocument()
     unmount()
     useHouseStore.setState({ brief: BRIEF })
     open()
-    const box = await screen.findByLabelText(/Put my brief for the architect in the link/)
+    const box = await screen.findByLabelText(/Put my brief in the link/)
     expect(box).toBeChecked()
     await vi.waitFor(async () => expect((await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))).brief).toEqual(BRIEF))
   })
@@ -304,7 +294,7 @@ describe('the brief for the architect', () => {
   it('leaves the brief out of the link when that is switched off, and says anyone with the link can read it', async () => {
     useHouseStore.setState({ brief: BRIEF })
     open()
-    const box = await screen.findByLabelText(/Put my brief for the architect in the link/)
+    const box = await screen.findByLabelText(/Put my brief in the link/)
     expect(screen.getByText(/Anyone with the link can read it/)).toBeInTheDocument()
     fireEvent.click(box)
     await vi.waitFor(async () => expect((await unpackPlan(packedPlanIn(screen.getByLabelText('Share link').value))).brief).toBeNull())

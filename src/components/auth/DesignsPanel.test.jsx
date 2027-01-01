@@ -168,14 +168,14 @@ describe('copying a design to try an option', () => {
     expect(screen.getByRole('button', { name: 'Make copy' })).toBeDisabled()
   })
 
-  it('the plan on screen can be saved as a copy of the open design, which says what that means', async () => {
+  it('the plan on screen can be saved as a copy of the open design', async () => {
     const saveAsCopy = vi.fn().mockResolvedValue(true)
     useDesignsStore.setState({ saveAsCopy, activeDesignId: 'd1', activeDesignName: 'First floor' })
     render(<DesignsPanel onClose={() => {}} color={color} />)
 
     expect(screen.queryByRole('textbox', { name: 'Name for the copy' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save as a copy…' }))
-    expect(screen.getByText(/changes not yet saved included/)).toBeInTheDocument()
+    expect(screen.queryByText(/changes not yet saved included/)).not.toBeInTheDocument() // (what it means is in the Help)
     expect(screen.getByRole('textbox', { name: 'Name for the copy' })).toHaveValue('First floor copy')
     fireEvent.click(screen.getByRole('button', { name: 'Make copy' }))
 
@@ -183,7 +183,7 @@ describe('copying a design to try an option', () => {
     await waitFor(() => expect(useToastStore.getState().toast?.message).toMatch(/You are now editing the copy/))
   })
 
-  it('offers "Save as a copy" only for an open saved design, and warns that copying the open one takes what was saved', () => {
+  it('offers "Save as a copy" only for an open saved design, and warns that copying the open one leaves out unsaved changes', () => {
     const { unmount } = render(<DesignsPanel onClose={() => {}} color={color} />)
     expect(screen.queryByRole('button', { name: 'Save as a copy…' })).not.toBeInTheDocument()
     unmount()
@@ -191,6 +191,6 @@ describe('copying a design to try an option', () => {
     useDesignsStore.setState({ activeDesignId: 'd1', activeDesignName: 'First floor' })
     render(<DesignsPanel onClose={() => {}} color={color} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy First floor' }))
-    expect(screen.getByText(/changes you have not saved yet are not in it/)).toBeInTheDocument()
+    expect(screen.getByText('Unsaved changes are not in the copy.')).toBeInTheDocument()
   })
 })

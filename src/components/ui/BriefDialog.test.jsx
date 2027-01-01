@@ -80,18 +80,11 @@ describe('BriefDialog', () => {
     expect(screen.getByLabelText('Must-haves')).toHaveValue('')
   })
 
-  it('says where it is kept: in this browser when signed out, with the design when signed in', () => {
-    const { unmount } = open()
-    expect(screen.getByText(/kept with your plan in this browser/)).toBeInTheDocument()
-    unmount()
-    useAuthStore.setState({ user: { id: 'u', email: 'a@b.com' } })
+  it('carries one short warning that it goes wherever the plan is sent, and no paragraphs of explaining', () => {
     open()
-    expect(screen.getByText(/saved with this design when you press Save/)).toBeInTheDocument()
-  })
-
-  it('warns that it goes wherever the plan is sent', () => {
-    open()
-    expect(screen.getByText(/plan file, a share link/)).toBeInTheDocument()
+    expect(screen.getByText('It goes into any plan file, link or plan pack you send.')).toBeInTheDocument()
+    expect(screen.queryByText(/kept with your plan in this browser/)).not.toBeInTheDocument() // (where it is kept is in the Help)
+    expect(screen.queryByText(/such as a pooja room/)).not.toBeInTheDocument() // (and what to write in each box)
   })
 
   it('closes with Done', () => {

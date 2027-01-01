@@ -97,11 +97,10 @@ export default function DesignsPanel({ onClose, color, onOpenAccount }) {
                 setCopyBusy(false)
                 if (ok) {
                   setCopying(false)
-                  useToastStore.getState().show(`Saved as “${name}”. You are now editing the copy; the original is as you last saved it.`)
+                  useToastStore.getState().show(`Saved as “${name}”. You are now editing the copy.`)
                 }
               }}
             />
-            <span style={{ fontSize: 10, color: color.muted }}>Saves the plan as it is now, changes not yet saved included, as a new design to try something out.</span>
           </div>
         )}
       </div>
@@ -120,7 +119,7 @@ export default function DesignsPanel({ onClose, color, onOpenAccount }) {
             onClick={() => {
               const count = designs.length
               const noun = count === 1 ? 'design' : 'designs'
-              if (window.confirm(`Delete all ${count} saved ${noun}? This frees up your storage but can't be undone.`)) {
+              if (window.confirm(`Delete all ${count} saved ${noun}? This can't be undone.`)) {
                 deleteAllDesigns(user.id)
               }
             }}
@@ -151,10 +150,7 @@ export default function DesignsPanel({ onClose, color, onOpenAccount }) {
       />
 
       {onOpenAccount && (
-        <div style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${color.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, color: color.muted, lineHeight: 1.5, flex: '1 1 200px' }}>
-            Download all your designs, change your password, or delete your account.
-          </span>
+        <div style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${color.border}`, display: 'flex', justifyContent: 'flex-end' }}>
           <button className="pixel-btn" onClick={onOpenAccount} style={smallButton}>
             Account…
           </button>

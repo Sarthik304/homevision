@@ -31,10 +31,8 @@ export default function SaveButton({ color, compact, note = false, onNeedAccount
 
   if (!user) {
     // Signed out, the plan is kept only in this browser. `note` (a bar with room to spare) says so beside the button, and that it
-    // is not kept at all when the browser refuses; the tooltip carries the same, and what clearing the browser's data does.
-    const title = keptHere
-      ? "Your plan is already kept in this browser, on this device only. Clearing the browser's data, or using a private window, would lose it. Create a free account to save it online and share it."
-      : "This browser is not keeping your plan on this device, so closing the page would lose it. Create a free account to save it online."
+    // is not kept at all when the browser refuses; the tooltip carries the same, in one short line.
+    const title = keptHere ? 'Saved on this device only. A free account keeps it online.' : 'Not saved: closing this page would lose the plan.'
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
@@ -73,7 +71,7 @@ export default function SaveButton({ color, compact, note = false, onNeedAccount
         onClick={() => saveCurrentDesign(user.id)}
         disabled={savingDesign}
         aria-label={`Save — ${status.text}`}
-        title={saveError ?? (needsSaving ? `${status.text}. Until you press Save, the account has only the last saved version; this device keeps your latest changes.` : `${status.text} to your account, and kept on this device too.`)}
+        title={saveError ?? (needsSaving ? `${status.text}. The account has your last save only.` : `${status.text} to your account.`)}
         style={{ ...style, cursor: savingDesign ? 'default' : 'pointer', opacity: savingDesign ? 0.7 : 1 }}
       >
         {label}

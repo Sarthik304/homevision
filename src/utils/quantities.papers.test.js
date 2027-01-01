@@ -11,6 +11,13 @@ const paintRow = (bill, title) => bill.sections.find((s) => s.key === 'paint').r
 const paintNote = (bill) => bill.sections.find((s) => s.key === 'paint').note
 
 describe('paint, where a wall face has a wallpaper', () => {
+  it('says how many faces are left out, for the one short line the dialog shows', () => {
+    const paint = (rooms) => planQuantities(rooms, 'm').sections.find((s) => s.key === 'paint')
+    expect(paint([room()]).wallpaper).toBe(0)
+    expect(paint([room({ wallPapers: { 'top:inside': paper } })]).wallpaper).toBe(1)
+    expect(paint([room({ wallPapers: { 'top:inside': paper, 'left:outside': paper } })]).wallpaper).toBe(2)
+  })
+
   it('leaves that face out of the paint, and every other face in', () => {
     const plain = planQuantities([room()], 'm')
     const topInside = (5 - T) * H // (the top wall's inside face: as long as the room is wide less a wall's thickness: half of each side wall)

@@ -14,8 +14,8 @@ describe('breakpoints', () => {
   })
 
   it('folds the top bar one pixel below the width it fits from', () => {
-    expect(QUERY.barFolded(BAR_FITS_FROM.signedOut)).toBe('(max-width: 1349px)')
-    expect(QUERY.barFolded(BAR_FITS_FROM.signedIn)).toBe('(max-width: 1495px)')
-    expect(QUERY.barFolded(BAR_FITS_FROM.signedInPublic)).toBe('(max-width: 1615px)')
+    expect(QUERY.barFolded(BAR_FITS_FROM.signedOut)).toBe('(max-width: 1365px)')
+    expect(QUERY.barFolded(BAR_FITS_FROM.signedIn)).toBe('(max-width: 1511px)')
+    expect(QUERY.barFolded(BAR_FITS_FROM.signedInPublic)).toBe('(max-width: 1631px)')
   })
 })
