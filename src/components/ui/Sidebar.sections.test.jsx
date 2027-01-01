@@ -19,7 +19,7 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia
 })
 
-const SECTIONS = ['Colours and floor', 'Size and position', 'Walls of this room', 'Doors and windows', 'Interior walls', 'Stairs', 'Furniture']
+const SECTIONS = ['Colours and textures', 'Size and position', 'Walls of this room', 'Doors and windows', 'Structure', 'Stairs', 'Furniture']
 
 describe("folding the room's settings in the side panel", () => {
   it('has a heading button for each part of the room editor, all open to begin with, and everything it held is still there', () => {
@@ -55,27 +55,34 @@ describe("folding the room's settings in the side panel", () => {
     expect(screen.getByText('Doorways')).toBeInTheDocument()
   })
 
-  it('opens the walls part when a wall is picked on the plan, so its colour can be seen', () => {
-    localStorage.setItem(SECTIONS_KEY, JSON.stringify({ walls: false }))
+  it('opens the colours and the walls parts when a wall is picked on the plan, so its colour and its height can be seen', () => {
+    localStorage.setItem(SECTIONS_KEY, JSON.stringify({ walls: false, colours: false }))
     render(<Sidebar />)
     expect(screen.getByRole('button', { name: 'Walls of this room' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Colours and textures' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Per-wall colour')).not.toBeInTheDocument()
 
     act(() => useHouseStore.getState().selectBoundaryWall('top'))
 
     expect(screen.getByRole('button', { name: 'Walls of this room' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Colours and textures' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Per-wall colour')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(SECTIONS_KEY))).toEqual({ walls: false }) // (what was chosen is still what is remembered)
+    expect(JSON.parse(localStorage.getItem(SECTIONS_KEY))).toEqual({ walls: false, colours: false }) // (what was chosen is still what is remembered)
   })
 
-  it('leaves the phone sheet as it was: headings where there were headings, no fold buttons', () => {
+  it('opens the walls part when an interior wall is picked, as its card is in there now', () => {
+    localStorage.setItem(SECTIONS_KEY, JSON.stringify({ walls: false }))
+    act(() => useHouseStore.getState().addInteriorWall(1))
+    render(<Sidebar />)
+    act(() => useHouseStore.getState().selectInteriorWall(useHouseStore.getState().rooms.find((r) => r.id === 1).interiorWalls[0].id))
+    expect(screen.getByRole('button', { name: 'Walls of this room' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('gives the phone sheet a plain heading for every part, and no fold buttons', () => {
     window.matchMedia = (query) => ({ matches: query === PHONE, media: query, addEventListener: () => {}, removeEventListener: () => {} })
     render(<Sidebar />)
     for (const name of SECTIONS) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
-    expect(screen.queryByText('Colours and floor')).not.toBeInTheDocument() // (a heading that was never there)
-    expect(screen.getByText('Furniture')).toBeInTheDocument() // (one that always was)
-    expect(screen.getByText('Interior walls')).toBeInTheDocument()
-    expect(screen.getByText('Stairs')).toBeInTheDocument()
+    for (const name of SECTIONS) expect(screen.getByText(name)).toBeInTheDocument() // (each part says what it holds)
     expect(screen.getByText('Doorways')).toBeInTheDocument()
   })
 })

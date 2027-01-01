@@ -428,7 +428,7 @@ await step('picking a room scrolls the panel to its settings, under a heading th
 })
 await step('the room editor has a wider panel on a laptop, its parts fold to a heading (a button, also from the keyboard), a fold is kept after a reload, and the plan keeps most of the width', async () => {
   const wipe = async () => { await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }) } // (past the autosave's delay, so what was just changed is written before it is wiped)
-  const parts = ['Colours and floor', 'Size and position', 'Walls of this room', 'Doors and windows', 'Interior walls', 'Stairs', 'Furniture']
+  const parts = ['Colours and textures', 'Size and position', 'Walls of this room', 'Doors and windows', 'Structure', 'Stairs', 'Furniture']
   const part = (name) => page.getByRole('button', { name, exact: true })
   const openLivingRoom = async () => { await page.getByRole('button', { name: 'Living Room', exact: true }).click(); await page.waitForTimeout(400) }
   try {

@@ -36,7 +36,7 @@ export const PANEL_TOPICS = [
     id: 'panel-interior-walls',
     group: 'The plan',
     title: 'How do I draw a wall inside a room?',
-    answer: 'Press + Add interior wall under Interior walls, then drag the wall or its endpoints in the 2D view to position and resize it.',
+    answer: 'Press + Add interior wall under Walls of this room, then drag the wall or its endpoints in the 2D view to position and resize it.',
     words: ['interior', 'partition', 'inside wall', 'divider', 'endpoints', 'resize wall'],
   },
   {

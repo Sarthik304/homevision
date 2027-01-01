@@ -922,15 +922,58 @@ export default function Sidebar() {
           )}
         </div>
 
+        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
+
+        {/* the furniture of the room that is picked: kept here, between the Area and the Light and air cards, so it is near the top and not at the end of the room's long list of settings */}
+        {(selectedRoom || levelRooms.length > 0) && (
+          <div style={{ marginTop: 20 }}>
+            {selectedRoom ? (
+              <CollapsibleSection id="furniture" title="Furniture" plainHeader gap={8} {...section}>
+
+                <FurnishCard room={selectedRoom} color={color} />
+
+                <FurnitureCatalog
+                  presets={FURNITURE_PRESETS}
+                  onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
+                  color={color}
+                  unit={unit}
+                  room={selectedRoom}
+                  label="Add furniture"
+                />
+
+                {(selectedRoom.furniture ?? []).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {selectedRoom.furniture.map((item) => (
+                      <FurnitureRow
+                        key={item.id}
+                        item={item}
+                        warning={blockedFurniture.has(item.id) ? inTheWayText(blockedFurniture.get(item.id)) : null}
+                        onDuplicate={(id) => duplicateFurniture(selectedRoom.id, id)}
+                        onRemove={(id) => removeFurniture(selectedRoom.id, id)}
+                        color={color}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
+              </CollapsibleSection>
+            ) : (
+              <>
+                <div style={{ ...sectionHeader, marginBottom: 6 }}>Furniture</div>
+                <div style={{ fontSize: 12, color: color.muted }}>Click a room to add furniture</div>
+              </>
+            )}
+          </div>
+        )}
+
+        <LightAirCard color={color} sectionHeader={sectionHeader} />
+
         <CopyFlipCard color={color} sectionHeader={sectionHeader} />
 
         <WallThickness rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
 
         <PlotCard rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
-
-        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
-
-        <LightAirCard color={color} sectionHeader={sectionHeader} />
 
         <VastuCard color={color} sectionHeader={sectionHeader} />
 
@@ -976,7 +1019,9 @@ export default function Sidebar() {
             />
           </div>
 
-          <CollapsibleSection id="colours" title="Colours and floor" {...section}>
+          <div style={{ height: 1, background: color.border }} />
+
+          <CollapsibleSection id="colours" title="Colours and textures" plainHeader reveal={selectedBoundaryWallKey} {...section}>
           <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} {...colourNotes(selectedRoom.wallColor, 'wallColor', 'wall colour')} />
 
           <div>
@@ -992,7 +1037,19 @@ export default function Sidebar() {
             )}
           </div>
 
+          <WallColorSwatches
+            room={selectedRoom}
+            availableWalls={availableWalls}
+            updateWallColor={updateWallColor}
+            setColourNote={setColourNote}
+            colorTarget={colorTarget}
+            setColorTarget={setColorTarget}
+            color={color}
+          />
+
           <WallFinishLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyWallFinish} onPaint={applyPaintFinish} onColour={copyColourToRooms} />
+
+          <div aria-hidden="true" style={{ borderTop: `1px dashed ${color.border}` }} />
 
           <MaterialLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyFloorFinish} />
 
@@ -1015,7 +1072,9 @@ export default function Sidebar() {
           <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} {...colourNotes(selectedRoom.floorColor, 'floorColor', 'floor colour')} />
           </CollapsibleSection>
 
-          <CollapsibleSection id="size" title="Size and position" {...section}>
+          <div style={{ height: 1, background: color.border }} />
+
+          <CollapsibleSection id="size" title="Size and position" plainHeader {...section}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {['width', 'height'].map((dim) => (
               <div key={dim}>
@@ -1090,20 +1149,30 @@ export default function Sidebar() {
 
           <div style={{ height: 1, background: color.border }} />
 
-          <CollapsibleSection id="walls" title="Walls of this room" reveal={selectedBoundaryWallKey} {...section}>
+          <CollapsibleSection id="walls" title="Walls of this room" plainHeader reveal={selectedBoundaryWallKey || selectedInteriorWallId} {...section}>
           <WallToggles room={selectedRoom} toggleWall={toggleWall} color={color} />
 
-          <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={fieldLabel}>Interior walls</div>
+            {(selectedRoom.interiorWalls ?? []).map((wall) => (
+              <InteriorWallCard
+                key={wall.id}
+                room={selectedRoom}
+                wall={wall}
+                actions={interiorWallActions}
+                colorTarget={colorTarget}
+                setColorTarget={setColorTarget}
+                color={color}
+                unit={unit}
+              />
+            ))}
 
-          <WallColorSwatches
-            room={selectedRoom}
-            availableWalls={availableWalls}
-            updateWallColor={updateWallColor}
-            setColourNote={setColourNote}
-            colorTarget={colorTarget}
-            setColorTarget={setColorTarget}
-            color={color}
-          />
+            <button className="pixel-btn" onClick={() => addInteriorWall(selectedRoom.id)} style={secondaryButton}>
+              + Add interior wall
+            </button>
+          </div>
+
+          <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
 
           <RoomWallHeights
             room={selectedRoom}
@@ -1123,7 +1192,9 @@ export default function Sidebar() {
           />
           </CollapsibleSection>
 
-          <CollapsibleSection id="openings" title="Doors and windows" {...section}>
+          <div style={{ height: 1, background: color.border }} />
+
+          <CollapsibleSection id="openings" title="Doors and windows" plainHeader {...section}>
           <OpeningList
             title="Doorways"
             noun="a doorway"
@@ -1167,29 +1238,6 @@ export default function Sidebar() {
 
           <div style={{ height: 1, background: color.border }} />
 
-          <CollapsibleSection id="interior" title="Interior walls" plainHeader gap={8} reveal={selectedInteriorWallId} {...section}>
-
-            {(selectedRoom.interiorWalls ?? []).map((wall) => (
-              <InteriorWallCard
-                key={wall.id}
-                room={selectedRoom}
-                wall={wall}
-                actions={interiorWallActions}
-                colorTarget={colorTarget}
-                setColorTarget={setColorTarget}
-                color={color}
-                unit={unit}
-              />
-            ))}
-
-            <button className="pixel-btn" onClick={() => addInteriorWall(selectedRoom.id)} style={secondaryButton}>
-              + Add interior wall
-            </button>
-
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
           <CollapsibleSection id="structure" title="Structure" plainHeader gap={8} {...section}>
             <RoomStructure room={selectedRoom} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} secondaryButton={secondaryButton} />
           </CollapsibleSection>
@@ -1213,37 +1261,6 @@ export default function Sidebar() {
           </CollapsibleSection>
 
           <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="furniture" title="Furniture" plainHeader gap={8} {...section}>
-
-            <FurnishCard room={selectedRoom} color={color} />
-
-            <FurnitureCatalog
-              presets={FURNITURE_PRESETS}
-              onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
-              color={color}
-              unit={unit}
-              room={selectedRoom}
-              label="Add furniture"
-            />
-
-            {(selectedRoom.furniture ?? []).length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {selectedRoom.furniture.map((item) => (
-                  <FurnitureRow
-                    key={item.id}
-                    item={item}
-                    warning={blockedFurniture.has(item.id) ? inTheWayText(blockedFurniture.get(item.id)) : null}
-                    onDuplicate={(id) => duplicateFurniture(selectedRoom.id, id)}
-                    onRemove={(id) => removeFurniture(selectedRoom.id, id)}
-                    color={color}
-                  />
-                ))}
-              </div>
-            )}
-
-            <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
-          </CollapsibleSection>
 
           <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">
             Duplicate room
