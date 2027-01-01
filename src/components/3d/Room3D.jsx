@@ -78,7 +78,7 @@ const SOFA_ARM_WIDTH_RATIO = 0.14
 const SOFA_ARM_HEIGHT_RATIO = 0.8
 
 // a box of one colour that casts and catches shadows, `position` its middle
-function Block({ position, size, color, roughness }) {
+export function Block({ position, size, color, roughness }) {
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
@@ -89,7 +89,7 @@ function Block({ position, size, color, roughness }) {
 
 // a sofa built from 4 boxes (seat, backrest, 2 armrests) instead of one slab — the same
 // base + backrest + arms breakdown a real sofa build uses, just boxes instead of bricks
-function SofaMesh({ width, height, depth, color }) {
+export function SofaMesh({ width, height, depth, color }) {
   const armW = width * SOFA_ARM_WIDTH_RATIO
   const backD = depth * SOFA_BACK_DEPTH_RATIO
   const seatH = height * SOFA_SEAT_HEIGHT_RATIO
@@ -133,7 +133,7 @@ function StudGrid({ cols, rows, xStart, xEnd, zStart, zEnd, y, radius, height, c
   return <>{studs}</>
 }
 
-function LegoBedMesh({ width, height, depth, color }) {
+export function LegoBedMesh({ width, height, depth, color }) {
   const courseH = height / 3
   const endDepth = depth * LEGO_BED_END_DEPTH_RATIO
   const mattressDepth = depth - endDepth * 2
