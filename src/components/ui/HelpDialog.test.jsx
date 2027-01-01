@@ -8,7 +8,7 @@ import useHouseStore from '../../store/useHouseStore'
 import useAuthStore from '../../store/useAuthStore'
 import useTourStore from '../../store/useTourStore'
 import useShortcutsHelp from '../../store/useShortcutsHelp'
-import { HELP_TOPICS } from '../../constants/helpTopics'
+import { HELP_GROUPS, HELP_TOPICS } from '../../constants/helpTopics'
 
 const search = () => screen.getByRole('searchbox', { name: 'Search the help' })
 const type = (text) => fireEvent.change(search(), { target: { value: text } })
@@ -31,22 +31,30 @@ describe('HelpDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('lists every topic under its group before anything is typed, each folded', () => {
+  it('lists the headings before anything is typed, the first one open and every answer folded', () => {
     render(<HelpDialog />)
     expect(screen.getByRole('status')).toHaveTextContent(`${HELP_TOPICS.length} short answers`)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain('The 3D view')
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(HELP_TOPICS.length)
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    HELP_GROUPS.forEach((group) => expect(headings.some((h) => h.startsWith(group))).toBe(true))
+    expect(screen.getAllByRole('button', { name: new RegExp(`^${HELP_GROUPS[0]}`) })[0]).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('button', { name: new RegExp(`^${HELP_GROUPS[1]}`) })[0]).toHaveAttribute('aria-expanded', 'false')
+    const first = HELP_TOPICS.filter((t) => t.group === HELP_GROUPS[0])
+    first.forEach((t) => expect(screen.getByRole('button', { name: t.title })).toHaveAttribute('aria-expanded', 'false'))
+    expect(screen.queryByRole('button', { name: HELP_TOPICS.find((t) => t.group === HELP_GROUPS[1]).title })).toBeNull() // (a closed heading lists nothing)
     expect(screen.queryByText(answerOf('share'))).toBeNull()
   })
 
-  it('opens a topic from the list, and folds it again', () => {
+  it('opens a heading, then a topic, and folds the topic again', () => {
     render(<HelpDialog />)
+    fireEvent.click(screen.getByRole('button', { name: /^Saving and sharing/ }))
     const button = screen.getByRole('button', { name: /How do I share my plan/ })
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText(answerOf('share'))).toBeInTheDocument()
     fireEvent.click(button)
     expect(screen.queryByText(answerOf('share'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Saving and sharing/ }))
+    expect(screen.queryByRole('button', { name: /How do I share my plan/ })).toBeNull()
   })
 
   it('answers a typed question, with the best answer open at once', () => {
@@ -68,7 +76,7 @@ describe('HelpDialog', () => {
     expect(screen.getByText(/Nothing matches "zxqvw"/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show all the answers' }))
     expect(search()).toHaveValue('')
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(HELP_TOPICS.length)
+    expect(screen.getByRole('button', { name: new RegExp(`^${HELP_GROUPS[0]}`) })).toBeInTheDocument()
   })
 
   it('opens the Share box for me, closing Help and asking the top bar', () => {

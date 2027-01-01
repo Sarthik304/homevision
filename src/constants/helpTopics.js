@@ -8,9 +8,23 @@
 //   actions  buttons that do the first step for the person: keys of HELP_ACTIONS in utils/helpActions.js (only ones that
 //            just open something and change nothing)
 import { MOVED_TOPICS } from './helpMoved'
+import { DISCLAIMER } from './disclaimer'
 
 // the topics, each under the group heading (a string) before it
 const LISTED = [
+  'About HomeVision',
+  {
+    id: 'about',
+    title: 'What is HomeVision?',
+    answer: 'A home planner. You draw a floor plan in 2D, put in doors, windows, stairs and furniture, and then look at the same house in 3D or walk through it. Your plan is kept on this device; a free account keeps it online and lets you share it.',
+    words: ['what', 'about', 'purpose', 'who', 'for', 'home planner', 'floor plan', 'app', 'free', 'account'],
+  },
+  {
+    id: 'about-sketch',
+    title: 'Is it a construction drawing? How far can I trust the numbers?',
+    answer: DISCLAIMER + ' The areas, costs, quantities and notes on light, air, Vastu and structure are rough guides to help you plan: they are not a quote, a price or advice from an engineer or an architect.',
+    words: ['accurate', 'accuracy', 'legal', 'disclaimer', 'architect', 'engineer', 'estimate', 'trust', 'build', 'approved', 'drawing', 'sketch'],
+  },
   'Getting started',
   {
     id: 'start-new',
