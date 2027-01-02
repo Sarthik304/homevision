@@ -1,6 +1,6 @@
 import { choiceButtonStyle } from './uiStyles'
 
-// "Inside | Outside | Both": which side of a wall the colour goes on (a wall has two faces, and each is painted on its own)
+// "Top | Bottom | Both": which side of a wall drawn inside a room the colour goes on (its two sides are painted on their own; a room's own wall is one colour)
 export default function FacePicker({ faces, value, onChange, color }) {
   return (
     <div role="radiogroup" aria-label="Side to paint" style={{ display: 'flex', gap: 4 }}>

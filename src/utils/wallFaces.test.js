@@ -1,42 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { backColour, faceColour, frontColour, insideColour, interiorFaceColour, interiorFaces, outsideColour, paintBoundary, paintInterior, sideNames } from './wallFaces'
+import { backColour, frontColour, interiorFaceColour, interiorFaces, paintBoundary, paintInterior, sideNames, wallColour } from './wallFaces'
 
 const room = { wallColor: '#eeeeee' }
 const wall = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra })
 
-describe("a room's own wall: inside and outside", () => {
-  it('has the room colours until a face is painted', () => {
-    expect([insideColour(room, 'top'), outsideColour(room, 'top')]).toEqual(['#eeeeee', '#eeeeee'])
-    expect(outsideColour({ ...room, exteriorColor: '#00ff00' }, 'top')).toBe('#00ff00')
+describe("a room's own wall: one colour on both faces", () => {
+  it('has the room colour until the wall is painted', () => {
+    expect(wallColour(room, 'top')).toBe('#eeeeee')
+    expect(wallColour({ ...room, exteriorColor: '#00ff00' }, 'top')).toBe('#eeeeee') // (an outside colour kept by an older plan counts for nothing)
   })
 
-  it('paints the inside alone: the outside stays what it was', () => {
-    const patch = paintBoundary(room, 'top', 'inside', '#ff0000')
+  it('paints the wall, and the other walls are not touched', () => {
+    const patch = paintBoundary({ ...room, wallColors: { left: '#111111' } }, 'top', '#ff0000')
     const painted = { ...room, ...patch }
-    expect(insideColour(painted, 'top')).toBe('#ff0000')
-    expect(outsideColour(painted, 'top')).toBe('#eeeeee')
+    expect(wallColour(painted, 'top')).toBe('#ff0000')
+    expect(wallColour({ ...painted, wallColors: { ...patch.wallColors, left: '#111111' } }, 'left')).toBe('#111111')
+    expect(wallColour(painted, 'bottom')).toBe('#eeeeee')
     expect(patch).not.toHaveProperty('outsideColors')
-  })
-
-  it('paints the outside alone, and the inside of the other walls is not touched', () => {
-    const painted = { ...room, ...paintBoundary({ ...room, wallColors: { left: '#111111' } }, 'top', 'outside', '#0000ff') }
-    expect(outsideColour(painted, 'top')).toBe('#0000ff')
-    expect(insideColour(painted, 'top')).toBe('#eeeeee')
-    expect(outsideColour(painted, 'left')).toBe('#eeeeee')
-  })
-
-  it('paints both faces on request, and a face painted before is kept when the other is painted', () => {
-    const both = { ...room, ...paintBoundary(room, 'top', 'both', '#123456') }
-    expect([insideColour(both, 'top'), outsideColour(both, 'top')]).toEqual(['#123456', '#123456'])
-    const first = { ...room, ...paintBoundary(room, 'top', 'inside', '#ff0000') }
-    const then = { ...first, ...paintBoundary(first, 'top', 'outside', '#0000ff') }
-    expect([faceColour(then, 'top', 'inside'), faceColour(then, 'top', 'outside')]).toEqual(['#ff0000', '#0000ff'])
   })
 
   it('does not change the room it was given', () => {
     const before = { ...room, wallColors: { top: '#111111' } }
     const copy = JSON.stringify(before)
-    paintBoundary(before, 'top', 'both', '#222222')
+    paintBoundary(before, 'top', '#222222')
     expect(JSON.stringify(before)).toBe(copy)
   })
 })

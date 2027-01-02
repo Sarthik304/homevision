@@ -33,7 +33,7 @@ import { ceilingOutlines, stairwellOutlines } from '../../utils/stairs'
 import Stairs from './Stairs3D'
 import { boxesToGeometry, mergeGeometries } from '../../utils/mergeGeometries'
 import { createFloorTexture } from '../../utils/floorTextures'
-import { backColour, frontColour, insideColour, outsideColour } from '../../utils/wallFaces'
+import { backColour, frontColour, wallColour } from '../../utils/wallFaces'
 import { wallFinishOf } from '../../constants/wallFinishes'
 import useWallTexture from './useWallTexture'
 import usePaintTexture from './usePaintTexture'
@@ -691,8 +691,8 @@ function WallWithOpenings({ length, position, rotation, layers: plannedLayers, s
   const [outsideMode, outsideSize] = [outerPaper?.mode, outerPaper?.size]
   const insideSpec = useMemo(() => (insideLook && insideMode ? { mode: insideMode, size: insideSize, aspect: insideLook.aspect } : null), [insideLook, insideMode, insideSize])
   const outsideSpec = useMemo(() => (outsideLook && outsideMode ? { mode: outsideMode, size: outsideSize, aspect: outsideLook.aspect } : null), [outsideLook, outsideMode, outsideSize])
-  // with a separate outside colour, finish or wallpaper, each box is cut at the wall's centre so the two faces can differ (a wall inside a room has its
-  // front on +z, and its back, the far face, is what `exteriorColor`, `outerFinish` and `outerPaper` cover)
+  // with a separate outside finish, paint finish or wallpaper (or, for a wall inside a room, a back of another colour), each box is cut at the wall's
+  // centre so the two faces can differ (a wall inside a room has its front on +z, and its back, the far face, is what `exteriorColor`, `outerFinish` and `outerPaper` cover)
   const faceColor = exteriorColor ?? color
   const splitFaces = faceColor !== color || insideFinish !== outsideFinish || insidePaint !== outsidePaint || Boolean(paper) || Boolean(outerPaper)
   const frontSign = wallKind === 'interior' ? 1 : insideSign
@@ -1120,12 +1120,12 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
             wallHeight={boundaryHeight(room, w.key)}
             loadBearing={isBoundaryLoadBearing(room, w.key)}
             selected={pickedSide === w.key}
-            exteriorColor={outsideColour(room, w.key)}
+            exteriorColor={wallColour(room, w.key)}
             outerFinish={room.outerFinish}
             outerPaintLook={room.outerPaint}
             paper={boundaryPaper(room, w.key, 'inside')}
             outerPaper={boundaryPaper(room, w.key, 'outside')}
-            color={insideColour(room, w.key)}
+            color={wallColour(room, w.key)}
             leafDoors={leafDoors.filter((d) => d.wall === w.key)}
             glassIds={glassIds}
             farDepthAt={(s) => farFaceDepth(w, s)}

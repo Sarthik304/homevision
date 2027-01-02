@@ -21,24 +21,21 @@ beforeEach(() => {
   store().selectRoom(1)
 })
 
-describe('painting one side of a wall in the side panel', () => {
-  it("paints the inside of a room's wall alone, then its outside alone, then both", () => {
+describe('painting a wall in the side panel', () => {
+  it("paints a room's wall in one colour, with no choice of side and no outside colour", () => {
     render(<Sidebar />)
+    expect(screen.queryByText('Outside wall colour')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Colour of the top wall' }))
-    expect(screen.getByRole('radio', { name: 'Inside' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('radio', { name: 'Inside' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Outside' })).not.toBeInTheDocument()
 
     typeColour('#ff0000')
     expect(getRoom(1).wallColors.top).toBe('#ff0000')
     expect(getRoom(1).outsideColors).toBeUndefined()
+    expect(getRoom(1).exteriorColor).toBeUndefined()
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Outside' }))
-    typeColour('#0000ff')
-    expect(getRoom(1).outsideColors.top).toBe('#0000ff')
-    expect(getRoom(1).wallColors.top).toBe('#ff0000')
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Both' }))
     typeColour('#00ff00')
-    expect([getRoom(1).wallColors.top, getRoom(1).outsideColors.top]).toEqual(['#00ff00', '#00ff00'])
+    expect(getRoom(1).wallColors.top).toBe('#00ff00')
   })
 
   it('paints one side of a wall inside the room, named by where it looks on the plan, and leaves the other', () => {

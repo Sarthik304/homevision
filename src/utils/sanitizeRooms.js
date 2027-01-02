@@ -186,12 +186,9 @@ function cleanRoom(room) {
   })
   // wallpapers: only on faces of walls this room has, only real photos embedded in the plan; the field is not there when there is none
   keep(cleaned, 'wallPapers', cleanBoundaryPapers(room.wallPapers, wallKeys))
-  // an outside colour is optional, so a bad one is dropped rather than replaced
-  if (!(typeof room.exteriorColor === 'string' && HEX_COLOR.test(room.exteriorColor))) delete cleaned.exteriorColor
-  // (the colours of the outside faces, the same: kept to colours, and not written when there is none)
-  const outsideColors = colourMap(room.outsideColors)
-  if (outsideColors) cleaned.outsideColors = outsideColors
-  else delete cleaned.outsideColors
+  // there is no separate outside colour any more (a wall is one colour on both faces): one an older plan kept is dropped
+  delete cleaned.exteriorColor
+  delete cleaned.outsideColors
   return cleaned
 }
 

@@ -1691,7 +1691,7 @@ await step('walkthrough: double-clicking a wall opens its panel over the view (a
     await page.waitForTimeout(800)
   }
   const shut = async () => { for (const b of await page.getByRole('button', { name: /^Close/ }).all()) await b.click().catch(() => {}); await page.waitForTimeout(250) }
-  const panelOpen = async () => (await page.getByText('Paint which side').count()) + (await page.getByText('Add furniture', { exact: true }).count()) + (await page.getByText(/ size$/).count()) > 0
+  const panelOpen = async () => (await page.getByText(/^Thickness \(/).count()) + (await page.getByText('Add furniture', { exact: true }).count()) + (await page.getByText(/ size$/).count()) > 0
   // one click on the view is only a walk: no panel
   await click(0.5, 0.5, 1)
   const quiet = !(await panelOpen())
@@ -1699,15 +1699,15 @@ await step('walkthrough: double-clicking a wall opens its panel over the view (a
   let wallAt = null
   for (const [fx, fy] of [[0.5, 0.4], [0.3, 0.4], [0.7, 0.4], [0.5, 0.25], [0.15, 0.35], [0.85, 0.35], [0.5, 0.55]]) {
     await shut(); await click(fx, fy, 2)
-    if ((await page.getByText('Paint which side').count()) > 0) { wallAt = [fx, fy]; break }
+    if ((await page.getByText(/^Thickness \(/).count()) > 0) { wallAt = [fx, fy]; break }
   }
   let inFront = false
   if (wallAt) {
-    const card = await page.locator('.pixel-shadow').filter({ hasText: 'Paint which side' }).first().boundingBox()
+    const card = await page.locator('.pixel-shadow').filter({ hasText: /Thickness \(/ }).first().boundingBox()
     inFront = await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.pixel-shadow')), [card.x + card.width / 2, card.y + Math.min(card.height / 2, 60)])
   }
   await shut()
-  const shut2 = !(await page.getByText('Paint which side').count())
+  const shut2 = !(await page.getByText(/^Thickness \(/).count())
   await page.keyboard.press('Escape'); await page.getByRole('button', { name: /walk through/i }).waitFor({ timeout: 90000 })
   if (!(quiet && wallAt && inFront && shut2)) throw new Error(JSON.stringify({ quiet, wallAt, inFront, shut2 }))
   return `one click opened nothing; a double-click at ${wallAt.join(', ')} opened the wall panel in front of the view and Close shut it`
@@ -1898,7 +1898,7 @@ await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add ph
     let opened = false
     for (const [x, y] of spots) {
       await p.mouse.dblclick(x, y); await p.waitForTimeout(700)
-      if ((await p.getByText('Paint which side').count()) > 0) { opened = true; break }
+      if ((await p.getByText(/^Thickness \(/).count()) > 0) { opened = true; break }
       await p.mouse.click(canvas.x + 5, canvas.y + canvas.height - 5); await p.waitForTimeout(150)
     }
     if (!opened) throw new Error('no wall opened its panel')

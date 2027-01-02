@@ -57,7 +57,7 @@ describe('the order of the parts of the side panel', () => {
     const part = (name) => screen.getByRole('button', { name })
     const inside = (first, last, node) => before(first, node) && before(node, last)
     // colours and textures: between its own heading and the size part
-    for (const word of ['Wall colour', 'Outside wall colour', 'Per-wall colour', 'Wall finish', 'Floor materials', 'Floor colour']) {
+    for (const word of ['Wall colour', 'Per-wall colour', 'Wall finish', 'Floor materials', 'Floor colour']) {
       const node = screen.getAllByText(word, { exact: false })[0]
       expect(inside(part('Colours and textures'), part('Size and position'), node), `${word} is with the colours`).toBe(true)
     }

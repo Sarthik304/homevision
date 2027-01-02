@@ -328,25 +328,25 @@ describe('colours', () => {
     const rooms = [
       room({ id: 1, name: 'A', width: 4, height: 4, floorMaterial: 'tile', floorColor: '#CFD8DC', wallColor: '#ffffff' }),
       room({ id: 2, name: 'B', x: 4, width: 4, height: 4, floorMaterial: 'tile', floorColor: '#cfd8dc', wallColor: '#ffffff', wallColors: { left: '#ff0000' } }),
-      room({ id: 3, name: 'C', x: 8, width: 4, height: 4, floorMaterial: 'wood', floorColor: '#c8a882', wallColor: '#ff0000', exteriorColor: '#00ff00' }),
+      room({ id: 3, name: 'C', x: 8, width: 4, height: 4, floorMaterial: 'wood', floorColor: '#c8a882', wallColor: '#ff0000' }),
     ]
     const bill = planQuantities(rooms, 'm')
     const floors = rowsOf(bill, 'floors')
     expect(floors.map((r) => [r.item, r.colour, r.detail])).toEqual([['Tiles floor', '#cfd8dc', 'A, B'], ['Wood planks floor', '#c8a882', 'C']])
     const inside = rowsOf(bill, 'paint').filter((r) => r.item === 'Inside walls')
     expect(new Set(inside.map((r) => r.colour))).toEqual(new Set(['#ffffff', '#ff0000']))
-    expect(rowsOf(bill, 'paint').filter((r) => r.item === 'Outside walls').map((r) => r.colour)).toContain('#00ff00')
+    expect(rowsOf(bill, 'paint').filter((r) => r.item === 'Outside walls').map((r) => r.colour)).toContain('#ff0000')
     near(bill.totals.paintInside, 3 * 4 * (4 - T) * H)
   })
 })
 
-describe('colours: each face of a wall is its own paint', () => {
+describe('colours: the two faces of a wall inside a room are their own paint', () => {
   const paintBy = (rooms, item) => new Map(rowsOf(planQuantities(rooms, 'm'), 'paint').filter((r) => r.item === item).map((r) => [r.colour, r.raw]))
 
-  it("counts an outside face in the room's outside colour, not in the colour its inside wall was painted", () => {
+  it("counts an outside face in the colour of its wall, the same as the inside (there is no separate outside colour: one an older plan kept is ignored)", () => {
     const outside = paintBy([room({ wallColor: '#ffffff', wallColors: { top: '#ff0000' } })], 'Outside walls')
-    expect([...outside.keys()]).toEqual(['#ffffff']) // (the top wall's inside is red; its outside is not)
-    expect([...paintBy([room({ wallColor: '#ffffff', wallColors: { top: '#ff0000' }, outsideColors: { top: '#0000ff' } })], 'Outside walls').keys()].sort()).toEqual(['#0000ff', '#ffffff'])
+    expect([...outside.keys()].sort()).toEqual(['#ff0000', '#ffffff']) // (the top wall is red on both faces)
+    expect([...paintBy([room({ wallColor: '#ffffff', exteriorColor: '#0000ff', outsideColors: { top: '#0000ff' } })], 'Outside walls').keys()]).toEqual(['#ffffff'])
   })
 
   it('counts the two faces of a wall inside a room in their own colours', () => {

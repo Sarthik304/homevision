@@ -19,7 +19,7 @@ import CollapsibleSection from './CollapsibleSection'
 import ColourNote from './ColourNote'
 import ColourPicker from './ColourPicker'
 import FacePicker from './FacePicker'
-import { BOUNDARY_FACES, faceColour, interiorFaceColour, interiorFaces, paintInterior } from '../../utils/wallFaces'
+import { interiorFaceColour, interiorFaces, paintInterior, wallColour } from '../../utils/wallFaces'
 import MaterialLibrary from './MaterialLibrary'
 import WallFinishLibrary from './WallFinishLibrary'
 import { noteOf, noteText } from '../../utils/paintColours'
@@ -124,8 +124,7 @@ function WallToggles({ room, toggleWall, color }) {
 function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNote, colorTarget, setColorTarget, color }) {
   const fieldLabel = getFieldLabel(color)
   const noteId = useId()
-  const [face, setFace] = useState('inside') // the side the colour goes on: each face of a wall is painted on its own
-  const paintOf = (key) => faceColour(room, key, face)
+  const paintOf = (key) => wallColour(room, key)
 
   if (availableWalls.length === 0) return null
   const openKey = availableWalls.find((key) => colorTarget === `boundary:${key}`)
@@ -133,9 +132,6 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
   return (
     <div>
       <label style={fieldLabel}>Per-wall colour</label>
-      <div style={{ marginBottom: 6 }}>
-        <FacePicker faces={BOUNDARY_FACES} value={face} onChange={setFace} color={color} />
-      </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         {availableWalls.map((key) => {
           const target = `boundary:${key}`
@@ -185,7 +181,7 @@ function WallColorSwatches({ room, availableWalls, updateWallColor, setColourNot
         <div style={{ marginTop: 8 }}>
           <ColourPicker
             value={paintOf(openKey)}
-            onChange={(c) => updateWallColor(room.id, openKey, c, face)}
+            onChange={(c) => updateWallColor(room.id, openKey, c)}
             note={noteOf(room, paintOf(openKey))}
             onNote={(note, forHex) => setColourNote(room.id, forHex, note)}
             color={color}
@@ -1023,19 +1019,6 @@ export default function Sidebar() {
 
           <CollapsibleSection id="colours" title="Colours and textures" plainHeader reveal={selectedBoundaryWallKey} {...section}>
           <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} {...colourNotes(selectedRoom.wallColor, 'wallColor', 'wall colour')} />
-
-          <div>
-            <ColorField label="Outside wall colour" value={selectedRoom.exteriorColor ?? selectedRoom.wallColor} target="exterior" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoom(selectedRoom.id, { exteriorColor: c })} color={color} {...colourNotes(selectedRoom.exteriorColor ?? selectedRoom.wallColor, 'exteriorColor', 'outside wall colour')} />
-            {selectedRoom.exteriorColor && (
-              <button
-                className="pixel-btn"
-                onClick={() => updateRoom(selectedRoom.id, { exteriorColor: undefined })}
-                style={{ marginTop: 6, background: 'transparent', border: 'none', color: color.brand, cursor: 'pointer', fontSize: 11, fontWeight: 700, padding: 0 }}
-              >
-                Same as the inside
-              </button>
-            )}
-          </div>
 
           <WallColorSwatches
             room={selectedRoom}

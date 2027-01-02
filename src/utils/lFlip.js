@@ -18,7 +18,7 @@
 //
 // What the map does to everything in the room (each one pinned by a test that looks at where it really is on the plan):
 //   - the walls: the L's six walls trade places as the map says, top <-> right, bottom <-> left and notchV <-> notchH (the notch's vertical wall
-//     becomes its horizontal one), whatever is kept by wall: `walls`, `wallColors`, `outsideColors`, `wallPapers` (by wall and face),
+//     becomes its horizontal one), whatever is kept by wall: `walls`, `wallColors`, `wallPapers` (by wall and face),
 //     `wallHeights`, `loadBearing`, and the `wall` of every door, window and picture.
 //   - how far along a wall an opening is (`offset`): the plan counts it clockwise round the L (top, notchV, notchH, right, bottom, left), and a
 //     reflection runs everything the other way round, so every offset is turned round (see reversedOffset); the same as for a four-sided room.
@@ -120,7 +120,6 @@ export function flipLRoom(room, axis, about) {
   const next = { ...room }
   if (room.walls) next.walls = renameWalls(room.walls)
   if (room.wallColors) next.wallColors = renameWalls(room.wallColors)
-  if (room.outsideColors) next.outsideColors = renameWalls(room.outsideColors)
   if (room.wallPapers) next.wallPapers = renamePaperWalls(room.wallPapers)
   if (room.wallHeights) next.wallHeights = renameWalls(room.wallHeights)
   if (room.loadBearing) next.loadBearing = renameWalls(room.loadBearing)

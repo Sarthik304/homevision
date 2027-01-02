@@ -224,18 +224,16 @@ describe('copyRooms: mirrored copies', () => {
 describe('copyRooms: the paint on each face of a wall', () => {
   const rooms = [richRect({ id: 'a', x: 0, y: 0, level: undefined }), turned(richQuad({ id: 'b', x: 9, y: 1, level: undefined }), 30)]
 
-  it('copies the outside paint and the front and back of every wall inside as they are, sharing nothing with the original', () => {
+  it('copies the front and back of every wall inside as they are', () => {
     const { copies } = copyRooms(rooms, ['a', 'b'], { count: 2 })
     copies.forEach((copy, i) => {
       const original = rooms[i % 2]
-      expect(copy.outsideColors).toEqual(original.outsideColors)
-      expect(copy.outsideColors).not.toBe(original.outsideColors)
       const [one, other] = [copy.interiorWalls.find((w) => w.frontColor), original.interiorWalls.find((w) => w.frontColor)]
       expect([one.frontColor, one.backColor]).toEqual([other.frontColor, other.backColor])
     })
   })
 
-  it('moves the outside paint with the walls in a mirrored copy, and trades the front and back of the walls inside, so every paint is on the same side in the world', () => {
+  it('trades the front and back of the walls inside in a mirrored copy, so every paint is on the same side in the world', () => {
     ;['right', 'down'].forEach((way) => {
       const axis = way === 'right' ? 'x' : 'y'
       const { copies } = copyRooms(rooms, ['a', 'b'], { direction: way, mirror: true })
@@ -243,7 +241,6 @@ describe('copyRooms: the paint on each face of a wall', () => {
       const line = axis === 'x' ? box.right : box.bottom
       expect(mirrorProblems(rooms, copies, reflection(axis, line))).toEqual([])
       const first = copies[0]
-      expect(first.outsideColors).toEqual(axis === 'x' ? { top: '#aa1100', left: '#0044aa', bottom: '#119933' } : { bottom: '#aa1100', right: '#0044aa', top: '#119933' })
       const wall = first.interiorWalls.find((w) => w.frontColor)
       expect([wall.frontColor, wall.backColor]).toEqual(['#2222cc', '#cc2222'])
     })

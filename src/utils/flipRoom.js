@@ -5,7 +5,7 @@
 // How each thing is mirrored (every one of these was worked out from the code that draws it, and is pinned by a test that looks at where
 // things really are on the plan):
 //   - the walls: left and right trade places when flipping left to right; top and bottom when flipping top to bottom. That covers
-//     `walls`, `wallColors` (the inside paint), `outsideColors` (the outside paint), `wallPapers` (the wallpaper, by wall and face), `wallHeights`, `loadBearing` and the `wall` of every
+//     `walls`, `wallColors` (the paint), `wallPapers` (the wallpaper, by wall and face), `wallHeights`, `loadBearing` and the `wall` of every
 //     door, window and picture. Each face of a wall keeps its place in the world: the paint on the outside of the left wall is on the
 //     outside of the right wall afterwards.
 //   - a wall drawn inside the room has a front (the side on the right as it is drawn from its first end to its second) and a back. A mirror
@@ -139,7 +139,6 @@ export function flipRoomContent(room, axis) {
   const next = { ...room }
   if (room.walls) next.walls = swapWalls(room.walls, axis)
   if (room.wallColors) next.wallColors = swapWalls(room.wallColors, axis)
-  if (room.outsideColors) next.outsideColors = swapWalls(room.outsideColors, axis)
   if (room.wallPapers) next.wallPapers = swapPaperWalls(room.wallPapers, axis)
   if (room.wallHeights) next.wallHeights = swapWalls(room.wallHeights, axis)
   if (room.loadBearing) next.loadBearing = swapWalls(room.loadBearing, axis)

@@ -741,18 +741,18 @@ const useHouseStore = create((set, get) => ({
     }),
 
   // one of a room's own walls painted: the inside (the default), the outside or both. The other face is left as it was.
-  updateWallColor: (roomId, wallKey, color, face = 'inside') =>
-    set((state) => ({ rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, ...paintBoundary(room, wallKey, face, color) })) })),
+  updateWallColor: (roomId, wallKey, color) =>
+    set((state) => ({ rooms: mapRoom(state.rooms, roomId, (room) => ({ ...room, ...paintBoundary(room, wallKey, color) })) })),
 
   // a name and a code for a colour ("Warm beige", "7841"), kept with the room and shown next to the colour (see utils/paintColours.js); the colour
   // itself is not touched. A note with nothing written takes the note away.
   setColourNote: (roomId, hex, note) => set((state) => ({ rooms: mapRoom(state.rooms, roomId, (room) => withNote(room, hex, note)) })),
 
-  // a colour used for the same part of other rooms too: `slot` is 'wallColor', 'floorColor' or 'exteriorColor', and the colour's note (if it
+  // a colour used for the same part of other rooms too: `slot` is 'wallColor' or 'floorColor', and the colour's note (if it
   // has one) goes with it. Walls that have a colour of their own keep it.
   copyColourToRooms: (roomIds, slot, hex, note = null) => {
     const colour = normalizeHex(hex)
-    if (!colour || !['wallColor', 'floorColor', 'exteriorColor'].includes(slot)) return
+    if (!colour || !['wallColor', 'floorColor'].includes(slot)) return
     set((state) => ({
       rooms: state.rooms.map((room) => {
         if (!roomIds.includes(room.id)) return room

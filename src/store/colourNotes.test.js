@@ -24,11 +24,11 @@ describe('names and codes for colours', () => {
     expect(getRoom(1).floorColor).toBe('#c8a882')
   })
 
-  it('uses a floor colour and an outside colour the same way, and does nothing for a colour or part that is not one', () => {
+  it('uses a floor colour the same way, and does nothing for a colour or part that is not one (an outside colour is not one: there is none)', () => {
     store().copyColourToRooms([1, 2], 'floorColor', '#AABBCC')
     expect([getRoom(1).floorColor, getRoom(2).floorColor]).toEqual(['#aabbcc', '#aabbcc'])
     store().copyColourToRooms([2], 'exteriorColor', '#112233')
-    expect(getRoom(2).exteriorColor).toBe('#112233')
+    expect(getRoom(2).exteriorColor).toBeUndefined()
     const before = store().rooms
     store().copyColourToRooms([2], 'wallColor', 'blueish')
     store().copyColourToRooms([2], 'name', '#112233')
@@ -65,22 +65,20 @@ describe('a named floor finish', () => {
   })
 })
 
-describe('painting one face of a wall', () => {
-  it("paints the inside of a room's wall alone by default, the outside or both on request", () => {
+describe('painting a wall', () => {
+  it("paints a room's wall, one colour on both of its faces, and nothing else", () => {
     store().updateWallColor(2, 'top', '#ff0000')
     expect(getRoom(2).wallColors).toEqual({ top: '#ff0000' })
     expect(getRoom(2).outsideColors).toBeUndefined()
-    store().updateWallColor(2, 'top', '#0000ff', 'outside')
-    expect(getRoom(2).wallColors).toEqual({ top: '#ff0000' })
-    expect(getRoom(2).outsideColors).toEqual({ top: '#0000ff' })
-    store().updateWallColor(2, 'left', '#00ff00', 'both')
-    expect([getRoom(2).wallColors.left, getRoom(2).outsideColors.left]).toEqual(['#00ff00', '#00ff00'])
-    expect(getRoom(1).outsideColors).toBeUndefined()
+    store().updateWallColor(2, 'left', '#00ff00')
+    expect(getRoom(2).wallColors).toEqual({ top: '#ff0000', left: '#00ff00' })
+    expect(getRoom(2).outsideColors).toBeUndefined()
+    expect(getRoom(1).wallColors).not.toHaveProperty('top', '#ff0000')
   })
 
   it('is one undo step', () => {
-    store().updateWallColor(2, 'top', '#0000ff', 'outside')
+    store().updateWallColor(2, 'top', '#0000ff')
     store().undo()
-    expect(getRoom(2).outsideColors).toBeUndefined()
+    expect(getRoom(2).wallColors?.top).toBeUndefined()
   })
 })

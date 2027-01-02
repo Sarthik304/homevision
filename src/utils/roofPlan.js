@@ -231,7 +231,7 @@ function parapetsAround(mine, above) {
         const inner = [innerEdge[i], innerEdge[j]]
         quads.push({
           quad: [at(start, [from, to]), at(end, [from, to]), at(end, inner), at(start, inner)],
-          color: on?.room.exteriorColor ?? on?.room.wallColor ?? null,
+          color: on?.room.wallColor ?? null,
         })
       })
     })
@@ -246,7 +246,7 @@ export function roofInputs(rooms) {
     level: room.level,
     x: room.x, y: room.y, width: room.width, height: room.height, rotation: room.rotation,
     shape: room.shape, notchWidth: room.notchWidth, notchHeight: room.notchHeight, corners: room.corners,
-    wallThickness: room.wallThickness, wallColor: room.wallColor, exteriorColor: room.exteriorColor,
+    wallThickness: room.wallThickness, wallColor: room.wallColor,
     stairs: room.stairs,
   }))
 }

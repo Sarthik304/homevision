@@ -1,6 +1,5 @@
-// A wall has two faces, and each is painted on its own: painting one never changes the other.
-//   - a room's own wall has an inside (looking into the room) and an outside. The inside is `wallColors[key]`, else the room's wall colour; the
-//     outside is `outsideColors[key]`, else the room's outside wall colour, else (as before) the room's wall colour.
+// A room's own wall has one colour, on both of its faces: `wallColors[key]`, else the room's wall colour (there is no separate outside colour).
+// A wall has two faces for a wallpaper, though, and a wall drawn inside a room has two sides that are painted on their own:
 //   - a wall drawn inside a room has a front and a back, the sides on its right and left as it is drawn from (x1, y1) to (x2, y2) (see sideNames):
 //     `frontColor` and `backColor`, else the room's wall colour. A wall painted before the two were told apart has only `color`, which stands
 //     for both until one of them is painted.
@@ -10,22 +9,15 @@ export const BOUNDARY_FACES = [
   { key: 'both', label: 'Both' },
 ]
 
-export const insideColour = (room, key) => room.wallColors?.[key] ?? room.wallColor
-export const outsideColour = (room, key) => room.outsideColors?.[key] ?? room.exteriorColor ?? room.wallColor
-export const faceColour = (room, key, face) => (face === 'outside' ? outsideColour(room, key) : insideColour(room, key))
+export const wallColour = (room, key) => room.wallColors?.[key] ?? room.wallColor
 
 // the same for a wall inside a room
 export const frontColour = (room, wall) => wall.frontColor ?? wall.color ?? room.wallColor
 export const backColour = (room, wall) => wall.backColor ?? wall.color ?? room.wallColor
 export const interiorFaceColour = (room, wall, face) => (face === 'back' ? backColour(room, wall) : frontColour(room, wall))
 
-// What a room's own wall takes to be painted `hex` on `face` ('inside', 'outside' or 'both'): the room's fields to write.
-export function paintBoundary(room, key, face, hex) {
-  return {
-    ...(face !== 'outside' && { wallColors: { ...room.wallColors, [key]: hex } }),
-    ...(face !== 'inside' && { outsideColors: { ...room.outsideColors, [key]: hex } }),
-  }
-}
+// What a room's own wall takes to be painted `hex`: the room's field to write.
+export const paintBoundary = (room, key, hex) => ({ wallColors: { ...room.wallColors, [key]: hex } })
 
 // What a wall inside a room takes to be painted `hex` on `face` ('front', 'back' or 'both'): the wall's fields to write.
 export const paintInterior = (face, hex) => ({

@@ -294,7 +294,7 @@ function openingsOf(room, rooms) {
 }
 
 const colourOf = (room, key) => hexOf(room.wallColors?.[key]) || hexOf(room.wallColor) || '#ffffff'
-const outsideOf = (room, key) => hexOf(room.outsideColors?.[key]) || hexOf(room.exteriorColor) || colourOf(room, '')
+const outsideOf = colourOf // (one colour on both faces of a wall)
 
 // ---- the figures, floor by floor and room by room
 

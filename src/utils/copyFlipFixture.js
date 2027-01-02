@@ -95,13 +95,11 @@ const rawRich = () => ({
   floorMaterial: 'wood',
   walls: { ...ALL_WALLS },
   wallColors: { top: '#112233', left: '#445566', bottom: '#778899' },
-  outsideColors: { top: '#aa1100', right: '#0044aa', bottom: '#119933' },
   wallHeights: { bottom: 1.2, right: 0.9 },
   loadBearing: { top: true, right: true },
   colourNames: { '#112233': { name: 'Navy', code: 'N-7' } },
   wallFinish: 'brick',
   outerFinish: 'stone',
-  exteriorColor: '#abcdef',
   wallThickness: 0.23,
   innerWallThickness: 0.115,
   locked: true,
@@ -212,7 +210,6 @@ export const richL = (extra = {}) => {
     notchHeight: 2.5,
     walls: Object.fromEntries(L_WALLS.map((key) => [key, true])),
     wallColors: { top: '#112233', left: '#445566', bottom: '#778899', notchV: '#334455' },
-    outsideColors: { top: '#aa1100', right: '#0044aa', bottom: '#119933', notchH: '#9933aa' },
     wallHeights: { bottom: 1.2, right: 0.9, notchV: 1.1 },
     loadBearing: { top: true, right: true, notchH: true },
     // (the right wall is only 4.5 m long here, so the openings on it are moved to keep clear of one another)
@@ -352,7 +349,6 @@ function roomFacts(room, rooms) {
       at: { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 },
       enabled: edge.enabled,
       colour: room.wallColors?.[edge.key] ?? null,
-      outside: room.outsideColors?.[edge.key] ?? null,
       papers: ['inside', 'outside'].map((face) => paperTag(room.wallPapers?.[`${edge.key}:${face}`])),
       height: room.wallHeights?.[edge.key] ?? null,
       marked: room.loadBearing?.[edge.key] === true,
@@ -420,7 +416,6 @@ export function mirrorProblems(before, after, reflect) {
       if (!found) return problems.push(`${wall}: nothing at ${show(reflect.point(x.at))}`)
       same(`${wall} switched on`, x.enabled, found.enabled)
       same(`${wall} colour`, x.colour, found.colour)
-      same(`${wall} outside colour`, x.outside, found.outside)
       same(`${wall} height`, x.height, found.height)
       same(`${wall} load-bearing`, x.marked, found.marked)
     })

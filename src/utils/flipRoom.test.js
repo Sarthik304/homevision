@@ -79,7 +79,7 @@ describe('flipRoomContent: the room itself', () => {
     AXES.forEach((axis) => {
       const room = turned(richRect(), 30)
       const flipped = flipRoomContent(room, axis)
-      ;['id', 'name', 'shape', 'x', 'y', 'width', 'height', 'rotation', 'level', 'wallColor', 'floorColor', 'floorMaterial', 'colourNames', 'wallFinish', 'outerFinish', 'exteriorColor', 'wallThickness', 'innerWallThickness', 'locked'].forEach((key) =>
+      ;['id', 'name', 'shape', 'x', 'y', 'width', 'height', 'rotation', 'level', 'wallColor', 'floorColor', 'floorMaterial', 'colourNames', 'wallFinish', 'outerFinish', 'wallThickness', 'innerWallThickness', 'locked'].forEach((key) =>
         expect(flipped[key]).toEqual(room[key])
       )
     })
@@ -312,30 +312,17 @@ describe('flipRoomContent: the wallpaper on each face of a wall', () => {
   })
 })
 
-describe('flipRoomContent: the paint on each face of a wall', () => {
+describe('flipRoomContent: the paint of a wall', () => {
   const faced = plain({
     wallColors: { top: '#111111', left: '#222222' },
-    outsideColors: { top: '#aa0000', left: '#00aa00', bottom: '#0000aa' },
   })
 
-  it('moves the paint on the outside of a wall with the wall, as the paint on its inside: left and right trade places left to right', () => {
-    expect(flipRoomContent(faced, 'x').outsideColors).toEqual({ top: '#aa0000', right: '#00aa00', bottom: '#0000aa' })
+  it('moves the paint of a wall with the wall: left and right trade places left to right', () => {
     expect(flipRoomContent(faced, 'x').wallColors).toEqual({ top: '#111111', right: '#222222' })
   })
 
   it('and top and bottom trade places top to bottom', () => {
-    expect(flipRoomContent(faced, 'y').outsideColors).toEqual({ bottom: '#aa0000', left: '#00aa00', top: '#0000aa' })
     expect(flipRoomContent(faced, 'y').wallColors).toEqual({ bottom: '#111111', left: '#222222' })
-  })
-
-  it('does the same for a four-sided room, and leaves a room with no outside paint with none (not even an empty list)', () => {
-    const quad = richQuad({ level: undefined })
-    expect(flipRoomContent(quad, 'x').outsideColors).toEqual({ top: '#aa1100', left: '#0044aa', bottom: '#119933' })
-    expect(flipRoomContent(plain(), 'x')).not.toHaveProperty('outsideColors')
-  })
-
-  it('keeps the outside paint of the whole room (the outside wall colour) as it is', () => {
-    expect(flipRoomContent({ ...faced, exteriorColor: '#abcdef' }, 'x').exteriorColor).toBe('#abcdef')
   })
 
   // a wall drawn from (3, 0.5) down to (3, 3): its front is the side on its left, and its back the side on its right

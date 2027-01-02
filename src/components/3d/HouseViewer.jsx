@@ -58,7 +58,7 @@ import { LoadBearingToggle } from '../ui/Structure'
 import { isBoundaryLoadBearing, isInteriorLoadBearing, sharedNote } from '../../utils/structure'
 import ColourPicker from '../ui/ColourPicker'
 import FacePicker from '../ui/FacePicker'
-import { BOUNDARY_FACES, faceColour, interiorFaceColour, interiorFaces, paintInterior } from '../../utils/wallFaces'
+import { BOUNDARY_FACES, interiorFaceColour, interiorFaces, paintInterior, wallColour } from '../../utils/wallFaces'
 import { noteOf } from '../../utils/paintColours'
 import { boundaryHeight, boundaryWallName, interiorHeight, noteFor, wallPartners } from '../../utils/wallHeight'
 
@@ -83,10 +83,10 @@ const INITIAL_CAMERA = { position: [20, 20, 20], fov: 50, near: 0.1, far: 1000 }
 // debounces Canvas's resize-triggered reconnect, which was dropping OrbitControls mid-setup
 const RESIZE_OPTIONS = { debounce: { resize: 100 } }
 
-// the colour on one face of a wall ('inside' or 'outside' of a room's own wall, 'front' or 'back' of one inside the room)
+// the colour of a wall: a room's own wall has one colour on both faces, one inside the room has 'front' and 'back' sides of its own
 function getWallColor(room, kind, key, face) {
   if (!room) return '#ffffff'
-  if (kind === 'boundary') return faceColour(room, key, face)
+  if (kind === 'boundary') return wallColour(room, key)
   const wall = (room.interiorWalls ?? []).find((w) => w.id === key)
   return wall ? interiorFaceColour(room, wall, face) : room.wallColor
 }
@@ -473,7 +473,7 @@ export default function HouseViewer() {
 
   const handleColorChange = (c) => {
     if (!colorPicker) return
-    if (colorPicker.kind === 'boundary') updateWallColor(colorPicker.roomId, colorPicker.key, c, colorPicker.face)
+    if (colorPicker.kind === 'boundary') updateWallColor(colorPicker.roomId, colorPicker.key, c)
     else updateInteriorWall(colorPicker.roomId, colorPicker.key, paintInterior(colorPicker.face, c))
   }
 
@@ -775,10 +775,13 @@ export default function HouseViewer() {
               </button>
             </div>
           </div>
-          <div style={{ marginBottom: 8 }}>
-            <label style={popupFieldLabel(color)}>Paint which side</label>
-            <FacePicker faces={colorPicker.kind === 'boundary' ? BOUNDARY_FACES : interiorFaces(activeInteriorWall ?? {})} value={colorPicker.face} onChange={(face) => setColorPicker((p) => p && { ...p, face })} color={color} />
-          </div>
+          {/* (a room's own wall has one colour on both faces; a wall drawn inside a room has two sides that are painted on their own) */}
+          {colorPicker.kind !== 'boundary' && (
+            <div style={{ marginBottom: 8 }}>
+              <label style={popupFieldLabel(color)}>Paint which side</label>
+              <FacePicker faces={interiorFaces(activeInteriorWall ?? {})} value={colorPicker.face} onChange={(face) => setColorPicker((p) => p && { ...p, face })} color={color} />
+            </div>
+          )}
           <ColourPicker compact value={activeColor} onChange={handleColorChange} note={noteOf(activeRoom, activeColor)} onNote={(note, forHex) => setColourNote(activeRoom.id, forHex, note)} color={color} />
 
           <div style={{ marginTop: 10 }}>

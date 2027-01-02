@@ -115,7 +115,7 @@ describe('flipLRoom: the room as the app draws it', () => {
       expect(flipped).not.toBe(room)
       expect(flipped.furniture).not.toBe(room.furniture)
       expect(Object.keys(flipped).sort()).toEqual(Object.keys(room).sort())
-      ;['id', 'name', 'shape', 'level', 'wallColor', 'floorColor', 'floorMaterial', 'colourNames', 'wallFinish', 'outerFinish', 'exteriorColor', 'wallThickness', 'innerWallThickness', 'locked'].forEach((key) => expect(flipped[key]).toEqual(room[key]))
+      ;['id', 'name', 'shape', 'level', 'wallColor', 'floorColor', 'floorMaterial', 'colourNames', 'wallFinish', 'outerFinish', 'wallThickness', 'innerWallThickness', 'locked'].forEach((key) => expect(flipped[key]).toEqual(room[key]))
     })
     expect(room).toEqual(richL())
   })

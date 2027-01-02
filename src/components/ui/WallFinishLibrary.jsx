@@ -22,7 +22,7 @@ function Preview({ finish, hex, width = 96, height = 44 }) {
 
 const SIDES = [
   { key: 'inside', label: 'Inside', slot: 'wallColor', where: 'the inside of the walls' },
-  { key: 'outside', label: 'Outside', slot: 'exteriorColor', where: 'the outside of the walls' },
+  { key: 'outside', label: 'Outside', slot: null, where: 'the outside of the walls' }, // (the wall colour is one colour, inside and out: a finish's usual colour is only offered for the inside)
 ]
 
 // The wall finishes (brick, stone cladding, wood panelling, small tiles, plaster texture, lap siding, weathered plaster, roughcast, bare concrete): a pattern for the walls of this room, or every room of
@@ -35,7 +35,7 @@ const SIDES = [
 //   rooms      every room of the plan (for "every room on this floor" and "in the house")
 //   onApply    (roomIds, 'inside' | 'outside', finishKey | null) => the finish is put on those rooms' walls
 //   onPaint    (roomIds, 'inside' | 'outside', paintFinishKey | null) => the paint finish is put on those rooms' walls
-//   onColour   (roomIds, 'wallColor' | 'exteriorColor', hex, { name }) => a colour is put on those rooms (the finish's usual one, when asked for)
+//   onColour   (roomIds, 'wallColor', hex, { name }) => the wall colour is put on those rooms (the finish's usual one, when asked for)
 export default function WallFinishLibrary({ room, rooms, color, onApply, onPaint = () => {}, onColour }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -45,7 +45,7 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onPaint
   const sideInfo = SIDES.find((s) => s.key === side)
   const current = roomFinish(room, side)
   // the colour the pattern is tinted with on this side
-  const tint = side === 'outside' ? (room.exteriorColor ?? room.wallColor) : room.wallColor
+  const tint = room.wallColor
   const currentPaint = roomPaint(room, side)
   // what each side has, a wall finish or else a paint finish (the keys of the two lists never match)
   const insideNow = roomFinish(room, 'inside') ?? roomPaint(room, 'inside')
@@ -162,7 +162,7 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onPaint
               ? `${done.finish.name} put on ${doneSide.where} of ${done.where}, in the 3D view.`
               : `Plain paint put on ${doneSide.where} of ${done.where}.`)}
       </div>
-      {done?.finish?.suggest && (
+      {done?.finish?.suggest && doneSide.slot && (
         <button
           type="button"
           className="pixel-btn"
@@ -172,7 +172,7 @@ export default function WallFinishLibrary({ room, rooms, color, onApply, onPaint
           }}
           style={{ ...choiceButtonStyle(color, false, '6px 10px'), marginTop: 6, width: '100%', textAlign: 'left' }}
         >
-          Use {done.finish.suggest.name.toLowerCase()} as the {doneSide.slot === 'exteriorColor' ? 'outside wall' : 'wall'} colour too
+          Use {done.finish.suggest.name.toLowerCase()} as the wall colour too
         </button>
       )}
     </div>

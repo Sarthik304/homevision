@@ -111,7 +111,7 @@ describe('the wall finish gallery', () => {
     })
   })
 
-  it('offers the finish\'s usual colour once, for the side it was put on, and only for a finish that has one', () => {
+  it('offers the finish\'s usual colour once, for the inside only, and only for a finish that has one', () => {
     const { onColour } = show([room(1, 'Hall'), room(2, 'Kitchen')])
     open()
     fireEvent.change(screen.getByRole('combobox', { name: 'Put it on' }), { target: { value: 'house' } })
@@ -121,8 +121,7 @@ describe('the wall finish gallery', () => {
     expect(screen.queryByRole('button', { name: /^Use / })).toBeNull() // (the colour is on: nothing more to offer)
     fireEvent.click(screen.getByRole('button', { name: 'Outside' }))
     fireEvent.click(tiles().getByRole('button', { name: 'Stone cladding, outside' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Use sandstone as the outside wall colour too' }))
-    expect(onColour).toHaveBeenLastCalledWith([1, 2], 'exteriorColor', '#cdb891', { name: 'Sandstone' })
+    expect(screen.queryByRole('button', { name: /^Use / })).toBeNull() // (the wall colour is one colour, inside and out: a finish's usual colour is only offered for the inside)
     fireEvent.click(tiles().getByRole('button', { name: 'Plaster texture, outside' }))
     expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
     fireEvent.click(tiles().getByRole('button', { name: 'Plain paint, outside' }))

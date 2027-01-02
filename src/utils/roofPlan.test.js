@@ -65,8 +65,8 @@ describe('roofPlan', () => {
     expect(new Set(plan[0].parapets.map((edge) => edge.color))).toEqual(new Set(['#f5f0eb']))
   })
 
-  it('paints the edge wall in the outside colour when a room has one', () => {
-    const plan = roofPlan([room({ exteriorColor: '#aa5522' })])
+  it("paints the edge wall in the room's wall colour (an outside colour kept by an older plan counts for nothing)", () => {
+    const plan = roofPlan([room({ wallColor: '#aa5522', exteriorColor: '#112233' })])
     expect(plan[0].parapets.every((edge) => edge.color === '#aa5522')).toBe(true)
   })
 
@@ -168,7 +168,7 @@ describe('roofInputs', () => {
 
   it('changes with what the roof is built from', () => {
     const before = JSON.stringify(roofInputs([room()]))
-    ;[{ width: 5 }, { x: 1 }, { level: 1 }, { rotation: 10 }, { wallColor: '#000000' }, { exteriorColor: '#111111' }, { wallThickness: 0.3 }].forEach((change) =>
+    ;[{ width: 5 }, { x: 1 }, { level: 1 }, { rotation: 10 }, { wallColor: '#000000' }, { wallThickness: 0.3 }].forEach((change) =>
       expect(JSON.stringify(roofInputs([room(change)]))).not.toBe(before)
     )
   })

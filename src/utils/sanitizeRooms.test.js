@@ -112,8 +112,8 @@ describe('sanitizeRooms', () => {
     ;['Grass', 'lawn', 'concrete ', '__proto__'].forEach((key) => expect(sanitizeRooms([bare({ floorMaterial: key })])[0].floorMaterial).toBe('plain'))
   })
 
-  it('keeps a valid outside wall colour and drops an invalid one', () => {
-    expect(sanitizeRooms([bare({ exteriorColor: '#336699' })])[0].exteriorColor).toBe('#336699')
+  it('drops an outside wall colour kept by an older plan (a wall is one colour on both faces now)', () => {
+    expect('exteriorColor' in sanitizeRooms([bare({ exteriorColor: '#336699' })])[0]).toBe(false)
     expect('exteriorColor' in sanitizeRooms([bare({ exteriorColor: 'red; background:url(x)' })])[0]).toBe(false)
     expect('exteriorColor' in sanitizeRooms([bare()])[0]).toBe(false)
   })
@@ -204,10 +204,9 @@ describe('sanitizeRooms: colours of single walls and the names written for colou
     expect('color' in dropped).toBe(false)
   })
 
-  it('keeps the colour of an outside face and of the back of a wall inside a room, and drops one that is not a colour', () => {
+  it('drops the colours of the outside faces an older plan kept, and keeps the colour of the back of a wall inside a room, dropping one that is not a colour', () => {
     const [room] = sanitizeRooms([bare({ outsideColors: { top: '#aabbcc', left: 'red', right: 5 } })])
-    expect(room.outsideColors).toEqual({ top: '#aabbcc' })
-    expect('outsideColors' in sanitizeRooms([bare({ outsideColors: { top: 'red' } })])[0]).toBe(false) // (none left: nothing is written)
+    expect('outsideColors' in room).toBe(false)
     expect('outsideColors' in sanitizeRooms([bare()])[0]).toBe(false)
     const wall = { id: 'w', x1: 0, y1: 0, x2: 2, y2: 0 }
     const [kept, dropped] = sanitizeRooms([bare({ interiorWalls: [{ ...wall, frontColor: '#112233', backColor: '#445566' }, { ...wall, id: 'x', frontColor: 'red', backColor: 'javascript:1' }] })])[0].interiorWalls
