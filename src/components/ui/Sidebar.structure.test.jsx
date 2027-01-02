@@ -5,12 +5,14 @@ import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import useColumnStore from '../../store/useColumnStore'
 import { resetTwoRoomHouse } from '../../test/houseHarness'
+import { openAllSections } from '../../test/openSections'
 
 const store = () => useHouseStore.getState()
 const getRoom = (id) => store().rooms.find((r) => r.id === id)
 
 beforeEach(() => {
   localStorage.clear()
+  openAllSections()
   resetTwoRoomHouse()
   store().selectRoom(1)
   useColumnStore.setState({ selectedColumnId: null })
@@ -21,10 +23,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the Structure control in the room editor', () => {
-  it('has a Structure part with an Add a column button, open to begin with', () => {
+describe('the Beams and columns part in the room editor', () => {
+  it('has a Beams and columns part with an Add a column button', () => {
     render(<Sidebar />)
-    expect(screen.getByRole('button', { name: 'Structure' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Beams and columns' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: '+ Add a column' })).toBeInTheDocument()
   })
 

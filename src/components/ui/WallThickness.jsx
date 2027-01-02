@@ -12,7 +12,7 @@ const UNIT_NAME = { m: 'metres', yd: 'yards', ft: 'feet', in: 'inches' }
 // One thickness to choose: the usual sizes as buttons and an exact one to type, in the unit the plan is shown in. `meters` is the thickness
 // now, or null where the walls differ ("Mixed"). `note` is something to tell about these walls (only where they differ). `onPick` gets the
 // new one in metres, kept to what a wall can be built to.
-function ThicknessPicker({ name, subject = name, note = '', meters, unit, color, onPick }) {
+function ThicknessPicker({ name, subject = name, note = '', meters, unit, color, onPick, flush = false }) {
   const [draft, setDraft] = useState(null) // what is being typed, until it is set
   const [message, setMessage] = useState(null)
   const mixed = meters === null
@@ -45,7 +45,7 @@ function ThicknessPicker({ name, subject = name, note = '', meters, unit, color,
 
   const presets = thicknessPresets(unit)
   return (
-    <div data-roomy style={{ marginTop: 12 }}>
+    <div data-roomy style={{ marginTop: flush ? 0 : 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: color.text }}>{name}</span>
         <span data-thickness-now style={{ fontSize: 12, color: color.muted }}>
@@ -101,14 +101,16 @@ function ThicknessPicker({ name, subject = name, note = '', meters, unit, color,
 
 // The plan's walls: how thick the outside ones are and how thick the inner ones are (the walls between rooms and the ones drawn
 // inside a room), for every room on every floor. Thicker walls take more floor, so the Area card below follows. (Help: panel-wall-thickness.)
-export default function WallThickness({ rooms, unit, color, sectionHeader, onChange }) {
+// `bare`: the side panel puts this at the top of its Walls part, so there is no heading and no space above.
+export default function WallThickness({ rooms, unit, color, sectionHeader, onChange, bare = false }) {
   if (rooms.length === 0) return null
   const { outer, inner } = planThickness(rooms)
   return (
-    <div style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 2 }}>Walls</div>
+    <div style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 2 }}>Walls</div>}
       <ThicknessPicker
         name="Outer walls"
+        flush={bare}
         meters={outer}
         unit={unit}
         color={color}
@@ -134,6 +136,7 @@ export function RoomWallThickness({ room, unit, color, onChange }) {
       <ThicknessPicker
         name="Wall thickness"
         subject="This room's walls"
+        flush
         note={sameThickness(outer, shared) ? '' : `Now ${thicknessText(outer, unit)} outside and ${thicknessText(shared, unit)} where it shares a wall.`}
         meters={sameThickness(outer, shared) ? outer : null}
         unit={unit}

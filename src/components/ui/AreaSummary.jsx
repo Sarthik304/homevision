@@ -9,11 +9,12 @@ const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'h
 // The floor area of the plan: carpet and built-up, for each floor and for the whole home, and the carpet of each room on the floor being
 // edited. With a plot set, it also says how much land the house covers and how much open space is left outside it. How each figure is
 // worked out is in the Help (panel-area-sums). The sums are in utils/areas.js and utils/plot.js.
-export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHeader, plot = null }) {
+// `bare`: the side panel puts this in a folding part of its own, so there is no heading and no space above.
+export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHeader, plot = null, bare = false }) {
   const [open, setOpen] = useState(false)
   const areas = useMemo(() => houseAreas(rooms), [rooms])
   const land = useMemo(() => plotSummary(rooms, plot, unit, areas), [rooms, plot, unit, areas])
-  if (rooms.length === 0) return null
+  if (rooms.length === 0) return bare ? <p style={{ fontSize: 12, color: color.muted, margin: 0 }}>No rooms yet.</p> : null
 
   const several = levelCount(rooms) > 1
   const rows = [
@@ -25,8 +26,8 @@ export default function AreaSummary({ rooms, activeLevel, unit, color, sectionHe
   const note = { fontSize: 11, color: color.muted, lineHeight: 1.5, margin: '6px 0 0' }
 
   return (
-    <div style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 6 }}>Area</div>
+    <div style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>Area</div>}
       <table style={{ width: '100%', borderCollapse: 'collapse', color: color.text }}>
         <thead>
           <tr>

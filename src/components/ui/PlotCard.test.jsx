@@ -180,4 +180,14 @@ describe('the Plot card with a plot', () => {
     expect(screen.getByText('Hall is outside the plot by 3.3 ft.')).toBeInTheDocument()
     expect(screen.getByText('Den is outside the plot by 13.1 ft.')).toBeInTheDocument()
   })
+
+  it('bare, for the side panel: no heading of its own, with a plot or without', () => {
+    const { unmount } = show({ bare: true })
+    expect(screen.queryByText('Plot')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a plot' })).toBeInTheDocument()
+    unmount()
+    show({ bare: true, plot: PLOT })
+    expect(screen.queryByText('Plot')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove the plot' })).toBeInTheDocument()
+  })
 })

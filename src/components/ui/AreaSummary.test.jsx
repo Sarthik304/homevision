@@ -109,4 +109,13 @@ describe('AreaSummary', () => {
     const { container } = show([])
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('bare, for the side panel: no heading of its own (the part it sits in has it), and a line when there are no rooms', () => {
+    const { unmount } = show([room()], { bare: true })
+    expect(screen.queryByText('Area')).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Whole home/ })).toBeInTheDocument()
+    unmount()
+    show([], { bare: true })
+    expect(screen.getByText('No rooms yet.')).toBeInTheDocument()
+  })
 })

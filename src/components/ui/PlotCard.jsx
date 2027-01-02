@@ -27,7 +27,8 @@ const UNIT_NAME = { m: 'metres', yd: 'yards', ft: 'feet', in: 'inches' }
 // size and where it sits next to the house can be changed, and it says in plain words when a room sticks out past its edge. The plot is
 // drawn on the plan and in 3D, and the Area card gives the open space left outside the house. What a plot is for: Help (panel-plot).
 // `onChange` takes the new plot (see utils/plot.js) or null to take it away.
-export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onChange }) {
+// `bare`: the side panel puts this in a folding part of its own, so there is no heading and no space above.
+export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onChange, bare = false }) {
   const suggestion = suggestPlot(rooms, unit)
   const [asking, setAsking] = useState(false) // the form for a first plot is open
   const [draft, setDraft] = useState({ width: null, height: null }) // what is typed into the form for a plot not yet made: metres, null = the suggestion
@@ -52,8 +53,8 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
 
   if (!plot) {
     return (
-      <div data-roomy style={{ marginTop: 20 }}>
-        <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>
+      <div data-roomy style={bare ? undefined : { marginTop: 20 }}>
+        {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>}
         {!asking ? (
           <button className="pixel-btn" aria-expanded={false} onClick={() => setAsking(true)} style={button}>
             Add a plot
@@ -89,8 +90,8 @@ export default function PlotCard({ rooms, plot, unit, color, sectionHeader, onCh
   const spaceText = (gap) => (gap < -PLOT_TOLERANCE ? `none, the house is ${plotLengthText(-gap, unit)} over the edge` : plotLengthText(gap, unit))
   const moveBy = (key, metres) => onChange({ ...plot, [key]: metres })
   return (
-    <div data-roomy style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>
+    <div data-roomy style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>Plot</div>}
       <p style={note}>
         {plotSizeText(plot, unit)}, {areaText(plotArea(plot), unit)}.
       </p>

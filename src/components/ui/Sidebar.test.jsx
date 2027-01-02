@@ -5,6 +5,7 @@ import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import { twoRoomState } from '../../test/fixtureRooms'
 import { roundDisplayLength } from '../../utils/units'
+import { openAllSections } from '../../test/openSections'
 
 const LIVING_ROOM_ID = 1
 const BEDROOM_ID = 2
@@ -12,6 +13,7 @@ const BEDROOM_ID = 2
 const initialState = useHouseStore.getState()
 
 beforeEach(() => {
+  openAllSections(['copy-flip']) // (it has a live status line of its own: these tests look for the one they cause)
   useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
 })
 
@@ -322,7 +324,7 @@ describe('Floors', () => {
 
     expect(levelButtons().map((b) => b.textContent)).toEqual(['Ground floor', 'Level 1'])
     expect(screen.getByRole('button', { name: 'Level 1' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Rooms — Level 1')).toBeInTheDocument()
+    expect(screen.getByText('Showing Level 1')).toBeInTheDocument()
     expect(screen.getAllByText('Living Room')).toHaveLength(1) // upstairs' copy; the ground floor's is not listed now
   })
 

@@ -22,7 +22,7 @@ export const PANEL_TOPICS = [
     id: 'panel-room-walls',
     group: 'The plan',
     title: 'How do I add or remove one wall of a room, or reshape a four-sided room?',
-    answer: 'Under Walls of this room, switch a side on or off to add or remove that wall wherever the floor is present. In the 2D view, double-click a wall to type its exact length. For a four-sided room, drag a corner in the 2D view: inward for a rhombus, kite, trapezoid or parallelogram, or outward past the box for a dart or arrow point. The corner snaps to an edge\'s midpoint or the centre along the way, and when you type a wall\'s length its far corner slides to match. Reset to rectangle puts the room back.',
+    answer: 'In the Walls part of the side panel, under This room\'s walls, switch a side on or off to add or remove that wall wherever the floor is present. In the 2D view, double-click a wall to type its exact length. For a four-sided room, drag a corner in the 2D view: inward for a rhombus, kite, trapezoid or parallelogram, or outward past the box for a dart or arrow point. The corner snaps to an edge\'s midpoint or the centre along the way, and when you type a wall\'s length its far corner slides to match. Reset to rectangle puts the room back.',
     words: ['wall', 'walls', 'side', 'toggle', 'remove wall', 'add wall', 'open side', 'quad', 'four-sided', 'four free corners', 'rhombus', 'kite', 'trapezoid', 'parallelogram', 'corner', 'exact length', 'type length', 'reset'],
   },
   {
@@ -36,7 +36,7 @@ export const PANEL_TOPICS = [
     id: 'panel-interior-walls',
     group: 'The plan',
     title: 'How do I draw a wall inside a room?',
-    answer: 'Press + Add interior wall under Walls of this room, then drag the wall or its endpoints in the 2D view to position and resize it.',
+    answer: 'Press + Add interior wall in the Walls part of the side panel, then drag the wall or its endpoints in the 2D view to position and resize it.',
     words: ['interior', 'partition', 'inside wall', 'divider', 'endpoints', 'resize wall'],
   },
   {
@@ -50,14 +50,14 @@ export const PANEL_TOPICS = [
     id: 'panel-wall-thickness',
     group: 'The plan',
     title: 'How do I change how thick the walls are?',
-    answer: 'The Walls card in the side panel sets how thick the outer walls (the ones that face outdoors) and the inner walls (the ones between rooms, and the ones drawn inside a room) are, for every room on every floor. Thicker walls take more floor, so the Area card follows. To change just one room, select it and use Wall thickness under Walls of this room: it sets all the walls of that room. A room that is turned or has four free corners is built with its outer thickness all round.',
+    answer: 'The Walls part of the side panel sets, at the top, how thick the outer walls (the ones that face outdoors) and the inner walls (the ones between rooms, and the ones drawn inside a room) are, for every room on every floor. Thicker walls take more floor, so the Area card follows. To change just one room, select it and use Wall thickness lower down in Walls: it sets all the walls of that room. A room that is turned or has four free corners is built with its outer thickness all round.',
     words: ['thick', 'thickness', 'thin', 'outer walls', 'inner walls', 'mixed', 'nine inch', '9 inch', 'brick', 'width of wall', 'wall size', 'every room'],
   },
   {
     id: 'panel-wall-height',
     group: 'The plan',
     title: 'How do I lower a wall, for a half wall or a counter wall?',
-    answer: 'Under Walls of this room, pick a wall in Wall height (or click one in the plan or the 3D view), then lower it for a half wall or a counter wall. It is tinted in both views while it is picked. A wall drawn inside the room has its height on its own card.',
+    answer: 'In the Walls part of the side panel, pick a wall in Wall height (or click one in the plan or the 3D view), then lower it for a half wall or a counter wall. It is tinted in both views while it is picked. A wall drawn inside the room has its height on its own card.',
     words: ['height', 'lower', 'half wall', 'counter', 'low wall', 'short wall', 'parapet', 'full height', 'tinted', 'pick a wall'],
   },
   {

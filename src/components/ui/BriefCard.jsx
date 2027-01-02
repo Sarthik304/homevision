@@ -10,7 +10,8 @@ import QuantitiesDialog from './QuantitiesDialog'
 
 // The sidebar's section for handing the plan to an architect: the brief (what you want from the home), the measuring checklist for the
 // site, the shopping list and quantities counted from the plan, the cost estimate (from rates the person types in), and the plan pack that puts them with the plan, to print or save as a PDF.
-export default function BriefCard({ color, sectionHeader }) {
+// `bare`: the side panel puts this in a folding part of its own, so there is no heading and no space above.
+export default function BriefCard({ color, sectionHeader, bare = false }) {
   const brief = useHouseStore((s) => s.brief)
   const hasRooms = useHouseStore((s) => s.rooms.length > 0)
   const [open, setOpen] = useState(null) // null | 'brief' | 'checklist' | 'quantities' | 'cost'
@@ -29,8 +30,8 @@ export default function BriefCard({ color, sectionHeader }) {
   }
 
   return (
-    <div data-roomy style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 6 }}>For your architect</div>
+    <div data-roomy style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>For your architect</div>}
       {answered > 0 && (
         <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>{`Brief: ${answered} of ${BRIEF_QUESTIONS} questions answered.`}</div>
       )}

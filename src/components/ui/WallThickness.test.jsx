@@ -124,4 +124,11 @@ describe('one room`s walls', () => {
     expect(screen.getByText('Mixed')).toBeInTheDocument()
     expect(screen.getByText(/Now 12 in outside and 4.5 in where it shares a wall/)).toBeInTheDocument()
   })
+
+  it('bare, for the top of the side panel\'s Walls part: the two pickers without the heading of their own', () => {
+    show({ bare: true })
+    expect(screen.queryByText('Walls')).not.toBeInTheDocument()
+    expect(screen.getByText('Outer walls')).toBeInTheDocument()
+    expect(screen.getByText('Inner walls')).toBeInTheDocument()
+  })
 })

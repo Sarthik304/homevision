@@ -55,11 +55,12 @@ function VastuChecks({ color }) {
 
 // The sidebar's optional Vastu section. It starts closed and does nothing until it is turned on (that choice is not kept: it is closed again
 // next time). It says in one line that Vastu is a tradition, not a building rule; the rest is in the Help (panel-vastu).
-export default function VastuCard({ color, sectionHeader }) {
+// `bare`: the side panel puts this in a folding part of its own, so there is no heading and no space above.
+export default function VastuCard({ color, sectionHeader, bare = false }) {
   const [on, setOn] = useState(false)
   return (
-    <div data-roomy style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 6 }}>Vastu (optional)</div>
+    <div data-roomy style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>Vastu (optional)</div>}
       <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, margin: '0 0 8px' }}>A tradition, not a building rule.</div>
       <button
         className="pixel-btn"

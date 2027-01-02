@@ -5,11 +5,13 @@ import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import useToastStore from '../../store/useToastStore'
 import { resetTwoRoomHouse } from '../../test/houseHarness'
+import { openAllSections } from '../../test/openSections'
 
 const store = () => useHouseStore.getState()
 const toast = () => useToastStore.getState().toast?.message
 
 beforeEach(() => {
+  openAllSections()
   resetTwoRoomHouse()
   useToastStore.getState().clear()
 })

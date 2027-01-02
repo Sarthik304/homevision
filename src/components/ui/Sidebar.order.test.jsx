@@ -4,81 +4,81 @@ import { render, screen } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import { twoRoomState } from '../../test/fixtureRooms'
+import { openAllSections } from '../../test/openSections'
 
 const initialState = useHouseStore.getState()
 
 beforeEach(() => {
   localStorage.clear()
+  openAllSections()
   useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
 })
 
-// the parts of the top of the panel, as the words on them
-const headings = () => ({
-  area: screen.getByText('Area'),
-  light: screen.getByText('Light and air'),
-  copy: screen.getByRole('button', { name: 'Copy and flip' }),
-  walls: screen.getByText('Outer walls'), // (the wall thickness card: its own words)
-  plot: screen.getByText('Plot', { exact: true }),
-  vastu: screen.getByText('Vastu (optional)'),
-  architect: screen.getByText('For your architect'),
-})
+const part = (name) => screen.getByRole('button', { name })
 const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+const inside = (first, last, node) => before(first, node) && before(node, last)
 
 describe('the order of the parts of the side panel', () => {
-  it('puts the furniture after Area and before Light and air, the everyday tools after that, and Vastu and the architect last', () => {
+  it('goes Floors, Rooms, the room, Area, Furniture, Light and air, the room\'s own parts, the plan tools, then Vastu and the architect last', () => {
     useHouseStore.getState().selectRoom(1)
     render(<Sidebar />)
-    const h = headings()
-    const furniture = screen.getByRole('button', { name: 'Furniture' })
-    const order = [h.area, furniture, h.light, h.copy, h.walls, h.plot, h.vastu, h.architect]
-    order.slice(1).forEach((part, i) => expect(before(order[i], part), `part ${i + 1} comes before part ${i + 2}`).toBe(true))
+    const order = [
+      part('Floors'), part('Rooms'), screen.getByText(/^Edit: /), part('Area'), part('Furniture'), part('Light and air'),
+      part('Paint and textures'), part('Walls'), part('Flooring'), part('Doors and windows'), part('Stairs'), part('Beams and columns'), part('Size and position'),
+      screen.getByRole('button', { name: 'Duplicate room' }),
+      part('Plot'), part('Copy and flip'), part('Vastu (optional)'), part('For your architect'),
+    ]
+    order.slice(1).forEach((node, i) => expect(before(order[i], node), `part ${i + 1} comes before part ${i + 2}`).toBe(true))
   })
 
-  it('keeps the same place for the furniture when no room is picked, and says what to do', () => {
+  it('keeps the same places when no room is picked: every heading is there, and the box that says to click a room is under Rooms', () => {
     render(<Sidebar />)
-    const h = headings()
-    const furniture = screen.getByText('Furniture')
-    expect(before(h.area, furniture) && before(furniture, h.light)).toBe(true)
+    const order = [part('Floors'), part('Rooms'), screen.getByText('Click a room to edit it'), part('Area'), part('Furniture'), part('Light and air'), part('Paint and textures'), part('Walls'), part('Flooring'), part('Doors and windows'), part('Stairs'), part('Beams and columns'), part('Size and position'), part('Plot'), part('Copy and flip'), part('Vastu (optional)'), part('For your architect')]
+    order.slice(1).forEach((node, i) => expect(before(order[i], node), `part ${i + 1} comes before part ${i + 2}`).toBe(true))
     expect(screen.getByText('Click a room to add furniture')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add furniture' })).not.toBeInTheDocument()
   })
 
-  it("no longer has a Furniture part at the end of the room's own settings", () => {
+  it("has no Furniture part at the end of the room's own settings", () => {
     useHouseStore.getState().selectRoom(1)
     render(<Sidebar />)
     expect(screen.getAllByRole('button', { name: 'Furniture' })).toHaveLength(1)
-    const stairs = screen.getByRole('button', { name: 'Stairs' })
-    expect(before(screen.getByRole('button', { name: 'Furniture' }), stairs)).toBe(true) // (it is above the room's settings, not below them)
+    expect(before(part('Furniture'), part('Paint and textures'))).toBe(true) // (it is above the room's settings, not below them)
   })
 
-  it('keeps the wall and floor colours and textures together, and everything else about walls together, each set apart', () => {
+  it('keeps the wall colours and textures together, everything else about walls together, and the floor apart', () => {
     useHouseStore.getState().selectRoom(1)
     render(<Sidebar />)
-    const part = (name) => screen.getByRole('button', { name })
-    const inside = (first, last, node) => before(first, node) && before(node, last)
-    // colours and textures: between its own heading and the size part
-    for (const word of ['Wall colour', 'Per-wall colour', 'Wall finish', 'Floor materials', 'Floor colour']) {
-      const node = screen.getAllByText(word, { exact: false })[0]
-      expect(inside(part('Colours and textures'), part('Size and position'), node), `${word} is with the colours`).toBe(true)
+    const has = (from, to, node) => inside(part(from), part(to), node)
+    // Paint and textures: the wall colour, the colour of each wall, the wall finish gallery (its paint finishes are in it, once it is opened)
+    for (const word of ['Wall colour', 'Per-wall colour', 'Wall finish']) {
+      expect(has('Paint and textures', 'Walls', screen.getAllByText(word, { exact: false })[0]), `${word} is with the paint`).toBe(true)
     }
-    expect(inside(part('Colours and textures'), part('Size and position'), screen.getByRole('combobox', { name: 'Floor finish' }))).toBe(true)
-    // the walls part: taking a wall away, the partitions, thickness, height and load-bearing, before the doors and windows
-    const walls = [screen.getByRole('button', { name: '+ Add interior wall' }), screen.getByText('Interior walls'), screen.getAllByText('Wall thickness', { exact: false })[0], screen.getAllByText('Wall height', { exact: false })[0]]
-    for (const node of walls) expect(inside(part('Walls of this room'), part('Doors and windows'), node)).toBe(true)
-    // nothing about colour in the walls part
-    expect(inside(part('Walls of this room'), part('Doors and windows'), screen.getByText('Per-wall colour'))).toBe(false)
+    // Walls: thickness for the plan, taking a wall away, the partitions, the room's thickness, height and load-bearing
+    const walls = [screen.getByText('Outer walls'), screen.getByText('Inner walls'), screen.getByText("This room's walls"), screen.getByRole('button', { name: '+ Add interior wall' }), screen.getByText('Interior walls'), screen.getAllByText('Wall thickness', { exact: false })[0], screen.getAllByText('Wall height', { exact: false })[0]]
+    for (const node of walls) expect(has('Walls', 'Flooring', node)).toBe(true)
+    // the plan-wide thickness comes first in Walls, then the room's own
+    expect(before(screen.getByText('Inner walls'), screen.getByText("This room's walls"))).toBe(true)
+    // no colour in Walls, no wall in Paint, nothing of the floor in either
+    expect(has('Walls', 'Flooring', screen.getByText('Per-wall colour'))).toBe(false)
+    expect(has('Paint and textures', 'Walls', screen.getByText('Outer walls'))).toBe(false)
+    expect(has('Paint and textures', 'Flooring', screen.getByRole('combobox', { name: 'Floor finish' }))).toBe(false)
+    // Flooring: the floor materials (tiles, wood…), the floor finish and the floor colour, and nothing about walls
+    for (const node of [screen.getAllByText('Floor materials', { exact: false })[0], screen.getByRole('combobox', { name: 'Floor finish' }), screen.getAllByText('Floor colour', { exact: false })[0]]) {
+      expect(has('Flooring', 'Doors and windows', node)).toBe(true)
+    }
+    expect(has('Flooring', 'Doors and windows', screen.getByText('Wall colour'))).toBe(false)
+    expect(has('Flooring', 'Doors and windows', screen.getByText('Interior walls'))).toBe(false)
   })
 
-  it('has a line between every part of the room settings', () => {
+  it('has a line above every part but the first, and above the room and its buttons, so the list reads as rows', () => {
     useHouseStore.getState().selectRoom(1)
     const { container } = render(<Sidebar />)
-    const names = ['Colours and textures', 'Size and position', 'Walls of this room', 'Doors and windows', 'Structure', 'Stairs']
-    for (const name of names) {
-      const heading = screen.getByRole('button', { name })
-      const section = heading.parentElement
-      const line = section.previousElementSibling
-      expect(line?.style.height, `a line above ${name}`).toBe('1px')
-    }
-    expect(container.querySelectorAll('[aria-expanded]').length).toBeGreaterThan(5)
+    const names = ['Rooms', 'Area', 'Furniture', 'Light and air', 'Paint and textures', 'Walls', 'Flooring', 'Doors and windows', 'Stairs', 'Beams and columns', 'Size and position', 'Plot', 'Copy and flip', 'Vastu (optional)', 'For your architect']
+    for (const name of names) expect(part(name).parentElement.style.borderTop, `a line above ${name}`).toMatch(/^1px solid/)
+    expect(part('Floors').parentElement.style.borderTop).toBe('') // (nothing above the first)
+    expect(screen.getByText(/^Edit: /).parentElement.previousElementSibling.style.height).toBe('1px') // (the room)
+    expect(screen.getByRole('button', { name: 'Duplicate room' }).parentElement.style.borderTop).toMatch(/^1px solid/)
+    expect(container.querySelectorAll('[aria-expanded]').length).toBeGreaterThan(15)
   })
 })

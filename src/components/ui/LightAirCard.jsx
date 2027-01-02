@@ -86,12 +86,13 @@ function LightAirDialog({ color, onClose }) {
 
 // The sidebar's section for light and air: a button for the hints (they are not worked out until it is pressed, so dragging a room is not
 // slowed by it). What they are for, and the rules of thumb they use, are in the Help (panel-light-air-rules).
-export default function LightAirCard({ color, sectionHeader }) {
+// `bare`: the side panel puts this in a folding part of its own, so there is no heading and no space above.
+export default function LightAirCard({ color, sectionHeader, bare = false }) {
   const hasRooms = useHouseStore((s) => s.rooms.length > 0)
   const [open, setOpen] = useState(false)
   return (
-    <div data-roomy style={{ marginTop: 20 }}>
-      <div style={{ ...sectionHeader, marginBottom: 6 }}>Light and air</div>
+    <div data-roomy style={bare ? undefined : { marginTop: 20 }}>
+      {!bare && <div style={{ ...sectionHeader, marginBottom: 6 }}>Light and air</div>}
       <button
         className="pixel-btn"
         onClick={() => setOpen(true)}

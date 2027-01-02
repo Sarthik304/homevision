@@ -9,6 +9,13 @@ const results = []
 const errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`) }
 const step = async (name, fn) => { try { const r = await fn(); check(name, r !== false, typeof r === 'string' ? r : '') } catch (e) { check(name, false, String(e.message).split('\n')[0].slice(0, 400)) } }
+// The side panel is a list of folding parts and all but Floors and Rooms start folded, so a step that reaches into one would find a heading
+// and nothing else. Every browser this walk opens is therefore seeded (if nothing is saved yet) with the parts open, as the panel used to be;
+// the one step about folding opens its own browser without the seed and checks the real starting points. (The ids are the ones in
+// Sidebar.jsx. Copy and flip is left out: it always started folded, its step opens it, and open it repeats the Left and Right buttons.)
+const PANEL_PART_IDS = ['floors', 'rooms', 'area', 'furniture', 'light-air', 'paint', 'walls', 'flooring', 'openings', 'stairs', 'structure', 'size', 'plot', 'vastu', 'architect']
+const SEED_PARTS = (ids) => { if (localStorage.getItem('homevision:sections') === null) localStorage.setItem('homevision:sections', JSON.stringify(Object.fromEntries(ids.map((id) => [id, true])))) }
+const WELCOME_SEEN = (ids) => { localStorage.setItem('homevision:welcome-dismissed', '1'); if (localStorage.getItem('homevision:sections') === null) localStorage.setItem('homevision:sections', JSON.stringify(Object.fromEntries(ids.map((id) => [id, true])))) }
 
 // E2E_BROWSER=webkit (the engine of Safari) or firefox runs the same walk in that browser instead (their own builds: `npx playwright-core install webkit firefox`); the phone part at the end needs Chrome's touch input, so it only runs in Chrome
 const ENGINE = process.env.E2E_BROWSER ?? 'chromium'
@@ -21,7 +28,7 @@ const page = await context.newPage()
 page.setDefaultTimeout(90000) // drawing in 3D without a graphics card can be slow: wait for things rather than guess how long they take
 page.on('pageerror', (e) => { if (!/\.hdr/.test(e.message)) errors.push('pageerror: ' + e.message.slice(0, 200)) }) // (the lighting file is blocked on purpose)
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|favicon/i.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)) })
-await page.addInitScript(() => { localStorage.setItem('homevision:welcome-dismissed', '1'); window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' blocked ' + (e.blockedURI || 'inline'))) })
+await page.addInitScript((ids) => { localStorage.setItem('homevision:welcome-dismissed', '1'); if (localStorage.getItem('homevision:sections') === null) localStorage.setItem('homevision:sections', JSON.stringify(Object.fromEntries(ids.map((id) => [id, true])))); window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' blocked ' + (e.blockedURI || 'inline'))) }, PANEL_PART_IDS)
 
 const stage = () => page.locator('canvas').first()
 const snap = async () => (await page.screenshot()).length
@@ -60,7 +67,7 @@ await step('the measurements button writes the house\'s width and depth, keeps t
 // ---- starting from a blank plot (in a browser of its own, so the sample home the other checks use is untouched)
 await step('Start over offers a blank plan: an empty plot with quick-add rooms, a 3D view that says what to do, and a way back to the sample', async () => {
   const blankContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await blankContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await blankContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const blank = await blankContext.newPage()
   await blank.goto(BASE); await blank.waitForTimeout(2500)
   await blank.getByRole('button', { name: 'Start over' }).click()
@@ -84,7 +91,7 @@ await step('Start over offers a blank plan: an empty plot with quick-add rooms, 
 // ---- doors and windows by name (in a browser of its own: it changes the sample home's openings)
 await step('doors and windows come in named kinds at their usual size (an open doorway has no door), a window has a sill down to the floor, and it survives a reload', async () => {
   const openContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await openContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await openContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const open = await openContext.newPage()
   await open.goto(BASE); await open.waitForTimeout(2500)
   await open.locator('text=/Bedroom 3/').first().click(); await open.waitForTimeout(500)
@@ -118,7 +125,7 @@ await step('doors and windows come in named kinds at their usual size (an open d
 // ---- an open-plan room: no dead end where it has no walls (in a browser of its own: it changes the sample home)
 await step('Dining has no walls, and says how to give it one instead of just refusing: switch a wall on, or add a partial wall', async () => {
   const openContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await openContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await openContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const open = await openContext.newPage()
   await open.goto(BASE); await open.waitForTimeout(2500)
   await open.locator('text=/^Dining$/').first().click(); await open.waitForTimeout(500)
@@ -134,7 +141,7 @@ await step('Dining has no walls, and says how to give it one instead of just ref
 // ---- sliding a door along its wall on the plan (in a browser of its own: it changes the sample home)
 await step('a selected wall shows a round handle on each of its doors and windows; dragging one slides it along the wall and it stops at the wall\'s end', async () => {
   const dragContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await dragContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await dragContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const drag = await dragContext.newPage()
   await drag.goto(BASE); await drag.waitForTimeout(2500)
   const handles = () => drag.evaluate(() => window.Konva.stages[0].find('Circle').filter((c) => c.strokeWidth() === 2.5 && c.draggable()).map((c) => { const p = c.getAbsolutePosition(); const r = c.getStage().container().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top } }))
@@ -161,7 +168,7 @@ await step('a selected wall shows a round handle on each of its doors and window
 // ---- ready-made homes (in a browser of its own: it replaces the sample home)
 await step('Start over says what will be lost and offers a link first, lists ready-made 1 to 4 BHK homes with plot, area and room count; picking one loads it, says so, and it is kept after a reload', async () => {
   const homesContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await homesContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await homesContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const homes = await homesContext.newPage()
   await homes.goto(BASE); await homes.waitForTimeout(2500)
   await homes.getByRole('button', { name: 'Start over' }).click()
@@ -183,6 +190,7 @@ await step('Start over says what will be lost and offers a link first, lists rea
 // ---- the first-visit start screen (a fresh browser: no "already seen" mark)
 await step('a first visit asks where to begin; the blank plot starts empty and the question does not come back, and a shared link skips it', async () => {
   const freshContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await freshContext.addInitScript(SEED_PARTS, PANEL_PART_IDS)
   const fresh = await freshContext.newPage()
   await fresh.goto(BASE); await fresh.waitForTimeout(2500)
   const asked = (await fresh.getByText('Welcome to HomeVision').count()) === 1
@@ -193,6 +201,7 @@ await step('a first visit asks where to begin; the blank plot starts empty and t
   const quiet = (await fresh.getByText('Welcome to HomeVision').count()) === 0
   await freshContext.close()
   const linkContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  await linkContext.addInitScript(SEED_PARTS, PANEL_PART_IDS)
   const link = await linkContext.newPage()
   await link.goto(BASE + '?design=00000000-0000-4000-8000-000000000000'); await link.waitForTimeout(2500)
   const skipped = (await link.getByText('Welcome to HomeVision').count()) === 0
@@ -212,6 +221,7 @@ await step('the plan has no hint line or tips list under it, and the keyboard li
 })
 await step('the first-run tour shows after a first choice, one short step at a time, never over the control it explains; Done ends it for good, Escape skips it, and the Help shows it again', async () => {
   const tourContext = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a fresh browser, with no "already seen" mark of any kind)
+  await tourContext.addInitScript(SEED_PARTS, PANEL_PART_IDS)
   const tour = await tourContext.newPage()
   const rectOf = (loc) => loc.evaluate((el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom } })
   const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
@@ -405,7 +415,7 @@ await step('picking a room scrolls the panel to its settings, under a heading th
   const laptop = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   const monitor = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
   try {
-    for (const c of [laptop, monitor]) { await c.route('**/env/*.hdr', (r) => r.abort()); await c.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1')) } // (new browsers: the sample home, whatever the steps before did)
+    for (const c of [laptop, monitor]) { await c.route('**/env/*.hdr', (r) => r.abort()); await c.addInitScript(WELCOME_SEEN, PANEL_PART_IDS) } // (new browsers: the sample home, whatever the steps before did)
     const p = await laptop.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     const panel = p.getByRole('complementary', { name: 'Rooms and settings' })
@@ -426,34 +436,39 @@ await step('picking a room scrolls the panel to its settings, under a heading th
     return `settings in view at once, heading sticky, Done puts the room down; plan fills ${Math.round(fill * 100)}% of a 1920 canvas`
   } finally { await laptop.close(); await monitor.close() }
 })
-await step('the room editor has a wider panel on a laptop, its parts fold to a heading (a button, also from the keyboard), a fold is kept after a reload, and the plan keeps most of the width', async () => {
-  const wipe = async () => { await page.waitForTimeout(800); await page.evaluate(() => { localStorage.removeItem('homevision:autosave'); localStorage.removeItem('homevision:sections') }) } // (past the autosave's delay, so what was just changed is written before it is wiped)
-  const parts = ['Colours and textures', 'Size and position', 'Walls of this room', 'Doors and windows', 'Structure', 'Stairs', 'Furniture']
-  const part = (name) => page.getByRole('button', { name, exact: true })
-  const openLivingRoom = async () => { await page.getByRole('button', { name: 'Living Room', exact: true }).click(); await page.waitForTimeout(400) }
+await step('the side panel has a wider panel on a laptop and is one folding list: only Floors and Rooms start open, a click opens a whole part, Enter and Space fold and open it, a choice is kept after a reload, and the plan keeps most of the width', async () => {
+  const own = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own with nothing saved about the panel, and not the seed the others get: the real starting points)
   try {
-    await wipe(); await page.goto(BASE); await page.waitForTimeout(2500)
+    await own.route('**/env/*.hdr', (r) => r.abort())
+    await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    const p = await own.newPage()
+    const part = (name) => p.getByRole('button', { name, exact: true })
+    const open = async (name) => (await part(name).getAttribute('aria-expanded')) === 'true'
+    const openLivingRoom = async () => { await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(400) }
+    const OPEN = ['Floors', 'Rooms']
+    const FOLDED = ['Area', 'Furniture', 'Light and air', 'Paint and textures', 'Walls', 'Flooring', 'Doors and windows', 'Stairs', 'Beams and columns', 'Size and position', 'Plot', 'Copy and flip', 'Vastu (optional)', 'For your architect']
+    const doorways = p.getByText('Doorways', { exact: true })
+    const furniture = p.getByRole('button', { name: 'Add furniture', exact: true }) // (the furniture part holds this button: its list is shut until it is pressed)
+    await p.goto(BASE); await p.waitForTimeout(2500)
     await openLivingRoom()
-    const panel = await page.locator('[data-roomy]', { has: page.getByRole('textbox', { name: 'Room name' }) }).first().boundingBox()
-    const plan = await stage().boundingBox()
-    const openAtFirst = await Promise.all(parts.map(async (name) => (await part(name).getAttribute('aria-expanded')) === 'true'))
-    const doorways = page.getByText('Doorways', { exact: true })
-    const search = page.getByRole('button', { name: 'Add furniture', exact: true }) // (the furniture part holds the furniture button: its list is shut until it is pressed)
-    const there = (await doorways.count()) === 1 && (await search.count()) === 1
-    await part('Doors and windows').click(); await page.waitForTimeout(150)
-    const folded = (await part('Doors and windows').getAttribute('aria-expanded')) === 'false' && (await doorways.count()) === 0 && (await search.count()) === 1 // (only that part folds)
-    await page.reload(); await page.waitForTimeout(2500); await openLivingRoom()
-    const kept = (await part('Doors and windows').getAttribute('aria-expanded')) === 'false' && (await doorways.count()) === 0 && (await part('Furniture').getAttribute('aria-expanded')) === 'true'
-    await part('Doors and windows').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150)
-    const reopened = (await part('Doors and windows').getAttribute('aria-expanded')) === 'true' && (await doorways.count()) === 1
-    await part('Furniture').focus(); await page.keyboard.press('Space'); await page.waitForTimeout(150)
-    const spaceFolds = (await part('Furniture').getAttribute('aria-expanded')) === 'false' && (await search.count()) === 0
-    const state = { panel: Math.round(panel.width), plan: Math.round(plan.width), openAtFirst, there, folded, kept, reopened, spaceFolds }
-    if (!(panel.width >= 340 && plan.width >= 900 && openAtFirst.every(Boolean) && there && folded && kept && reopened && spaceFolds)) throw new Error(JSON.stringify(state))
-    return `panel ${state.panel}px (was 280), plan ${state.plan}px wide; fold, reload, Enter and Space all work`
-  } finally {
-    await wipe(); await page.goto(BASE); await page.waitForTimeout(1500) // (the sample home again for the steps after this one)
-  }
+    const panel = await p.locator('[data-roomy]', { has: p.getByRole('textbox', { name: 'Room name' }) }).first().boundingBox()
+    const plan = await p.locator('canvas').first().boundingBox()
+    const starts = (await Promise.all(OPEN.map(open))).every(Boolean) && (await Promise.all(FOLDED.map(async (name) => !(await open(name))))).every(Boolean)
+    const headingsOnly = (await doorways.count()) === 0 && (await furniture.count()) === 0 && (await p.getByLabel('Floor finish').count()) === 0
+    await part('Doors and windows').click(); await p.waitForTimeout(150)
+    const opened = (await open('Doors and windows')) && (await doorways.count()) === 1 && (await furniture.count()) === 0 // (only that part opens)
+    await p.reload(); await p.waitForTimeout(2500); await openLivingRoom()
+    const kept = (await open('Doors and windows')) && (await doorways.count()) === 1 && !(await open('Furniture')) && (await open('Rooms'))
+    await part('Doors and windows').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150)
+    const enterFolds = !(await open('Doors and windows')) && (await doorways.count()) === 0
+    await part('Furniture').focus(); await p.keyboard.press('Space'); await p.waitForTimeout(150)
+    const spaceOpens = (await open('Furniture')) && (await furniture.count()) === 1
+    await p.reload(); await p.waitForTimeout(2500); await openLivingRoom()
+    const keptAgain = !(await open('Doors and windows')) && (await open('Furniture')) && (await furniture.count()) === 1
+    const state = { panel: Math.round(panel.width), plan: Math.round(plan.width), starts, headingsOnly, opened, kept, enterFolds, spaceOpens, keptAgain }
+    if (!(panel.width >= 340 && plan.width >= 900 && starts && headingsOnly && opened && kept && enterFolds && spaceOpens && keptAgain)) throw new Error(JSON.stringify(state))
+    return `panel ${state.panel}px (was 280), plan ${state.plan}px wide; Floors and Rooms open and the other 14 folded; click, reload, Enter and Space all work`
+  } finally { await own.close() }
 })
 await step('the Walls card sets how thick the outer and inner walls are: thinner inner walls give more carpet, thicker outer ones more built-up, a typed size is kept to what a wall can be, and undo puts them back', async () => {
   const areas = async () => { const text = (await page.getByRole('table').first().innerText()).replace(/\s+/g, ' '); const [carpet, builtUp] = (text.match(/([\d,]+) sq ft/g) ?? []).map((t) => parseInt(t.replace(/,/g, ''), 10)); return { carpet, builtUp } }
@@ -479,7 +494,7 @@ await step('one wall can be lowered from the Walls card on its own: its readout 
   try {
     await page.evaluate(() => localStorage.removeItem('homevision:autosave')); await page.goto(BASE); await page.waitForTimeout(2500) // (the sample home, whatever the steps before left)
     await page.getByRole('button', { name: 'Living Room', exact: true }).click(); await page.waitForTimeout(400)
-    const card = page.getByRole('button', { name: 'Walls of this room', exact: true })
+    const card = page.getByRole('button', { name: 'Walls', exact: true })
     if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click() // (a folded card is opened: it stays as the person left it in the browser, which the wipe at the end clears)
     const heights = page.locator('[data-room-wall-heights]')
     await heights.locator('select').selectOption({ index: 1 }) // (the first wall the room has: 0 is "Choose a wall")
@@ -621,7 +636,7 @@ await step('desktop editing: the arrow keys nudge a room (a held key is one undo
   const keysContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   try {
     await keysContext.route('**/env/*.hdr', (r) => r.abort())
-    await keysContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await keysContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await keysContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     const left = p.getByLabel('Room position from the left')
@@ -762,7 +777,7 @@ await step('the grid: a button shows it with a "Snap to" size, a room dragged in
   const gridContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
     await gridContext.route('**/env/*.hdr', (r) => r.abort())
-    await gridContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await gridContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await gridContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     const aids = () => p.evaluate(() => window.Konva.stages[0].find('.snap-aid').filter((n) => n.getClassName() === 'Group').length) // (the grid and the guides are groups; the mouse's hover highlight is a line, always there and mostly hidden)
@@ -813,7 +828,7 @@ await step('a room can be locked: it shows a lock, has no handles, will not drag
   const lockContext = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   try {
     await lockContext.route('**/env/*.hdr', (r) => r.abort())
-    await lockContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await lockContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await lockContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     const rooms = () => p.evaluate(() => { const s = window.Konva.stages[0]; const b = s.container().getBoundingClientRect(); return s.find('Group').filter((g) => g.getParent()?.getClassName() === 'Layer' && g.offsetX() > 0).map((g) => { const r = g.getClientRect(); return { x: g.x(), y: g.y(), draggable: g.draggable(), pinned: g.name() === 'pinned-room', cx: b.left + r.x + r.width / 2, cy: b.top + r.y + r.height / 2, w: Math.round(r.width) } }) })
@@ -935,7 +950,7 @@ await step('undo puts the stairs back inside', async () => {
 // ---- stairs outside, and how a stair looks (in a browser of its own, so the plan the other checks use is untouched)
 await step('stairs can be added outside the house on a side of a room, and their material, railing and steps can be changed', async () => {
   const own = await browser.newContext({ viewport: { width: 1366, height: 768 } })
-  await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await own.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   await own.route('**/env/*.hdr', (r) => r.abort())
   const p = await own.newPage()
   try {
@@ -1032,7 +1047,7 @@ await step('undo removes the last edit and redo brings it back', async () => {
 await step('the plan downloads as a file (units and scale written in it), and Open design brings it back after starting over; a wrong file is told why', async () => {
   const fileContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
-    await fileContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await fileContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await fileContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     const roomsBefore = await p.locator('.room-row').count()
@@ -1060,7 +1075,7 @@ await step('the plan downloads as a file (units and scale written in it), and Op
 await step('north and scale: the scale bar follows the zoom, north is set from the compass, remembered, and goes onto the saved picture and into the plan file', async () => {
   const keyContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
-    await keyContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await keyContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await keyContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     // the bar is as long on the screen as its label says it is on the plan (a metre is 20 px at a zoom of 1)
@@ -1103,7 +1118,7 @@ await step('north and scale: the scale bar follows the zoom, north is set from t
 await step('structure: a column can be added, sized and drawn on the plan, a wall can be marked load-bearing (striped and named, in the SVG drawing, kept after a reload), and deleting a marked room asks first', async () => {
   const structureContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
-    await structureContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await structureContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     await structureContext.route('**/env/*.hdr', (r) => r.abort())
     const p = await structureContext.newPage() // (a browser of its own: the sample home the other checks use is untouched)
     await p.goto(BASE); await p.waitForTimeout(2500)
@@ -1119,13 +1134,13 @@ await step('structure: a column can be added, sized and drawn on the plan, a wal
     const svgBefore = await drawingNow()
     await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
     const start = await onPlan()
-    await openCard('Structure')
+    await openCard('Beams and columns')
     await p.getByRole('button', { name: '+ Add a column' }).click(); await p.waitForTimeout(500)
     const added = await onPlan()
     await p.getByRole('group', { name: 'Column 1: usual sizes' }).getByRole('button').nth(2).click()
     await p.getByRole('checkbox', { name: 'Column 1: round' }).check(); await p.waitForTimeout(300)
     const column = (await kept())?.columns?.[0]
-    await openCard('Walls of this room')
+    await openCard('Walls')
     const tick = p.locator('[data-room-load-bearing]').getByRole('checkbox').first()
     const wall = (await tick.getAttribute('aria-label')).split(':')[0] // ("Bottom wall": whichever wall the room has first)
     await tick.check(); await p.waitForTimeout(300)
@@ -1143,7 +1158,7 @@ await step('structure: a column can be added, sized and drawn on the plan, a wal
     await p.reload(); await p.waitForTimeout(2500)
     const reloaded = await onPlan()
     await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
-    await openCard('Structure'); await openCard('Walls of this room')
+    await openCard('Beams and columns'); await openCard('Walls')
     await p.getByRole('button', { name: 'Delete Column 1' }).click()
     await p.locator('[data-room-load-bearing]').getByRole('checkbox').first().uncheck(); await p.waitForTimeout(300)
     const cleared = await kept()
@@ -1159,10 +1174,10 @@ await step('structure: a column can be added, sized and drawn on the plan, a wal
     await structureContext.close()
   }
 })
-await step('beams and lowered walls: a lowered wall gets a dotted mark with its height, a beam is added from the Structure card and drawn as a dashed band, both are in the SVG drawing, kept after a reload and gone when taken off', async () => {
+await step('beams and lowered walls: a lowered wall gets a dotted mark with its height, a beam is added from the Beams and columns part and drawn as a dashed band, both are in the SVG drawing, kept after a reload and gone when taken off', async () => {
   const beamContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
-    await beamContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await beamContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     await beamContext.route('**/env/*.hdr', (r) => r.abort())
     const p = await beamContext.newPage() // (a browser of its own: the sample home the other checks use is untouched)
     await p.goto(BASE); await p.waitForTimeout(2500)
@@ -1180,7 +1195,7 @@ await step('beams and lowered walls: a lowered wall gets a dotted mark with its 
       return readFileSync(await drawing.path(), 'utf8')
     }
     const lowestWall = async (button) => { // (the first wall in the list of this room: Half wall to lower it, Full height to put it back)
-      await openCard('Walls of this room')
+      await openCard('Walls')
       const heights = p.locator('[data-room-wall-heights]')
       await heights.locator('select').selectOption({ index: 1 })
       await heights.getByRole('group', { name: /: usual heights$/ }).getByRole('button', { name: button }).click(); await p.waitForTimeout(500)
@@ -1190,7 +1205,7 @@ await step('beams and lowered walls: a lowered wall gets a dotted mark with its 
     const start = await onPlan()
     await lowestWall(/^Half wall/)
     const lowered = await onPlan()
-    await openCard('Structure')
+    await openCard('Beams and columns')
     await p.getByRole('button', { name: '+ Add a beam' }).click(); await p.waitForTimeout(500)
     const added = await onPlan()
     await p.getByRole('group', { name: 'Beam 1: usual sizes' }).getByRole('button').nth(1).click(); await p.waitForTimeout(300)
@@ -1200,7 +1215,7 @@ await step('beams and lowered walls: a lowered wall gets a dotted mark with its 
     await p.reload(); await p.waitForTimeout(2500)
     const reloaded = await onPlan()
     await p.getByRole('button', { name: 'Living Room', exact: true }).click(); await p.waitForTimeout(500)
-    await openCard('Structure')
+    await openCard('Beams and columns')
     await p.getByRole('button', { name: 'Delete Beam 1' }).click(); await p.waitForTimeout(300)
     await lowestWall('Full height')
     const cleared = await kept(); const end = await onPlan()
@@ -1219,7 +1234,7 @@ await step('beams and lowered walls: a lowered wall gets a dotted mark with its 
 await step('the plan downloads as an SVG drawing: well-formed, drawn to scale with its units written in it, with each room named, a scale bar and north, and nothing of what is selected in it', async () => {
   const drawingContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
-    await drawingContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await drawingContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await drawingContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     await p.getByRole('button', { name: 'Set which way north points' }).click()
@@ -1270,7 +1285,7 @@ await step('the plan downloads as a DXF for CAD, from the 2D plan and from 3D: r
   const cadContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
   try {
     await cadContext.route('**/env/*.hdr', (r) => r.abort())
-    await cadContext.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await cadContext.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const p = await cadContext.newPage()
     await p.goto(BASE); await p.waitForTimeout(2500)
     await p.getByRole('button', { name: 'Set which way north points' }).click()
@@ -1382,7 +1397,7 @@ await step('the plan pack for an architect opens with the plan, the 3D picture, 
 await step('Share just one room: folded away until asked, says it is only part of the plan, and its link opens with only that room; Help answers a typed question from the keyboard list and opens the Share box for me', async () => {
   const own = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own: the sample home, whatever the earlier steps did to the shared one)
   await own.route('**/env/*.hdr', (r) => r.abort())
-  await own.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await own.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const p = await own.newPage()
   await p.goto(BASE); await p.waitForTimeout(2500)
   await p.locator('text=/^Kitchen Dining$/').first().click(); await p.waitForTimeout(500)
@@ -1750,7 +1765,7 @@ await step('warm and cold light change the 3D view, and neutral brings the origi
 await step('a wall finish shows in the 3D view only: brick on every room changes the 3D picture and is kept in the saved plan, the 2D plan stays as it was, and plain paint brings the original back', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())
-  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await fresh.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const p = await fresh.newPage()
   p.setDefaultTimeout(90000)
   try {
@@ -1791,7 +1806,7 @@ await step('a wall finish shows in the 3D view only: brick on every room changes
 await step('a paint finish shows in the 3D view only: Stipple on every room changes the 3D picture and is kept in the saved plan, the 2D plan stays as it was, and Matt brings the original back', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())
-  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await fresh.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const p = await fresh.newPage()
   p.setDefaultTimeout(90000)
   try {
@@ -1829,7 +1844,7 @@ await step('a paint finish shows in the 3D view only: Stipple on every room chan
 await step('the worn wall finishes and the outdoor floors are offered, go on, show in 3D and are kept: lap siding, weathered plaster, roughcast and bare concrete walls, then a lawn floor; the 2D plan stays as it was', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with the sample home: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())
-  await fresh.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+  await fresh.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
   const p = await fresh.newPage()
   p.setDefaultTimeout(90000)
   try {
@@ -1873,12 +1888,13 @@ await step('the worn wall finishes and the outdoor floors are offered, go on, sh
 await step('a photo goes on a wall as a wallpaper from the 3D wall popup: Add photo asks how, Wallpaper covers the wall in 3D only, one undo takes it off and redo brings it back, and it is kept after a reload', async () => {
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } }) // (a browser of its own, with one plain room: what the steps before did to the plan does not matter)
   await fresh.route('**/env/*.hdr', (r) => r.abort())
-  await fresh.addInitScript(() => {
+  await fresh.addInitScript((ids) => {
     localStorage.setItem('homevision:welcome-dismissed', '1')
+    if (localStorage.getItem('homevision:sections') === null) localStorage.setItem('homevision:sections', JSON.stringify(Object.fromEntries(ids.map((id) => [id, true]))))
     localStorage.setItem('homevision:natural-look', '{"on":false}') // (this step tells a wall with a photo from one without by how big the picture is; the Natural look's slight noise makes every picture bigger and that difference small, so it is off here)
     if (localStorage.getItem('homevision:autosave')) return // (the reload below keeps what the app saved)
     localStorage.setItem('homevision:autosave', JSON.stringify({ version: 1, unit: 'm', darkMode: false, rooms: [{ id: 'paper-room', name: 'Paper room', x: 0, y: 0, width: 6, height: 4, wallColor: '#efe9dd', floorColor: '#c9b99a', walls: { top: true, bottom: true, left: true, right: true } }] }))
-  })
+  }, PANEL_PART_IDS)
   const p = await fresh.newPage()
   p.setDefaultTimeout(90000)
   try {
@@ -2082,7 +2098,7 @@ const mobile = await phone.newPage()
 mobile.setDefaultTimeout(90000)
 mobile.on('pageerror', (e) => { if (!/\.hdr/.test(e.message)) errors.push('phone pageerror: ' + e.message.slice(0, 200)) })
 await mobile.route('**/*.hdr', (r) => r.abort())
-await mobile.addInitScript(() => { localStorage.setItem('homevision:welcome-dismissed', '1') })
+await mobile.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
 // a finger on a touch screen, played back through the browser's own touch input
 const fingers = await phone.newCDPSession(mobile)
 const touch = (type, points) => fingers.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
@@ -2191,7 +2207,7 @@ await step('a phone held sideways: the side panel starts under the top bar, so i
   const sideways = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   try {
     await sideways.route('**/env/*.hdr', (r) => r.abort())
-    await sideways.addInitScript(() => localStorage.setItem('homevision:welcome-dismissed', '1'))
+    await sideways.addInitScript(WELCOME_SEEN, PANEL_PART_IDS)
     const side = await sideways.newPage()
     await side.goto(BASE); await side.waitForTimeout(2500)
     await side.getByRole('button', { name: 'Open room properties' }).tap(); await side.waitForTimeout(600)

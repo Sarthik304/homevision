@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import { resetTwoRoomHouse } from '../../test/houseHarness'
+import { openAllSections } from '../../test/openSections'
 
 // the Stairs part of the side panel: the stairs outside the house, and how a stair looks (the two-room house: Living Room, with Bedroom flush on its right)
 const store = () => useHouseStore.getState()
@@ -11,6 +12,7 @@ const stairsOf = (id) => store().rooms.find((r) => r.id === id).stairs ?? []
 
 beforeEach(() => {
   localStorage.clear()
+  openAllSections(['copy-flip']) // (it has a live status line of its own: these tests look for the one they cause)
   resetTwoRoomHouse()
   store().selectRoom(1)
 })

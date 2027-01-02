@@ -26,7 +26,8 @@ const clampCount = (text) => {
 // The Copy and flip card: flip the selected rooms, this floor or the whole plan like a mirror, or make copies of them side by side (each one the
 // same way round or a mirror image of its neighbour, as flats are laid out along a corridor), or onto another floor. The thinking is
 // utils/copyFlipPlan.js, and the store's flipSelection and copySelection make the change as one undo step; this only asks and tells.
-export default function CopyFlipCard({ color, sectionHeader }) {
+// `divided`: the side panel's list puts a line above it instead of space, like its other parts.
+export default function CopyFlipCard({ color, sectionHeader, divided = false }) {
   const { rooms, selectedRoomIds, selectedRoomId, activeLevel, plot, north, unit } = useHouseStore(usePicked('rooms', 'selectedRoomIds', 'selectedRoomId', 'activeLevel', 'plot', 'north', 'unit'))
   const [chosenScope, setChosenScope] = useState(null) // null until a scope is clicked: what is picked on the plan decides until then
   const [destinationChoice, setDestinationChoice] = useState('beside')
@@ -70,8 +71,8 @@ export default function CopyFlipCard({ color, sectionHeader }) {
   const make = () => setResult(useHouseStore.getState().copySelection(scope, { direction, count, gap, mirror, toLevel }))
 
   return (
-    <div data-roomy style={{ marginTop: 20 }}>
-      <CollapsibleSection id="copy-flip" title="Copy and flip" defaultOpen={false} color={color} sectionHeader={sectionHeader} gap={14}>
+    <div data-roomy style={divided ? undefined : { marginTop: 20 }}>
+      <CollapsibleSection id="copy-flip" title="Copy and flip" defaultOpen={false} divided={divided} color={color} sectionHeader={sectionHeader} gap={14}>
         <div>
           <span style={label}>What to work on</span>
           <div role="group" aria-label="What to work on" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>

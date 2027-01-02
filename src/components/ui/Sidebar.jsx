@@ -88,7 +88,7 @@ function WallToggles({ room, toggleWall, color }) {
   const wallKeys = getWallKeys(room)
   return (
     <div>
-      <label style={fieldLabel}>Walls</label>
+      <label style={fieldLabel}>This room's walls</label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         {wallKeys.map((key) => {
           const present = room.walls[key]
@@ -518,11 +518,8 @@ export default function Sidebar() {
   const [newRoomShape, setNewRoomShape] = useState('rect')
   const [tidyMessage, setTidyMessage] = useState(null)
   const isMobile = useIsMobile()
-  // on a wide computer screen the panel gets more room (and, on a very wide one, two columns); its settings fold away
-  // from a heading on anything but a phone, where the sheet stays as it was
+  // on a wide computer screen the panel gets more room (and, on a very wide one, two columns)
   const { twoColumns, width: panelWidth } = useDesktopPanel()
-  const foldable = !isMobile
-  const section = { color, sectionHeader, collapsible: foldable }
   // two columns: each scrolls by itself, so the room list stays in reach while a room is being edited beside it
   const columnStyle = { flex: '1 1 0', minWidth: 0, minHeight: 0, overflowY: 'auto' }
   const listColumn = twoColumns ? { ...columnStyle, paddingRight: 24, borderRight: `1px solid ${color.border}` } : undefined
@@ -674,6 +671,618 @@ export default function Sidebar() {
     )
   }
 
+  // ---- The panel is one list of folding parts (each a heading that opens to its tools). They are built once here and put in
+  // place below: in one column top to bottom, or, on a very wide screen, in two (the plan's parts on the left, the room's on the right).
+  // Only Floors and Rooms start open; a part folded or opened stays that way (see utils/sectionState.js).
+  const part = { color, sectionHeader, divided: true, defaultOpen: false }
+  const caption = { ...fieldLabel, marginBottom: 6 }
+  const pickARoom = <div style={{ fontSize: 12, color: color.muted, lineHeight: 1.4 }}>{levelRooms.length > 0 ? 'Click a room to use this' : 'Add a room to use this'}</div>
+  // a part of the picked room's settings: its heading always shows, and with no room picked it opens to one line saying so
+  const roomPart = (id, title, build, more) => (
+    <CollapsibleSection id={id} title={title} {...part} {...more}>
+      {selectedRoom ? build(selectedRoom) : pickARoom}
+    </CollapsibleSection>
+  )
+
+  const floorsPart = (
+    <CollapsibleSection id="floors" title="Floors" {...part} divided={false} defaultOpen gap={8}>
+      {/* the floors of the house: pick one to edit, add another above, or take one away */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {Array.from({ length: levels }, (_, level) => {
+          const active = level === activeLevel
+          return (
+            <button
+              key={level}
+              className="pixel-btn"
+              aria-pressed={active}
+              onClick={() => setActiveLevel(level)}
+              style={choiceButtonStyle(color, active, '6px 10px')}
+            >
+              {levelName(level)}
+            </button>
+          )
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {levels < MAX_LEVELS && (
+          <button
+            className="pixel-btn"
+            onClick={addLevel}
+            style={{ ...secondaryButton, padding: '7px' }}
+          >
+            + Add a floor above
+          </button>
+        )}
+        {levels > 1 && (
+          <button
+            className="pixel-btn"
+            onClick={() => {
+              if (window.confirm(`Remove the ${levelName(activeLevel).toLowerCase()} and all its rooms? This can't be undone.`)) removeLevel(activeLevel)
+            }}
+            style={{ ...secondaryButton, padding: '7px', borderColor: color.danger, color: color.danger }}
+          >
+            Remove this floor
+          </button>
+        )}
+      </div>
+    </CollapsibleSection>
+  )
+
+  const roomsPart = (
+    <CollapsibleSection id="rooms" title="Rooms" {...part} defaultOpen gap={0}>
+      {levels > 1 && <div style={caption}>{`Showing ${levelName(activeLevel)}`}</div>}
+
+      {levelRooms.length === 0 && (
+        <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, padding: '2px 12px 6px' }}>
+          No rooms on {levels > 1 ? 'this floor' : 'the plan'} yet.
+        </div>
+      )}
+
+      {levelRooms.map((room) => {
+        const isSelected = room.id === selectedRoomId
+        const isHovered = room.id === hoveredRoomId
+
+        return (
+          <button
+            key={room.id}
+            type="button"
+            className="room-row"
+            aria-pressed={isSelected}
+            onClick={() => {
+              selectRoom(room.id)
+              setColorTarget(null)
+            }}
+            onMouseEnter={() => setHoveredRoomId(room.id)}
+            onMouseLeave={() => setHoveredRoomId(null)}
+            style={{
+              width: '100%',
+              textAlign: 'left',
+              borderTop: 'none',
+              borderRight: 'none',
+              borderBottom: 'none',
+              borderLeft: `3px solid ${isSelected ? color.brand : 'transparent'}`,
+              padding: '9px 12px',
+              borderRadius: radius.sm,
+              marginBottom: 2,
+              cursor: 'pointer',
+              background: isSelected
+                ? color.brandTint
+                : isHovered
+                  ? color.surface
+                  : 'transparent',
+              color: isSelected ? color.brand : color.text,
+              fontWeight: isSelected ? 700 : 400,
+              fontSize: 13,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              transition: 'background 0.12s',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                display: 'block',
+                width: 12,
+                height: 12,
+                borderRadius: 2,
+                background: room.wallColor,
+                border: `1px solid ${color.border}`,
+                flexShrink: 0,
+              }}
+            />
+            {room.name}
+            {room.locked && (
+              <span role="img" aria-label="locked" title="Locked" style={{ marginLeft: 'auto', fontSize: 12 }}>
+                🔒
+              </span>
+            )}
+          </button>
+        )
+      })}
+
+      <div style={{ marginTop: 12 }}>
+        <label style={{ ...fieldLabel, marginBottom: 6 }}>Room shape</label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+          {[
+            { key: 'rect', label: 'Rectangle' },
+            { key: 'L', label: 'L shape' },
+            { key: 'quad', label: 'Quad' },
+          ].map(({ key, label }) => {
+            const active = newRoomShape === key
+            return (
+              <button
+                key={key}
+                className="pixel-btn"
+                onClick={() => setNewRoomShape(key)}
+                style={choiceButtonStyle(color, active, '7px 0')}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+        <button className="pixel-btn" data-tour="add-room" onClick={() => addAndRename(() => addRoom(newRoomShape))} style={secondaryButton}>
+          + Add room
+        </button>
+        <button className="pixel-btn" onClick={() => addAndRename(addFloor)} style={secondaryButton}>
+          + Add open area (no walls)
+        </button>
+        <button
+          className="pixel-btn"
+          onClick={() => {
+            const moved = tidyUp()
+            setTidyMessage(moved === 0 ? 'Everything is already lined up.' : `Lined up ${moved} room${moved === 1 ? '' : 's'}.`)
+          }}
+          style={secondaryButton}
+        >
+          Tidy up rooms
+        </button>
+        {tidyMessage && (
+          <div role="status" style={{ fontSize: 11, color: color.muted, textAlign: 'center' }}>
+            {tidyMessage}
+          </div>
+        )}
+      </div>
+    </CollapsibleSection>
+  )
+
+  // the picked room, under the Rooms part: its name with a way to put it down again, then lock, join or split and the name. Not a part
+  // (it does not fold): the settings below it are the room's. With none picked, a box says what to do.
+  // The heading stays at the top of the panel while the settings scroll under it (its top is set past the panel's own padding, which a
+  // sticky box keeps clear of); it is a direct child of the list, so it stays there for the whole length of it.
+  const roomHeading = selectedRoom && (
+    <div ref={editRef} style={{ position: 'sticky', top: twoColumns ? 0 : sidePanel ? -12 : -20, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', background: color.bg }}>
+      <div style={{ ...sectionHeader, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Edit: {selectedRoom.name}</div>
+      <button
+        className="pixel-btn"
+        aria-label="Done editing this room"
+        onClick={() => {
+          selectRoom(null)
+          setColorTarget(null)
+        }}
+        style={{ ...secondaryButton, width: 'auto', flexShrink: 0, padding: '4px 12px' }}
+      >
+        Done
+      </button>
+    </div>
+  )
+
+  const roomBlock = selectedRoom && (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '8px 0 16px' }}>
+      <div>
+        <button className="pixel-btn" onClick={() => setRoomLocked(selectedRoom.id, !selectedRoom.locked)} style={selectedRoom.locked ? { ...secondaryButton, borderColor: color.brand, color: color.brand } : secondaryButton}>
+          {selectedRoom.locked ? 'Unlock this room' : 'Lock this room'}
+        </button>
+      </div>
+
+      <RoomJoinSplit key={selectedRoom.id} room={selectedRoom} onResult={showResult} />
+
+      <div>
+        <label style={fieldLabel}>Room name</label>
+        <input
+          ref={nameField}
+          aria-label="Room name"
+          value={selectedRoom.name}
+          onChange={(e) => updateRoom(selectedRoom.id, { name: e.target.value })}
+          style={inputStyle}
+        />
+      </div>
+    </div>
+  )
+
+  const nothingPicked = !selectedRoom && (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        padding: 12,
+        margin: '0 0 14px',
+        borderRadius: radius.md,
+        border: `1px dashed ${color.border}`,
+        background: color.surface,
+      }}
+    >
+      <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
+        {levelRooms.length === 0 ? 'Nothing to edit yet' : 'Click a room to edit it'}
+      </div>
+    </div>
+  )
+
+  const roomIntro = (
+    <>
+      {selectedRoom && !twoColumns && <div style={{ height: 1, background: color.border }} />}
+      {roomHeading}
+      {roomBlock}
+      {nothingPicked}
+    </>
+  )
+
+  const areaPart = (
+    <CollapsibleSection id="area" title="Area" {...part}>
+      <AreaSummary bare rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
+    </CollapsibleSection>
+  )
+
+  // the furniture of the room that is picked: kept near the top, after Area and before Light and air, and not at the end of the room's long list of settings
+  const furniturePart = (
+    <CollapsibleSection id="furniture" title="Furniture" {...part} gap={8}>
+      {selectedRoom ? (
+        <>
+          <FurnishCard room={selectedRoom} color={color} />
+
+          <FurnitureCatalog
+            presets={FURNITURE_PRESETS}
+            onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
+            color={color}
+            unit={unit}
+            room={selectedRoom}
+            label="Add furniture"
+          />
+
+          {(selectedRoom.furniture ?? []).length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {selectedRoom.furniture.map((item) => (
+                <FurnitureRow
+                  key={item.id}
+                  item={item}
+                  warning={blockedFurniture.has(item.id) ? inTheWayText(blockedFurniture.get(item.id)) : null}
+                  onDuplicate={(id) => duplicateFurniture(selectedRoom.id, id)}
+                  onRemove={(id) => removeFurniture(selectedRoom.id, id)}
+                  color={color}
+                />
+              ))}
+            </div>
+          )}
+
+          <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
+        </>
+      ) : levelRooms.length > 0 ? (
+        <div style={{ fontSize: 12, color: color.muted }}>Click a room to add furniture</div>
+      ) : (
+        pickARoom
+      )}
+    </CollapsibleSection>
+  )
+
+  const lightPart = (
+    <CollapsibleSection id="light-air" title="Light and air" {...part}>
+      <LightAirCard bare color={color} sectionHeader={sectionHeader} />
+    </CollapsibleSection>
+  )
+
+  // the room's wall colours and textures (the floor's are under Flooring)
+  const paintPart = roomPart('paint', 'Paint and textures', (room) => (
+    <>
+      <ColorField label="Wall colour" value={room.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(room.id, 'wallColor', c)} color={color} {...colourNotes(room.wallColor, 'wallColor', 'wall colour')} />
+
+      <WallColorSwatches
+        room={room}
+        availableWalls={availableWalls}
+        updateWallColor={updateWallColor}
+        setColourNote={setColourNote}
+        colorTarget={colorTarget}
+        setColorTarget={setColorTarget}
+        color={color}
+      />
+
+      <WallFinishLibrary room={room} rooms={rooms} color={color} onApply={applyWallFinish} onPaint={applyPaintFinish} onColour={copyColourToRooms} />
+    </>
+  ), { reveal: selectedBoundaryWallKey })
+
+  // everything about walls except their colour: how thick they are for the whole plan first, then the picked room's own
+  const wallsPart = (
+    <CollapsibleSection id="walls" title="Walls" {...part} reveal={selectedBoundaryWallKey || selectedInteriorWallId}>
+      {rooms.length === 0 && pickARoom}
+      {rooms.length > 0 && (
+        <div>
+          {selectedRoom && <div style={caption}>All rooms</div>}
+          <WallThickness bare rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
+        </div>
+      )}
+      {selectedRoom && (
+        <>
+          <WallToggles room={selectedRoom} toggleWall={toggleWall} color={color} />
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={fieldLabel}>Interior walls</div>
+            {(selectedRoom.interiorWalls ?? []).map((wall) => (
+              <InteriorWallCard
+                key={wall.id}
+                room={selectedRoom}
+                wall={wall}
+                actions={interiorWallActions}
+                colorTarget={colorTarget}
+                setColorTarget={setColorTarget}
+                color={color}
+                unit={unit}
+              />
+            ))}
+
+            <button className="pixel-btn" onClick={() => addInteriorWall(selectedRoom.id)} style={secondaryButton}>
+              + Add interior wall
+            </button>
+          </div>
+
+          <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
+
+          <RoomWallHeights
+            room={selectedRoom}
+            unit={unit}
+            color={color}
+            selectedKey={selectedBoundaryWallKey}
+            onPick={selectBoundaryWall}
+            onSet={(key, meters) => setWallHeight(selectedRoom.id, key, meters)}
+            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
+          />
+
+          <RoomLoadBearing
+            room={selectedRoom}
+            color={color}
+            onChange={(key, on) => setWallLoadBearing(selectedRoom.id, key, on)}
+            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
+          />
+        </>
+      )}
+    </CollapsibleSection>
+  )
+
+  // the room's floor: what it is made of, and its colour (the walls' are under Paint and textures)
+  const flooringPart = roomPart('flooring', 'Flooring', (room) => (
+    <>
+      <MaterialLibrary room={room} rooms={rooms} color={color} onApply={applyFloorFinish} />
+
+      <div>
+        <label style={fieldLabel}>Floor finish</label>
+        <select
+          aria-label="Floor finish"
+          value={room.floorMaterial ?? 'plain'}
+          onChange={(e) => updateRoom(room.id, { floorMaterial: e.target.value })}
+          style={inputStyle}
+        >
+          {FLOOR_MATERIALS.map((material) => (
+            <option key={material.key} value={material.key}>
+              {material.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <ColorField label="Floor colour" value={room.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(room.id, 'floorColor', c)} color={color} {...colourNotes(room.floorColor, 'floorColor', 'floor colour')} />
+    </>
+  ))
+
+  const openingsPart = roomPart('openings', 'Doors and windows', (room) => (
+    <>
+      <OpeningList
+        title="Doorways"
+        noun="a doorway"
+        help={noWallsHelp}
+        items={room.doors}
+        presets={DOOR_PRESETS}
+        firstPreset="bedroom"
+        availableWalls={availableWalls}
+        onAdd={(wall, preset) => addDoor(room.id, wall, preset)}
+        onUpdate={(id, updates) => updateDoor(room.id, id, updates)}
+        onRemove={(id) => removeDoor(room.id, id)}
+        wallChoice={doorWall}
+        setWallChoice={setDoorWallChoice}
+        minWidth={0.3}
+        showPosition
+        flippable
+        color={color}
+        unit={unit}
+      />
+
+      <OpeningList
+        title="Windows"
+        noun="a window"
+        help={noWallsHelp}
+        items={room.windows}
+        presets={WINDOW_PRESETS}
+        tall
+        firstPreset="standard"
+        availableWalls={availableWalls}
+        onAdd={(wall, preset) => addWindow(room.id, wall, preset)}
+        onUpdate={(id, updates) => updateWindow(room.id, id, updates)}
+        onRemove={(id) => removeWindow(room.id, id)}
+        wallChoice={windowWall}
+        setWallChoice={setWindowWallChoice}
+        minWidth={0.2}
+        minHeight={0.2}
+        color={color}
+        unit={unit}
+      />
+    </>
+  ))
+
+  const stairsPart = roomPart('stairs', 'Stairs', (room) => (
+    <StairsSection
+      room={room}
+      onAdd={() => addStairs(room.id)}
+      onAddOutside={(side) => addStairsOutside(room.id, side)}
+      onUpdate={(stairId, updates) => updateStairs(room.id, stairId, updates)}
+      onRemove={(stairId) => removeStairs(room.id, stairId)}
+      color={color}
+      unit={unit}
+      sectionHeader={null}
+      fieldLabel={fieldLabel}
+      inputStyle={inputStyle}
+      secondaryButton={secondaryButton}
+    />
+  ), { gap: 8 })
+
+  const structurePart = roomPart('structure', 'Beams and columns', (room) => (
+    <RoomStructure room={room} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} secondaryButton={secondaryButton} />
+  ), { gap: 8 })
+
+  const sizePart = roomPart('size', 'Size and position', (room) => (
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {['width', 'height'].map((dim) => (
+          <div key={dim}>
+            <label style={fieldLabel}>
+              {dim === 'width' ? `Width (${unit})` : `Depth (${unit})`}
+            </label>
+            <DimensionInput
+              label={dim === 'width' ? 'Room width' : 'Room depth'}
+              valueMeters={room[dim]}
+              unit={unit}
+              min={MIN_ROOM_SIZE}
+              onCommit={(meters) => updateRoom(room.id, { [dim]: meters })}
+              style={inputStyle}
+            />
+          </div>
+        ))}
+      </div>
+
+      <RoomPositionFields room={room} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} />
+
+      {room.shape === 'L' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {['notchWidth', 'notchHeight'].map((dim) => {
+            const cap = (dim === 'notchWidth' ? room.width : room.height) - MIN_ROOM_SIZE
+            return (
+              <div key={dim}>
+                <label style={fieldLabel}>
+                  {dim === 'notchWidth' ? `Notch width (${unit})` : `Notch depth (${unit})`}
+                </label>
+                <DimensionInput
+                  valueMeters={room[dim]}
+                  unit={unit}
+                  min={MIN_NOTCH}
+                  max={cap}
+                  onCommit={(meters) => updateRoom(room.id, { [dim]: meters })}
+                  style={inputStyle}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {room.shape === 'quad' && (
+        <div>
+          <button
+            className="pixel-btn"
+            onClick={() => resetQuadShape(room.id)}
+            style={secondaryButton}
+          >
+            Reset to rectangle
+          </button>
+        </div>
+      )}
+
+      <div>
+        <label style={fieldLabel}>Rotation (°)</label>
+        <input
+          type="number"
+          aria-label="Rotation in degrees"
+          value={room.rotation ?? 0}
+          step={45}
+          onChange={(e) => {
+            const raw = parseFloat(e.target.value)
+            const normalized = ((raw % 360) + 360) % 360
+            updateRoom(room.id, { rotation: Number.isFinite(raw) ? normalized : 0 })
+          }}
+          style={inputStyle}
+        />
+      </div>
+    </>
+  ))
+
+  // after the room's parts: copy or take away the room
+  const roomActions = selectedRoom && (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: `1px solid ${color.border}`, padding: '14px 0' }}>
+      <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">
+        Duplicate room
+      </button>
+
+      <button
+        className="pixel-btn"
+        disabled={selectedRoom.locked === true}
+        title={selectedRoom.locked ? 'Unlock this room to delete it' : undefined}
+        onClick={() => {
+          if (window.confirm(deleteRoomsQuestion([selectedRoom]) || `Delete "${selectedRoom.name}"? This can't be undone.`)) {
+            removeRoom(selectedRoom.id)
+          }
+        }}
+        style={{
+          opacity: selectedRoom.locked ? 0.45 : 1,
+          padding: '9px',
+          background: 'transparent',
+          border: `1px solid ${color.danger}`,
+          borderRadius: radius.pill,
+          color: color.danger,
+          cursor: selectedRoom.locked ? 'default' : 'pointer',
+          fontSize: 13,
+          fontWeight: 700,
+        }}
+      >
+        Delete room
+      </button>
+    </div>
+  )
+
+  const plotPart = (
+    <CollapsibleSection id="plot" title="Plot" {...part}>
+      <PlotCard bare rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
+    </CollapsibleSection>
+  )
+
+  const copyPart = <CopyFlipCard divided color={color} sectionHeader={sectionHeader} />
+
+  const vastuPart = (
+    <CollapsibleSection id="vastu" title="Vastu (optional)" {...part}>
+      <VastuCard bare color={color} sectionHeader={sectionHeader} />
+    </CollapsibleSection>
+  )
+
+  const architectPart = (
+    <CollapsibleSection id="architect" title="For your architect" {...part}>
+      <BriefCard bare color={color} sectionHeader={sectionHeader} />
+    </CollapsibleSection>
+  )
+
+  // the room's own parts, from Furniture down: what the person does to the room that is picked
+  const roomParts = (
+    <>
+      {furniturePart}
+      {paintPart}
+      {wallsPart}
+      {flooringPart}
+      {openingsPart}
+      {stairsPart}
+      {structurePart}
+      {sizePart}
+      {roomActions}
+    </>
+  )
+
   return (
     <>
       {isMobile && !sidePanel && (
@@ -755,552 +1364,48 @@ export default function Sidebar() {
         </div>
       )}
 
-      <div style={listColumn}>
-        {/* two rooms picked together on the plan: offered a join, at the top where it is seen */}
-        <JoinSelectedPair onResult={showResult} />
-
-        {/* the floors of the house: pick one to edit, add another above, or take one away */}
-        <div style={{ ...sectionHeader, marginBottom: 8 }}>Floors</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-          {Array.from({ length: levels }, (_, level) => {
-            const active = level === activeLevel
-            return (
-              <button
-                key={level}
-                className="pixel-btn"
-                aria-pressed={active}
-                onClick={() => setActiveLevel(level)}
-                style={choiceButtonStyle(color, active, '6px 10px')}
-              >
-                {levelName(level)}
-              </button>
-            )
-          })}
-        </div>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
-          {levels < MAX_LEVELS && (
-            <button
-              className="pixel-btn"
-              onClick={addLevel}
-              style={{ ...secondaryButton, padding: '7px' }}
-            >
-              + Add a floor above
-            </button>
-          )}
-          {levels > 1 && (
-            <button
-              className="pixel-btn"
-              onClick={() => {
-                if (window.confirm(`Remove the ${levelName(activeLevel).toLowerCase()} and all its rooms? This can't be undone.`)) removeLevel(activeLevel)
-              }}
-              style={{ ...secondaryButton, padding: '7px', borderColor: color.danger, color: color.danger }}
-            >
-              Remove this floor
-            </button>
-          )}
-        </div>
-
-        <div style={{ ...sectionHeader, marginBottom: 10 }}>Rooms{levels > 1 ? ` — ${levelName(activeLevel)}` : ''}</div>
-
-        {levelRooms.length === 0 && (
-          <div role="status" style={{ fontSize: 12, color: color.muted, lineHeight: 1.5, padding: '2px 12px 6px' }}>
-            No rooms on {levels > 1 ? 'this floor' : 'the plan'} yet.
-          </div>
-        )}
-
-        {levelRooms.map((room) => {
-          const isSelected = room.id === selectedRoomId
-          const isHovered = room.id === hoveredRoomId
-
-          return (
-            <button
-              key={room.id}
-              type="button"
-              className="room-row"
-              aria-pressed={isSelected}
-              onClick={() => {
-                selectRoom(room.id)
-                setColorTarget(null)
-              }}
-              onMouseEnter={() => setHoveredRoomId(room.id)}
-              onMouseLeave={() => setHoveredRoomId(null)}
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                borderTop: 'none',
-                borderRight: 'none',
-                borderBottom: 'none',
-                borderLeft: `3px solid ${isSelected ? color.brand : 'transparent'}`,
-                padding: '9px 12px',
-                borderRadius: radius.sm,
-                marginBottom: 2,
-                cursor: 'pointer',
-                background: isSelected
-                  ? color.brandTint
-                  : isHovered
-                    ? color.surface
-                    : 'transparent',
-                color: isSelected ? color.brand : color.text,
-                fontWeight: isSelected ? 700 : 400,
-                fontSize: 13,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                transition: 'background 0.12s',
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'block',
-                  width: 12,
-                  height: 12,
-                  borderRadius: 2,
-                  background: room.wallColor,
-                  border: `1px solid ${color.border}`,
-                  flexShrink: 0,
-                }}
-              />
-              {room.name}
-              {room.locked && (
-                <span role="img" aria-label="locked" title="Locked" style={{ marginLeft: 'auto', fontSize: 12 }}>
-                  🔒
-                </span>
-              )}
-            </button>
-          )
-        })}
-
-        <div style={{ marginTop: 12 }}>
-          <label style={{ ...fieldLabel, marginBottom: 6 }}>Room shape</label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-            {[
-              { key: 'rect', label: 'Rectangle' },
-              { key: 'L', label: 'L shape' },
-              { key: 'quad', label: 'Quad' },
-            ].map(({ key, label }) => {
-              const active = newRoomShape === key
-              return (
-                <button
-                  key={key}
-                  className="pixel-btn"
-                  onClick={() => setNewRoomShape(key)}
-                  style={choiceButtonStyle(color, active, '7px 0')}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <button className="pixel-btn" data-tour="add-room" onClick={() => addAndRename(() => addRoom(newRoomShape))} style={secondaryButton}>
-            + Add room
-          </button>
-          <button className="pixel-btn" onClick={() => addAndRename(addFloor)} style={secondaryButton}>
-            + Add open area (no walls)
-          </button>
-          <button
-            className="pixel-btn"
-            onClick={() => {
-              const moved = tidyUp()
-              setTidyMessage(moved === 0 ? 'Everything is already lined up.' : `Lined up ${moved} room${moved === 1 ? '' : 's'}.`)
-            }}
-            style={secondaryButton}
-          >
-            Tidy up rooms
-          </button>
-          {tidyMessage && (
-            <div role="status" style={{ fontSize: 11, color: color.muted, textAlign: 'center' }}>
-              {tidyMessage}
-            </div>
-          )}
-        </div>
-
-        <AreaSummary rooms={rooms} activeLevel={activeLevel} unit={unit} color={color} sectionHeader={sectionHeader} plot={plot} />
-
-        {/* the furniture of the room that is picked: kept here, between the Area and the Light and air cards, so it is near the top and not at the end of the room's long list of settings */}
-        {(selectedRoom || levelRooms.length > 0) && (
-          <div style={{ marginTop: 20 }}>
-            {selectedRoom ? (
-              <CollapsibleSection id="furniture" title="Furniture" plainHeader gap={8} {...section}>
-
-                <FurnishCard room={selectedRoom} color={color} />
-
-                <FurnitureCatalog
-                  presets={FURNITURE_PRESETS}
-                  onAdd={(preset) => addFurniture(selectedRoom.id, preset)}
-                  color={color}
-                  unit={unit}
-                  room={selectedRoom}
-                  label="Add furniture"
-                />
-
-                {(selectedRoom.furniture ?? []).length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {selectedRoom.furniture.map((item) => (
-                      <FurnitureRow
-                        key={item.id}
-                        item={item}
-                        warning={blockedFurniture.has(item.id) ? inTheWayText(blockedFurniture.get(item.id)) : null}
-                        onDuplicate={(id) => duplicateFurniture(selectedRoom.id, id)}
-                        onRemove={(id) => removeFurniture(selectedRoom.id, id)}
-                        color={color}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                <SuggestionsCard room={selectedRoom} unit={unit} color={color} />
-              </CollapsibleSection>
-            ) : (
-              <>
-                <div style={{ ...sectionHeader, marginBottom: 6 }}>Furniture</div>
-                <div style={{ fontSize: 12, color: color.muted }}>Click a room to add furniture</div>
-              </>
-            )}
-          </div>
-        )}
-
-        <LightAirCard color={color} sectionHeader={sectionHeader} />
-
-        <CopyFlipCard color={color} sectionHeader={sectionHeader} />
-
-        <WallThickness rooms={rooms} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setWallThickness} />
-
-        <PlotCard rooms={rooms} plot={plot} unit={unit} color={color} sectionHeader={sectionHeader} onChange={setPlot} />
-
-        <VastuCard color={color} sectionHeader={sectionHeader} />
-
-        <BriefCard color={color} sectionHeader={sectionHeader} />
-      </div>
-
-      {selectedRoom && (
-        <div ref={editRef} style={{ display: 'flex', flexDirection: 'column', gap: 16, ...editColumn }}>
-          {!twoColumns && <div style={{ height: 1, background: color.border }} />}
-
-          {/* the heading stays at the top of the panel while its settings scroll under it, with a way to put the room down again (its top is set past the panel's own padding, which a sticky box keeps clear of) */}
-          <div style={{ position: 'sticky', top: twoColumns ? 0 : sidePanel ? -12 : -20, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0', background: color.bg }}>
-            <div style={{ ...sectionHeader, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Edit: {selectedRoom.name}</div>
-            <button
-              className="pixel-btn"
-              aria-label="Done editing this room"
-              onClick={() => {
-                selectRoom(null)
-                setColorTarget(null)
-              }}
-              style={{ ...secondaryButton, width: 'auto', flexShrink: 0, padding: '4px 12px' }}
-            >
-              Done
-            </button>
+      {twoColumns ? (
+        <>
+          <div style={listColumn}>
+            {/* two rooms picked together on the plan: offered a join, at the top where it is seen */}
+            <JoinSelectedPair onResult={showResult} />
+            {floorsPart}
+            {roomsPart}
+            {areaPart}
+            {lightPart}
+            {plotPart}
+            {copyPart}
+            {vastuPart}
+            {architectPart}
           </div>
 
-          <div>
-            <button className="pixel-btn" onClick={() => setRoomLocked(selectedRoom.id, !selectedRoom.locked)} style={selectedRoom.locked ? { ...secondaryButton, borderColor: color.brand, color: color.brand } : secondaryButton}>
-              {selectedRoom.locked ? 'Unlock this room' : 'Lock this room'}
-            </button>
+          <div style={editColumn}>
+            {roomIntro}
+            {roomParts}
           </div>
-
-          <RoomJoinSplit key={selectedRoom.id} room={selectedRoom} onResult={showResult} />
-
-          <div>
-            <label style={fieldLabel}>Room name</label>
-            <input
-              ref={nameField}
-              aria-label="Room name"
-              value={selectedRoom.name}
-              onChange={(e) => updateRoom(selectedRoom.id, { name: e.target.value })}
-              style={inputStyle}
-            />
-          </div>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="colours" title="Colours and textures" plainHeader reveal={selectedBoundaryWallKey} {...section}>
-          <ColorField label="Wall colour" value={selectedRoom.wallColor} target="wall" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'wallColor', c)} color={color} {...colourNotes(selectedRoom.wallColor, 'wallColor', 'wall colour')} />
-
-          <WallColorSwatches
-            room={selectedRoom}
-            availableWalls={availableWalls}
-            updateWallColor={updateWallColor}
-            setColourNote={setColourNote}
-            colorTarget={colorTarget}
-            setColorTarget={setColorTarget}
-            color={color}
-          />
-
-          <WallFinishLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyWallFinish} onPaint={applyPaintFinish} onColour={copyColourToRooms} />
-
-          <div aria-hidden="true" style={{ borderTop: `1px dashed ${color.border}` }} />
-
-          <MaterialLibrary room={selectedRoom} rooms={rooms} color={color} onApply={applyFloorFinish} />
-
-          <div>
-            <label style={fieldLabel}>Floor finish</label>
-            <select
-              aria-label="Floor finish"
-              value={selectedRoom.floorMaterial ?? 'plain'}
-              onChange={(e) => updateRoom(selectedRoom.id, { floorMaterial: e.target.value })}
-              style={inputStyle}
-            >
-              {FLOOR_MATERIALS.map((material) => (
-                <option key={material.key} value={material.key}>
-                  {material.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <ColorField label="Floor colour" value={selectedRoom.floorColor} target="floor" colorTarget={colorTarget} setColorTarget={setColorTarget} onChange={(c) => updateRoomColor(selectedRoom.id, 'floorColor', c)} color={color} {...colourNotes(selectedRoom.floorColor, 'floorColor', 'floor colour')} />
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="size" title="Size and position" plainHeader {...section}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {['width', 'height'].map((dim) => (
-              <div key={dim}>
-                <label style={fieldLabel}>
-                  {dim === 'width' ? `Width (${unit})` : `Depth (${unit})`}
-                </label>
-                <DimensionInput
-                  label={dim === 'width' ? 'Room width' : 'Room depth'}
-                  valueMeters={selectedRoom[dim]}
-                  unit={unit}
-                  min={MIN_ROOM_SIZE}
-                  onCommit={(meters) => updateRoom(selectedRoom.id, { [dim]: meters })}
-                  style={inputStyle}
-                />
-              </div>
-            ))}
-          </div>
-
-          <RoomPositionFields room={selectedRoom} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} />
-
-          {selectedRoom.shape === 'L' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {['notchWidth', 'notchHeight'].map((dim) => {
-                const cap = (dim === 'notchWidth' ? selectedRoom.width : selectedRoom.height) - MIN_ROOM_SIZE
-                return (
-                  <div key={dim}>
-                    <label style={fieldLabel}>
-                      {dim === 'notchWidth' ? `Notch width (${unit})` : `Notch depth (${unit})`}
-                    </label>
-                    <DimensionInput
-                      valueMeters={selectedRoom[dim]}
-                      unit={unit}
-                      min={MIN_NOTCH}
-                      max={cap}
-                      onCommit={(meters) => updateRoom(selectedRoom.id, { [dim]: meters })}
-                      style={inputStyle}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {selectedRoom.shape === 'quad' && (
-            <div>
-              <button
-                className="pixel-btn"
-                onClick={() => resetQuadShape(selectedRoom.id)}
-                style={secondaryButton}
-              >
-                Reset to rectangle
-              </button>
-            </div>
-          )}
-
-          <div>
-            <label style={fieldLabel}>Rotation (°)</label>
-            <input
-              type="number"
-              aria-label="Rotation in degrees"
-              value={selectedRoom.rotation ?? 0}
-              step={45}
-              onChange={(e) => {
-                const raw = parseFloat(e.target.value)
-                const normalized = ((raw % 360) + 360) % 360
-                updateRoom(selectedRoom.id, { rotation: Number.isFinite(raw) ? normalized : 0 })
-              }}
-              style={inputStyle}
-            />
-          </div>
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="walls" title="Walls of this room" plainHeader reveal={selectedBoundaryWallKey || selectedInteriorWallId} {...section}>
-          <WallToggles room={selectedRoom} toggleWall={toggleWall} color={color} />
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={fieldLabel}>Interior walls</div>
-            {(selectedRoom.interiorWalls ?? []).map((wall) => (
-              <InteriorWallCard
-                key={wall.id}
-                room={selectedRoom}
-                wall={wall}
-                actions={interiorWallActions}
-                colorTarget={colorTarget}
-                setColorTarget={setColorTarget}
-                color={color}
-                unit={unit}
-              />
-            ))}
-
-            <button className="pixel-btn" onClick={() => addInteriorWall(selectedRoom.id)} style={secondaryButton}>
-              + Add interior wall
-            </button>
-          </div>
-
-          <RoomWallThickness room={selectedRoom} unit={unit} color={color} onChange={(meters) => setRoomWallThickness(selectedRoom.id, meters)} />
-
-          <RoomWallHeights
-            room={selectedRoom}
-            unit={unit}
-            color={color}
-            selectedKey={selectedBoundaryWallKey}
-            onPick={selectBoundaryWall}
-            onSet={(key, meters) => setWallHeight(selectedRoom.id, key, meters)}
-            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
-          />
-
-          <RoomLoadBearing
-            room={selectedRoom}
-            color={color}
-            onChange={(key, on) => setWallLoadBearing(selectedRoom.id, key, on)}
-            partnersOf={(key) => wallPartners(rooms, selectedRoom, key).map((p) => p.room)}
-          />
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="openings" title="Doors and windows" plainHeader {...section}>
-          <OpeningList
-            title="Doorways"
-            noun="a doorway"
-            help={noWallsHelp}
-            items={selectedRoom.doors}
-            presets={DOOR_PRESETS}
-            firstPreset="bedroom"
-            availableWalls={availableWalls}
-            onAdd={(wall, preset) => addDoor(selectedRoom.id, wall, preset)}
-            onUpdate={(id, updates) => updateDoor(selectedRoom.id, id, updates)}
-            onRemove={(id) => removeDoor(selectedRoom.id, id)}
-            wallChoice={doorWall}
-            setWallChoice={setDoorWallChoice}
-            minWidth={0.3}
-            showPosition
-            flippable
-            color={color}
-            unit={unit}
-          />
-
-          <OpeningList
-            title="Windows"
-            noun="a window"
-            help={noWallsHelp}
-            items={selectedRoom.windows}
-            presets={WINDOW_PRESETS}
-            tall
-            firstPreset="standard"
-            availableWalls={availableWalls}
-            onAdd={(wall, preset) => addWindow(selectedRoom.id, wall, preset)}
-            onUpdate={(id, updates) => updateWindow(selectedRoom.id, id, updates)}
-            onRemove={(id) => removeWindow(selectedRoom.id, id)}
-            wallChoice={windowWall}
-            setWallChoice={setWindowWallChoice}
-            minWidth={0.2}
-            minHeight={0.2}
-            color={color}
-            unit={unit}
-          />
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="structure" title="Structure" plainHeader gap={8} {...section}>
-            <RoomStructure room={selectedRoom} unit={unit} color={color} fieldLabel={fieldLabel} inputStyle={inputStyle} secondaryButton={secondaryButton} />
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <CollapsibleSection id="stairs" title="Stairs" plainHeader gap={8} {...section}>
-          <StairsSection
-            room={selectedRoom}
-            onAdd={() => addStairs(selectedRoom.id)}
-            onAddOutside={(side) => addStairsOutside(selectedRoom.id, side)}
-            onUpdate={(stairId, updates) => updateStairs(selectedRoom.id, stairId, updates)}
-            onRemove={(stairId) => removeStairs(selectedRoom.id, stairId)}
-            color={color}
-            unit={unit}
-            sectionHeader={null}
-            fieldLabel={fieldLabel}
-            inputStyle={inputStyle}
-            secondaryButton={secondaryButton}
-          />
-          </CollapsibleSection>
-
-          <div style={{ height: 1, background: color.border }} />
-
-          <button className="pixel-btn" onClick={() => duplicateRoom(selectedRoom.id)} style={secondaryButton} title="Ctrl/Cmd + D">
-            Duplicate room
-          </button>
-
-          <button
-            className="pixel-btn"
-            disabled={selectedRoom.locked === true}
-            title={selectedRoom.locked ? 'Unlock this room to delete it' : undefined}
-            onClick={() => {
-              if (window.confirm(deleteRoomsQuestion([selectedRoom]) || `Delete "${selectedRoom.name}"? This can't be undone.`)) {
-                removeRoom(selectedRoom.id)
-              }
-            }}
-            style={{
-              opacity: selectedRoom.locked ? 0.45 : 1,
-              padding: '9px',
-              background: 'transparent',
-              border: `1px solid ${color.danger}`,
-              borderRadius: radius.pill,
-              color: color.danger,
-              cursor: selectedRoom.locked ? 'default' : 'pointer',
-              fontSize: 13,
-              fontWeight: 700,
-              marginTop: 4,
-            }}
-          >
-            Delete room
-          </button>
-        </div>
-      )}
-
-      {!selectedRoom && (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            padding: 12,
-            borderRadius: radius.md,
-            border: `1px dashed ${color.border}`,
-            background: color.surface,
-            ...editColumn,
-            ...(twoColumns && { alignSelf: 'flex-start', overflowY: 'visible' }),
-          }}
-        >
-          {levelRooms.length === 0 ? (
-            <>
-              <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>Nothing to edit yet</div>
-            </>
-          ) : (
-            <>
-              <div style={{ fontSize: 13, fontWeight: 700, color: color.text, textAlign: 'center' }}>
-                Click a room to edit it
-              </div>
-            </>
-          )}
+        </>
+      ) : (
+        // (on the phone's sheet the list starts below the × of its top bar, which reaches down a little over its first heading)
+        <div style={isMobile && !sidePanel ? { paddingTop: 24 } : undefined}>
+          <JoinSelectedPair onResult={showResult} />
+          {floorsPart}
+          {roomsPart}
+          {roomIntro}
+          {areaPart}
+          {furniturePart}
+          {lightPart}
+          {paintPart}
+          {wallsPart}
+          {flooringPart}
+          {openingsPart}
+          {stairsPart}
+          {structurePart}
+          {sizePart}
+          {roomActions}
+          {plotPart}
+          {copyPart}
+          {vastuPart}
+          {architectPart}
         </div>
       )}
       </div>

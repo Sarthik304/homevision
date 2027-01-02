@@ -115,4 +115,11 @@ describe('VastuCard', () => {
     show()
     expect(screen.getAllByText(/Matches|Differs|Not checked/).length).toBe(5)
   })
+
+  it('bare, for the side panel: no heading of its own, but still off until it is asked for', () => {
+    render(<VastuCard bare color={color} sectionHeader={{ fontSize: 12 }} />)
+    expect(screen.queryByText('Vastu (optional)')).not.toBeInTheDocument()
+    expect(screen.getByText('A tradition, not a building rule.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show Vastu checks' })).toHaveAttribute('aria-expanded', 'false')
+  })
 })

@@ -101,4 +101,10 @@ describe('LightAirCard', () => {
     expect(screen.getByText('Rules of thumb, not building rules.')).toBeInTheDocument()
     expect(screen.getAllByText('Bedroom', { exact: false }).length).toBeGreaterThan(0)
   })
+
+  it('bare, for the side panel: just the button, with no heading of its own', () => {
+    render(<LightAirCard bare color={color} sectionHeader={{ fontSize: 12 }} />)
+    expect(screen.queryByText('Light and air')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Light and air hints' })).toBeInTheDocument()
+  })
 })

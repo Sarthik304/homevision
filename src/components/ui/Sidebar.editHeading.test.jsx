@@ -4,11 +4,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import Sidebar from './Sidebar'
 import useHouseStore from '../../store/useHouseStore'
 import { twoRoomState } from '../../test/fixtureRooms'
+import { openAllSections } from '../../test/openSections'
 
 const initialState = useHouseStore.getState()
 
 beforeEach(() => {
   localStorage.clear()
+  openAllSections()
   useHouseStore.setState({ ...initialState, ...twoRoomState() }, true)
 })
 

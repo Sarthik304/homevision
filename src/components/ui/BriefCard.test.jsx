@@ -7,7 +7,7 @@ import { INITIAL_ROOMS } from '../../constants/initialLayout'
 import { getColors } from '../../theme'
 
 const color = getColors(false)
-const open = () => render(<BriefCard color={color} sectionHeader={{ fontSize: 12 }} />)
+const open = (props) => render(<BriefCard color={color} sectionHeader={{ fontSize: 12 }} {...props} />)
 
 beforeEach(() => {
   localStorage.clear()
@@ -72,5 +72,11 @@ describe('BriefCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plan pack for my architect' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Your browser blocked the new window. Allow pop-ups for this site, then try again.')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Plan pack for my architect' })).toBeEnabled())
+  })
+
+  it('bare, for the side panel: the buttons, with no heading of its own', () => {
+    open({ bare: true })
+    expect(screen.queryByText('For your architect')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Write the brief' })).toBeInTheDocument()
   })
 })

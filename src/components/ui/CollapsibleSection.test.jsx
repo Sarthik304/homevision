@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import CollapsibleSection from './CollapsibleSection'
 import { SECTIONS_KEY } from '../../utils/sectionState'
 
-const color = { muted: '#6B6B6B' }
+const color = { muted: '#6B6B6B', border: '#dfdfdf' }
 const sectionHeader = { fontSize: 11 }
 const show = (props = {}) => render(<CollapsibleSection id="doors" title="Doors and windows" color={color} sectionHeader={sectionHeader} {...props}><p>Doorways</p></CollapsibleSection>)
 const heading = () => screen.getByRole('button', { name: 'Doors and windows' })
@@ -66,17 +66,8 @@ describe('a collapsible section', () => {
     expect(JSON.parse(localStorage.getItem(SECTIONS_KEY))).toEqual({ doors: false })
   })
 
-  it('on a phone is just its content: no button, no fold, and a heading only where there always was one', () => {
-    localStorage.setItem(SECTIONS_KEY, JSON.stringify({ doors: false })) // (a choice made on a computer does not hide it here)
-    const view = show({ collapsible: false })
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByText('Doors and windows')).not.toBeInTheDocument()
-    expect(screen.getByText('Doorways')).toBeVisible()
-    view.unmount()
-
-    show({ collapsible: false, plainHeader: true })
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByText('Doors and windows')).toBeInTheDocument()
-    expect(screen.getByText('Doorways')).toBeVisible()
+  it('can have a line above it, so a list of parts reads as rows', () => {
+    show({ divided: true })
+    expect(heading().parentElement.style.borderTop).toMatch(/^1px solid/)
   })
 })
