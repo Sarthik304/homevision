@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
 import { useShallow } from 'zustand/react/shallow'
 import Room3D from './Room3D'
@@ -32,6 +32,8 @@ import { findEntrance } from '../../utils/walkPlaces'
 import { escapeWasForFullscreen } from '../../utils/fullscreen'
 import { allStairs } from '../../utils/stairs'
 import { fitCameraToBox } from '../../utils/cameraFit'
+import { floorLifts as getFloorLifts } from '../../utils/floorStack'
+import { NEAR_MIN, nearPlaneFor } from '../../utils/depthRange'
 import { SLAB_THICKNESS, STOREY_HEIGHT, WALL_HEIGHT, levelCount, levelElevation, levelOf, roomsOnLevel } from '../../constants/levels'
 import { aimCamera, roomBox } from '../../utils/cameraViews'
 import { effectiveSpread, floorShown, liftOf, shownCount, spreadHeight } from '../../utils/floorSpread'
@@ -126,6 +128,20 @@ function OpeningSection({ title, label, items, presets, tall, firstPreset, onAdd
       )}
     </>
   )
+}
+
+// keeps the camera's near plane as far out as the house allows (see utils/depthRange.js): the further it is, the finer the graphics card can
+// tell two surfaces a millimetre or two apart, so floors, furniture and wall tops do not flicker as the view moves. In a walk it is the usual 10 cm.
+function DepthRange({ box, walking }) {
+  const { width, depth, height } = box
+  useFrame(({ camera }) => {
+    const near = walking ? NEAR_MIN : nearPlaneFor(camera.position.toArray(), { width, depth, height })
+    if (Math.abs(camera.near - near) > 0.005) {
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
+  })
+  return null
 }
 
 // hands the page a function that renders the current view once and returns it as a PNG data URL
@@ -278,6 +294,8 @@ export default function HouseViewer() {
   const shownTop = viewUpTo === null ? levels - 1 : Math.min(viewUpTo, levels - 1)
   const only = onlyThis && viewUpTo !== null
   const floors = { shownTop, only }
+  // rooms that overlap: the later one's floor stands a few millimetres above the earlier's, so the two do not flicker
+  const floorLifts = useMemo(() => getFloorLifts(rooms), [rooms])
   const visibleRooms = useMemo(() => rooms.filter((room) => floorShown(levelOf(room), { shownTop, only })), [rooms, shownTop, only])
   // lifted apart only with two floors or more on show, and never on a walk (which is through the real, stacked house, whole)
   const shown = shownCount(levels, floors)
@@ -565,6 +583,7 @@ export default function HouseViewer() {
                 <Room3D
                   room={room}
                   rooms={rooms}
+                  floorLift={floorLifts.get(room.id) ?? 0}
                   cut={wallCut}
                   ceiling={walking || roofShown}
                   isSelected={room.id === selectedRoomId}
@@ -603,6 +622,7 @@ export default function HouseViewer() {
 
         <SpreadDriver gapRef={gapRef} target={walking ? 0 : spreadTarget} snap={walking} />
         <CameraRig apiRef={cameraRef} paused={walking} refitKey={spreadTarget} box={houseBox} />
+        <DepthRange box={houseBox} walking={walking} />
 
         <OrbitControls
           makeDefault

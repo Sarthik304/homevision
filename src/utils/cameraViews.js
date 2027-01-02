@@ -1,6 +1,7 @@
 // Ready-made camera angles for the 3D view, and the maths that moves the camera from one angle to another. A "view" is where the
 // camera stands and what it looks at: { position: [x, y, z], target: [x, y, z] }, in the 3D scene's metres. Nothing here is part of
 // a design (see savedViews.js for the angles people keep); it only decides where the camera goes.
+import { NEAR_MIN } from './depthRange'
 import { fitCameraToBox } from './cameraFit'
 
 // the ways to look at the house: which side the camera stands on (from the house's middle to the camera) and how high
@@ -94,13 +95,17 @@ export function roomBox(room, { elevation = 0, offset = [0, 0], wallHeight = 3 }
 // Points a camera at a view for a moment, to draw a picture from there; the returned function puts the camera back exactly as it was.
 // (It does not touch the orbit controls, so whoever is looking around does not notice.)
 export function aimCamera(camera, { position, target }) {
-  const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() }
+  const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), near: camera.near }
   camera.position.set(...position)
   camera.lookAt(...target)
+  camera.near = Math.min(camera.near, NEAR_MIN) // (the live view's near plane may suit where the camera is now, not where this picture is taken from)
+  camera.updateProjectionMatrix()
   camera.updateMatrixWorld(true)
   return () => {
     camera.position.copy(saved.position)
     camera.quaternion.copy(saved.quaternion)
+    camera.near = saved.near
+    camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
   }
 }

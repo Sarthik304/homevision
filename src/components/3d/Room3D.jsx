@@ -210,7 +210,7 @@ const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
 // a furniture item you can pick up and move in the 3D view: click (or tap) it, drag to
 // reposition, release to drop. A fresh click/tap is needed to start moving it again afterward —
 // there's no "carry" mode, this is a plain press-drag-release like the 2D editor's furniture.
-function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange, lamp = null }) {
+function FurnitureItem({ item, room, floorLift = 0, cut = null, isSelected, highlightColor, onRoomSelect, onDragChange, lamp = null }) {
   const { selectFurniture, updateFurniture, removeFurniture, duplicateFurniture } = useHouseStore.getState() // (the store's actions never change)
   const unit = useHouseStore((s) => s.unit)
   const darkMode = useHouseStore((s) => s.darkMode)
@@ -238,7 +238,7 @@ function FurnitureItem({ item, room, cut = null, isSelected, highlightColor, onR
   const mounted = mountOf(item.type) !== 'floor'
   const lift = bottomOf(item.type, item.height)
   // a car or a tree stands on the ground, whichever floor the room it is kept with is on
-  const ground = isOutside(item.type) ? -levelElevation(levelOf(room)) : 0
+  const ground = isOutside(item.type) ? -(levelElevation(levelOf(room)) + floorLift) : 0
   const baseX = item.x + item.width / 2 - room.width / 2
   const baseZ = item.y + item.depth / 2 - room.height / 2
 
@@ -961,7 +961,7 @@ function useFloorTexture(kind, repeatX, repeatY) {
   return texture
 }
 
-export default function Room3D({ room, rooms = [], cut = null, ceiling = true, isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
+export default function Room3D({ room, rooms = [], floorLift = 0, cut = null, ceiling = true, isSelected, onClick, onSelectWall, onWallDoubleClick, onFloorDoubleClick, pickMode, onWallColorPick, onFurnitureDragChange, onPictureDragChange }) {
   const lastFloorClickRef = useRef(0)
   const darkMode = useHouseStore((s) => s.darkMode)
   const selectedFurnitureId = useHouseStore((s) => s.selectedFurnitureId)
@@ -1058,7 +1058,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
   }
 
   return (
-    <group position={[posX, levelElevation(levelOf(room)), posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
+    <group position={[posX, levelElevation(levelOf(room)) + floorLift, posZ]} rotation={[0, -((room.rotation ?? 0) * Math.PI) / 180, 0]}>
       {/* the floor a room above sits on: a slab under it, which is also the ceiling of whatever is below */}
       {levelOf(room) > 0 &&
         (floorUsesShape ? (
@@ -1184,6 +1184,7 @@ export default function Room3D({ room, rooms = [], cut = null, ceiling = true, i
           key={item.id}
           item={item}
           room={room}
+          floorLift={floorLift}
           cut={cut}
           isSelected={item.id === selectedFurnitureId}
           highlightColor={palette.brand}

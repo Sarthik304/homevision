@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry } from 'three'
 import { PART_COLORS } from '../../constants/furnitureFittings'
 import { naturalExtras, naturalPaint } from '../../utils/naturalParts'
+import { separateParts } from '../../utils/partSeparation'
 import NaturalMaterial from './NaturalMaterial'
 import SoftPart from './SoftPart'
 
@@ -41,9 +42,11 @@ export default function FurnitureParts({ parts, width, height, depth, color, cas
     [parts, color, lampOn, lampColor, look, seed, type]
   )
   const extras = useMemo(() => parts.map((part, i) => naturalExtras(part, i, { look, seed, type, width, height, depth })), [parts, look, seed, type, width, height, depth])
+  // two faces in one plane flicker (the graphics card cannot tell which is in front): the later part's is put a hair proud of the earlier's
+  const placed = useMemo(() => separateParts(parts, width, height, depth), [parts, width, height, depth])
   return (
     <group>
-      {parts.map((part, i) => {
+      {placed.map((part, i) => {
         const lyingDown = part.ax === 'z' // (a cylinder along z: the round face is to the front, like a washing machine's door)
         const size = lyingDown ? [part.w * width, part.d * depth, part.h * height] : [part.w * width, part.h * height, part.d * depth]
         const { spec, scale } = extras[i]
